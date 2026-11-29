@@ -620,6 +620,7 @@
       if (key === "snip" && NX.snipArea) NX.snipArea();
       if (key === "tm") NX.open("taskmgr");
       if (key === "tview" && NX.taskView) NX.taskView(); if (key === "widgets" && NX.widgets) NX.widgets(); if (key === "clip" && NX.clip) NX.clip.toggle();
+      if (key === "ai") NX.open("nebuluxai"); // Nebulux + C: Nebulux AI, like the Copilot key
       if (key === "tall") { const w = NX.topWin(); if (w && NX.stretchTall) NX.stretchTall(w.id); }
       if (/^snap-/.test(key)) { const w = NX.topWin(); if (w) NX.snap(w.id, key.slice(5)); }
       // like Windows: Nebulux + A Quick Settings, + I Settings, + N the calendar and notifications, + U Accessibility, + X the quick link menu, + Pause About
@@ -647,7 +648,7 @@
       if (e.key === "PrintScreen" && e.altKey && e.shiftKey) { e.preventDefault(); winKeys("contrast"); }
       else if (e.key === "PrintScreen") { e.preventDefault(); winKeys("shot"); }
       else if (e.metaKey && e.shiftKey && /^s$/i.test(e.key)) { e.preventDefault(); winKeys(NX.snipArea ? "snip" : "shot"); }
-      else if (e.metaKey && !e.ctrlKey && !e.shiftKey && /^[edlwvainuxrpk]$/i.test(e.key)) { e.preventDefault(); const k = { e: "files", d: "desk", l: "lock", w: "widgets", v: "clip", a: "qs", i: "settings", n: "notif", u: "access", x: "xmenu", r: "run", p: "project", k: "cast" }[e.key.toLowerCase()]; if (k !== "xmenu" && k !== "qs" && k !== "notif" && k !== "cast") closeFlyouts(); winKeys(k); }
+      else if (e.metaKey && !e.ctrlKey && !e.shiftKey && /^[edlwvainuxrpkc]$/i.test(e.key)) { e.preventDefault(); const k = { e: "files", d: "desk", l: "lock", w: "widgets", v: "clip", a: "qs", i: "settings", n: "notif", u: "access", x: "xmenu", r: "run", p: "project", k: "cast", c: "ai" }[e.key.toLowerCase()]; if (k !== "xmenu" && k !== "qs" && k !== "notif" && k !== "cast") closeFlyouts(); winKeys(k); }
       else if (e.metaKey && e.key === "Pause") { e.preventDefault(); winKeys("about"); }
       else if (e.metaKey && e.ctrlKey && !e.shiftKey && /^c$/i.test(e.key)) { e.preventDefault(); winKeys("cfilter"); }
       else if (e.metaKey && e.key === "Tab") { e.preventDefault(); winKeys("tview"); }

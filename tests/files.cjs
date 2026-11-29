@@ -870,6 +870,9 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.keyboard.press("e"); await p.keyboard.press("]"); await wait(50);
   ok(onR && await p.evaluate((s0) => document.querySelector(".win[data-app=paint] [data-t=eraser]").classList.contains("on") && +document.querySelector(".win[data-app=paint] .p-bar input[type=range]").value > s0, s0), "Paint: R picks the rectangle, E the eraser, and ] makes it bigger");
   await p.evaluate(() => NX.closeAll());
+  await p.evaluate(() => { NX.closeAll(); window.__open0 = window.open; window.open = (u) => { window.__opened = u; return null; }; }); await p.keyboard.down("Meta"); await p.keyboard.press("c"); await p.keyboard.up("Meta"); await wait(500);
+  ok(await p.evaluate(() => { const ok = !!NX.wins.get("nebuluxai") || /nebuluxai.com/.test(window.__opened || ""); window.open = window.__open0; return ok; }), "Nebulux + C opens Nebulux AI");
+  await p.evaluate(() => NX.closeAll());
   // the Mac layout: a menu bar on top with the app you are using, menus that work, and the dock
   await p.evaluate(() => { NX.closeAll(); NX.setPref("layout", "mac"); NX.open("notepad"); }); await wait(700);
   ok(await p.evaluate(() => { const b = document.querySelector("#nx-menubar"); return !!b && /Notepad/.test(b.querySelector(".mb-app").textContent) && document.getElementById("desktop").classList.contains("macl"); }), "the Mac layout shows a menu bar with the app you are using");

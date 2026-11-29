@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.5";
   NX.whatsNew = [
+    ["Nebulux + C for Nebulux AI", "Press Nebulux + C to open Nebulux AI from anywhere, like the Copilot key on Windows."],
     ["The Mac layout", "Settings > Personalization > Layout > Mac puts a menu bar on top, with the Nebulux menu, the app you are using and its File, Edit, View, Window and Help menus, and turns the taskbar into a dock whose icons grow under the pointer."],
     ["Sign in with a PIN", "Settings > Accounts can set up a PIN of 4 to 12 numbers, a quicker way to sign in like Windows Hello. Your password still works, and the PIN is kept only as a scrambled code."],
     ["Nebulux Horizon", "A new background that follows the time of day: the glowing edge of a planet under a violet nebula, at sunrise, in daylight, at dusk and at night. New accounts start with Horizon Dynamic; each time of day is also its own background in Settings > Personalization."],
