@@ -73,3 +73,16 @@
   setInterval(() => { if (bar && !openM) { const c = bar.querySelector(".mb-clock"); if (c) c.textContent = clock(); const a = bar.querySelector(".mb-app"); if (a && a.textContent !== appName()) draw(); } }, 1000);
   setTimeout(apply, 0);
 })();
+
+// ---------- the Mac layout's dock: the first icon opens every app (like Launchpad), and an app's icon bounces as it opens ----------
+(function () {
+  addEventListener("click", (e) => {
+    if (!NX.macOn || !NX.macOn() || !e.target.closest("#tb-start")) return;
+    e.preventDefault(); e.stopImmediatePropagation(); if (NX.appGrid) NX.appGrid();
+  }, true);
+  document.addEventListener("nx:winopen", (e) => {
+    if (!NX.macOn || !NX.macOn() || document.documentElement.classList.contains("noanim")) return;
+    setTimeout(() => { const b = document.querySelector(`#tb-apps [data-app="${CSS.escape(String(e.detail))}"]`); if (!b || !b.animate) return;
+      b.animate([{ transform: "translateY(0)" }, { transform: "translateY(-18px)", offset: 0.25 }, { transform: "translateY(0)", offset: 0.5 }, { transform: "translateY(-9px)", offset: 0.72 }, { transform: "translateY(0)" }], { duration: 760, easing: "ease-out" }); }, 30);
+  });
+})();
