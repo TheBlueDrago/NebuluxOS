@@ -1,8 +1,9 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.4";
+  NX.version = "4.5";
   NX.whatsNew = [
+    ["The Mac layout", "Settings > Personalization > Layout > Mac puts a menu bar on top, with the Nebulux menu, the app you are using and its File, Edit, View, Window and Help menus, and turns the taskbar into a dock whose icons grow under the pointer."],
     ["Sign in with a PIN", "Settings > Accounts can set up a PIN of 4 to 12 numbers, a quicker way to sign in like Windows Hello. Your password still works, and the PIN is kept only as a scrambled code."],
     ["Nebulux Horizon", "A new background that follows the time of day: the glowing edge of a planet under a violet nebula, at sunrise, in daylight, at dusk and at night. New accounts start with Horizon Dynamic; each time of day is also its own background in Settings > Personalization."],
     ["New icons", "Settings has a glossy gear with a glowing nebula in the middle, Task Manager a glowing live chart, and Get Started a bright star."],
@@ -298,6 +299,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Updates on your terms"); // what came before 4.4 (4.1 and older) goes under Earlier updates; 4.2 was never released on its own
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Sign in with a PIN"); // what came before 4.5 (4.4 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();

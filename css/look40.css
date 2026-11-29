@@ -1005,3 +1005,29 @@ button.sm-letter{align-self:flex-start;background:none;border:0;padding:3px 8px;
 .sm-jump{position:absolute;inset:70px 24px 74px;z-index:5;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:18px;border-radius:12px;background:var(--flyout,var(--card2));backdrop-filter:blur(24px);border:1px solid var(--line);box-shadow:0 12px 40px #0006;align-content:center}
 .sm-jump button{height:44px;border-radius:10px;border:0;background:var(--card);color:var(--txt);font:inherit;font-size:16px;font-weight:600;cursor:pointer}.sm-jump button:hover:not([disabled]){background:var(--accent);color:#fff}.sm-jump button[disabled]{opacity:.3;cursor:default}
 .sm-jump{background:#1b1630f5;backdrop-filter:blur(40px)}[data-theme=light] .sm-jump{background:#f6f4fcf5}
+/* ---------- 4.5: the Mac layout: a menu bar on top, the taskbar as a centered floating dock ---------- */
+#nx-menubar{position:absolute;left:0;right:0;top:0;height:28px;z-index:2050;display:flex;align-items:center;gap:2px;padding:0 10px;background:color-mix(in srgb,var(--bg2) 72%,transparent);backdrop-filter:blur(30px) saturate(1.6);-webkit-backdrop-filter:blur(30px) saturate(1.6);border-bottom:1px solid #ffffff14;font:500 13px/1 var(--font);color:var(--txt)}
+[data-theme=light] #nx-menubar{border-bottom-color:#1b123a14}
+#nx-menubar button{height:22px;padding:0 9px;border:0;border-radius:5px;background:none;color:inherit;font:inherit;display:inline-flex;align-items:center;gap:7px;cursor:default}
+#nx-menubar button:hover,#nx-menubar button.on{background:color-mix(in srgb,var(--txt) 14%,transparent)}
+#nx-menubar .mb-app{font-weight:700}#nx-menubar .mb-sp{flex:1}#nx-menubar .mb-logo{padding:0 8px}
+#nx-mbm{position:fixed;top:30px;z-index:2200;min-width:230px;padding:5px;border-radius:9px;background:color-mix(in srgb,var(--bg2) 86%,transparent);backdrop-filter:blur(30px) saturate(1.6);border:1px solid #ffffff1c;box-shadow:0 18px 50px #0008;display:flex;flex-direction:column;font:13px var(--font);color:var(--txt)}
+#nx-mbm button{text-align:left;padding:5px 12px;border:0;border-radius:5px;background:none;color:inherit;font:inherit;cursor:default}
+#nx-mbm button:hover,#nx-mbm button:focus{background:var(--accent);color:#fff;outline:none}
+#nx-mbm i{height:1px;margin:4px 8px;background:color-mix(in srgb,var(--txt) 16%,transparent)}
+#desktop.macl #windows,#desktop.macl #icons{top:28px}
+#desktop.macl #taskbar{left:50%!important;right:auto!important;transform:translateX(-50%);width:auto;max-width:calc(100% - 24px);bottom:6px;border-radius:20px;padding:0 12px}
+#desktop.macl #taskbar .tb-center{position:static;transform:none;max-width:none}
+#desktop.macl #tb-widgets,#desktop.macl .tb-right,#desktop.macl #tb-search,#desktop.macl #tb-tview{display:none!important}
+#desktop.macl #tb-apps .tb-app::after{width:5px!important;height:5px;border-radius:50%;left:50%!important;transform:translateX(-50%)}
+@media (max-width:700px){#desktop.macl #nx-menubar>.mb-m:not(.mb-logo):not(.mb-app){display:none}}
+/* the Mac layout: traffic-light buttons on the left (close, minimize, zoom) and the title in the middle */
+html.macl .titlebar{padding-left:0;gap:0;position:relative}
+html.macl .wt-btns{order:-1;align-items:center;gap:8px;padding:0 10px 0 14px;height:100%}
+html.macl .wt-btns .wb{width:13px;height:13px;border-radius:50%;padding:0;color:transparent;box-shadow:inset 0 0 0 .5px #0003;transition:filter .12s,color .12s}
+html.macl .wt-btns .wb svg{width:9px;height:9px}
+html.macl .wt-btns .wb-close{order:-2;background:#ff5f57}html.macl .wt-btns .wb-min{order:-1;background:#febc2e}html.macl .wt-btns .wb-max{background:#28c840}
+html.macl .wt-btns:hover .wb{color:#0009}html.macl .wt-btns .wb:hover{background-color:inherit;filter:brightness(1.08)}
+html.macl .win:not(.active) .wt-btns .wb{background:color-mix(in srgb,var(--txt) 22%,transparent)}
+html.macl .titlebar .wt-ico{display:none}
+html.macl .titlebar .wt-name{position:absolute;left:0;right:0;text-align:center;pointer-events:none;padding:0 90px}

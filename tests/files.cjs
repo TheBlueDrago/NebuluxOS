@@ -870,6 +870,16 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.keyboard.press("e"); await p.keyboard.press("]"); await wait(50);
   ok(onR && await p.evaluate((s0) => document.querySelector(".win[data-app=paint] [data-t=eraser]").classList.contains("on") && +document.querySelector(".win[data-app=paint] .p-bar input[type=range]").value > s0, s0), "Paint: R picks the rectangle, E the eraser, and ] makes it bigger");
   await p.evaluate(() => NX.closeAll());
+  // the Mac layout: a menu bar on top with the app you are using, menus that work, and the dock
+  await p.evaluate(() => { NX.closeAll(); NX.setPref("layout", "mac"); NX.open("notepad"); }); await wait(700);
+  ok(await p.evaluate(() => { const b = document.querySelector("#nx-menubar"); return !!b && /Notepad/.test(b.querySelector(".mb-app").textContent) && document.getElementById("desktop").classList.contains("macl"); }), "the Mac layout shows a menu bar with the app you are using");
+  await p.evaluate(() => document.querySelector("#nx-menubar [data-m=Window]").click()); await wait(150);
+  ok(await p.evaluate(() => { const m = document.querySelector("#nx-mbm"); return !!m && /Minimize/.test(m.textContent) && /Notepad/.test(m.textContent); }), "its Window menu lists Minimize and your windows");
+  await p.evaluate(() => [...document.querySelectorAll("#nx-mbm button")].find((b) => b.textContent === "Minimize").click()); await wait(300);
+  ok(await p.evaluate(() => NX.wins.get("notepad").min && !document.querySelector("#nx-mbm")), "and Minimize minimizes the window");
+  ok(await p.evaluate(() => document.querySelector("#windows").getBoundingClientRect().top >= 27), "windows start below the menu bar");
+  await p.evaluate(() => { NX.setPref("layout", "win"); NX.closeAll(); }); await wait(200);
+  ok(await p.evaluate(() => !document.querySelector("#nx-menubar") && !document.getElementById("desktop").classList.contains("macl")), "the Windows layout takes the menu bar away again");
   // Run (Nebulux + R): an app by its short name, a folder, and something that isn't there
   await p.evaluate(() => NX.closeAll()); await p.keyboard.down("Meta"); await p.keyboard.press("r"); await p.keyboard.up("Meta"); await wait(200);
   ok(await p.evaluate(() => !!document.querySelector("#nx-run") && document.activeElement === document.querySelector("#nx-run input")), "Nebulux + R opens Run, ready to type");
