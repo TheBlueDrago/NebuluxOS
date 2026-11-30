@@ -32,7 +32,8 @@
   const showMenu = (btn, key) => {
     closeMenu(); const L = (menus().find((m) => m[0] === key) || [])[1]; if (!L) return; openM = key; btn.classList.add("on");
     const m = document.createElement("div"); m.id = "nx-mbm"; m.setAttribute("role", "menu");
-    m.innerHTML = L.map(([t, fn], i) => (fn ? `<button role="menuitem" data-i="${i}">${NX.esc(t)}</button>` : `<i></i>`)).join("");
+    const KEYS = {"Settings":"Nebulux+I","Force Quit...":"Ctrl+Shift+Esc","Lock Screen":"Nebulux+L","Quit ":"Ctrl+Q","Hide ":"Ctrl+M","New Tab":"Ctrl+T","Save":"Ctrl+S","Print...":"Ctrl+P","Close":"Ctrl+W","Undo":"Ctrl+Z","Redo":"Ctrl+Y","Cut":"Ctrl+X","Copy":"Ctrl+C","Paste":"Nebulux+V","Select All":"Ctrl+A","Emoji and Symbols":"Nebulux+.","Zoom In":"Ctrl++","Zoom Out":"Ctrl+-","Actual Size":"Ctrl+0","Minimize":"Ctrl+M","Tile Left":"Nebulux+Left","Tile Right":"Nebulux+Right","Show All Windows":"Nebulux+Tab","Show Desktop":"Nebulux+D","Keyboard Shortcuts":"Ctrl+/"}, keyOf = (t) => KEYS[t] || (t.startsWith("Quit ") ? KEYS["Quit "] : t.startsWith("Hide ") && t !== "Hide Others" ? KEYS["Hide "] : "");
+    m.innerHTML = L.map(([t, fn], i) => (fn ? `<button role="menuitem" data-i="${i}"><span>${NX.esc(t)}</span>${keyOf(t) ? `<kbd>${NX.esc(keyOf(t))}</kbd>` : ""}</button>` : `<i></i>`)).join("");
     const r = btn.getBoundingClientRect(); m.style.left = Math.max(4, Math.min(r.left, innerWidth - 260)) + "px"; document.body.appendChild(m);
     m.onclick = (e) => { const b = e.target.closest("[data-i]"); if (!b) return; closeMenu(); L[+b.dataset.i][1](); };
     const first = m.querySelector("button"); if (first) first.focus({ preventScroll: true });
@@ -86,3 +87,11 @@
       b.animate([{ transform: "translateY(0)" }, { transform: "translateY(-18px)", offset: 0.25 }, { transform: "translateY(0)", offset: 0.5 }, { transform: "translateY(-9px)", offset: 0.72 }, { transform: "translateY(0)" }], { duration: 760, easing: "ease-out" }); }, 30);
   });
 })();
+
+// ---------- the Mac layout's app keys: Ctrl + Q quits the app in front, Ctrl + M minimizes it ----------
+addEventListener("keydown", (e) => {
+  if (!NX.macOn || !NX.macOn() || !e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || e.repeat) return;
+  const k = (e.key || "").toLowerCase(); if (k !== "q" && k !== "m") return;
+  const w = NX.topWin && NX.topWin(); if (!w || !w.el.classList.contains("active")) return;
+  e.preventDefault(); e.stopPropagation(); if (k === "q") NX.close(w.id); else NX.minimize(w.id);
+}, true);

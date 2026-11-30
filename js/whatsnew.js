@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.5";
   NX.whatsNew = [
+    ["Mac keys", "In the Mac layout, Ctrl + Q quits the app in front, Ctrl + M minimizes it, and every menu shows its shortcuts."],
     ["Nebulux + C for Nebulux AI", "Press Nebulux + C to open Nebulux AI from anywhere, like the Copilot key on Windows."],
     ["The Mac layout", "Settings > Personalization > Layout > Mac puts a menu bar on top, with the Nebulux menu, the app you are using and its File, Edit, View, Window and Help menus, and turns the taskbar into a dock whose icons grow under the pointer."],
     ["Sign in with a PIN", "Settings > Accounts can set up a PIN of 4 to 12 numbers, a quicker way to sign in like Windows Hello. Your password still works, and the PIN is kept only as a scrambled code."],

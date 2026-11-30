@@ -878,8 +878,13 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => { const b = document.querySelector("#nx-menubar"); return !!b && /Notepad/.test(b.querySelector(".mb-app").textContent) && document.getElementById("desktop").classList.contains("macl"); }), "the Mac layout shows a menu bar with the app you are using");
   await p.evaluate(() => document.querySelector("#nx-menubar [data-m=Window]").click()); await wait(150);
   ok(await p.evaluate(() => { const m = document.querySelector("#nx-mbm"); return !!m && /Minimize/.test(m.textContent) && /Notepad/.test(m.textContent); }), "its Window menu lists Minimize and your windows");
-  await p.evaluate(() => [...document.querySelectorAll("#nx-mbm button")].find((b) => b.textContent === "Minimize").click()); await wait(300);
+  await p.evaluate(() => [...document.querySelectorAll("#nx-mbm button")].find((b) => (b.querySelector("span") || b).textContent === "Minimize").click()); await wait(300);
   ok(await p.evaluate(() => NX.wins.get("notepad").min && !document.querySelector("#nx-mbm")), "and Minimize minimizes the window");
+  await p.evaluate(() => { NX.closeAll(); NX.open("clock"); }); await wait(400); await p.evaluate(() => NX.focus("clock")); await p.keyboard.down("Control"); await p.keyboard.press("q"); await p.keyboard.up("Control"); await wait(300);
+  ok(await p.evaluate(() => !NX.wins.get("clock")), "in the Mac layout, Ctrl + Q quits the app in front");
+  await p.evaluate(() => document.querySelector("#nx-menubar [data-m=Edit]").click()); await wait(150);
+  ok(await p.evaluate(() => /Ctrl\+C/.test(document.querySelector("#nx-mbm").textContent)), "and menus show each item's shortcut");
+  await p.keyboard.press("Escape");
   ok(await p.evaluate(() => document.querySelector("#windows").getBoundingClientRect().top >= 27), "windows start below the menu bar");
   await p.evaluate(() => { NX.closeAll(); document.querySelector("#tb-start").click(); }); await wait(300);
   ok(await p.evaluate(() => { const g = document.querySelector("#nx-grid"); const ok = !!g && document.querySelector("#start").hidden; if (g) g.remove(); return ok; }), "in the Mac layout, the first dock icon opens every app, like Launchpad");
