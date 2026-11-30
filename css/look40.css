@@ -1049,3 +1049,7 @@ html.macl .flyout{animation-name:nxDrop}
 #tb-macsep{width:1px;height:30px;margin:0 6px;background:color-mix(in srgb,var(--txt) 22%,transparent);flex:none}
 #tb-macbin{flex:none}
 html.macl #icons .dbin{display:none}
+/* the Mac layout's lock screen: the date above a big bold time, like a Mac */
+html.macl .lk-clock{display:flex;flex-direction:column;align-items:center}
+html.macl #lk-date{order:-1;margin:0 0 4px;font-size:clamp(18px,2.2vw,24px);font-weight:600;opacity:.92}
+html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;font-size:clamp(84px,15vw,168px);text-shadow:0 6px 30px #0006}

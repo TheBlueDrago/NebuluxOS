@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.6";
   NX.whatsNew = [
+    ["A Mac lock screen", "In the Mac layout, the lock screen shows the date above a big bold time, like a Mac."],
     ["Recycle Bin in the dock", "In the Mac layout, the dock ends with the Recycle Bin, like the Mac's Trash."],
     ["End task from the taskbar", "Right-click an app on the taskbar and pick End task to close it at once, like Windows 11."],
     ["About This PC", "In the Mac layout, the Nebulux menu has About This PC: your PC's name, processor, memory and version on one small card."],
