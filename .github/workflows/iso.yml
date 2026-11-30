@@ -14,9 +14,6 @@ on:
         default: false
   push:
     tags: ["v*"]
-  # the owner's release time for 4.5: Nov 29, 7:30 PM Central (01:30 UTC Nov 30). Remove this after 4.5 is out.
-  schedule:
-    - cron: "30 1 30 11 *"
 permissions:
   contents: write
 concurrency:
