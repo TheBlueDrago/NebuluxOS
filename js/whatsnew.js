@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.6";
   NX.whatsNew = [
+    ["Whiteboard", "A new app for sticky notes, drawing, shapes and text on an endless board. Drag empty space to move around, scroll to zoom, and save it as a picture."],
     ["Columns in File Explorer", "Pick Columns from the View button or the right-click menu: each folder on the way is its own column, like the Mac's Finder."],
     ["A Mac lock screen", "In the Mac layout, the lock screen shows the date above a big bold time, like a Mac."],
     ["Recycle Bin in the dock", "In the Mac layout, the dock ends with the Recycle Bin, like the Mac's Trash."],

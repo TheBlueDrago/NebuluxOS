@@ -705,6 +705,18 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /Move to a new desktop/.test(b.textContent)).click()); await wait(300);
   ok(await p.evaluate(() => NX.desks.list().length === 2 && NX.wins.get("clock").desk !== NX.desks.current()), "a window can move to a new desktop from its title bar");
   await p.evaluate(() => { const d = NX.desks.list().find((x) => !x.current); NX.closeAll(); if (d) NX.desks.remove(d.id); });
+  // Whiteboard: draw a rectangle and a pen line with the mouse, add a sticky note, and it's all kept
+  await p.evaluate(() => { NX.closeAll(); NX.setData("wb-board", null); NX.open("whiteboard"); }); await wait(500);
+  { const st = await (await p.$(".win[data-app=whiteboard] .wb-stage")).boundingBox(), cx = st.x + st.width / 2, cy = st.y + st.height / 2;
+    await p.evaluate(() => document.querySelector(".win[data-app=whiteboard] [data-tool=rect]").click());
+    await p.mouse.move(cx - 150, cy - 60); await p.mouse.down(); await p.mouse.move(cx - 40, cy + 30, { steps: 6 }); await p.mouse.up();
+    await p.evaluate(() => document.querySelector(".win[data-app=whiteboard] [data-tool=pen]").click());
+    await p.mouse.move(cx + 20, cy); await p.mouse.down(); await p.mouse.move(cx + 120, cy + 40, { steps: 8 }); await p.mouse.up();
+    await p.evaluate(() => document.querySelector(".win[data-app=whiteboard] [data-tool=note]").click()); await p.mouse.click(cx + 60, cy - 120); await wait(300);
+    await p.keyboard.type("Plan the trip"); await p.keyboard.press("Enter"); await wait(300); }
+  ok(await p.evaluate(() => { const L = NX.wins.get("whiteboard").wb.items(); return L.length === 3 && L[0].t === "rect" && L[1].t === "pen" && L[2].t === "note" && L[2].s === "Plan the trip" && document.querySelectorAll(".win[data-app=whiteboard] .wb-g [data-i]").length === 3; }), "Whiteboard draws a rectangle and a pen line, and adds a sticky note");
+  await wait(600); ok(await p.evaluate(() => (NX.data("wb-board", {}).items || []).length === 3), "and it saves the board by itself");
+  await p.evaluate(() => NX.closeAll());
   // Photos: Delete sends the picture to the Recycle Bin
   const delPath = await p.evaluate(async () => { NX.closeAll(); const cv = document.createElement("canvas"); cv.width = 40; cv.height = 30; cv.getContext("2d").fillRect(0, 0, 40, 30); const r = await NX.fs.upload(await NX.folder("Pictures"), "Delete me.png", await new Promise((ok) => cv.toBlob(ok, "image/png"))); NX.open("photos", { path: r.path }); return r.path; }); await wait(800);
   await p.evaluate(() => document.querySelector(".win[data-app=photos] .ph-bar").parentElement.focus()); await p.keyboard.press("+"); await p.keyboard.down("Control"); await p.keyboard.press("r"); await p.keyboard.up("Control"); await wait(150);
