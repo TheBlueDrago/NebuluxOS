@@ -87,3 +87,64 @@
     },
   };
 })();
+
+// ---------- Nova Mines: open every safe square, flag the hidden mines (the classic puzzle, with a space look) ----------
+(function () {
+  const LV = { easy: [9, 9, 10, "Easy"], medium: [16, 16, 40, "Medium"], hard: [30, 16, 99, "Hard"] };
+  NX.apps.mines = { name: "Nova Mines", icon: "mines", category: "Games", rating: "4.8", size: "1 MB", w: 560, h: 640, minW: 340, minH: 420,
+    desc: "Open every safe square and flag the hidden mines. Numbers tell you how many mines touch a square. Three sizes, best times kept.",
+    open(body, win) {
+      body.classList.add("mns");
+      let lv = NX.data("mines-lv", "easy"), W, H, N, cells, opened, flags, started, over, t0, tick = 0;
+      if (!LV[lv]) lv = "easy";
+      body.innerHTML = `<div class="mns-top"><div class="seg mns-lv">${Object.entries(LV).map(([k, v]) => `<button data-lv="${k}">${v[3]}</button>`).join("")}</div><span class="mns-st"><b class="mns-left">0</b> mines</span><span class="mns-st"><b class="mns-time">0</b> s</span><button class="btn sm" data-new>New game</button></div><div class="mns-wrap"><div class="mns-grid" role="grid" aria-label="Mines"></div></div><p class="mns-msg" aria-live="polite"></p>`;
+      const grid = body.querySelector(".mns-grid"), msg = body.querySelector(".mns-msg"), left = body.querySelector(".mns-left"), tm = body.querySelector(".mns-time");
+      const at = (x, y) => y * W + x;
+      const around = (i) => { const x = i % W, y = (i / W) | 0, L = []; for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) { if (!dx && !dy) continue; const a = x + dx, b = y + dy; if (a >= 0 && b >= 0 && a < W && b < H) L.push(at(a, b)); } return L; };
+      const count = () => (left.textContent = String(N - flags));
+      function size() { const wrap = body.querySelector(".mns-wrap"), aw = (wrap.clientWidth || 520) - 40, ah = (wrap.clientHeight || 480) - 40; grid.style.setProperty("--ms", Math.max(20, Math.min(36, Math.floor(Math.min(aw / W, ah / H)) - 3)) + "px"); }
+      function fresh() {
+        [W, H, N] = LV[lv]; cells = Array.from({ length: W * H }, () => ({ m: false, n: 0, o: false, f: false })); opened = 0; flags = 0; started = false; over = false; clearInterval(tick); tm.textContent = "0"; msg.textContent = "Left-click opens a square. Right-click (or press and hold) puts a flag."; msg.className = "mns-msg";
+        body.querySelectorAll("[data-lv]").forEach((b) => b.classList.toggle("on", b.dataset.lv === lv));
+        grid.style.gridTemplateColumns = `repeat(${W}, var(--ms))`; size();
+        grid.innerHTML = cells.map((_, i) => `<button class="mc" data-i="${i}" role="gridcell" aria-label="Square ${(i % W) + 1}, ${((i / W) | 0) + 1}"></button>`).join(""); count();
+      }
+      // the mines go in after the first click, never on it or next to it
+      function plant(safe) { const no = new Set([safe, ...around(safe)]); let k = 0; while (k < N) { const i = (Math.random() * W * H) | 0; if (no.has(i) || cells[i].m) continue; cells[i].m = true; k++; } cells.forEach((c, i) => (c.n = around(i).filter((j) => cells[j].m).length)); }
+      function show(i) { const c = cells[i], b = grid.children[i]; b.className = "mc" + (c.o ? " o n" + c.n : "") + (c.f ? " f" : "") + (c.o && c.m ? " boom" : ""); b.innerHTML = c.f && !c.o ? "<s></s>" : c.o && c.m ? "<i></i>" : c.o && c.n ? String(c.n) : ""; }
+      function openAt(i) {
+        const c = cells[i]; if (c.o || c.f) return; c.o = true; opened++; show(i);
+        if (c.m) return lose();
+        if (!c.n) { const st = [i]; while (st.length) { const k = st.pop(); for (const j of around(k)) { const d = cells[j]; if (d.o || d.f || d.m) continue; d.o = true; opened++; show(j); if (!d.n) st.push(j); } } }
+        if (opened === W * H - N) won();
+      }
+      function lose() { over = true; clearInterval(tick); cells.forEach((c, i) => { if (c.m && !c.o) { c.o = true; show(i); } }); msg.textContent = "A mine! Press New game to try again."; msg.className = "mns-msg bad"; }
+      function won() { over = true; clearInterval(tick); const s = Math.max(1, Math.round((Date.now() - t0) / 1000)), key = "mines-best-" + lv, best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s); msg.textContent = `You cleared it in ${s} seconds!` + (nb ? " A new best time." : ` Your best is ${best} seconds.`); msg.className = "mns-msg good"; cells.forEach((c, i) => { if (c.m && !c.f) { c.f = true; show(i); } }); flags = N; count(); }
+      function flag(i) { const c = cells[i]; if (c.o || over) return; c.f = !c.f; flags += c.f ? 1 : -1; show(i); count(); }
+      // a number with all its flags set: a click on it opens the rest around it
+      function chord(i) { const c = cells[i]; if (!c.o || !c.n) return; const A = around(i); if (A.filter((j) => cells[j].f).length !== c.n) return; A.forEach((j) => { if (!over) openAt(j); }); }
+      function press(i) {
+        if (over) return;
+        if (!started) { started = true; plant(i); t0 = Date.now(); tick = setInterval(() => (tm.textContent = String(Math.round((Date.now() - t0) / 1000))), 500); }
+        if (cells[i].o) chord(i); else openAt(i);
+      }
+      let held = false;
+      grid.addEventListener("click", (e) => { const b = e.target.closest(".mc"); if (!b) return; if (held) { held = false; return; } press(+b.dataset.i); });
+      grid.addEventListener("contextmenu", (e) => { const b = e.target.closest(".mc"); if (!b) return; e.preventDefault(); e.stopPropagation(); if (!held) flag(+b.dataset.i); });
+      // phones: press and hold to flag
+      let hold = 0;
+      grid.addEventListener("pointerdown", (e) => { if (e.pointerType !== "touch") return; const b = e.target.closest(".mc"); if (!b) return; held = false; hold = setTimeout(() => { held = true; flag(+b.dataset.i); }, 420); });
+      ["pointerup", "pointercancel", "pointerleave"].forEach((t) => grid.addEventListener(t, () => clearTimeout(hold)));
+      // keyboard: arrows move, Enter or Space opens, F flags
+      grid.addEventListener("keydown", (e) => { const b = e.target.closest(".mc"); if (!b) return; const i = +b.dataset.i, x = i % W, y = (i / W) | 0; let j = -1;
+        if (e.key === "ArrowLeft" && x > 0) j = i - 1; else if (e.key === "ArrowRight" && x < W - 1) j = i + 1; else if (e.key === "ArrowUp" && y > 0) j = i - W; else if (e.key === "ArrowDown" && y < H - 1) j = i + W;
+        else if (e.key === "f" || e.key === "F") { flag(i); e.preventDefault(); return; } else return;
+        if (j >= 0) grid.children[j].focus(); e.preventDefault(); });
+      body.querySelector(".mns-top").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.lv) { lv = b.dataset.lv; NX.setData("mines-lv", lv); } fresh(); });
+      new ResizeObserver(() => size()).observe(body.querySelector(".mns-wrap"));
+      const cl = win.onclose; win.onclose = () => { clearInterval(tick); if (cl) cl(); };
+      win.mines = { cells: () => cells, size: () => [W, H, N], over: () => over, press, flag };
+      fresh();
+    },
+  };
+})();

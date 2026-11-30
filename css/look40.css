@@ -1078,3 +1078,18 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .wb-zoom{position:absolute;right:12px;bottom:12px;display:flex;align-items:center;gap:2px;padding:4px;border-radius:10px;background:var(--bg2);border:1px solid var(--line);font-size:12.5px}
 .wb-zoom button{width:28px;height:26px;border:0;border-radius:6px;background:none;color:var(--txt);font-size:16px;cursor:pointer}.wb-zoom button:hover{background:var(--hover)}.wb-zoom span{min-width:44px;text-align:center}
 .wb-empty{position:absolute;left:0;right:0;top:45%;text-align:center;color:var(--sub);pointer-events:none;margin:0}
+
+/* Nova Mines */
+.mns{display:flex;flex-direction:column;height:100%}
+.mns-top{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.mns-st{font-size:13px;color:var(--sub)}.mns-st b{color:var(--txt);font-size:16px;font-variant-numeric:tabular-nums}
+.mns-top [data-new]{margin-left:auto}
+.mns-wrap{flex:1;min-height:0;overflow:auto;display:grid;place-items:center;padding:12px;background:radial-gradient(120% 90% at 50% 0%,#2a1f5e,#0d0a22)}
+.mns-grid{display:grid;gap:3px;padding:8px;border-radius:12px;background:#0b0820aa;box-shadow:0 12px 40px #0008}
+.mc{width:var(--ms);height:var(--ms);border:0;border-radius:6px;padding:0;background:linear-gradient(180deg,#5b51c9,#3f36a3);box-shadow:inset 0 1px 0 #ffffff33;color:#fff;font:800 calc(var(--ms) * .52) var(--font, system-ui);display:grid;place-items:center;cursor:pointer;touch-action:manipulation;user-select:none}
+.mc:hover{filter:brightness(1.15)}.mc:focus-visible{outline:2px solid #fde68a;outline-offset:1px}
+.mc.f{background:linear-gradient(180deg,#f59e0b,#c2410c)}.mc.f s{width:0;height:0;border-left:calc(var(--ms) * .3) solid #fff;border-top:calc(var(--ms) * .18) solid transparent;border-bottom:calc(var(--ms) * .18) solid transparent}
+.mc.o{background:#1c1640;box-shadow:inset 0 0 0 1px #ffffff10;cursor:default}.mc.o:hover{filter:none}
+.mc.n1{color:#7dd3fc}.mc.n2{color:#86efac}.mc.n3{color:#fda4af}.mc.n4{color:#c4b5fd}.mc.n5{color:#fdba74}.mc.n6{color:#5eead4}.mc.n7{color:#f9a8d4}.mc.n8{color:#e5e7eb}
+.mc.boom{background:#7f1d1d}.mc.boom i{width:45%;height:45%;border-radius:50%;background:#fde68a;box-shadow:0 0 12px #fde68a}
+.mns-msg{margin:0;padding:8px 12px;min-height:20px;text-align:center;font-weight:600;font-size:13px;color:var(--sub)}.mns-msg.bad{color:#fca5a5}.mns-msg.good{color:#86efac}

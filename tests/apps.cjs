@@ -717,6 +717,17 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { const L = NX.wins.get("whiteboard").wb.items(); return L.length === 3 && L[0].t === "rect" && L[1].t === "pen" && L[2].t === "note" && L[2].s === "Plan the trip" && document.querySelectorAll(".win[data-app=whiteboard] .wb-g [data-i]").length === 3; }), "Whiteboard draws a rectangle and a pen line, and adds a sticky note");
   await wait(600); ok(await p.evaluate(() => (NX.data("wb-board", {}).items || []).length === 3), "and it saves the board by itself");
   await p.evaluate(() => NX.closeAll());
+  // Nova Mines: the first click is always safe, right-click flags, and clearing every safe square wins with a best time
+  await p.evaluate(() => { NX.closeAll(); NX.setData("mines-lv", "easy"); NX.setData("mines-best-easy", 0); NX.install("mines"); NX.open("mines"); }); await wait(500);
+  { const c = await (await p.$(".win[data-app=mines] .mc[data-i='40']")).boundingBox(); await p.mouse.click(c.x + c.width / 2, c.y + c.height / 2); await wait(200); }
+  ok(await p.evaluate(() => { const m = NX.wins.get("mines").mines, L = m.cells(); return L.filter((c) => c.m).length === 10 && !L[40].m && L[40].n === 0 && L.filter((c) => c.o).length > 1 && !m.over(); }), "Nova Mines: the first click is safe and opens an empty area");
+  { const i = await p.evaluate(() => NX.wins.get("mines").mines.cells().findIndex((c) => !c.o)); const c = await (await p.$(".win[data-app=mines] .mc[data-i='" + i + "']")).boundingBox(); await p.mouse.click(c.x + c.width / 2, c.y + c.height / 2, { button: "right" }); await wait(150);
+    ok(await p.evaluate((i) => NX.wins.get("mines").mines.cells()[i].f && document.querySelector(".win[data-app=mines] .mns-left").textContent === "9" && !document.querySelector("#ctx:not([hidden]) button"), i), "right-click puts a flag and the mine count goes down"); }
+  await p.evaluate(() => { const m = NX.wins.get("mines").mines; m.cells().forEach((c, i) => { if (c.f) m.flag(i); }); m.cells().forEach((c, i) => { if (!c.m && !c.o) m.press(i); }); }); await wait(200);
+  ok(await p.evaluate(() => NX.wins.get("mines").mines.over() && /cleared it/.test(document.querySelector(".win[data-app=mines] .mns-msg").textContent) && NX.data("mines-best-easy", 0) > 0), "opening every safe square wins and keeps a best time");
+  await p.evaluate(() => { document.querySelector(".win[data-app=mines] [data-lv=hard]").click(); }); await wait(200);
+  ok(await p.evaluate(() => { const m = NX.wins.get("mines").mines; return m.size().join() === "30,16,99" && document.querySelectorAll(".win[data-app=mines] .mc").length === 480 && !m.over(); }), "Hard starts a new 30 by 16 game with 99 mines");
+  await p.evaluate(() => { NX.setData("mines-lv", "easy"); NX.closeAll(); });
   // Photos: Delete sends the picture to the Recycle Bin
   const delPath = await p.evaluate(async () => { NX.closeAll(); const cv = document.createElement("canvas"); cv.width = 40; cv.height = 30; cv.getContext("2d").fillRect(0, 0, 40, 30); const r = await NX.fs.upload(await NX.folder("Pictures"), "Delete me.png", await new Promise((ok) => cv.toBlob(ok, "image/png"))); NX.open("photos", { path: r.path }); return r.path; }); await wait(800);
   await p.evaluate(() => document.querySelector(".win[data-app=photos] .ph-bar").parentElement.focus()); await p.keyboard.press("+"); await p.keyboard.down("Control"); await p.keyboard.press("r"); await p.keyboard.up("Control"); await wait(150);
