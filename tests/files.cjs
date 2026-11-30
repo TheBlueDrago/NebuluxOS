@@ -908,6 +908,12 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => /can't find nothingcalledthis/.test(document.querySelector("#nx-run .nx-run-msg").textContent)), "and says so when it can't find what you typed");
   await p.keyboard.press("Escape"); await wait(100);
   ok(await p.evaluate(() => !document.querySelector("#nx-run")), "Esc closes Run");
+  // Columns view (like the Mac's Finder): each folder on the way is a column, and a click in one goes there
+  await p.evaluate(async () => { NX.closeAll(); const d = await NX.folder("Documents"), a = await NX.fs.create(d, "ColA", true), b2 = await NX.fs.create(a.path, "ColB", true); await NX.fs.write(b2.path + "/x.txt", "x"); NX.setData("fx-view", "cols"); NX.open("files", { path: b2.path }); }); await wait(900);
+  ok(await p.evaluate(() => { const L = document.querySelector(".win[data-app=files] .fx-list.cols"); return !!L && L.querySelectorAll(".fx-col").length >= 3 && !!L.querySelector(".fx-ci.on") && /x\.txt/.test(L.querySelector(".fx-colh").textContent); }), "Columns view shows each folder on the way, and this folder's files last");
+  await p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-ci")].find((x) => (x.textContent || "").trim() === "ColA").click()); await wait(600);
+  ok(await p.evaluate(() => /ColB/.test(document.querySelector(".win[data-app=files] .fx-colh").textContent)), "and a click on a folder in a column goes there");
+  await p.evaluate(() => { NX.setData("fx-view", "grid"); NX.closeAll(); });
   // Settings: the arrow keys move through the page list
   await p.evaluate(() => { NX.closeAll(); NX.open("settings"); }); await wait(500);
   await p.evaluate(() => document.querySelector(".win[data-app=settings] .s-side nav [data-p]").focus()); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown"); await wait(100);

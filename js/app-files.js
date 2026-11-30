@@ -300,7 +300,7 @@
       function tools() {
         const one = sel.size === 1, any = sel.size > 0, t = (k, icon, label, on) => `<button class="fx-t" data-t="${k}" ${on === false ? "disabled" : ""} title="${label}">${NX.icon(icon, 16)}<span>${label}</span></button>`;
         $(".fx-tools").innerHTML = isTrash() ? t("restore", "restart", "Restore", any) + t("purge", "trash", "Delete for good", any) + `<span class="fx-sp"></span>` + t("empty", "recycle", "Empty Recycle Bin", items.length > 0)
-          : (isHome() || isTag() || isRecent() || isGal() ? "" : t("newfolder", "newfolder", "New folder") + t("newtext", "ftext", "New text file") + `<i class="fx-div"></i>`) + t("cut", "cut", "Cut", any && !isHome()) + t("copy", "copy", "Copy", any && !isHome()) + t("paste", "paste", "Paste", !!NX.fsClip && !isHome()) + t("rename", "rename", "Rename", any && !isHome() && !isTrash()) + t("delete", "trash", "Delete", any && !isHome()) + `<span class="fx-sp"></span>` + (isHome() || isGal() ? "" : t("sort", "listv", "Sort: " + { name: "Name", date: "Date", type: "Type", size: "Size" }[sort.k])) + t("view", view === "grid" ? "listv" : "grid", view === "grid" ? "Details" : "Icons") + t("preview", "eye", "Preview");
+          : (isHome() || isTag() || isRecent() || isGal() ? "" : t("newfolder", "newfolder", "New folder") + t("newtext", "ftext", "New text file") + `<i class="fx-div"></i>`) + t("cut", "cut", "Cut", any && !isHome()) + t("copy", "copy", "Copy", any && !isHome()) + t("paste", "paste", "Paste", !!NX.fsClip && !isHome()) + t("rename", "rename", "Rename", any && !isHome() && !isTrash()) + t("delete", "trash", "Delete", any && !isHome()) + `<span class="fx-sp"></span>` + (isHome() || isGal() ? "" : t("sort", "listv", "Sort: " + { name: "Name", date: "Date", type: "Type", size: "Size" }[sort.k])) + t("view", view === "grid" ? "listv" : view === "list" ? "apps" : "grid", view === "grid" ? "Details" : view === "list" ? "Columns" : "Icons") + t("preview", "eye", "Preview");
         { const pb = $(".fx-tools [data-t=preview]"); if (pb) pb.classList.toggle("on", NX.data("fx-pv", false)); }
         $(".fx-tools").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => act(b.dataset.t)));
         const sb = $(".fx-tools [data-t=sort]"); if (sb) sb.onclick = () => { const r = sb.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, [["Name", () => setSort("name")], ["Date changed", () => setSort("date")], ["Type", () => setSort("type")], ["Size", () => setSort("size")]].map(([t2, f]) => [t2 + ({ Name: "name", "Date changed": "date", Type: "type", Size: "size" }[t2] === sort.k ? (sort.d > 0 ? "  (up)" : "  (down)") : ""), f])); };
@@ -326,6 +326,12 @@
       const arrow = (k) => (sort.k === k ? (sort.d > 0 ? " \u2191" : " \u2193") : "");
       function render() {
         const shown = sorted(q ? items.filter((e) => e.name.toLowerCase().includes(q)) : items);
+        const real = !(isHome() || isTrash() || isTag() || isRecent() || isGal());
+        if (view === "cols" && real && !q) return renderCols(shown);
+        const view0 = view; if (view === "cols") view = "list";
+        try { render2(shown); } finally { view = view0; }
+      }
+      function render2(shown) {
         listEl.className = "fx-list " + view; tools(); status();
         if (!shown.length) { listEl.innerHTML = `<div class="fx-empty">${NX.icon(isTrash() ? "recycle" : "folder", 56)}<p>${q ? "Nothing here matches." : isTrash() ? "The Recycle Bin is empty." : isGal() ? "No pictures yet. Pictures in Pictures, Desktop and Downloads show here." : "This folder is empty."}</p></div>`; return; }
         listEl.classList.toggle("fx-gal", isGal());
@@ -336,6 +342,23 @@
         if (isHome() && !q && NX.prefs().showrecent !== false) { const rf = NX.data("recent-files", []).slice(0, 8);
           if (rf.length) { listEl.insertAdjacentHTML("beforeend", `<div class="fx-homerec"><h4>Recent</h4>${rf.map((r, k2) => `<button class="fx-hr" data-hr="${k2}">${NX.icon(ICON[r.kind] || "file", 22)}<span><b>${NX.esc(r.name)}</b><small>${NX.esc(NX.fs.base(NX.fs.parent(r.path)))}</small></span><small>${new Date(r.at).toLocaleDateString([], { month: "short", day: "numeric" })}</small></button>`).join("")}</div>`);
             listEl.querySelectorAll("[data-hr]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const r = rf[+b.dataset.hr]; if (r) NX.openFile(r); })); } }
+      }
+      // Columns (like the Mac's Finder): each folder on the way here is a column, and this folder's files are the last one
+      function renderCols(shown) {
+        listEl.className = "fx-list cols"; tools(); status();
+        const home = (places && places.home) || "", chain = []; let p = cur;
+        for (let i = 0; i < 6 && p && NX.fs.parent(p) && p !== home; i++) { const par = NX.fs.parent(p); chain.unshift([par, p]); if (par === home) break; p = par; }
+        const item = (e) => { const key = e.path || e.id; return `<button class="fx-item ${sel.has(key) ? "sel" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name)}">${NX.icon(iconOf(e), 18)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}</span>${e.dir ? `<i class="fx-cgo">${NX.icon("chevron", 10)}</i>` : ""}</button>`; };
+        listEl.innerHTML = chain.map(([dir], i) => `<div class="fx-col fx-colp" data-col="${i}"><p class="fx-cload">${NX.esc(NX.fs.base(dir) || "Home")}</p></div>`).join("") + `<div class="fx-col fx-colh"><h5>${NX.esc(NX.fs.base(cur) || cur)}</h5>${shown.length ? shown.map(item).join("") : `<p class="fx-cload">This folder is empty.</p>`}</div>`;
+        chain.forEach(async ([dir, on], i) => {
+          let r; try { r = await NX.fs.list(dir); } catch (e) { return; }
+          const col = listEl.querySelector(`[data-col="${i}"]`); if (!col) return;
+          const L = sorted(r.entries); col.innerHTML = `<h5>${NX.esc(NX.fs.base(dir) || "Home")}</h5>` + L.map((e) => `<button class="fx-ci ${e.path === on ? "on" : ""}" data-cgo="${NX.esc(e.path)}" data-cdir="${e.dir ? 1 : ""}">${NX.icon(iconOf(e), 18)}<span>${NX.esc(e.name)}</span>${e.dir ? `<i class="fx-cgo">${NX.icon("chevron", 10)}</i>` : ""}</button>`).join("");
+          col.querySelectorAll("[data-cgo]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const e = L.find((x) => x.path === b.dataset.cgo); if (!e) return; if (e.dir) go(e.path); else NX.openFile(e, L); }));
+          const on1 = col.querySelector(".fx-ci.on"); if (on1) on1.scrollIntoView({ block: "nearest" });
+          listEl.scrollLeft = listEl.scrollWidth;
+        });
+        listEl.scrollLeft = listEl.scrollWidth;
       }
       // selecting only moves the highlight (redrawing the list would break double-clicks)
       function marks() { listEl.querySelectorAll(".fx-item").forEach((b) => b.classList.toggle("sel", sel.has(b.dataset.k))); tools(); status(); }
@@ -359,7 +382,7 @@
       async function act(k) {
         const s = selected();
         try {
-          if (k === "view") { view = view === "grid" ? "list" : "grid"; NX.setData("fx-view", view); render(); return; }
+          if (k === "view") { view = view === "grid" ? "list" : view === "list" ? "cols" : "grid"; NX.setData("fx-view", view); render(); return; }
           if (k === "preview") { NX.setData("fx-pv", !NX.data("fx-pv", false)); tools(); status(); return; }
           if (k === "newfolder" || k === "newtext") { const name = await NX.ask(body, { title: k === "newfolder" ? "New folder" : "New text file", input: true, value: k === "newfolder" ? "New folder" : "New text file.txt", ok: "Make it" }); if (!name) return; const r = await NX.fs.create(here(), name, k === "newfolder"); await load(); sel = new Set([r.path]); render(); return; }
           if (k === "cut" || k === "copy") { NX.fsClip = { move: k === "cut", paths: s.map((e) => e.path) }; NX.toast((k === "cut" ? "Cut " : "Copied ") + s.length + (s.length === 1 ? " item." : " items.") + " Open a folder and press Paste."); render(); return; }
@@ -427,7 +450,7 @@
           // like Windows: sort and view from the right-click menu, Select all, and the folder's own Properties
           if (items.length) M.push(["Select all", () => { sel = new Set(items.map((x) => x.path || x.id)); marks(); }, "check"]);
           M.push(["", null], ["Sort by", null], ...[["name", "Name"], ["date", "Date changed"], ["type", "Type"], ["size", "Size"]].map(([k, t]) => [t, () => { if (sort.k !== k) setSort(k); }, sort.k === k ? "check" : "blank"]));
-          M.push(["", null], ["View", null], ["Icons", () => { if (view !== "grid") { view = "grid"; NX.setData("fx-view", view); render(); } }, view === "grid" ? "check" : "blank"], ["Details", () => { if (view !== "list") { view = "list"; NX.setData("fx-view", view); render(); } }, view === "list" ? "check" : "blank"]);
+          M.push(["", null], ["View", null], ["Icons", () => { if (view !== "grid") { view = "grid"; NX.setData("fx-view", view); render(); } }, view === "grid" ? "check" : "blank"], ["Details", () => { if (view !== "list") { view = "list"; NX.setData("fx-view", view); render(); } }, view === "list" ? "check" : "blank"], ["Columns", () => { if (view !== "cols") { view = "cols"; NX.setData("fx-view", view); render(); } }, view === "cols" ? "check" : "blank"]);
           if (!isTrash() && !isTag() && !isRecent() && !isGal() && cur) M.push(["", null], ["Properties", () => props({ name: NX.fs.base(cur) || cur, path: cur, dir: true, kind: "folder" })]);
         }
         if (M.length) NX.menu(ev.clientX, ev.clientY, M);
@@ -446,8 +469,8 @@
           const L = [...listEl.querySelectorAll(".fx-item")]; if (!L.length) return; ev.preventDefault();
           const cur = L.find((b) => b === document.activeElement) || L.find((b) => sel.has(b.dataset.k)), i0 = cur ? L.indexOf(cur) : -1; let next = null;
           if (i0 < 0 || k === "Home") next = L[0]; else if (k === "End") next = L[L.length - 1];
-          else if (view === "list" && (k === "ArrowUp" || k === "ArrowDown")) next = L[Math.max(0, Math.min(L.length - 1, i0 + (k === "ArrowDown" ? 1 : -1)))];
-          else if (view === "list") next = cur;
+          else if ((view === "list" || view === "cols") && (k === "ArrowUp" || k === "ArrowDown")) next = L[Math.max(0, Math.min(L.length - 1, i0 + (k === "ArrowDown" ? 1 : -1)))];
+          else if (view === "list" || view === "cols") next = cur;
           else { const r0 = cur.getBoundingClientRect(), dx0 = k === "ArrowRight" ? 1 : k === "ArrowLeft" ? -1 : 0, dy0 = k === "ArrowDown" ? 1 : k === "ArrowUp" ? -1 : 0; let best = 1e9;
             for (const b of L) { if (b === cur) continue; const r = b.getBoundingClientRect(), dx = r.left + r.width / 2 - (r0.left + r0.width / 2), dy = r.top + r.height / 2 - (r0.top + r0.height / 2), along = dx * dx0 + dy * dy0, across = Math.abs(dx * dy0 + dy * dx0); if (along <= 4) continue; const d = along + across * 3; if (d < best) { best = d; next = b; } }
             if (!next) next = cur; }
