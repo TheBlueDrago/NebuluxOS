@@ -3,6 +3,8 @@
 (function () {
   NX.version = "4.6";
   NX.whatsNew = [
+    ["Recycle Bin in the dock", "In the Mac layout, the dock ends with the Recycle Bin, like the Mac's Trash."],
+    ["End task from the taskbar", "Right-click an app on the taskbar and pick End task to close it at once, like Windows 11."],
     ["About This PC", "In the Mac layout, the Nebulux menu has About This PC: your PC's name, processor, memory and version on one small card."],
     ["Spotlight and Mission Control", "In the Mac layout, Ctrl + Space opens Quick Search and Ctrl + Up shows all your windows, like on a Mac."],
     ["Mac keys", "In the Mac layout, Ctrl + Q quits the app in front, Ctrl + M minimizes it, and every menu shows its shortcuts."],

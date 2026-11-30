@@ -1046,3 +1046,6 @@ html.macl .flyout{animation-name:nxDrop}
 #nx-about img{border-radius:22px;box-shadow:0 10px 30px #7c5cff55}#nx-about h2{margin:14px 0 2px;font-size:26px}#nx-about small{color:var(--sub)}
 #nx-about .ab-rows{margin:18px 0;display:grid;gap:6px;text-align:left;font-size:13px}#nx-about .ab-rows div{display:flex;justify-content:space-between;gap:14px}#nx-about .ab-rows span{color:var(--sub)}#nx-about .ab-rows b{font-weight:600;text-align:right}
 #nx-about .ab-c{margin:14px 0 0;font-size:11px;color:var(--sub)}
+#tb-macsep{width:1px;height:30px;margin:0 6px;background:color-mix(in srgb,var(--txt) 22%,transparent);flex:none}
+#tb-macbin{flex:none}
+html.macl #icons .dbin{display:none}

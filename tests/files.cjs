@@ -886,6 +886,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => /Ctrl\+C/.test(document.querySelector("#nx-mbm").textContent)), "and menus show each item's shortcut");
   await p.keyboard.press("Escape");
   ok(await p.evaluate(() => document.querySelector("#windows").getBoundingClientRect().top >= 27), "windows start below the menu bar");
+  await p.evaluate(() => NX.macBin()); await wait(100);
+  ok(await p.evaluate(() => !!document.querySelector("#tb-macbin") && getComputedStyle(document.querySelector("#icons .dbin") || document.body).display !== "block"), "the dock ends with the Recycle Bin");
   await p.evaluate(() => NX.aboutPC()); await wait(200);
   ok(await p.evaluate(() => { const o = document.querySelector("#nx-about"); const ok = !!o && /Version 4/.test(o.textContent); if (o) o.remove(); return ok; }), "About This PC shows the version");
   await p.keyboard.down("Control"); await p.keyboard.press("ArrowUp"); await p.keyboard.up("Control"); await wait(300);
@@ -893,6 +895,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => { NX.closeAll(); document.querySelector("#tb-start").click(); }); await wait(300);
   ok(await p.evaluate(() => { const g = document.querySelector("#nx-grid"); const ok = !!g && document.querySelector("#start").hidden; if (g) g.remove(); return ok; }), "in the Mac layout, the first dock icon opens every app, like Launchpad");
   await p.evaluate(() => { NX.setPref("layout", "win"); NX.closeAll(); }); await wait(200);
+  ok(await p.evaluate(() => { NX.macBin(); return !document.querySelector("#tb-macbin"); }), "and the Windows layout takes it off the taskbar");
   ok(await p.evaluate(() => !document.querySelector("#nx-menubar") && !document.getElementById("desktop").classList.contains("macl")), "the Windows layout takes the menu bar away again");
   // Run (Nebulux + R): an app by its short name, a folder, and something that isn't there
   await p.evaluate(() => NX.closeAll()); await p.keyboard.down("Meta"); await p.keyboard.press("r"); await p.keyboard.up("Meta"); await wait(200);

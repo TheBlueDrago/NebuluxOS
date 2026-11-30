@@ -117,3 +117,19 @@ addEventListener("keydown", (e) => {
     else if (e.key === "ArrowUp" && !/input|textarea/i.test((e.target && e.target.tagName) || "")) { e.preventDefault(); e.stopPropagation(); if (NX.taskView) NX.taskView(); }
   }, true);
 })();
+
+// ---------- the Mac layout's dock ends with the Recycle Bin, after a thin line, like the Mac's Trash ----------
+(function () {
+  const put = () => {
+    const c = document.querySelector("#taskbar .tb-center"); if (!c) return;
+    let b = document.getElementById("tb-macbin");
+    if (!NX.macOn || !NX.macOn()) { if (b) b.remove(); const l = document.getElementById("tb-macsep"); if (l) l.remove(); return; }
+    if (!b) { const sep = document.createElement("i"); sep.id = "tb-macsep"; b = document.createElement("button"); b.id = "tb-macbin"; b.className = "tb-btn"; b.setAttribute("aria-label", "Recycle Bin"); b.title = "Recycle Bin";
+      b.onclick = (e) => { e.stopPropagation(); NX.open("files", { path: "::trash" }); }; c.appendChild(sep); c.appendChild(b); }
+    const ic = NX.binFull ? "binfull" : "binempty"; if (b.dataset.ic !== ic) { b.dataset.ic = ic; b.innerHTML = NX.icon(ic, 26); }
+  };
+  NX.macBin = put;
+  document.addEventListener("nx:prefs", (e) => { if (!e.detail || e.detail === "layout") setTimeout(put, 0); });
+  document.addEventListener("nx:signin", () => setTimeout(put, 0));
+  setInterval(put, 2000); setTimeout(put, 0);
+})();

@@ -245,7 +245,7 @@
       b.onpointerleave = () => peekLeave();
       b.oncontextmenu = (e) => { e.preventDefault(); peekHide(); const id = b.dataset.app, w = NX.wins.get(id); const JK = { notepad: ["text"], photos: ["image"], media: ["video", "audio"], files: null }, FIC = { image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf" };
       const jl = id in JK && NX.prefs().showrecent !== false ? NX.data("recent-files", []).filter((f) => !JK[id] || JK[id].includes(f.kind)).slice(0, 5) : [];
-      menu(e.clientX, e.clientY - 10, [...(jl.length ? [["Recent", null], ...jl.map((f) => [f.name, () => NX.openFile(f), FIC[f.kind] || "file"]), ["", null]] : []), [NX.apps[id].name, () => NX.open(id)], [NX.prefs().pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)], ...(w ? [["Close window", () => NX.close(id)]] : NX.nativeRunning && NX.nativeRunning.has(id) && NX.nativeClose ? [["Close window", () => NX.nativeClose(id)]] : [])]); };
+      menu(e.clientX, e.clientY - 10, [...(jl.length ? [["Recent", null], ...jl.map((f) => [f.name, () => NX.openFile(f), FIC[f.kind] || "file"]), ["", null]] : []), [NX.apps[id].name, () => NX.open(id)], [NX.prefs().pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)], ...(w ? [["Close window", () => NX.close(id)], ["End task", () => { NX.close(id); NX.toast((NX.apps[id] && NX.apps[id].name || id) + " was closed."); }, "taskmgr"]] : NX.nativeRunning && NX.nativeRunning.has(id) && NX.nativeClose ? [["Close window", () => NX.nativeClose(id)]] : [])]); };
       // drag a pinned app sideways to put it somewhere else on the taskbar
       b.onpointerdown = (e) => {
         if (e.button !== 0 || !NX.prefs().pinned.includes(b.dataset.app)) return;
