@@ -1,8 +1,10 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.5";
+  NX.version = "4.6";
   NX.whatsNew = [
+    ["About This PC", "In the Mac layout, the Nebulux menu has About This PC: your PC's name, processor, memory and version on one small card."],
+    ["Spotlight and Mission Control", "In the Mac layout, Ctrl + Space opens Quick Search and Ctrl + Up shows all your windows, like on a Mac."],
     ["Mac keys", "In the Mac layout, Ctrl + Q quits the app in front, Ctrl + M minimizes it, and every menu shows its shortcuts."],
     ["Nebulux + C for Nebulux AI", "Press Nebulux + C to open Nebulux AI from anywhere, like the Copilot key on Windows."],
     ["The Mac layout", "Settings > Personalization > Layout > Mac puts a menu bar on top, with the Nebulux menu, the app you are using and its File, Edit, View, Window and Help menus, and turns the taskbar into a dock whose icons grow under the pointer."],
@@ -301,6 +303,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Sign in with a PIN"); // what came before 4.5 (4.4 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Mac keys"); // what came before 4.6 (4.5 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();

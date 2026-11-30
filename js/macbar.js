@@ -15,7 +15,7 @@
     const w = front();
     const sendKey = (key, o) => { const t = (w && w.el.querySelector(".content")) || document.body; t.dispatchEvent(new KeyboardEvent("keydown", Object.assign({ key, bubbles: true, cancelable: true, ctrlKey: true }, o || {}))); };
     return [
-      ["nebulux", [["About Nebulux OS", () => NX.open("settings", { page: "about" })], ["Settings", () => NX.open("settings")], ["Nebulux Store", () => NX.open("store")], ["", null],
+      ["nebulux", [["About This PC", () => NX.aboutPC ? NX.aboutPC() : NX.open("settings", { page: "about" })], ["Settings", () => NX.open("settings")], ["Nebulux Store", () => NX.open("store")], ["", null],
         ["Force Quit...", () => NX.open("taskmgr")], ["", null], ["Sleep", () => NX.shell.sleep && NX.shell.sleep()], ["Restart...", () => NX.shell.power && NX.shell.power("restart")], ["Shut Down...", () => NX.shell.power && NX.shell.power("off")], ["", null],
         ["Lock Screen", () => NX.shell.lockKeep && NX.shell.lockKeep()], ["Log Out " + ((NX.me && NX.me.name) || "") + "...", () => NX.shell.signOut && NX.shell.signOut()]]],
       ["app", [["About " + appName(), () => NX.open("settings", { page: "apps" })], ["", null], ["Hide " + appName(), () => w && NX.minimize(w.id)], ["Hide Others", () => { for (const o of NX.wins.values()) if (!w || o !== w) NX.minimize(o.id); }], ["", null], ["Quit " + appName(), () => w && NX.close(w.id)]]],
@@ -95,3 +95,25 @@ addEventListener("keydown", (e) => {
   const w = NX.topWin && NX.topWin(); if (!w || !w.el.classList.contains("active")) return;
   e.preventDefault(); e.stopPropagation(); if (k === "q") NX.close(w.id); else NX.minimize(w.id);
 }, true);
+
+// ---------- 4.6: more of the Mac ----------
+(function () {
+  const $ = (s) => document.querySelector(s);
+  // About This PC (the Nebulux menu): a small card like "About This Mac", with the real details on the USB
+  NX.aboutPC = async () => {
+    let o = $("#nx-about"); if (o) { o.remove(); return; }
+    o = document.createElement("div"); o.id = "nx-about"; o.setAttribute("role", "dialog"); o.setAttribute("aria-label", "About This PC");
+    const row = (k, v) => `<div><span>${k}</span><b>${NX.esc(String(v))}</b></div>`;
+    const fill = (i) => `<div class="ab-card"><div class="ab-dots"><i></i><i></i><i></i></div><img src="img/nebulux-64.png" alt="" width="96" height="96"><h2>Nebulux OS</h2><small>Version ${NX.esc(NX.version)}</small><div class="ab-rows">${row("Name", NX.pcName ? NX.pcName() : "Nebulux PC")}${i ? row("Processor", i.cpu) + row("Memory", i.memoryGB + " GB") : row("Processor threads", navigator.hardwareConcurrency || "Unknown")}${row("Screen", screen.width + " x " + screen.height)}${row("Runs from", NX.native ? "The Nebulux OS USB" : "This browser tab")}</div><button class="btn" data-more>More Info...</button><p class="ab-c">© Nebulux LLC</p></div>`;
+    o.innerHTML = fill(null); document.body.appendChild(o);
+    const wire = () => { o.querySelector(".ab-dots i").onclick = () => o.remove(); o.querySelector("[data-more]").onclick = () => { o.remove(); NX.open("settings", { page: "about" }); }; };
+    wire(); o.addEventListener("pointerdown", (e) => { if (e.target === o) o.remove(); }); o.addEventListener("keydown", (e) => { if (e.key === "Escape") o.remove(); }); o.tabIndex = -1; o.focus();
+    if (NX.native) { try { const i = await NX.api("GET", "/info"); if (document.body.contains(o)) { o.innerHTML = fill(i); wire(); } } catch (e) { /* the basic details stay */ } }
+  };
+  // Mac keys: Ctrl + Space is Spotlight (Quick Search), Ctrl + Up is Mission Control (Task View)
+  addEventListener("keydown", (e) => {
+    if (!NX.macOn || !NX.macOn() || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
+    if (e.code === "Space") { e.preventDefault(); e.stopPropagation(); if (NX.quickSearch) NX.quickSearch(); }
+    else if (e.key === "ArrowUp" && !/input|textarea/i.test((e.target && e.target.tagName) || "")) { e.preventDefault(); e.stopPropagation(); if (NX.taskView) NX.taskView(); }
+  }, true);
+})();

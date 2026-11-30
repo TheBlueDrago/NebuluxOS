@@ -886,6 +886,10 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => /Ctrl\+C/.test(document.querySelector("#nx-mbm").textContent)), "and menus show each item's shortcut");
   await p.keyboard.press("Escape");
   ok(await p.evaluate(() => document.querySelector("#windows").getBoundingClientRect().top >= 27), "windows start below the menu bar");
+  await p.evaluate(() => NX.aboutPC()); await wait(200);
+  ok(await p.evaluate(() => { const o = document.querySelector("#nx-about"); const ok = !!o && /Version 4/.test(o.textContent); if (o) o.remove(); return ok; }), "About This PC shows the version");
+  await p.keyboard.down("Control"); await p.keyboard.press("ArrowUp"); await p.keyboard.up("Control"); await wait(300);
+  ok(await p.evaluate(() => { const t = document.querySelector("#taskview"); const ok = !!t && !t.hidden; NX.shell.closeFlyouts(); if (t) t.hidden = true; return ok; }), "Ctrl + Up shows all windows, like Mission Control");
   await p.evaluate(() => { NX.closeAll(); document.querySelector("#tb-start").click(); }); await wait(300);
   ok(await p.evaluate(() => { const g = document.querySelector("#nx-grid"); const ok = !!g && document.querySelector("#start").hidden; if (g) g.remove(); return ok; }), "in the Mac layout, the first dock icon opens every app, like Launchpad");
   await p.evaluate(() => { NX.setPref("layout", "win"); NX.closeAll(); }); await wait(200);
