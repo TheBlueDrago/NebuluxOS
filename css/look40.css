@@ -1031,3 +1031,9 @@ html.macl .wt-btns:hover .wb{color:#0009}html.macl .wt-btns .wb:hover{background
 html.macl .win:not(.active) .wt-btns .wb{background:color-mix(in srgb,var(--txt) 22%,transparent)}
 html.macl .titlebar .wt-ico{display:none}
 html.macl .titlebar .wt-name{position:absolute;left:0;right:0;text-align:center;pointer-events:none;padding:0 90px}
+/* the Mac layout: Quick Settings, the calendar and the clipboard drop down from the menu bar, and notifications slide in at the top right */
+html.macl #qs,html.macl #cal,html.macl #clip{top:34px!important;bottom:auto!important;max-height:calc(100vh - 34px - 90px)}
+html.macl #toasts{top:38px;bottom:auto!important;right:14px!important}
+html.macl body:has(#qs:not([hidden])) #toasts,html.macl body:has(#cal:not([hidden])) #toasts{right:calc(min(360px,100vw - 24px) + 26px)!important}
+html.macl .flyout{animation-name:nxDrop}
+@keyframes nxDrop{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:none}}
