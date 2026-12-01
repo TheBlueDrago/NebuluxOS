@@ -43,10 +43,26 @@ def fills_screen(w, h, rgb):
             if abs(r - 11) <= 3 and abs(g - 6) <= 3 and abs(b - 32) <= 3: bare += 1
     return bare < 0.3 * (h // 4) * 6
 
+def page_drawn(w, h, rgb):
+    # an app's window above the taskbar shows a real page: not one flat color (a blank white or black window),
+    # and not the Nebulux OS desktop showing through (the app didn't open)
+    step, counts, purple, total = 5, {}, 0, 0
+    for y in range(40, h - 60, 3):
+        for x in range(0, w, step):
+            r, g, b = rgb[(y * w + x) * 3:(y * w + x) * 3 + 3]
+            total += 1
+            k = (r >> 4, g >> 4, b >> 4); counts[k] = counts.get(k, 0) + 1
+            if b > 25 and b > g + 8 and r > g and r < 200: purple += 1
+    if not total: return False
+    top = max(counts.values())
+    return (total - top) / total > 0.008 and len(counts) > 12 and purple / total < 0.35
+
 if __name__ == "__main__":
     try:
         if sys.argv[1] == "--full":
             w, h, rgb = read_ppm(sys.argv[2]); sys.exit(0 if fills_screen(w, h, rgb) else 1)
+        if sys.argv[1] == "--page":
+            w, h, rgb = read_ppm(sys.argv[2]); sys.exit(0 if page_drawn(w, h, rgb) else 1)
         if sys.argv[1] == "--check":
             w, h, rgb = read_ppm(sys.argv[2]); sys.exit(0 if looks_like_os(w, h, rgb) else 1)
         w, h, rgb = read_ppm(sys.argv[1]); write_png(sys.argv[2], w, h, rgb)
