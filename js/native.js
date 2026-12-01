@@ -72,7 +72,7 @@
     const a = NX.apps[id]; if (!a || launching.has(id)) return;
     let box = document.getElementById("nx-launch"); if (!box) { box = document.createElement("div"); box.id = "nx-launch"; box.setAttribute("role", "status"); box.setAttribute("aria-live", "polite"); document.body.appendChild(box); }
     const card = document.createElement("div"); card.className = "nl-card";
-    card.innerHTML = `<div class="nl-ico">${NX.icon(a.icon || id, 64)}</div><b>Opening ${NX.esc(a.name)}</b><span class="nl-bar"><i></i></span>`;
+    card.innerHTML = `<div class="nl-ico"><span class="nl-halo" aria-hidden="true">${NX.icon(a.icon || id, 64)}</span><span class="nl-ring" aria-hidden="true"></span>${NX.icon(a.icon || id, 64)}</div><b>Opening ${NX.esc(a.name)}</b><small class="nl-sub">Getting it ready</small><span class="nl-bar"><i></i></span>`;
     box.appendChild(card);
     const t0 = Date.now(), close = () => { if (!launching.has(id)) return; clearInterval(launching.get(id)); launching.delete(id); card.classList.add("out"); setTimeout(() => card.remove(), 260); };
     launching.set(id, setInterval(async () => {

@@ -3,6 +3,8 @@
 (function () {
   NX.version = "4.7";
   NX.whatsNew = [
+    ["A new start-up look", "Nebulux OS starts on a starry night sky with twinkling stars, a glowing logo and a smooth progress bar."],
+    ["Opening an app looks better", "While an app opens, its icon glows with its own colors and a ring turns around it."],
     ["Star Spider", "A new game in the Store: the two-deck solitaire. Build runs from king down to ace in one suit to clear them, with one, two or four suits, hints and undo."],
     ["Apps from the Store in Start", "Type the name of an app you haven't installed yet, and Start shows it first from the Nebulux Store instead of searching the web."],
     ["New on Nebulux OS in the Store", "The Store's Home page starts with the games made for Nebulux OS: Nova Chess, Star Solitaire, Nova Sudoku, Nova Mines and more."],

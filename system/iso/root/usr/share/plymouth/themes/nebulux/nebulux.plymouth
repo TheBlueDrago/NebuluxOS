@@ -1,6 +1,6 @@
 [Plymouth Theme]
 Name=Nebulux OS
-Description=The Nebulux OS start-up screen: the logo with a soft glow and pulsing lights
+Description=The Nebulux OS start-up screen: a starry night sky, the logo with a soft glow, twinkling stars and a progress bar
 ModuleName=script
 
 [script]
