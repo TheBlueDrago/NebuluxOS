@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.6";
   NX.whatsNew = [
+    ["Folders in Start", "Like Windows 11: drag a pinned app onto the middle of another to put them in a folder. Click the folder to open it, click its name to rename it, and right-click an app to take it back out."],
     ["Star Solitaire", "A new game in the Store: the classic card game. Build each suit from ace to king, drag cards or click them to send them where they fit, draw one card or three, undo any move, and finish with one click once every card is showing."],
     ["Nova Chess", "A new game in the Store: play the computer at Easy, Normal or Hard, or a friend on the same screen. Every rule is in, with castling, en passant, promotion, check and checkmate, plus Undo and Flip."],
     ["Terminal", "A new command line, like Windows Terminal and the Mac's Terminal. Type ls, cd, cat, mkdir, echo, cp, mv and open to work with your files and apps. Tab finishes names and the Up arrow brings back commands. Type help to see them all."],

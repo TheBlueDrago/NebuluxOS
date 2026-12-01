@@ -818,6 +818,17 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { NX.closeAll(); NX.setPref("startOrder", []); NX.shell.closeFlyouts(); document.querySelector("#tb-start").click(); }); await wait(400);
   const firstTwo = await p.evaluate(() => { const t = [...document.querySelectorAll("#start .sm-grid .sm-tile")]; const dt = new DataTransfer(); t[3].dispatchEvent(new DragEvent("dragstart", { dataTransfer: dt, bubbles: true })); t[0].dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); return t[3].dataset.app; }); await wait(300);
   ok(await p.evaluate((id) => document.querySelector("#start .sm-grid .sm-tile").dataset.app === id && NX.prefs().startOrder[0] === id, firstTwo), "dragging a pinned app in Start moves it");
+  // Start folders: drop an app on the middle of another to make a folder, open it, rename it, take an app back out
+  await p.evaluate(() => { NX.setPref("startOrder", []); NX.setPref("startFolders", []); NX.shell.closeFlyouts(); document.querySelector("#tb-start").click(); }); await wait(400);
+  const pair = await p.evaluate(() => { const t = [...document.querySelectorAll("#start .sm-grid .sm-tile")], r = t[0].getBoundingClientRect(), dt = new DataTransfer(), ids = [t[0].dataset.app, t[2].dataset.app]; t[2].dispatchEvent(new DragEvent("dragstart", { dataTransfer: dt, bubbles: true })); t[0].dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); return ids; }); await wait(300);
+  ok(await p.evaluate((ids) => { const first = document.querySelector("#start .sm-grid .sm-tile"), F = NX.prefs().startFolders; return first.classList.contains("sm-fold") && F.length === 1 && F[0].apps.join() === ids.join() && !ids.some((id) => document.querySelector('#start .sm-grid > .sm-tile[data-app="' + id + '"]')); }, pair), "Start: dropping an app on the middle of another makes a folder in its place");
+  await p.evaluate(() => document.querySelector("#start .sm-fold").click()); await wait(250);
+  { const nm = await p.$("#start .sm-fname"); await nm.click({ clickCount: 3 }); await p.keyboard.type("Work"); await p.keyboard.press("Enter"); await wait(150); }
+  ok(await p.evaluate(() => document.querySelectorAll("#start .sm-fpanel .sm-tile").length === 2 && NX.prefs().startFolders[0].name === "Work"), "the folder opens with its two apps and can be renamed");
+  await p.evaluate(() => { const b = document.querySelector("#start .sm-fpanel .sm-tile"), r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 10, clientY: r.y + 10 })); }); await wait(200);
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /Move out of folder/.test(x.textContent)).click()); await wait(300);
+  ok(await p.evaluate((ids) => !NX.prefs().startFolders.length && !document.querySelector("#start .sm-fold") && ids.every((id) => document.querySelector('#start .sm-grid .sm-tile[data-app="' + id + '"]')), pair), "taking one of two apps out ends the folder and both apps are back");
+  await p.evaluate(() => { NX.setPref("startOrder", []); NX.setPref("startFolders", []); NX.shell.closeFlyouts(); });
   await p.evaluate(() => { NX.setPref("startOrder", []); NX.shell.closeFlyouts(); });
   // Alt + F4 on the desktop: the Shut down box
   await p.evaluate(() => NX.closeAll()); await wait(300);
