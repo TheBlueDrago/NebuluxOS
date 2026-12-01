@@ -497,7 +497,7 @@ module.exports = function more({ api, run, FAKE }) {
   api["POST /webapp/open"] = async (b) => {
     const url = String(b.url || ""); if (!okId(b.id) || !/^https:\/\/[^\s]{1,2000}$/i.test(url)) throw new Error("That app doesn't look right.");
     const cls = "NebuluxApp-" + b.id, wm = cls.toLowerCase();
-    if (FAKE) { fakeRunning.add(wm); fakeWebApps.push({ id: b.id, url, drm: !!b.drm }); return { ok: true, engine: b.drm && await hasChrome() ? "chrome" : "chromium" }; }
+    if (FAKE) { fakeRunning.add(wm); fakeWebApps.push({ id: b.id, url, drm: !!b.drm, bar: !!b.bar }); return { ok: true, engine: b.drm && await hasChrome() ? "chrome" : "chromium" }; }
     if (!browserOK()) throw new Error("Apps from the web can't open here.");
     const mine = mineOf(await windows(), wm);
     if (mine.length && !b.url2) { for (const w of mine) await run("wmctrl", ["-i", "-a", w.id], 4000); return { ok: true, shown: true }; }
@@ -623,6 +623,15 @@ module.exports = function more({ api, run, FAKE }) {
     for (const x of mineOf(await windows(), b.wm)) await run("wmctrl", ["-i", "-c", x.id], 4000);
     await shellFocus(); return { ok: true };
   };
+  api["POST /webapp/reload"] = async (b) => {
+    if (!okWm(b.wm) || !/^nebuluxapp-/.test(String(b.wm))) throw new Error("That app name doesn't look right.");
+    if (FAKE) { fakeReloads.push(b.wm); return { ok: true }; }
+    const w = mineOf(await windows(), b.wm); if (!w.length) return { ok: false };
+    const id = String(parseInt(w[w.length - 1].id, 16));
+    await run("xdotool", ["windowactivate", "--sync", id], 4000); await run("xdotool", ["key", "--window", id, "--clearmodifiers", "F5"], 3000);
+    return { ok: true };
+  };
+  const fakeReloads = []; api["GET /webapp/reloads"] = async () => ({ reloads: FAKE ? fakeReloads : [] });
   api["POST /native/hide"] = async (b) => {
     if (FAKE) return { ok: true };
     const all = await windows(), act = await activeId();

@@ -323,12 +323,16 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await until(() => p.evaluate(() => !!document.querySelector("#tb-apps [data-app=poki].run"))), "and it has its own place on the taskbar");
   ok(await p.evaluate(() => /Opening Poki/.test(window.__launchSeen)) && await until(() => p.evaluate(() => !document.querySelector("#nx-launch .nl-card"))), "a launch card says Opening Poki, and goes away once its window is up");
   await p.evaluate(() => { const b = document.querySelector("#tb-apps [data-app=poki]"), r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5 })); });
+  ok(await p.evaluate(() => { const L = [...document.querySelectorAll("#ctx button")].map((b) => b.textContent); return L.some((t) => /Reload/.test(t)) && L.some((t) => /Open in Google/.test(t)); }), "a web app's taskbar menu has Reload and Open in Google");
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /Reload/.test(b.textContent)).click());
+  ok(await until(async () => (await p.evaluate(async () => (await (await fetch("/api/webapp/reloads", { headers: { "x-nx": window.NX_NATIVE.token } })).json()).reloads)).includes("nebuluxapp-poki")), "Reload loads the app's page again");
+  await p.evaluate(() => { const b = document.querySelector("#tb-apps [data-app=poki]"), r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5 })); });
   await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /Close window/.test(b.textContent)).click());
   ok(await until(() => p.evaluate(() => !document.querySelector("#tb-apps [data-app=poki]"))), "right-click Close window on the taskbar closes it");
   await p.evaluate(() => NX.open("netflix"));
   ok(await until(async () => (await opened()).some((a) => a.id === "netflix"), 4000) && await until(() => p.evaluate(() => NX.drmReady === true && NX.isNative("chrome")), 15000), "Netflix opens at once while its movie player is set up in the background");
   await p.evaluate(() => NX.open("google", { q: "nebulux os" }));
-  ok(await until(async () => (await opened()).some((a) => a.id === "google" && a.url === "https://www.google.com/search?q=nebulux%20os")), "Google opens as its own Google app, with the search");
+  ok(await until(async () => (await opened()).some((a) => a.id === "google" && a.url === "https://www.google.com/search?q=nebulux%20os" && a.bar)), "Google opens as a full browser window with an address bar, with the search");
   await p.evaluate(async (h) => fetch("/api/fake/webapps-on", { method: "POST", headers: h, body: JSON.stringify({ on: false }) }), await p.evaluate(HDR)); await p.evaluate(() => { NX.webAppOK = false; });
 
   // ---------- 3.2: Known networks, a hidden network, Show password ----------
