@@ -369,3 +369,123 @@
     },
   };
 })();
+
+// ---------- Star Solitaire: the classic card game (Klondike), drag or click cards, draw 1 or 3 ----------
+(function () {
+  const SUIT = [
+    "M10 1C6 6 2 8.5 2 12a4 4 0 0 0 7 2.6L8 19h4l-1-4.4A4 4 0 0 0 18 12c0-3.5-4-6-8-11z",
+    "M10 18C4 13 1 10 1 6.5A4.5 4.5 0 0 1 10 4a4.5 4.5 0 0 1 9 2.5C19 10 16 13 10 18z",
+    "M10 1l7 9-7 9-7-9z",
+    "M10 2a3.6 3.6 0 0 0-3.3 5A3.6 3.6 0 1 0 8.6 13.4L7.5 19h5l-1.1-5.6A3.6 3.6 0 1 0 13.3 7 3.6 3.6 0 0 0 10 2z",
+  ];
+  const SNAME = ["spades", "hearts", "diamonds", "clubs"], RN = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"], RNAME = ["", "ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king"];
+  const red = (c) => c.s === 1 || c.s === 2;
+  const suit = (s, cls) => `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true"><path d="${SUIT[s]}"/></svg>`;
+  NX.apps.solitaire = { name: "Star Solitaire", icon: "solitaire", category: "Games", rating: "4.9", size: "1 MB", w: 820, h: 640, minW: 360, minH: 460,
+    desc: "The classic card game. Build the four suits from ace to king. Drag cards or click them, draw one card or three, and undo any move.",
+    open(body, win) {
+      body.classList.add("sol");
+      let draw3 = NX.data("sol-draw3", false), G, past, t0, tick = 0, moves = 0, done = false, cw = 80, ch = 112, gap = 10, ox = 0;
+      body.innerHTML = `<div class="sol-top"><div class="seg sol-dr"><button data-d="1">Draw 1</button><button data-d="3">Draw 3</button></div><span class="sol-st"><b class="sol-mv">0</b> moves</span><span class="sol-st"><b class="sol-tm">0:00</b></span><span class="sol-sp"></span><button class="btn sm" data-a="undo">Undo</button><button class="btn sm" data-a="new">New game</button></div><div class="sol-table"></div><p class="sol-msg" aria-live="polite"></p>`;
+      const table = body.querySelector(".sol-table"), msg = body.querySelector(".sol-msg");
+      const clone = () => JSON.parse(JSON.stringify(G));
+      function deal() {
+        const deck = []; for (let s = 0; s < 4; s++) for (let r = 1; r <= 13; r++) deck.push({ s, r, up: false });
+        for (let i = deck.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
+        G = { stock: [], waste: [], f: [[], [], [], []], t: [[], [], [], [], [], [], []] };
+        for (let c = 0; c < 7; c++) for (let k = 0; k <= c; k++) { const card = deck.pop(); card.up = k === c; G.t[c].push(card); }
+        G.stock = deck; past = []; moves = 0; done = false; clearInterval(tick); t0 = 0; msg.textContent = "Build each suit from ace to king. Drag a card, or click it to send it where it fits."; msg.className = "sol-msg";
+        body.querySelectorAll("[data-d]").forEach((b) => b.classList.toggle("on", (b.dataset.d === "3") === draw3)); layout();
+      }
+      const time = () => { if (!t0) return "0:00"; const s = Math.round((Date.now() - t0) / 1000); return ((s / 60) | 0) + ":" + String(s % 60).padStart(2, "0"); };
+      function started() { if (!t0) { t0 = Date.now(); tick = setInterval(() => (body.querySelector(".sol-tm").textContent = time()), 1000); } }
+      function save() { past.push(clone()); if (past.length > 200) past.shift(); moves++; started(); }
+      // where cards can go
+      const fitsF = (card, f) => (!f.length ? card.r === 1 : f[f.length - 1].s === card.s && f[f.length - 1].r === card.r - 1);
+      const fitsT = (card, t) => (!t.length ? card.r === 13 : t[t.length - 1].up && red(t[t.length - 1]) !== red(card) && t[t.length - 1].r === card.r + 1);
+      const pileOf = (id) => { const [k, n] = id.split(":"); return k === "w" ? G.waste : k === "f" ? G.f[+n] : k === "t" ? G.t[+n] : G.stock; };
+      function moveCards(from, idx, to) { const src = pileOf(from), dst = pileOf(to), L = src.splice(idx); dst.push(...L); if (from[0] === "t" && src.length && !src[src.length - 1].up) src[src.length - 1].up = true; }
+      function tryMove(from, idx, to) {
+        const src = pileOf(from), card = src[idx]; if (!card || !card.up || from === to) return false; const many = src.length - idx;
+        if (to[0] === "f") { if (many !== 1 || !fitsF(card, pileOf(to))) return false; }
+        else if (to[0] === "t") { if (!fitsT(card, pileOf(to))) return false; } else return false;
+        save(); moveCards(from, idx, to); after(); return true;
+      }
+      // a click: up to a foundation if it fits, else the first column it fits
+      function autoMove(from, idx) {
+        const src = pileOf(from);
+        if (idx === src.length - 1) for (let i = 0; i < 4; i++) if (fitsF(src[idx], G.f[i])) return tryMove(from, idx, "f:" + i);
+        const order = [...Array(7).keys()].sort((a, b) => (G.t[b].length > 0) - (G.t[a].length > 0));
+        for (const i of order) if ("t:" + i !== from && fitsT(src[idx], G.t[i]) && !(src[idx].r === 13 && idx === 0 && from[0] === "t")) return tryMove(from, idx, "t:" + i);
+        return false;
+      }
+      function drawCard() {
+        save();
+        if (!G.stock.length) { G.stock = G.waste.reverse().map((c) => ((c.up = false), c)); G.waste = []; }
+        else for (let k = 0; k < (draw3 ? 3 : 1) && G.stock.length; k++) { const c = G.stock.pop(); c.up = true; G.waste.push(c); }
+        layout();
+      }
+      function after() {
+        layout();
+        if (G.f.every((f) => f.length === 13)) { done = true; clearInterval(tick); const s = Math.round((Date.now() - t0) / 1000), key = "sol-best" + (draw3 ? "3" : "1"), best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s); NX.setData("sol-wins", NX.data("sol-wins", 0) + 1);
+          msg.textContent = `You won in ${time()} with ${moves} moves!` + (nb ? " A new best time." : ""); msg.className = "sol-msg good"; table.classList.add("won"); return; }
+        // every card is face up and the stock is empty: offer to finish it
+        if (!G.stock.length && !G.waste.length && G.t.every((t) => t.every((c) => c.up))) { msg.innerHTML = `Every card is showing. <button class="btn sm primary" data-a="finish">Finish it</button>`; }
+      }
+      function finishAll() { let go = true; while (go) { go = false; for (let i = 0; i < 7; i++) { const t = G.t[i]; if (!t.length) continue; for (let k = 0; k < 4; k++) if (fitsF(t[t.length - 1], G.f[k])) { save(); moveCards("t:" + i, t.length - 1, "f:" + k); go = true; break; } } } after(); }
+      // ---- drawing the table ----
+      function size() { const W = table.clientWidth || 780, H = table.clientHeight || 520; gap = W < 500 ? 5 : 10; cw = Math.max(40, Math.min(100, Math.floor((W - gap * 8) / 7))); ch = Math.round(cw * 1.4); ox = Math.max(0, Math.floor((W - (cw * 7 + gap * 8)) / 2)); table.style.setProperty("--cw", cw + "px"); table.style.setProperty("--ch", ch + "px"); return { W, H }; }
+      const xOf = (col) => ox + gap + col * (cw + gap);
+      function face(c) { if (!c.up) return `<div class="sc-back"></div>`; const fc = c.r > 10;
+        return `<span class="sc-r">${RN[c.r]}${suit(c.s, "sc-s")}</span>${fc ? `<b class="sc-face">${RN[c.r]}</b>${suit(c.s, "sc-fs")}` : suit(c.s, "sc-big")}<span class="sc-r sc-r2">${RN[c.r]}${suit(c.s, "sc-s")}</span>`; }
+      function card(c, pile, idx, x, y, z) { return `<div class="sc${c.up ? "" : " down"}${red(c) ? " red" : ""}" data-p="${pile}" data-i="${idx}" style="transform:translate(${x}px,${y}px);z-index:${z}" role="button" tabindex="-1" aria-label="${c.up ? RNAME[c.r] + " of " + SNAME[c.s] : "face down card"}">${face(c)}</div>`; }
+      function layout() {
+        const { H } = size(), H2 = [], top = gap;
+        H2.push(`<div class="sp stock" data-slot="s" style="transform:translate(${xOf(0)}px,${top}px)">${G.stock.length ? "" : `<i>${NX.icon("reload", 22)}</i>`}</div>`);
+        for (let i = 0; i < 4; i++) H2.push(`<div class="sp" data-slot="f:${i}" style="transform:translate(${xOf(3 + i)}px,${top}px)">${suit(i, "sp-s")}</div>`);
+        for (let i = 0; i < 7; i++) H2.push(`<div class="sp" data-slot="t:${i}" style="transform:translate(${xOf(i)}px,${top + ch + gap * 2}px)"></div>`);
+        if (G.stock.length) H2.push(`<div class="sc down" data-p="s" data-i="${G.stock.length - 1}" style="transform:translate(${xOf(0)}px,${top}px);z-index:2" role="button" aria-label="Draw a card, ${G.stock.length} left"><div class="sc-back"></div><em class="sc-n">${G.stock.length}</em></div>`);
+        const showW = G.waste.slice(draw3 ? -3 : -1), wstart = G.waste.length - showW.length;
+        showW.forEach((c, k) => H2.push(card(c, "w", wstart + k, xOf(1) + k * Math.round(cw * 0.22), top, 3 + k)));
+        G.f.forEach((f, i) => { if (f.length) H2.push(card(f[f.length - 1], "f:" + i, f.length - 1, xOf(3 + i), top, 3)); });
+        const ty = top + ch + gap * 2, room = Math.max(ch, H - ty - gap);
+        G.t.forEach((t, i) => { const ups = t.filter((c) => c.up).length, downs = t.length - ups; let du = Math.round(ch * 0.13), uu = Math.round(ch * 0.27); const need = downs * du + Math.max(0, ups - 1) * uu + ch; if (need > room && ups > 1) uu = Math.max(Math.round(ch * 0.14), Math.floor((room - ch - downs * du) / (ups - 1)));
+          let y = ty; t.forEach((c, k) => { H2.push(card(c, "t:" + i, k, xOf(i), y, 10 + k)); y += c.up ? uu : du; }); });
+        table.innerHTML = H2.join(""); body.querySelector(".sol-mv").textContent = moves; body.querySelector(".sol-tm").textContent = time();
+        body.querySelector("[data-a=undo]").disabled = !past.length;
+      }
+      // ---- pointer: drag a card (and the cards on it) or click it ----
+      let drag = null;
+      table.addEventListener("pointerdown", (e) => {
+        const el = e.target.closest(".sc"); if (done) return;
+        if (!el) { if (e.target.closest(".sp.stock")) drawCard(); return; }
+        const p = el.dataset.p, i = +el.dataset.i; if (p === "s") return drawCard();
+        const src = pileOf(p); if (!src[i] || !src[i].up) return;
+        if (p === "w" && i !== G.waste.length - 1) return;
+        const els = p[0] === "t" ? [...table.querySelectorAll(`.sc[data-p="${p}"]`)].filter((x) => +x.dataset.i >= i) : [el];
+        drag = { p, i, els, x: e.clientX, y: e.clientY, moved: false, base: els.map((x) => x.style.transform) }; el.setPointerCapture(e.pointerId); e.preventDefault();
+      });
+      table.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 5) return; drag.moved = true;
+        drag.els.forEach((x, k) => { x.style.transform = drag.base[k] + ` translate(${dx}px,${dy}px)`; x.style.zIndex = 500 + k; x.classList.add("lift"); }); });
+      const finishDrag = (e) => {
+        if (!drag) return; const d = drag; drag = null;
+        if (!d.moved) { if (!autoMove(d.p, d.i)) { d.els[0].classList.add("nope"); setTimeout(() => d.els[0] && d.els[0].classList.remove("nope"), 300); } return; }
+        const r = d.els[0].getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2; let target = null, bestD = Infinity;
+        for (const slot of table.querySelectorAll(".sp[data-slot]")) { const id = slot.dataset.slot; if (id === "s" || id === d.p) continue; const pile = pileOf(id);
+          const last = pile.length && id[0] === "t" ? table.querySelector(`.sc[data-p="${id}"][data-i="${pile.length - 1}"]`) : slot, rr = (last || slot).getBoundingClientRect();
+          const dist = Math.hypot(rr.left + rr.width / 2 - cx, rr.top + rr.height / 2 - cy); if (dist < bestD && Math.abs(rr.left + rr.width / 2 - cx) < cw * 0.9 && Math.abs(rr.top + rr.height / 2 - cy) < ch) { bestD = dist; target = id; } }
+        if (!target || !tryMove(d.p, d.i, target)) layout();
+      };
+      table.addEventListener("pointerup", finishDrag); table.addEventListener("pointercancel", () => { if (drag) { drag = null; layout(); } });
+      body.addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.d) { draw3 = b.dataset.d === "3"; NX.setData("sol-draw3", draw3); table.classList.remove("won"); deal(); return; }
+        if (b.dataset.a === "new") { table.classList.remove("won"); deal(); }
+        else if (b.dataset.a === "undo" && past.length && !done) { G = past.pop(); moves++; msg.textContent = ""; layout(); }
+        else if (b.dataset.a === "finish") finishAll(); });
+      new ResizeObserver(() => G && !drag && layout()).observe(table);
+      const cl = win.onclose; win.onclose = () => { clearInterval(tick); if (cl) cl(); };
+      win.sol = { state: () => G, draw: drawCard, move: tryMove, auto: autoMove, finish: finishAll, done: () => done, set: (g) => { G = g; layout(); } };
+      deal();
+    },
+  };
+})();

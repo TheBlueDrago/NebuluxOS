@@ -1120,3 +1120,25 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .cq .rk,.cq .fl{position:absolute;font:700 calc(var(--cs,56px) * .2) var(--font, system-ui);font-style:normal;color:#7c4a1e;opacity:.85}.cq.d .rk,.cq.d .fl{color:#fbe8c8}
 .cq .rk{left:3px;top:2px}.cq .fl{right:4px;bottom:1px}
 .chs-msg{margin:0;padding:8px 12px;min-height:20px;text-align:center;font-weight:600;font-size:14px}.chs-msg.end{color:#fbbf24}
+
+/* Star Solitaire */
+.sol{display:flex;flex-direction:column;height:100%}
+.sol-top{display:flex;align-items:center;gap:10px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}.sol-sp{flex:1}
+.sol-st{font-size:13px;color:var(--sub)}.sol-st b{color:var(--txt);font-size:16px;font-variant-numeric:tabular-nums}
+.sol-table{position:relative;flex:1;min-height:0;overflow:hidden;background:radial-gradient(130% 100% at 50% 0%,#1d6b4a,#0b3324 70%,#072519);touch-action:none;user-select:none}
+.sp{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw) * .09);border:2px dashed #ffffff30;display:grid;place-items:center}
+.sp .sp-s{width:40%;height:40%;fill:#ffffff22}.sp.stock{cursor:pointer;color:#ffffff70}
+.sc{position:absolute;left:0;top:0;width:var(--cw);height:var(--ch);border-radius:calc(var(--cw) * .09);background:linear-gradient(180deg,#fff,#f1f5f9);box-shadow:0 1px 2px #0005,0 0 0 1px #0000001a;color:#111827;fill:#111827;cursor:grab;transition:box-shadow .12s}
+.sc.red{color:#dc2626;fill:#dc2626}.sc.lift{box-shadow:0 14px 30px #0008;cursor:grabbing;transition:none}.sc.nope{animation:scno .3s}
+@keyframes scno{25%{margin-left:-4px}75%{margin-left:4px}}
+.sc.down{cursor:default}.sc[data-p=s]{cursor:pointer}
+.sc-back{position:absolute;inset:0;border-radius:inherit;border:3px solid #fff;background:radial-gradient(60% 50% at 30% 30%,#c084fc,transparent),radial-gradient(60% 60% at 75% 70%,#38bdf8,transparent),linear-gradient(135deg,#312e81,#6d28d9);box-shadow:inset 0 0 0 1px #0002}
+.sc-back::after{content:"";position:absolute;inset:12%;border-radius:4px;border:1px solid #ffffff55;background:repeating-linear-gradient(45deg,#ffffff14 0 3px,transparent 3px 8px)}
+.sc-n{position:absolute;right:4px;bottom:3px;font:700 11px var(--font, system-ui);font-style:normal;color:#fff;text-shadow:0 1px 2px #000}
+.sc-r{position:absolute;left:5%;top:3%;display:flex;flex-direction:column;align-items:center;font:800 calc(var(--cw) * .22)/1 var(--font, system-ui);letter-spacing:-.04em}
+.sc-r .sc-s{width:calc(var(--cw) * .16);height:calc(var(--cw) * .16);margin-top:1px}.sc-r2{left:auto;top:auto;right:5%;bottom:3%;transform:rotate(180deg)}
+.sc-big{position:absolute;left:30%;top:32%;width:40%;height:36%}
+.sc-face{position:absolute;inset:0;display:grid;place-items:center;font:800 calc(var(--cw) * .5)/1 Georgia,serif;opacity:.9}
+.sc-fs{position:absolute;left:41%;top:66%;width:18%;height:14%}
+.sol-table.won .sc{animation:solwin 1.2s ease-in-out infinite alternate}@keyframes solwin{to{filter:brightness(1.15) drop-shadow(0 0 8px #fde68a)}}
+.sol-msg{margin:0;padding:8px 12px;min-height:20px;text-align:center;font-weight:600;font-size:13px;color:var(--sub)}.sol-msg.good{color:#86efac}.sol-msg .btn{margin-left:8px}

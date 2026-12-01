@@ -739,6 +739,23 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { const c = NX.wins.get("chess").chess; document.querySelector(".win[data-app=chess] [data-a=new]").click();
     for (const [f, t] of [["e2", "e4"], ["e7", "e5"], ["g1", "f3"], ["b8", "c6"], ["f1", "c4"], ["g8", "f6"]]) c.move(c.sq(f), c.sq(t)); const okc = c.move(c.sq("e1"), c.sq("g1")), S = c.state(); return okc && S.b[c.sq("g1")] === "K" && S.b[c.sq("f1")] === "R"; }), "castling moves the king and the rook");
   await p.evaluate(() => { NX.setData("chess-mode", "cpu1"); NX.closeAll(); });
+  // Star Solitaire: a fair deal, drawing from the stock, a drag to a column, a click to a foundation, Undo, and the finish
+  await p.evaluate(() => { NX.closeAll(); NX.setData("sol-draw3", false); NX.install("solitaire"); NX.open("solitaire"); }); await wait(600);
+  ok(await p.evaluate(() => { const G = NX.wins.get("solitaire").sol.state(); return G.stock.length === 24 && G.t.every((t, i) => t.length === i + 1 && t[i].up && t.slice(0, i).every((c) => !c.up)) && new Set([...G.stock, ...G.t.flat()].map((c) => c.s + "-" + c.r)).size === 52; }), "Star Solitaire deals 52 different cards: 24 in the stock and 7 columns with the top card up");
+  await p.evaluate(() => document.querySelector(".win[data-app=solitaire] .sc[data-p=s]").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerId: 1 }))); await wait(150);
+  ok(await p.evaluate(() => { const G = NX.wins.get("solitaire").sol.state(); return G.stock.length === 23 && G.waste.length === 1 && G.waste[0].up; }), "a click on the stock turns over a card");
+  // set up a known table: a red 7 on column 1 can go on a black 8 in column 2, and an ace goes up by itself on a click
+  await p.evaluate(() => { const s = NX.wins.get("solitaire").sol, c = (s, r, up = true) => ({ s, r, up }); s.set({ stock: [], waste: [], f: [[], [], [], []], t: [[c(1, 7)], [c(0, 3, false), c(0, 8)], [c(3, 1)], [], [], [], []] }); }); await wait(150);
+  { const a = await (await p.$('.win[data-app=solitaire] .sc[data-p="t:0"]')).boundingBox(), b = await (await p.$('.win[data-app=solitaire] .sc[data-p="t:1"][data-i="1"]')).boundingBox();
+    await p.mouse.move(a.x + a.width / 2, a.y + 10); await p.mouse.down(); await p.mouse.move(b.x + b.width / 2, b.y + 30, { steps: 8 }); await p.mouse.up(); await wait(200); }
+  ok(await p.evaluate(() => { const G = NX.wins.get("solitaire").sol.state(); return G.t[0].length === 0 && G.t[1].length === 3 && G.t[1][2].r === 7; }), "dragging a red 7 onto a black 8 moves it");
+  { const a = await (await p.$('.win[data-app=solitaire] .sc[data-p="t:2"]')).boundingBox(); await p.mouse.click(a.x + a.width / 2, a.y + 10); await wait(200); }
+  ok(await p.evaluate(() => { const G = NX.wins.get("solitaire").sol.state(); return G.f.some((f) => f.length === 1 && f[0].r === 1) && !G.t[2].length; }), "a click sends an ace up to a foundation");
+  await p.evaluate(() => document.querySelector(".win[data-app=solitaire] [data-a=undo]").click()); await wait(150);
+  ok(await p.evaluate(() => NX.wins.get("solitaire").sol.state().t[2].length === 1), "Undo puts it back");
+  await p.evaluate(() => { const s = NX.wins.get("solitaire").sol, t = [[], [], [], [], [], [], []]; for (let su = 0; su < 4; su++) for (let r = 13; r >= 1; r--) t[su].push({ s: su, r, up: true }); s.set({ stock: [], waste: [], f: [[], [], [], []], t }); s.finish(); }); await wait(200);
+  ok(await p.evaluate(() => NX.wins.get("solitaire").sol.done() && /You won/.test(document.querySelector(".win[data-app=solitaire] .sol-msg").textContent)), "Finish it plays every card up and wins");
+  await p.evaluate(() => NX.closeAll());
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
