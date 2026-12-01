@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.6";
   NX.whatsNew = [
+    ["Contacts", "A new app for the people you know, like the Mac's Contacts: phone numbers, emails, addresses and notes, with search and a vCard export. Birthdays show up in Calendar every year."],
     ["Nova Sudoku", "A new game in the Store: a fresh puzzle every game with exactly one answer, at Easy, Medium or Hard. Pencil in notes, see mistakes in red, undo, ask for a hint, and play with the keyboard."],
     ["Folders in Start", "Like Windows 11: drag a pinned app onto the middle of another to put them in a folder. Click the folder to open it, click its name to rename it, and right-click an app to take it back out."],
     ["Star Solitaire", "A new game in the Store: the classic card game. Build each suit from ace to king, drag cards or click them to send them where they fit, draw one card or three, undo any move, and finish with one click once every card is showing."],

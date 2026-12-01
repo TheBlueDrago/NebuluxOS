@@ -765,6 +765,17 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { const s = NX.wins.get("sudoku").sudoku, P = s.puzzle(); P.puzzle.forEach((v, i) => { if (!v) { s.pick(i); if (s.grid()[i] !== P.sol[i]) { if (s.grid()[i]) s.put(s.grid()[i]); s.put(P.sol[i]); } } }); }); await wait(150);
   ok(await p.evaluate(() => NX.wins.get("sudoku").sudoku.done() && /Solved in/.test(document.querySelector(".win[data-app=sudoku] .sdk-msg").textContent) && NX.data("sudoku-best-easy", 0) >= 0), "filling in the right numbers solves it");
   await p.evaluate(() => NX.closeAll());
+  // Contacts: add someone with a birthday, find them, and their birthday shows in Calendar
+  await p.evaluate(() => { NX.closeAll(); NX.setData("contacts", []); NX.open("contacts"); }); await wait(400);
+  await p.click(".win[data-app=contacts] [data-a=new]"); await wait(200);
+  await p.type(".win[data-app=contacts] [name=first]", "Maya"); await p.type(".win[data-app=contacts] [name=last]", "Lopez"); await p.type(".win[data-app=contacts] [name=phone]", "555-0142");
+  await p.evaluate(() => { const i = document.querySelector(".win[data-app=contacts] [name=birthday]"); i.value = "1990-" + String(new Date().getMonth() + 1).padStart(2, "0") + "-15"; });
+  await p.click(".win[data-app=contacts] .cts-form [type=submit]"); await wait(200);
+  ok(await p.evaluate(() => { const L = NX.data("contacts", []); return L.length === 1 && L[0].first === "Maya" && L[0].phone === "555-0142" && /Maya Lopez/.test(document.querySelector(".win[data-app=contacts] .cts-head h2").textContent) && !!document.querySelector(".win[data-app=contacts] .cts-row.on"); }), "Contacts: a new contact is saved and shown");
+  await p.type(".win[data-app=contacts] .cts-q input", "zzz"); await wait(100);
+  ok(await p.evaluate(() => !document.querySelector(".win[data-app=contacts] .cts-row") && /No one matches/.test(document.querySelector(".win[data-app=contacts] .cts-list").textContent)), "searching for someone who isn't there shows no one");
+  ok(await p.evaluate(() => { const y = new Date().getFullYear(), d = y + "-" + String(new Date().getMonth() + 1).padStart(2, "0") + "-15"; return NX.calEvents().some((e) => e.birthday && e.date === d && /Maya Lopez's birthday/.test(e.title)); }), "their birthday shows up in Calendar");
+  await p.evaluate(() => { NX.setData("contacts", []); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };

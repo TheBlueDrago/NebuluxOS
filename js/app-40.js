@@ -174,10 +174,10 @@
 
   // ---------- Calendar: a whole month with your events in each day (the same events as the taskbar's calendar) ----------
   NX.apps.calendar = { name: "Calendar", icon: "calendar", builtIn: true, category: "Productivity", w: 980, h: 660, minW: 360, minH: 420, desc: "Your month at a glance, with your events and reminders.",
-    open(body) {
+    open(body, win, opts) {
       body.classList.add("ca");
       const key = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-      let m = new Date(); m = new Date(m.getFullYear(), m.getMonth(), 1); let sel = key(new Date());
+      let m = new Date(); m = new Date(m.getFullYear(), m.getMonth(), 1); let sel = key(new Date()); if (opts && /^\d{4}-\d\d-\d\d$/.test(opts.date || "")) { sel = opts.date; const d0 = new Date(opts.date + "T12:00"); m = new Date(d0.getFullYear(), d0.getMonth(), 1); }
       const COLS = ["#7c5cff", "#22c55e", "#f97316", "#ec4899", "#0ea5e9"];
       // Week view (4.4): the week around the day you picked, hour by hour, like Windows and macOS
       let view = NX.data("ca-view", "month") === "week" ? "week" : "month";

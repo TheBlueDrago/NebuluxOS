@@ -560,3 +560,74 @@
     },
   };
 })();
+
+// ---------- Contacts: people you know, with their birthdays in Calendar (like the Mac's Contacts and Windows' People) ----------
+(function () {
+  const COLS = ["#7c5cff", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#ec4899", "#14b8a6", "#8b5cf6"];
+  const FIELDS = [["phone", "Phone", "tel"], ["email", "Email", "email"], ["birthday", "Birthday", "date"], ["address", "Address", "text"], ["company", "Company", "text"], ["notes", "Notes", "area"]];
+  const full = (c) => [c.first, c.last].filter(Boolean).join(" ") || c.company || "No name";
+  const initials = (c) => (full(c).split(/\s+/).map((w) => w[0]).join("").slice(0, 2) || "?").toUpperCase();
+  const colorOf = (c) => COLS[[...(c.id || "")].reduce((n, ch) => n + ch.charCodeAt(0), 0) % COLS.length];
+  const list = () => NX.data("contacts", []);
+  // birthdays show up in Calendar every year
+  const calEv0 = NX.calEvents;
+  if (calEv0) NX.calEvents = () => { const L = calEv0(), y = new Date().getFullYear(); if (!NX.me) return L;
+    const B = []; for (const c of list()) { if (!/^\d{4}-\d\d-\d\d$/.test(c.birthday || "")) continue; for (const yy of [y - 1, y, y + 1]) B.push({ id: "bday-" + c.id + "-" + yy, date: yy + c.birthday.slice(4), time: "", title: full(c) + "'s birthday", color: "#ec4899", holiday: true, birthday: true }); }
+    return [...L, ...B]; };
+  NX.apps.contacts = { name: "Contacts", icon: "contacts", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 820, h: 560, minW: 360, minH: 380,
+    desc: "Keep the people you know in one place: phone numbers, emails, addresses and birthdays, which show up in Calendar.",
+    open(body, win) {
+      body.classList.add("cts");
+      let sel = null, q = "", editing = false;
+      body.innerHTML = `<aside class="cts-side"><div class="cts-bar"><label class="cts-q">${NX.icon("search", 14)}<input placeholder="Search" aria-label="Search contacts"></label><button class="wv-b" data-a="new" title="New contact" aria-label="New contact">${NX.icon("plus", 16)}</button></div><div class="cts-list" role="listbox" aria-label="Contacts"></div><div class="cts-foot"><span class="cts-n"></span><button class="btn sm" data-a="export">Export</button></div></aside><section class="cts-card"></section>`;
+      const L = body.querySelector(".cts-list"), card = body.querySelector(".cts-card"), qi = body.querySelector(".cts-q input");
+      const save = (all) => NX.setData("contacts", all);
+      const sorted = () => list().slice().sort((a, b) => (a.last || a.first || a.company || "").localeCompare(b.last || b.first || b.company || "", undefined, { sensitivity: "base" }) || full(a).localeCompare(full(b)));
+      function drawList() {
+        const ql = q.toLowerCase(), all = sorted().filter((c) => !ql || [full(c), c.phone, c.email, c.company, c.notes].some((x) => (x || "").toLowerCase().includes(ql)));
+        let lastL = "", H = "";
+        for (const c of all) { const letter = ((c.last || c.first || c.company || "#")[0] || "#").toUpperCase(); if (letter !== lastL) { H += `<h6>${NX.esc(letter)}</h6>`; lastL = letter; }
+          H += `<button class="cts-row${sel === c.id ? " on" : ""}" data-id="${c.id}" role="option" aria-selected="${sel === c.id}"><i style="background:${colorOf(c)}">${NX.esc(initials(c))}</i><span>${NX.esc(full(c))}</span></button>`; }
+        L.innerHTML = H || `<p class="cts-empty">${q ? "No one matches." : "No contacts yet. Press + to add someone."}</p>`;
+        body.querySelector(".cts-n").textContent = list().length + (list().length === 1 ? " contact" : " contacts");
+      }
+      const age = (d) => { if (!/^\d{4}-\d\d-\d\d$/.test(d || "")) return ""; const b = new Date(d + "T12:00"), n = new Date(); let a = n.getFullYear() - b.getFullYear(); if (n.getMonth() < b.getMonth() || (n.getMonth() === b.getMonth() && n.getDate() < b.getDate())) a--; return a >= 0 && a < 130 ? a : ""; };
+      function drawCard() {
+        const c = list().find((x) => x.id === sel);
+        if (!c) { card.innerHTML = `<div class="cts-none">${NX.icon("contacts", 56)}<p>Pick someone, or press + to add a contact.</p></div>`; return; }
+        if (editing) {
+          card.innerHTML = `<form class="cts-form"><div class="cts-av" style="background:${colorOf(c)}">${NX.esc(initials(c))}</div><div class="cts-names"><input name="first" placeholder="First name" value="${NX.esc(c.first || "")}" aria-label="First name"><input name="last" placeholder="Last name" value="${NX.esc(c.last || "")}" aria-label="Last name"></div>
+            ${FIELDS.map(([k, t, ty]) => `<label class="cts-f"><span>${t}</span>${ty === "area" ? `<textarea name="${k}" rows="3">${NX.esc(c[k] || "")}</textarea>` : `<input name="${k}" type="${ty}" value="${NX.esc(c[k] || "")}">`}</label>`).join("")}
+            <div class="cts-acts"><button type="button" class="btn sm danger" data-a="del">Delete contact</button><span class="cts-sp"></span><button type="button" class="btn sm" data-a="cancel">Cancel</button><button type="submit" class="btn sm primary">Done</button></div></form>`;
+          const F = card.querySelector("form"); F.onsubmit = (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(F)); save(list().map((x) => (x.id === sel ? { ...x, ...Object.fromEntries(Object.entries(v).map(([k2, s]) => [k2, String(s).trim()])) } : x))); editing = false; drawList(); drawCard(); document.dispatchEvent(new CustomEvent("nx:events")); };
+          setTimeout(() => F.querySelector("[name=first]").focus(), 0); return;
+        }
+        const a = age(c.birthday), bd = c.birthday ? new Date(c.birthday + "T12:00").toLocaleDateString([], { month: "long", day: "numeric", year: "numeric" }) : "";
+        card.innerHTML = `<div class="cts-head"><div class="cts-av" style="background:${colorOf(c)}">${NX.esc(initials(c))}</div><div><h2>${NX.esc(full(c))}</h2>${c.company && (c.first || c.last) ? `<p>${NX.esc(c.company)}</p>` : ""}</div><span class="cts-sp"></span><button class="btn sm" data-a="edit">Edit</button></div>
+          <div class="cts-info">${[["phone", "Phone"], ["email", "Email"]].filter(([k]) => c[k]).map(([k, t]) => `<div class="cts-i"><span>${t}</span><b>${NX.esc(c[k])}</b><button class="wv-b" data-copy="${k}" title="Copy" aria-label="Copy ${t.toLowerCase()}">${NX.icon("copy", 14)}</button></div>`).join("")}
+          ${bd ? `<div class="cts-i"><span>Birthday</span><b>${NX.esc(bd)}${a !== "" ? ` <small>(${a})</small>` : ""}</b><button class="wv-b" data-a="cal" title="Show in Calendar" aria-label="Show in Calendar">${NX.icon("calendar", 14)}</button></div>` : ""}
+          ${c.address ? `<div class="cts-i"><span>Address</span><b>${NX.esc(c.address)}</b><button class="wv-b" data-a="map" title="Show on a map" aria-label="Show on a map">${NX.icon("google", 14)}</button></div>` : ""}
+          ${c.notes ? `<div class="cts-i wide"><span>Notes</span><p>${NX.esc(c.notes)}</p></div>` : ""}
+          ${!c.phone && !c.email && !c.birthday && !c.address && !c.notes ? `<p class="cts-empty">Press Edit to add a phone number, email or birthday.</p>` : ""}</div>`;
+      }
+      L.addEventListener("click", (e) => { const b = e.target.closest(".cts-row"); if (!b) return; sel = b.dataset.id; editing = false; drawList(); drawCard(); });
+      L.addEventListener("keydown", (e) => { if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return; const R = [...L.querySelectorAll(".cts-row")], i = R.findIndex((x) => x.dataset.id === sel), n = R[Math.max(0, Math.min(R.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]; if (n) { e.preventDefault(); sel = n.dataset.id; editing = false; drawList(); drawCard(); L.querySelector(`[data-id="${sel}"]`).focus(); } });
+      qi.oninput = () => { q = qi.value.trim(); drawList(); };
+      body.addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b) return; const c = list().find((x) => x.id === sel);
+        if (b.dataset.copy && c) { try { await navigator.clipboard.writeText(c[b.dataset.copy]); } catch (x) { /* no clipboard */ } NX.toast("Copied."); return; }
+        const a = b.dataset.a; if (!a) return;
+        if (a === "new") { const id = "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); save([...list(), { id, first: "", last: "" }]); sel = id; editing = true; q = ""; qi.value = ""; drawList(); drawCard(); }
+        else if (a === "edit") { editing = true; drawCard(); }
+        else if (a === "cancel") { editing = false; if (c && !full(c).trim() || (c && full(c) === "No name" && !c.phone && !c.email)) { save(list().filter((x) => x.id !== sel)); sel = null; } drawList(); drawCard(); }
+        else if (a === "del" && c) { if (!(await NX.ask(body, { title: "Delete " + full(c) + "?", text: "This contact will be gone from Contacts, and their birthday from Calendar.", ok: "Delete", danger: true }))) return; save(list().filter((x) => x.id !== sel)); sel = null; editing = false; drawList(); drawCard(); document.dispatchEvent(new CustomEvent("nx:events")); }
+        else if (a === "cal" && c) NX.open("calendar", { date: new Date().getFullYear() + c.birthday.slice(4) });
+        else if (a === "map" && c) NX.searchWeb ? NX.searchWeb(c.address + " map") : NX.open("google");
+        else if (a === "export") { // all your contacts as one vCard file in Documents
+          const v = sorted().map((x) => ["BEGIN:VCARD", "VERSION:3.0", "N:" + (x.last || "") + ";" + (x.first || "") + ";;;", "FN:" + full(x), x.company && "ORG:" + x.company, x.phone && "TEL:" + x.phone, x.email && "EMAIL:" + x.email, x.birthday && "BDAY:" + x.birthday, x.address && "ADR:;;" + x.address.replace(/[,;]/g, " ") + ";;;;", x.notes && "NOTE:" + x.notes.replace(/\n/g, "\\n"), "END:VCARD"].filter(Boolean).join("\r\n")).join("\r\n");
+          try { const dir = await NX.folder("Documents"), p = NX.fs.join(dir, "Contacts.vcf"); await NX.fs.write(p, v); NX.toast("Saved Contacts.vcf in Documents."); } catch (er) { NX.toast(er.message || "Couldn't save the file."); } }
+      });
+      win.contacts = { list, pick: (id) => { sel = id; editing = false; drawList(); drawCard(); } };
+      drawList(); drawCard();
+    },
+  };
+})();
