@@ -523,6 +523,8 @@ module.exports = function more({ api, run, FAKE }) {
     // wait for the NEW window (an app that was already open gets another window for a link): returning on the old one let
     // the new window turn up seconds later and take the keyboard from whatever came next
     const before = new Set(mine.map((x) => x.id));
+    // Google (a full browser window) opens a link as a new tab in the window it already has: just bring that window forward
+    if (b.bar && before.size) { await new Promise((ok) => setTimeout(ok, 500)); const w = mineOf(await windows(), wm); if (w.length) await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (Date.now() - t0) + "\n", () => {}); return { ok: true, engine: "chromium", shown: true }; }
     let shown = 0; for (let k = 0; k < 75; k++) { await new Promise((ok) => setTimeout(ok, 200)); const w = mineOf(await windows(), wm).filter((x) => !before.has(x.id)); if (w.length) { shown = Date.now() - t0; await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); break; } }
     fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (shown || -1) + "\n", () => {});
     return { ok: true, engine: drm ? "chrome" : "chromium" };
