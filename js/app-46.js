@@ -148,3 +148,98 @@
     },
   };
 })();
+
+// ---------- Terminal: a command line for your files and apps (like Windows Terminal and the Mac's Terminal) ----------
+(function () {
+  const HELP = [
+    ["help", "show these commands"], ["ls, dir", "list what's in this folder"], ["cd <folder>", "go into a folder (cd .. goes up, cd ~ goes home)"], ["pwd", "show the folder you're in"],
+    ["cat, type <file>", "show a text file"], ["mkdir <name>", "make a folder"], ["touch <name>", "make an empty file"], ["echo <text> > <file>", "write text to a file (>> adds to the end)"],
+    ["cp <from> <folder>", "copy into a folder"], ["mv <from> <folder>", "move into a folder"], ["ren <name> <new name>", "rename"], ["find <words>", "find text inside your files"],
+    ["open <file, folder or app>", "open it (open . opens this folder)"], ["apps", "list your apps"], ["date", "the date and time"], ["whoami", "your account name"], ["ver, uname", "the Nebulux OS version"],
+    ["history", "the commands you typed"], ["calc <sum>", "work out a sum, like calc 12*(3+4)"], ["clear, cls", "clear the screen"], ["exit", "close the Terminal"],
+  ];
+  NX.apps.terminal = { name: "Terminal", icon: "terminal", builtIn: true, category: "Utilities", rating: "4.7", size: "1 MB", w: 760, h: 480, minW: 360, minH: 260,
+    desc: "A command line for your files and apps. List, open, make and move files by typing.",
+    open(body, win, opts) {
+      body.classList.add("trm");
+      body.innerHTML = `<div class="trm-out" aria-live="polite"></div><label class="trm-line"><span class="trm-ps"></span><input class="trm-in" spellcheck="false" autocomplete="off" autocapitalize="off" aria-label="Type a command"></label>`;
+      const out = body.querySelector(".trm-out"), inp = body.querySelector(".trm-in"), ps = body.querySelector(".trm-ps");
+      const hist = NX.data("term-history", []).slice(-100); let hi = hist.length, cwd = "/", home = "/";
+      const sep = () => NX.fs.sep || "/";
+      const short = (p) => (p === home ? "~" : home === sep() && p.startsWith(sep()) ? "~" + p : p.startsWith(home + sep()) ? "~" + p.slice(home.length) : p);
+      const prompt = () => { ps.textContent = `${(NX.me && NX.me.name) || "user"}@nebulux ${short(cwd)} $`; };
+      const print = (t, cls) => { const d = document.createElement("div"); d.className = "trm-l" + (cls ? " " + cls : ""); d.textContent = t; out.appendChild(d); while (out.children.length > 800) out.firstChild.remove(); out.scrollTop = out.scrollHeight; return d; };
+      const err = (t) => print(t, "bad");
+      // turn what was typed into a full path (~, .., . and names with spaces in quotes)
+      async function resolve(a) {
+        if (!a || a === ".") return cwd; if (a === "~") return home;
+        let p = a.startsWith("~") ? home + a.slice(1) : /^([a-zA-Z]:[\\/]|\/)/.test(a) ? a : (cwd === sep() ? "" : cwd) + sep() + a;
+        const parts = []; for (const x of p.split(/[\\/]+/)) { if (!x || x === ".") continue; if (x === "..") parts.pop(); else parts.push(x); }
+        if (/^[a-zA-Z]:$/.test(parts[0] || "")) return parts.length > 1 ? parts.join(sep()) : parts[0] + sep();
+        return sep() + parts.join(sep());
+      }
+      const split = (s) => { const L = []; s.replace(/"([^"]*)"|'([^']*)'|(\S+)/g, (_, a, b, c) => L.push(a != null ? a : b != null ? b : c)); return L; };
+      async function entry(p) { const par = NX.fs.parent(p); if (par == null) return { dir: true, path: p, name: "Home" }; const r = await NX.fs.list(par); const e = r.entries.find((x) => x.path === p || x.name === NX.fs.base(p)); if (!e) throw new Error("Not found: " + NX.fs.base(p)); return e; }
+      const size = (n) => n == null ? "" : n < 1024 ? n + " B" : n < 1048576 ? (n / 1024).toFixed(1) + " KB" : (n / 1048576).toFixed(1) + " MB";
+      const C = {
+        help() { print("Commands:"); HELP.forEach(([a, b]) => print("  " + a.padEnd(29) + b, "dim")); },
+        async ls(a) { const dir = await resolve(a[0]); const r = await NX.fs.list(dir); if (!r.entries.length) return print("(empty)", "dim");
+          r.entries.forEach((e) => print((e.dir ? "<DIR>  " : "       ") + e.name + (e.dir ? "" : "   " + size(e.size)), e.dir ? "dir" : "")); },
+        async cd(a) { if (!a[0]) { cwd = home; return; } const p = await resolve(a.join(" ")); const e = await entry(p); if (!e.dir) throw new Error(NX.fs.base(p) + " isn't a folder."); cwd = p; },
+        pwd() { print(cwd); },
+        async cat(a) { if (!a[0]) throw new Error("Which file? Like: cat notes.txt"); const t = await NX.fs.read(await resolve(a.join(" "))); (t || "").split("\n").forEach((l) => print(l)); },
+        async mkdir(a) { if (!a[0]) throw new Error("Give the folder a name. Like: mkdir Projects"); const r = await NX.fs.create(cwd, a.join(" "), true); print("Made the folder " + r.name, "ok"); },
+        async touch(a) { if (!a[0]) throw new Error("Give the file a name. Like: touch todo.txt"); const r = await NX.fs.create(cwd, a.join(" "), false); print("Made " + r.name, "ok"); },
+        async echo(a, raw) { const m = raw.match(/^\s*echo\s+([\s\S]*?)\s*(>>?)\s*("[^"]+"|'[^']+'|\S+)\s*$/i);
+          if (!m) return print(split(raw.replace(/^\s*echo\s*/i, "")).join(" "));
+          const text = split(m[1]).join(" "), p = await resolve(split(m[3])[0]); let old = "";
+          if (m[2] === ">>") { try { old = await NX.fs.read(p); } catch (e) { old = ""; } }
+          await NX.fs.write(p, old ? old.replace(/\n?$/, "\n") + text : text); print((m[2] === ">>" ? "Added to " : "Wrote ") + NX.fs.base(p), "ok"); },
+        async cp(a, raw, move) { if (a.length < 2) throw new Error("Like: " + (move ? "mv" : "cp") + " notes.txt Documents"); const to = await resolve(a[a.length - 1]), from = []; for (const x of a.slice(0, -1)) from.push(await resolve(x));
+          const t = await entry(to); if (!t.dir) throw new Error(NX.fs.base(to) + " isn't a folder."); await NX.fs.copy(from, to, move); print((move ? "Moved " : "Copied ") + from.map(NX.fs.base).join(", ") + " to " + short(to), "ok"); },
+        mv(a, raw) { return C.cp(a, raw, true); },
+        async ren(a) { if (a.length < 2) throw new Error("Like: ren notes.txt ideas.txt"); const p = await resolve(a[0]); const r = await NX.fs.rename(p, a.slice(1).join(" ")); print("Renamed to " + NX.fs.base(r.path), "ok"); },
+        async find(a) { if (!a[0]) throw new Error("What should I find? Like: find birthday"); const L = await NX.fs.searchText(a.join(" ")); if (!L.length) return print("Nothing found.", "dim"); L.forEach((h) => { print(short(h.path), "dir"); print("    " + h.snippet, "dim"); }); },
+        async open(a) { const n = a.join(" "); if (!n) throw new Error("What should I open? Like: open notepad, or open .");
+          const id = Object.keys(NX.apps).find((k) => k === n.toLowerCase() || NX.apps[k].name.toLowerCase() === n.toLowerCase());
+          let e = null; try { e = await entry(await resolve(n)); } catch (x) { e = null; }
+          if (e) { NX.openFile(e); return print("Opened " + (e.name || n), "ok"); }
+          if (id) { const P = NX.prefs(); if (!NX.apps[id].builtIn && !(P.installed || []).includes(id)) throw new Error(NX.apps[id].name + " isn't installed. Get it from the Nebulux Store."); NX.open(id); return print("Opened " + NX.apps[id].name, "ok"); }
+          throw new Error("There's no file, folder or app called " + n + "."); },
+        apps() { const P = NX.prefs(); Object.keys(NX.apps).filter((k) => NX.apps[k].builtIn || (P.installed || []).includes(k)).sort((x, y) => NX.apps[x].name.localeCompare(NX.apps[y].name)).forEach((k) => print("  " + k.padEnd(14) + NX.apps[k].name, "dim")); },
+        date() { print(new Date().toLocaleString([], { dateStyle: "full", timeStyle: "medium" })); },
+        whoami() { print((NX.me && NX.me.name) || "user"); },
+        ver() { print("Nebulux OS " + (NX.version || "") + (NX.native ? " (installed)" : " (in the browser)")); },
+        history() { hist.forEach((h, i) => print(String(i + 1).padStart(4) + "  " + h, "dim")); },
+        calc(a) { const s = a.join(""); if (!/^[\d+\-*/().%\s^]+$/.test(s)) throw new Error("Only numbers and + - * / ( ) % ^ work here."); const v = Function('"use strict";return (' + s.replace(/\^/g, "**") + ")")(); if (!isFinite(v)) throw new Error("That sum has no answer."); print(String(+v.toFixed(10))); },
+        clear() { out.innerHTML = ""; },
+        exit() { NX.close("terminal"); },
+      };
+      Object.assign(C, { dir: C.ls, type: C.cat, md: C.mkdir, copy: C.cp, move: C.mv, rename: C.ren, cls: C.clear, uname: C.ver, start: C.open, "?": C.help });
+      async function run(raw) {
+        const line = raw.trim(); print(ps.textContent + " " + raw, "cmd"); if (!line) return;
+        if (hist[hist.length - 1] !== line) { hist.push(line); NX.setData("term-history", hist.slice(-100)); } hi = hist.length;
+        const a = split(line), name = a.shift().toLowerCase(), f = C[name];
+        if (!f) return err(`"${name}" isn't a command. Type help to see them all.`);
+        try { await f(a, line); } catch (e) { err(e.message || String(e)); }
+        prompt();
+      }
+      inp.addEventListener("keydown", async (e) => {
+        if (e.key === "Enter") { const v = inp.value; inp.value = ""; await run(v); }
+        else if (e.key === "ArrowUp") { if (hi > 0) { hi--; inp.value = hist[hi]; } e.preventDefault(); }
+        else if (e.key === "ArrowDown") { if (hi < hist.length) { hi++; inp.value = hist[hi] || ""; } e.preventDefault(); }
+        else if (e.key === "l" && e.ctrlKey) { e.preventDefault(); C.clear(); }
+        else if (e.key === "Tab") { // finish a file or folder name
+          e.preventDefault(); const v = inp.value, m = v.match(/^(.*?)("?)([^"\s]*)$/); if (!m) return; const part = m[3], i = Math.max(part.lastIndexOf("/"), part.lastIndexOf("\\")), dirPart = part.slice(0, i + 1), stem = part.slice(i + 1).toLowerCase();
+          try { const r = await NX.fs.list(await resolve(dirPart || ".")), hits = r.entries.filter((x) => x.name.toLowerCase().startsWith(stem));
+            if (hits.length === 1) { const n = dirPart + hits[0].name + (hits[0].dir ? "/" : ""); inp.value = m[1] + (/\s/.test(n) ? '"' + n + '"' : n); }
+            else if (hits.length > 1) { print(ps.textContent + " " + v, "cmd"); print(hits.map((x) => x.name).join("    "), "dim"); } } catch (x) { /* nothing to finish */ }
+        }
+      });
+      body.addEventListener("mouseup", () => { if (!String(getSelection())) inp.focus(); });
+      win.term = { run, cwd: () => cwd, text: () => out.innerText };
+      (async () => { try { home = (await NX.fs.places()).home || "/"; } catch (e) { home = "/"; } cwd = opts && opts.path ? opts.path : home; prompt();
+        print("Nebulux OS " + (NX.version || "") + " Terminal. Type help to see the commands.", "dim"); inp.focus(); })();
+    },
+  };
+})();

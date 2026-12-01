@@ -1093,3 +1093,12 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .mc.n1{color:#7dd3fc}.mc.n2{color:#86efac}.mc.n3{color:#fda4af}.mc.n4{color:#c4b5fd}.mc.n5{color:#fdba74}.mc.n6{color:#5eead4}.mc.n7{color:#f9a8d4}.mc.n8{color:#e5e7eb}
 .mc.boom{background:#7f1d1d}.mc.boom i{width:45%;height:45%;border-radius:50%;background:#fde68a;box-shadow:0 0 12px #fde68a}
 .mns-msg{margin:0;padding:8px 12px;min-height:20px;text-align:center;font-weight:600;font-size:13px;color:var(--sub)}.mns-msg.bad{color:#fca5a5}.mns-msg.good{color:#86efac}
+
+/* Terminal */
+.trm{display:flex;flex-direction:column;height:100%;background:#0b0f19;color:#e2e8f0;font:13px/1.45 Consolas,"Cascadia Mono","SF Mono",Menlo,monospace;cursor:text}
+.trm-out{flex:1;min-height:0;overflow:auto;padding:10px 12px 0;white-space:pre-wrap;word-break:break-word;user-select:text}
+.trm-l.cmd{color:#94a3b8}.trm-l.dim{color:#94a3b8}.trm-l.bad{color:#fca5a5}.trm-l.ok{color:#86efac}.trm-l.dir{color:#7dd3fc}
+.trm-line{display:flex;gap:8px;align-items:center;padding:4px 12px 12px}
+.trm-ps{color:#4ade80;white-space:nowrap;flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis}
+.trm-in{flex:1;min-width:0;background:none;border:0;outline:0;color:#f8fafc;font:inherit;caret-color:#4ade80;padding:0}
+.trm-in:focus,.trm-in:focus-visible{outline:0!important;box-shadow:none!important}

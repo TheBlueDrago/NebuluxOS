@@ -728,6 +728,25 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { document.querySelector(".win[data-app=mines] [data-lv=hard]").click(); }); await wait(200);
   ok(await p.evaluate(() => { const m = NX.wins.get("mines").mines; return m.size().join() === "30,16,99" && document.querySelectorAll(".win[data-app=mines] .mc").length === 480 && !m.over(); }), "Hard starts a new 30 by 16 game with 99 mines");
   await p.evaluate(() => { NX.setData("mines-lv", "easy"); NX.closeAll(); });
+  // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
+  await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
+  { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
+    await typeCmd("cd Documents"); await typeCmd("mkdir \"Term test\""); await p.type(".win[data-app=terminal] .trm-in", "cd Term"); }
+  await p.keyboard.press("Tab"); await wait(250);
+  ok(await p.evaluate(() => document.querySelector(".win[data-app=terminal] .trm-in").value === 'cd "Term test/"'), "Terminal: Tab finishes a folder name");
+  { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
+    await p.keyboard.press("Enter"); await wait(250); await typeCmd("echo Hello from the terminal > hi.txt"); await typeCmd("echo second line >> hi.txt"); await typeCmd("ls"); await typeCmd("cat hi.txt"); await typeCmd("calc 12*(3+4)"); await typeCmd("nope"); }
+  ok(await p.evaluate(async () => { const t = NX.wins.get("terminal").term, txt = t.text(); let file = ""; try { file = await NX.fs.read(NX.fs.join(t.cwd(), "hi.txt")); } catch (e) {} return /Term test$/.test(t.cwd()) && file === "Hello from the terminal\nsecond line" && /hi\.txt/.test(txt) && /\n84\n/.test(txt) && /"nope" isn't a command/.test(txt); }), "Terminal makes a folder, goes into it, writes and reads a file, works out a sum and explains a wrong command");
+  await p.keyboard.press("ArrowUp"); await wait(100);
+  ok(await p.evaluate(() => document.querySelector(".win[data-app=terminal] .trm-in").value === "nope"), "the Up arrow brings back the last command");
+  await p.evaluate(() => (document.querySelector(".win[data-app=terminal] .trm-in").value = "")); await p.type(".win[data-app=terminal] .trm-in", "open settings"); await p.keyboard.press("Enter"); await wait(600);
+  ok(await p.evaluate(() => !!NX.wins.get("settings")), "open settings opens the Settings app");
+  await p.evaluate(() => NX.closeAll());
+  await p.evaluate(async () => { NX.open("files", { path: await NX.folder("Pictures") }); }); await wait(700);
+  await p.evaluate(() => { const l = document.querySelector(".win[data-app=files] .fx-list"), r = l.getBoundingClientRect(); l.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.right - 20, clientY: r.bottom - 20 })); }); await wait(250);
+  await p.evaluate(() => { const b = [...document.querySelectorAll("#ctx button")].find((x) => /Open in Terminal/.test(x.textContent)); if (b) b.click(); }); await wait(700);
+  ok(await p.evaluate(() => { const w = NX.wins.get("terminal"); return !!w && /Pictures$/.test(w.term.cwd()); }), "File Explorer's right-click menu opens the Terminal in that folder");
+  await p.evaluate(() => NX.closeAll());
   // Photos: Delete sends the picture to the Recycle Bin
   const delPath = await p.evaluate(async () => { NX.closeAll(); const cv = document.createElement("canvas"); cv.width = 40; cv.height = 30; cv.getContext("2d").fillRect(0, 0, 40, 30); const r = await NX.fs.upload(await NX.folder("Pictures"), "Delete me.png", await new Promise((ok) => cv.toBlob(ok, "image/png"))); NX.open("photos", { path: r.path }); return r.path; }); await wait(800);
   await p.evaluate(() => document.querySelector(".win[data-app=photos] .ph-bar").parentElement.focus()); await p.keyboard.press("+"); await p.keyboard.down("Control"); await p.keyboard.press("r"); await p.keyboard.up("Control"); await wait(150);
