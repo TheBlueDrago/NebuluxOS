@@ -156,7 +156,7 @@
     ["cat, type <file>", "show a text file"], ["mkdir <name>", "make a folder"], ["touch <name>", "make an empty file"], ["echo <text> > <file>", "write text to a file (>> adds to the end)"],
     ["cp <from> <folder>", "copy into a folder"], ["mv <from> <folder>", "move into a folder"], ["ren <name> <new name>", "rename"], ["find <words>", "find text inside your files"],
     ["open <file, folder or app>", "open it (open . opens this folder)"], ["apps", "list your apps"], ["date", "the date and time"], ["whoami", "your account name"], ["ver, uname", "the Nebulux OS version"],
-    ["history", "the commands you typed"], ["calc <sum>", "work out a sum, like calc 12*(3+4)"], ["clear, cls", "clear the screen"], ["exit", "close the Terminal"],
+    ["history", "the commands you typed"], ["calc <sum>", "work out a sum, like calc 12*(3+4)"], ["open <web address>", "open a website, like open nebuluxai.com"], ["clear, cls", "clear the screen"], ["exit", "close the Terminal"],
   ];
   NX.apps.terminal = { name: "Terminal", icon: "terminal", builtIn: true, category: "Utilities", rating: "4.7", size: "1 MB", w: 760, h: 480, minW: 360, minH: 260,
     desc: "A command line for your files and apps. List, open, make and move files by typing.",
@@ -201,6 +201,8 @@
         async ren(a) { if (a.length < 2) throw new Error("Like: ren notes.txt ideas.txt"); const p = await resolve(a[0]); const r = await NX.fs.rename(p, a.slice(1).join(" ")); print("Renamed to " + NX.fs.base(r.path), "ok"); },
         async find(a) { if (!a[0]) throw new Error("What should I find? Like: find birthday"); const L = await NX.fs.searchText(a.join(" ")); if (!L.length) return print("Nothing found.", "dim"); L.forEach((h) => { print(short(h.path), "dir"); print("    " + h.snippet, "dim"); }); },
         async open(a) { const n = a.join(" "); if (!n) throw new Error("What should I open? Like: open notepad, or open .");
+          // a web address (open nebuluxai.com) opens in Google
+          if (/^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(\/\S*)?$/i.test(n) && !/\.(txt|md|png|jpe?g|gif|webp|mp3|mp4|webm|pdf|zip|vcf|csv|json|html?)$/i.test(n)) { const url = /^https?:/i.test(n) ? n : "https://" + n; NX.open("google", { url }); return print("Opened " + url, "ok"); }
           const id = Object.keys(NX.apps).find((k) => k === n.toLowerCase() || NX.apps[k].name.toLowerCase() === n.toLowerCase());
           let e = null; try { e = await entry(await resolve(n)); } catch (x) { e = null; }
           if (e) { NX.openFile(e); return print("Opened " + (e.name || n), "ok"); }

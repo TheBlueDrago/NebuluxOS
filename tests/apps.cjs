@@ -794,6 +794,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => document.querySelector(".win[data-app=terminal] .trm-in").value === "nope"), "the Up arrow brings back the last command");
   await p.evaluate(() => (document.querySelector(".win[data-app=terminal] .trm-in").value = "")); await p.type(".win[data-app=terminal] .trm-in", "open settings"); await p.keyboard.press("Enter"); await wait(600);
   ok(await p.evaluate(() => !!NX.wins.get("settings")), "open settings opens the Settings app");
+  ok(await p.evaluate(async () => { const o = NX.open; let got = null; NX.open = (id, x) => { got = [id, x && x.url]; return null; }; try { await NX.wins.get("terminal").term.run("open nebuluxai.com"); } finally { NX.open = o; } return got && got[0] === "google" && got[1] === "https://nebuluxai.com"; }), "open nebuluxai.com in the Terminal opens it in Google");
   await p.evaluate(() => NX.closeAll());
   await p.evaluate(async () => { NX.open("files", { path: await NX.folder("Pictures") }); }); await wait(700);
   await p.evaluate(() => { const l = document.querySelector(".win[data-app=files] .fx-list"), r = l.getBoundingClientRect(); l.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.right - 20, clientY: r.bottom - 20 })); }); await wait(250);
