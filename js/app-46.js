@@ -489,3 +489,74 @@
     },
   };
 })();
+
+// ---------- Nova Sudoku: fill the grid so every row, column and box has 1 to 9 ----------
+(function () {
+  const LV = { easy: [40, "Easy"], medium: [32, "Medium"], hard: [26, "Hard"] }; // how many numbers are given
+  const rowOf = (i) => (i / 9) | 0, colOf = (i) => i % 9, boxOf = (i) => ((rowOf(i) / 3) | 0) * 3 + ((colOf(i) / 3) | 0);
+  const PEERS = Array.from({ length: 81 }, (_, i) => { const S = new Set(); for (let j = 0; j < 81; j++) if (j !== i && (rowOf(j) === rowOf(i) || colOf(j) === colOf(i) || boxOf(j) === boxOf(i))) S.add(j); return [...S]; });
+  const can = (g, i, v) => PEERS[i].every((j) => g[j] !== v);
+  const shuffle = (a) => { for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  function fill(g) { const i = g.indexOf(0); if (i < 0) return true; for (const v of shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9])) if (can(g, i, v)) { g[i] = v; if (fill(g)) return true; } g[i] = 0; return false; }
+  // how many answers a puzzle has (stops counting at 2)
+  function count(g, lim = 2) { let best = -1, bestN = 10; for (let i = 0; i < 81; i++) if (!g[i]) { let n = 0; for (let v = 1; v <= 9; v++) if (can(g, i, v)) n++; if (n < bestN) { bestN = n; best = i; if (n <= 1) break; } }
+    if (best < 0) return 1; let c = 0; for (let v = 1; v <= 9 && c < lim; v++) if (can(g, best, v)) { g[best] = v; c += count(g, lim - c); } g[best] = 0; return c; }
+  function make(clues) {
+    const sol = Array(81).fill(0); fill(sol); const g = sol.slice();
+    for (const i of shuffle([...Array(81).keys()])) { if (g.filter(Boolean).length <= clues) break; const keep = g[i]; g[i] = 0; if (count(g.slice()) !== 1) g[i] = keep; }
+    return { puzzle: g, sol };
+  }
+  NX.apps.sudoku = { name: "Nova Sudoku", icon: "sudoku", category: "Games", rating: "4.8", size: "1 MB", w: 560, h: 700, minW: 340, minH: 480,
+    desc: "Fill the grid so every row, column and box has the numbers 1 to 9. A new puzzle every game, with one answer, pencil notes and three levels.",
+    open(body, win) {
+      body.classList.add("sdk");
+      let lv = NX.data("sudoku-lv", "easy"), P, grid, notes, sel = -1, pencil = false, t0 = 0, tick = 0, done = false, mistakes = 0, past = [];
+      if (!LV[lv]) lv = "easy";
+      body.innerHTML = `<div class="sdk-top"><div class="seg sdk-lv">${Object.entries(LV).map(([k, v]) => `<button data-lv="${k}">${v[1]}</button>`).join("")}</div><span class="sdk-st"><b class="sdk-tm">0:00</b></span><span class="sdk-st"><b class="sdk-mx">0</b> mistakes</span><span class="sdk-sp"></span><button class="btn sm" data-a="new">New game</button></div>
+        <div class="sdk-wrap"><div class="sdk-grid" role="grid" aria-label="Sudoku"></div></div>
+        <div class="sdk-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-n="${n}">${n}<small></small></button>`).join("")}<button data-a="pencil" class="sdk-pen" aria-pressed="false">Notes</button><button data-a="erase">Erase</button><button data-a="undo">Undo</button><button data-a="hint">Hint</button></div><p class="sdk-msg" aria-live="polite"></p>`;
+      const G = body.querySelector(".sdk-grid"), msg = body.querySelector(".sdk-msg");
+      const time = () => { if (!t0) return "0:00"; const s = Math.round((Date.now() - t0) / 1000); return ((s / 60) | 0) + ":" + String(s % 60).padStart(2, "0"); };
+      function fresh() {
+        msg.textContent = "Making a puzzle..."; msg.className = "sdk-msg";
+        setTimeout(() => { P = make(LV[lv][0]); grid = P.puzzle.slice(); notes = Array.from({ length: 81 }, () => new Set()); sel = grid.indexOf(0); done = false; mistakes = 0; past = []; clearInterval(tick); t0 = Date.now(); tick = setInterval(() => (body.querySelector(".sdk-tm").textContent = time()), 1000);
+          msg.textContent = "Pick a square, then a number. Turn on Notes to pencil in ideas."; body.querySelectorAll("[data-lv]").forEach((b) => b.classList.toggle("on", b.dataset.lv === lv)); draw(); }, 20);
+      }
+      function draw() {
+        const v = sel >= 0 ? grid[sel] : 0;
+        G.innerHTML = grid.map((n, i) => { const given = P.puzzle[i] !== 0, wrong = n && n !== P.sol[i], peer = sel >= 0 && (rowOf(i) === rowOf(sel) || colOf(i) === colOf(sel) || boxOf(i) === boxOf(sel)), same = v && n === v;
+          return `<button class="sq${given ? " giv" : ""}${wrong ? " bad" : ""}${i === sel ? " sel" : peer ? " peer" : ""}${same && i !== sel ? " same" : ""}${colOf(i) % 3 === 2 && colOf(i) < 8 ? " br" : ""}${rowOf(i) % 3 === 2 && rowOf(i) < 8 ? " bb" : ""}" data-i="${i}" role="gridcell" aria-label="Row ${rowOf(i) + 1}, column ${colOf(i) + 1}${n ? ", " + n : ", empty"}">${n ? n : notes[i].size ? `<span class="nt">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => `<i>${notes[i].has(k) ? k : ""}</i>`).join("")}</span>` : ""}</button>`; }).join("");
+        body.querySelectorAll(".sdk-pad [data-n]").forEach((b) => { const k = +b.dataset.n, left = 9 - grid.filter((x, i) => x === k && x === P.sol[i]).length; b.querySelector("small").textContent = left || ""; b.disabled = !left || done; });
+        body.querySelector(".sdk-pen").classList.toggle("on", pencil); body.querySelector(".sdk-pen").setAttribute("aria-pressed", pencil);
+        body.querySelector(".sdk-mx").textContent = mistakes;
+      }
+      function put(n) {
+        if (done || sel < 0 || P.puzzle[sel]) return; past.push({ i: sel, v: grid[sel], nt: [...notes[sel]] });
+        if (pencil && n) { if (grid[sel]) return; notes[sel].has(n) ? notes[sel].delete(n) : notes[sel].add(n); return draw(); }
+        grid[sel] = grid[sel] === n ? 0 : n; notes[sel].clear();
+        if (n && grid[sel] === n) { if (n !== P.sol[sel]) { mistakes++; msg.textContent = "That number doesn't fit there."; msg.className = "sdk-msg bad"; } else { msg.textContent = ""; msg.className = "sdk-msg"; PEERS[sel].forEach((j) => notes[j].delete(n)); } }
+        draw(); if (grid.every((x, i) => x === P.sol[i])) win_();
+      }
+      function win_() { done = true; clearInterval(tick); const s = Math.round((Date.now() - t0) / 1000), key = "sudoku-best-" + lv, best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s);
+        msg.textContent = `Solved in ${time()}` + (mistakes ? ` with ${mistakes} mistake${mistakes > 1 ? "s" : ""}.` : " with no mistakes!") + (nb ? " A new best time." : ""); msg.className = "sdk-msg good"; sel = -1; draw(); }
+      G.addEventListener("click", (e) => { const b = e.target.closest(".sq"); if (!b) return; sel = +b.dataset.i; draw(); G.querySelector(`[data-i="${sel}"]`).focus(); });
+      body.querySelector(".sdk-pad").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.n) put(+b.dataset.n);
+        else if (b.dataset.a === "pencil") { pencil = !pencil; draw(); }
+        else if (b.dataset.a === "erase") { if (sel >= 0 && !P.puzzle[sel] && !done) { past.push({ i: sel, v: grid[sel], nt: [...notes[sel]] }); grid[sel] = 0; notes[sel].clear(); draw(); } }
+        else if (b.dataset.a === "undo") { const u = past.pop(); if (u && !done) { grid[u.i] = u.v; notes[u.i] = new Set(u.nt); sel = u.i; draw(); } }
+        else if (b.dataset.a === "hint") { if (done) return; let i = sel >= 0 && grid[sel] !== P.sol[sel] ? sel : grid.findIndex((x, k) => x !== P.sol[k]); if (i < 0) return; sel = i; const keep = pencil; pencil = false; grid[i] = 0; put(P.sol[i]); pencil = keep; msg.textContent = "Here's one."; } });
+      body.querySelector(".sdk-top").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.lv) { lv = b.dataset.lv; NX.setData("sudoku-lv", lv); } fresh(); });
+      // keyboard: arrows move, 1-9 types, Backspace erases, N turns notes on and off
+      body.addEventListener("keydown", (e) => { if (e.target.closest("input")) return; const k = e.key;
+        if (/^[1-9]$/.test(k)) { put(+k); e.preventDefault(); } else if (k === "Backspace" || k === "Delete" || k === "0") { body.querySelector("[data-a=erase]").click(); e.preventDefault(); }
+        else if (k === "n" || k === "N") { pencil = !pencil; draw(); }
+        else if (k.startsWith("Arrow") && sel >= 0) { const r = rowOf(sel), c = colOf(sel); sel = k === "ArrowLeft" ? r * 9 + (c + 8) % 9 : k === "ArrowRight" ? r * 9 + (c + 1) % 9 : k === "ArrowUp" ? ((r + 8) % 9) * 9 + c : ((r + 1) % 9) * 9 + c; draw(); G.querySelector(`[data-i="${sel}"]`).focus(); e.preventDefault(); } });
+      const fit = () => { const w = body.querySelector(".sdk-wrap"); G.style.setProperty("--qs", Math.max(28, Math.floor(Math.min(w.clientWidth - 24, w.clientHeight - 16, 540) / 9)) + "px"); };
+      new ResizeObserver(fit).observe(body.querySelector(".sdk-wrap"));
+      const cl = win.onclose; win.onclose = () => { clearInterval(tick); if (cl) cl(); };
+      win.sudoku = { puzzle: () => P, grid: () => grid, put, pick: (i) => { sel = i; draw(); }, done: () => done, solutions: (g) => count(g.slice()) };
+      fit(); fresh();
+    },
+  };
+})();

@@ -756,6 +756,15 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { const s = NX.wins.get("solitaire").sol, t = [[], [], [], [], [], [], []]; for (let su = 0; su < 4; su++) for (let r = 13; r >= 1; r--) t[su].push({ s: su, r, up: true }); s.set({ stock: [], waste: [], f: [[], [], [], []], t }); s.finish(); }); await wait(200);
   ok(await p.evaluate(() => NX.wins.get("solitaire").sol.done() && /You won/.test(document.querySelector(".win[data-app=solitaire] .sol-msg").textContent)), "Finish it plays every card up and wins");
   await p.evaluate(() => NX.closeAll());
+  // Nova Sudoku: a new puzzle has exactly one answer; a wrong number counts as a mistake; the right numbers solve it
+  await p.evaluate(() => { NX.closeAll(); NX.setData("sudoku-lv", "easy"); NX.install("sudoku"); NX.open("sudoku"); }); await wait(1500);
+  ok(await p.evaluate(() => { const s = NX.wins.get("sudoku").sudoku, P = s.puzzle(); return P && P.puzzle.filter(Boolean).length >= 40 && s.solutions(P.puzzle) === 1 && P.puzzle.every((v, i) => !v || v === P.sol[i]); }), "Nova Sudoku makes a puzzle with exactly one answer");
+  await p.evaluate(() => { const s = NX.wins.get("sudoku").sudoku, P = s.puzzle(), i = P.puzzle.indexOf(0); document.querySelector(".win[data-app=sudoku] .sq[data-i='" + i + "']").click(); }); await wait(100);
+  await p.evaluate(() => { const s = NX.wins.get("sudoku").sudoku, P = s.puzzle(), i = P.puzzle.indexOf(0), wrong = P.sol[i] % 9 + 1; document.querySelector(".win[data-app=sudoku] .sdk-pad [data-n='" + wrong + "']").click(); }); await wait(100);
+  ok(await p.evaluate(() => document.querySelector(".win[data-app=sudoku] .sdk-mx").textContent === "1" && !!document.querySelector(".win[data-app=sudoku] .sq.bad")), "a number that doesn't fit shows in red and counts as a mistake");
+  await p.evaluate(() => { const s = NX.wins.get("sudoku").sudoku, P = s.puzzle(); P.puzzle.forEach((v, i) => { if (!v) { s.pick(i); if (s.grid()[i] !== P.sol[i]) { if (s.grid()[i]) s.put(s.grid()[i]); s.put(P.sol[i]); } } }); }); await wait(150);
+  ok(await p.evaluate(() => NX.wins.get("sudoku").sudoku.done() && /Solved in/.test(document.querySelector(".win[data-app=sudoku] .sdk-msg").textContent) && NX.data("sudoku-best-easy", 0) >= 0), "filling in the right numbers solves it");
+  await p.evaluate(() => NX.closeAll());
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
