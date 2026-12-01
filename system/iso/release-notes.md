@@ -4,6 +4,7 @@ Nebulux OS @VERSION@: a real operating system that starts from a USB stick.
 
 - Starts on most 64-bit PCs from the last 15 years (UEFI with Secure Boot, or older BIOS).
 - Never touches the computer's own drive. Take the USB out and restart, and the computer starts the way it always did.
+- New in 4.6: new apps (Terminal, Contacts with birthdays in Calendar, Whiteboard) and new games in the Store (Nova Chess, Star Solitaire, Nova Sudoku, Nova Mines); Google opens with an address bar and tabs; bigger title bar buttons; folders in Start; Columns in File Explorer; Camera effects; Spotlight, Mission Control and About This PC in the Mac layout; type a web address in Start to go there. Already on Nebulux OS? It updates itself.
 - New in 4.5: the Mac layout (Settings > Personalization > Layout): a menu bar on top with the Nebulux menu, the app you are using and its File, Edit, View, Window and Help menus, a dock whose icons grow and bounce, Launchpad-style All apps and traffic-light window buttons. Nebulux + C opens Nebulux AI. Already on Nebulux OS? It updates itself.
 - New in 4.4: Narrator, an on-screen keyboard, Sticky, Toggle and Filter Keys, contrast themes and color filters; Windows-style shortcuts everywhere; sign in with a PIN; Copy text from a screenshot; Night light; processes in Task Manager; a volume mixer; PDF Viewer, Color Picker and more.
 - Lock screen and accounts, the desktop with Start and the taskbar, Settings (real Wi-Fi, Bluetooth, volume and brightness), Google, and the Nebulux Store.
