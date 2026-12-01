@@ -79,7 +79,8 @@
       if (Date.now() - t0 > 90000) return close();
       // taking a long time: offer to start it again instead of leaving you waiting
       if (Date.now() - t0 > 20000 && !card.querySelector(".nl-slow")) {
-        card.insertAdjacentHTML("beforeend", `<div class="nl-slow"><small>${NX.esc(a.name)} is taking longer than usual.</small><div><button class="btn sm primary" data-nl="retry">Try again</button><button class="btn sm" data-nl="wait">Keep waiting</button></div></div>`);
+        card.insertAdjacentHTML("beforeend", `<div class="nl-slow"><small>${NX.esc(a.name)} is taking longer than usual.</small><div><button class="btn sm primary" data-nl="retry">Try again</button><button class="btn sm" data-nl="wait">Keep waiting</button>${id !== "google" && (a.url || a.browser) ? `<button class="btn sm" data-nl="google">Open in Google</button>` : ""}</div></div>`);
+        const og = card.querySelector("[data-nl=google]"); if (og) og.onclick = () => { close(); NX.open("google", { url: a.url || a.browser }); };
         card.querySelector("[data-nl=retry]").onclick = () => { close(); NX.webOpened.delete(id); NX.api("POST", "/native/close", { wm }).catch(() => {}).finally(() => setTimeout(() => NX.open(id), 800)); };
         card.querySelector("[data-nl=wait]").onclick = () => { const sl = card.querySelector(".nl-slow"); if (sl) sl.innerHTML = "<small>Still opening...</small>"; };
       }

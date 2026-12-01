@@ -3,7 +3,7 @@
 (function () {
   NX.version = "4.7";
   NX.whatsNew = [
-    ["Reload a stuck app", "If an app from the Store shows a white page or stops loading, right-click it on the taskbar and pick Reload. Open in Google shows the same website in Google instead."],
+    ["Reload a stuck app", "If an app from the Store shows a white page or stops loading, right-click it on the taskbar and pick Reload. Open in Google shows the same website in Google instead, and an app that takes too long to open offers it too."],
     ["Layouts with new names", "Settings > Personalization > Layout now calls its two layouts Taskbar and Menu bar."],
     ["Go to a website from Start", "Type a web address like nebuluxai.com in Start, and the first result opens that website. In the Terminal, open nebuluxai.com does the same."],
     ["An address bar in Google", "On the Nebulux OS USB, Google opens as a full browser window with an address bar and tabs, so you can type a link like nebuluxai.com and go straight there."],
