@@ -495,13 +495,13 @@ module.exports = function more({ api, run, FAKE }) {
     const gpuOn = /--ignore-gpu-blocklist/.test(process.env.NX_BROWSER_FLAGS || "");
     const gfx = gpuOn ? ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] : ["--disable-gpu-compositing", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-rasterization"];
     const run2 = process.env.XDG_RUNTIME_DIR || "/tmp", cache = path.join(run2, "nebulux-app-cache", b.id);
-    const sc = readScale(), common = ["--class=" + cls, "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--start-maximized", "--disk-cache-dir=" + cache, "--disable-features=Translate,MediaRouter,OptimizationHints", ...gfx, ...(sc !== "1" ? ["--force-device-scale-factor=" + sc] : []), "--app=" + url];
+    const sc = readScale(), common = ["--class=" + cls, "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--start-maximized", "--disk-cache-dir=" + cache, "--disable-features=Translate,MediaRouter,OptimizationHints", ...gfx, ...(sc !== "1" ? ["--force-device-scale-factor=" + sc] : []), b.bar ? url : "--app=" + url]; // bar: a full browser window with an address bar and tabs (Google)
     const drm = !!b.drm && await hasChrome();
     let p;
     if (drm) { fs.mkdirSync(CHROMEDIR, { recursive: true }); p = spawn("flatpak", ["run", "com.google.Chrome", "--user-data-dir=" + path.join(CHROMEDIR, b.id), ...common], { detached: true, stdio: "ignore" }); }
     else {
       // the app-window add-on keeps the app's own links inside its window (no browser windows with an address bar)
-      const appExt = path.resolve(__dirname, "..", "app-ext"), ext = fs.existsSync(path.join(appExt, "manifest.json")) ? ["--load-extension=" + appExt] : [];
+      const appExt = path.resolve(__dirname, "..", "app-ext"), ext = !b.bar && fs.existsSync(path.join(appExt, "manifest.json")) ? ["--load-extension=" + appExt] : [];
       fs.mkdirSync(APPDIR, { recursive: true }); p = spawn("chromium", ["--user-data-dir=" + path.join(APPDIR, b.id), "--password-store=basic", "--disable-component-update", ...ext, ...common], { detached: true, stdio: "ignore" });
     }
     p.on("error", () => {}); p.unref();
@@ -927,7 +927,11 @@ module.exports = function more({ api, run, FAKE }) {
       fs.chmodSync(key, 0o755);
       const cfg = path.join(HOME, ".config", "nebulux-openbox.xml"), xml = fs.readFileSync(src, "utf8").split("/usr/local/bin/nebulux-key").join(key);
       if (!/<openbox_config/.test(xml)) return;
-      const same = fs.existsSync(cfg) && fs.readFileSync(cfg, "utf8") === xml;
+      // the update's title bar look goes in ~/.themes (found before the USB's own copy)
+      let themeNew = false; const tsrc = path.join(base, "wm", "themes", "Nebulux", "openbox-3");
+      if (fs.existsSync(path.join(tsrc, "themerc"))) { const tdst = path.join(HOME, ".themes", "Nebulux", "openbox-3"); fs.mkdirSync(tdst, { recursive: true });
+        for (const n of fs.readdirSync(tsrc)) { const from = fs.readFileSync(path.join(tsrc, n)), to = path.join(tdst, n); if (!fs.existsSync(to) || !fs.readFileSync(to).equals(from)) { fs.writeFileSync(to, from); themeNew = true; } } }
+      const same = !themeNew && fs.existsSync(cfg) && fs.readFileSync(cfg, "utf8") === xml;
       fs.mkdirSync(path.dirname(cfg), { recursive: true }); fs.writeFileSync(cfg, xml);
       const ps = await run("pgrep", ["-af", "openbox"], 3000);
       if (same && ps.out.includes(cfg)) return;

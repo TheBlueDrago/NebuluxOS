@@ -13,6 +13,8 @@ cp -a "$REPO/system/browser-ext/." "$T/ext/"
 mkdir -p "$T/app-ext"; cp -a "$REPO/system/app-ext/." "$T/app-ext/"
 # the window-manager setup (keyboard shortcuts over every app); the helper starts it from here on older USBs
 mkdir -p "$T/wm"; cp -a "$REPO/system/iso/root/etc/nebulux/openbox.xml" "$REPO/system/iso/root/usr/local/bin/nebulux-key" "$T/wm/"
+# the title bar look (bigger buttons, no page name); the helper puts it in ~/.themes on older USBs
+mkdir -p "$T/wm/themes"; cp -a "$REPO/system/iso/root/usr/share/themes/Nebulux" "$T/wm/themes/"
 echo "$V" > "$T/VERSION"
 tar -czf "$OUT/nebulux-update.tar.gz" -C "$T" --owner=0 --group=0 .
 rm -rf "$T"

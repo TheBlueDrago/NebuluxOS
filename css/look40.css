@@ -1193,3 +1193,11 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .cts-names input{font-size:16px;font-weight:600}.cts-f{display:grid;grid-template-columns:90px 1fr;align-items:center;gap:10px}.cts-f span{color:var(--sub);font-size:12px;text-align:right}
 .cts-acts{display:flex;gap:8px;margin-top:8px}
 @media (max-width:600px){.cts{flex-direction:column}.cts-side{width:auto;max-height:42%;border-right:0;border-bottom:1px solid var(--line)}.cts-card{padding:16px}.cts-i,.cts-f{grid-template-columns:70px 1fr auto}}
+
+/* Camera effects */
+.cam-fx{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);display:flex;gap:6px;max-width:calc(100% - 24px);overflow-x:auto;padding:8px;border-radius:14px;background:#000a;backdrop-filter:blur(10px);z-index:3}
+.cam-fx button{flex:none;display:flex;flex-direction:column;align-items:center;gap:4px;padding:4px;border:2px solid transparent;border-radius:10px;background:none;color:#fff;font:600 11px var(--font, system-ui);cursor:pointer}
+.cam-fx button.on{border-color:var(--accent,#7c5cff)}.cam-fx button:hover{background:#ffffff1a}
+.cam-fx i{width:54px;height:38px;border-radius:6px;background:linear-gradient(135deg,#f59e0b,#ef4444 35%,#3b82f6 70%,#10b981)}
+.cam-fx .cam-mir{justify-content:center;padding:0 12px;border-color:#ffffff40}.cam-fx .cam-mir.on{border-color:var(--accent,#7c5cff)}
+.cam-fxb.on{color:var(--accent,#7c5cff)}

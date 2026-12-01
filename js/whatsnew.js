@@ -3,6 +3,9 @@
 (function () {
   NX.version = "4.6";
   NX.whatsNew = [
+    ["An address bar in Google", "On the Nebulux OS USB, Google opens as a full browser window with an address bar and tabs, so you can type a link like nebuluxai.com and go straight there."],
+    ["Bigger title bar buttons", "Apps from the Store get bigger minimize, maximize and close buttons on a taller title bar, and the bar no longer shows the page name or link."],
+    ["Camera effects", "Pick an effect in Camera, like Photo Booth: black and white, sepia, warm, cool, vivid, comic, dream or night. You see it live and the photo is saved with it. Mirror flips the preview."],
     ["Contacts", "A new app for the people you know, like the Mac's Contacts: phone numbers, emails, addresses and notes, with search and a vCard export. Birthdays show up in Calendar every year."],
     ["Nova Sudoku", "A new game in the Store: a fresh puzzle every game with exactly one answer, at Easy, Medium or Hard. Pencil in notes, see mistakes in red, undo, ask for a hint, and play with the keyboard."],
     ["Folders in Start", "Like Windows 11: drag a pinned app onto the middle of another to put them in a folder. Click the folder to open it, click its name to rename it, and right-click an app to take it back out."],

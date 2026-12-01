@@ -1,8 +1,9 @@
 # Nebulux OS window title bars for real apps and app windows: the Nebulux dark look, with minimize, maximize/restore
-# and close on the right (the browser and Nebulux OS's own windows draw their own).
+# and close on the right (the browser and Nebulux OS's own windows draw their own). The bar shows no page name or link
+# (its text is the bar's own color), and the buttons are big enough to hit easily.
 border.width: 1
 padding.width: 8
-padding.height: 6
+padding.height: 10
 window.handle.width: 0
 window.client.padding.width: 0
 window.client.padding.height: 0
@@ -16,8 +17,8 @@ window.active.title.separator.color: #241b3d
 window.inactive.title.separator.color: #1b1430
 window.active.label.bg: parentrelative
 window.inactive.label.bg: parentrelative
-window.active.label.text.color: #f4f1ff
-window.inactive.label.text.color: #bdb3dd
+window.active.label.text.color: #241b3d
+window.inactive.label.text.color: #1b1430
 window.label.text.justify: left
 window.active.button.unpressed.bg: parentrelative
 window.active.button.unpressed.image.color: #f4f1ff

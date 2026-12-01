@@ -12,13 +12,24 @@
   A.camera = { name: "Camera", icon: "camapp", builtIn: true, category: "Photo & video", w: 860, h: 600, minW: 360, minH: 360, desc: "Take photos and videos with your computer's camera.",
     open(body, win) {
       body.classList.add("cam");
-      body.innerHTML = `<div class="cam-view"><video playsinline muted></video><div class="cam-msg" hidden></div><div class="cam-count" hidden></div><div class="cam-flash"></div><div class="cam-rec" hidden><i></i><span>0:00</span></div></div>
+      body.innerHTML = `<div class="cam-view"><video playsinline muted></video><div class="cam-msg" hidden></div><div class="cam-count" hidden></div><div class="cam-flash"></div><div class="cam-fx" hidden role="radiogroup" aria-label="Effects"></div><div class="cam-rec" hidden><i></i><span>0:00</span></div></div>
         <div class="cam-bar"><div class="cam-modes" role="radiogroup" aria-label="Photo or video"><button class="on" data-mode="photo" role="radio" aria-checked="true">Photo</button><button data-mode="video" role="radio" aria-checked="false">Video</button></div>
         <button class="cam-shoot" aria-label="Take a photo"><i></i></button>
-        <div class="cam-side"><button class="cam-timer" title="Self-timer" aria-label="Self-timer: off">${NX.icon("time", 18)}<span>Off</span></button><button class="cam-last" aria-label="See your photos" hidden><img alt=""></button></div></div>`;
+        <div class="cam-side"><button class="cam-fxb" title="Effects" aria-label="Effects" aria-expanded="false">${NX.icon("brush", 18)}<span>Effects</span></button><button class="cam-timer" title="Self-timer" aria-label="Self-timer: off">${NX.icon("time", 18)}<span>Off</span></button><button class="cam-last" aria-label="See your photos" hidden><img alt=""></button></div></div>`;
       const v = $("video", body), msg = $(".cam-msg", body), shoot = $(".cam-shoot", body), count = $(".cam-count", body), recBox = $(".cam-rec", body);
       let stream = null, mode = "photo", timer = 0, rec = null, chunks = [], recT0 = 0, tick = 0, busy = false;
       const show = (t) => { msg.hidden = !t; msg.textContent = t || ""; };
+      // effects, like Photo Booth: you see them live, and the photo is saved with them (Mirror only flips the preview, like Windows Camera)
+      const FX = [["none", "Normal", "none"], ["bw", "Black and white", "grayscale(1) contrast(1.1)"], ["sepia", "Sepia", "sepia(.9) contrast(1.05)"], ["warm", "Warm", "sepia(.3) saturate(1.4) hue-rotate(-10deg) brightness(1.05)"], ["cool", "Cool", "saturate(1.1) hue-rotate(15deg) brightness(1.03) contrast(1.05)"], ["vivid", "Vivid", "saturate(1.9) contrast(1.15)"], ["comic", "Comic", "contrast(1.9) saturate(2.2) brightness(1.1)"], ["dream", "Dream", "blur(1.5px) brightness(1.15) saturate(1.3)"], ["night", "Night", "invert(1) hue-rotate(180deg)"]];
+      let fx = NX.data("cam-fx", "none"), mirror = NX.data("cam-mirror", true); if (!FX.some((x) => x[0] === fx)) fx = "none";
+      const fxCss = () => (FX.find((x) => x[0] === fx) || FX[0])[2];
+      const fxBox = $(".cam-fx", body), fxBtn = $(".cam-fxb", body);
+      const fxApply = () => { v.style.filter = fxCss() === "none" ? "" : fxCss(); v.style.transform = mirror ? "" : "none"; fxBtn.classList.toggle("on", fx !== "none");
+        fxBox.innerHTML = FX.map(([k, t]) => `<button data-fx="${k}" role="radio" aria-checked="${k === fx}" class="${k === fx ? "on" : ""}"><i style="filter:${(FX.find((x) => x[0] === k) || FX[0])[2]}"></i><span>${t}</span></button>`).join("") + `<button data-mirror class="cam-mir${mirror ? " on" : ""}" aria-pressed="${mirror}"><span>Mirror</span></button>`; };
+      fxBtn.onclick = () => { fxBox.hidden = !fxBox.hidden; fxBtn.setAttribute("aria-expanded", !fxBox.hidden); };
+      fxBox.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.hasAttribute("data-mirror")) { mirror = !mirror; NX.setData("cam-mirror", mirror); } else { fx = b.dataset.fx; NX.setData("cam-fx", fx); } fxApply(); };
+      fxApply();
+      win.cam = { fx: () => fx, mirror: () => mirror };
       const start = async () => {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { show("This computer can't use a camera here."); return; }
         show("Starting the camera...");
@@ -31,7 +42,7 @@
       const photo = async () => {
         if (!stream || !v.videoWidth || busy) return; busy = true;
         await countdown(timer);
-        const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight; c.getContext("2d").drawImage(v, 0, 0);
+        const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight; const g = c.getContext("2d"); if (fxCss() !== "none") g.filter = fxCss(); g.drawImage(v, 0, 0);
         body.querySelector(".cam-flash").classList.remove("go"); void body.offsetWidth; body.querySelector(".cam-flash").classList.add("go");
         c.toBlob(async (blob) => {
           try { const r = await save("Pictures", "Photo " + stamp() + ".jpg", blob); const last = $(".cam-last", body); $("img", last).src = URL.createObjectURL(blob); last.hidden = false; NX.toast("Saved in Pictures as " + r.name + "."); }

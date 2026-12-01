@@ -116,7 +116,7 @@
     }
     NX.webOpened.add(id); NX.nativeRunning.add(id); NX.shell && NX.shell.taskbar();
     const close = NX.launchCard(id, webWm(id));
-    try { const r = await NX.api("POST", "/webapp/open", { id, url, drm, url2: !!fresh }); if (r && r.shown && close) close(); } catch (e) { if (close) close(); NX.toast(e.message); }
+    try { const r = await NX.api("POST", "/webapp/open", { id, url, drm, url2: !!fresh, bar: id === "google" /* Google: a full browser window with an address bar and tabs */ }); if (r && r.shown && close) close(); } catch (e) { if (close) close(); NX.toast(e.message); }
     setTimeout(nativeRunning, 1500);
   };
   // shortcuts caught by the window manager (so they work over the web browser too) come in here
