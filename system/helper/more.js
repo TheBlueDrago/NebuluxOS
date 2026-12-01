@@ -495,6 +495,7 @@ module.exports = function more({ api, run, FAKE }) {
     } catch (e) { /* the engine copes on its own */ }
   };
   api["POST /webapp/open"] = async (b) => {
+    const t0 = Date.now();
     const url = String(b.url || ""); if (!okId(b.id) || !/^https:\/\/[^\s]{1,2000}$/i.test(url)) throw new Error("That app doesn't look right.");
     const cls = "NebuluxApp-" + b.id, wm = cls.toLowerCase();
     if (FAKE) { fakeRunning.add(wm); fakeWebApps.push({ id: b.id, url, drm: !!b.drm, bar: !!b.bar }); return { ok: true, engine: b.drm && await hasChrome() ? "chrome" : "chromium" }; }
@@ -507,7 +508,7 @@ module.exports = function more({ api, run, FAKE }) {
     const gpuOn = /--ignore-gpu-blocklist/.test(process.env.NX_BROWSER_FLAGS || "");
     const gfx = gpuOn ? ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] : ["--disable-gpu-compositing", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-rasterization"];
     const run2 = process.env.XDG_RUNTIME_DIR || "/tmp", cache = path.join(run2, "nebulux-app-cache", b.id);
-    const sc = readScale(), common = ["--class=" + cls, "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--start-maximized", "--disk-cache-dir=" + cache, "--disable-features=Translate,MediaRouter,OptimizationHints", ...gfx, ...(sc !== "1" ? ["--force-device-scale-factor=" + sc] : []), b.bar ? url : "--app=" + url]; // bar: a full browser window with an address bar and tabs (Google)
+    const sc = readScale(), common = ["--class=" + cls, "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--start-maximized", "--disk-cache-dir=" + cache, "--disable-features=Translate,MediaRouter,OptimizationHints", "--disable-sync", "--disable-default-apps", "--no-pings", "--disable-background-networking", ...gfx, ...(sc !== "1" ? ["--force-device-scale-factor=" + sc] : []), b.bar ? url : "--app=" + url]; // bar: a full browser window with an address bar and tabs (Google)
     const drm = !!b.drm && await hasChrome();
     let p;
     await clearStaleLock(path.join(drm ? CHROMEDIR : APPDIR, b.id));
@@ -518,7 +519,9 @@ module.exports = function more({ api, run, FAKE }) {
       fs.mkdirSync(APPDIR, { recursive: true }); p = spawn("chromium", ["--user-data-dir=" + path.join(APPDIR, b.id), "--password-store=basic", "--disable-component-update", ...ext, ...common], { detached: true, stdio: "ignore" });
     }
     p.on("error", () => {}); p.unref();
-    for (let k = 0; k < 30; k++) { await new Promise((ok) => setTimeout(ok, 300)); const w = mineOf(await windows(), wm); if (w.length) { await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); break; } }
+    // how long the app took to show its window (written to the test computer's log, so the boot test can time it)
+    let shown = 0; for (let k = 0; k < 60; k++) { await new Promise((ok) => setTimeout(ok, 200)); const w = mineOf(await windows(), wm); if (w.length) { shown = Date.now() - t0; await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); break; } }
+    fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (shown || -1) + "\n", () => {});
     return { ok: true, engine: drm ? "chrome" : "chromium" };
   };
   api["POST /browser/open"] = async (b) => {

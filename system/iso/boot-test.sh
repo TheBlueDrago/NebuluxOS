@@ -85,6 +85,8 @@ boot() { # BIOS or UEFI
   # apps open as apps (their own window, no web address): YouTube and Nebulux Arcade, each closed with Alt + F4
   keys meta_l; sleep 2; typeword "youtube"; sleep 1; keys ret; sleep 25; shot 5c-youtube
   if python3 "$(dirname "$0")/ppm2png.py" --page /tmp/nx.ppm; then echo "ok   ($MODE): YouTube opens and draws its page"; else echo "FAIL ($MODE): YouTube didn't draw a page (blank, or it never opened)"; FAILS=$((FAILS + 1)); fi
+  # how fast apps open: the helper writes how long each app took to show its window
+  for T in $(grep -aoE "NEBULUX-DIAG appopen=[a-z0-9-]+:-?[0-9]+" "$SHOTS/$MODE-serial.log" | sed 's/.*appopen=//'); do A=${T%%:*}; MS=${T##*:}; if [ "$MS" -gt 0 ] 2>/dev/null && [ "$MS" -le 5000 ]; then echo "ok   ($MODE): $A opened its window in $MS ms"; else echo "note ($MODE): $A took $MS ms to open its window"; fi; done
   keys meta_l; sleep 2; typeword "nebulux arcade"; sleep 1; keys ret; sleep 25; shot 5d-arcade
   # a web address typed in Start opens that website (in Google's full browser window, with its address bar)
   keys meta_l; sleep 2; typeword "nebuluxai.com"; sleep 2; keys ret; sleep 25; shot 5e-weburl
