@@ -243,3 +243,129 @@
     },
   };
 })();
+
+// ---------- Nova Chess: play the computer or a friend, with every rule (castling, en passant, promotion, check, mate) ----------
+(function () {
+  // the pieces are drawn shapes (not font symbols), so they look the same on every screen
+  const BASE = '<path d="M11 39h23v-3.5c0-1.4-1.1-2.5-2.5-2.5h-18c-1.4 0-2.5 1.1-2.5 2.5z"/>';
+  const GLYPH = {
+    p: BASE + '<path d="M16 33c0-5 2.5-8.5 4.3-10a5.6 5.6 0 1 1 4.4 0c1.8 1.5 4.3 5 4.3 10z"/>',
+    r: BASE + '<path d="M14 33l1.5-15h14L31 33z"/><path d="M12.5 18v-7h4v3h3v-3h6v3h3v-3h4v7z"/>',
+    n: BASE + '<path d="M14 33c0-7 6-9 6.5-14-2.5 2.5-5 3-7.5 5.5-1.6-1-2.2-2.6-1.3-4.3C14 15 17 11 20 9.5l1-3.5 2.5 3c7 1 11 7.5 10.5 24z"/><circle cx="19.5" cy="14" r="1.3" class="eye"/>',
+    b: BASE + '<path d="M15.5 33c1-4 3-6 3.5-7.5-3-2-4.3-5-3.3-8.5 1-3.5 4.3-6.5 6.8-8.3 2.5 1.8 5.8 4.8 6.8 8.3 1 3.5-.3 6.5-3.3 8.5.5 1.5 2.5 3.5 3.5 7.5z"/><circle cx="22.5" cy="6.5" r="2.4"/><path d="M24.5 13.5l-3.5 5" class="cut"/>',
+    q: BASE + '<path d="M13 33l-3-17 6 9 2.5-12 4 11 4-11L29 25l6-9-3 17z"/><circle cx="10" cy="14.5" r="2.2"/><circle cx="18.5" cy="11" r="2.2"/><circle cx="22.5" cy="9.5" r="2.2"/><circle cx="26.5" cy="11" r="2.2"/><circle cx="35" cy="14.5" r="2.2"/>',
+    k: BASE + '<path d="M13 33c-2-6-5-9-4-13 1.5-4 8-4 13.5 1.5C28 16 34.5 16 36 20c1 4-2 7-4 13z"/><path d="M21 7h3v3h3v3h-3v6h-3v-6h-3v-3h3z"/>',
+  }, NAME ={ k: "king", q: "queen", r: "rook", b: "bishop", n: "knight", p: "pawn" };
+  const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+  // a little bonus for pieces in the middle and pawns that move up
+  const CENTER = Array.from({ length: 64 }, (_, i) => { const x = i % 8, y = (i / 8) | 0; return 14 - (Math.abs(3.5 - x) + Math.abs(3.5 - y)) * 4; });
+  const START = "rnbqkbnrpppppppp" + ".".repeat(32) + "PPPPPPPPRNBQKBNR";
+  const white = (c) => c !== "." && c === c.toUpperCase();
+  const side = (c) => (c === "." ? null : white(c) ? "w" : "b");
+  const N8 = [-17, -15, -10, -6, 6, 10, 15, 17], KD = [-9, -8, -7, -1, 1, 7, 8, 9];
+  const fileOf = (i) => i % 8;
+  function fresh() { return { b: START.split(""), turn: "w", castle: { K: true, Q: true, k: true, q: true }, ep: -1, half: 0 }; }
+  function attacked(S, sq, by) { // is square sq attacked by side `by`?
+    const b = S.b, x = fileOf(sq);
+    const pawnFrom = by === "w" ? [sq + 7, sq + 9] : [sq - 7, sq - 9];
+    for (const f of pawnFrom) if (f >= 0 && f < 64 && Math.abs(fileOf(f) - x) === 1 && b[f] === (by === "w" ? "P" : "p")) return true;
+    for (const d of N8) { const f = sq + d; if (f >= 0 && f < 64 && Math.abs(fileOf(f) - x) <= 2 && b[f] === (by === "w" ? "N" : "n")) return true; }
+    for (const d of KD) { const f = sq + d; if (f >= 0 && f < 64 && Math.abs(fileOf(f) - x) <= 1 && b[f] === (by === "w" ? "K" : "k")) return true; }
+    const rays = (dirs, kinds) => { for (const d of dirs) { let f = sq, px = x; for (;;) { f += d; if (f < 0 || f >= 64) break; const fx = fileOf(f); if (Math.abs(fx - px) > 1) break; px = fx; const c = b[f]; if (c === ".") continue; if (side(c) === by && kinds.includes(c.toLowerCase())) return true; break; } } return false; };
+    return rays([-8, 8, -1, 1], "rq") || rays([-9, -7, 7, 9], "bq");
+  }
+  const kingAt = (S, s) => S.b.indexOf(s === "w" ? "K" : "k");
+  const inCheck = (S, s) => attacked(S, kingAt(S, s), s === "w" ? "b" : "w");
+  function pseudo(S) {
+    const b = S.b, me = S.turn, L = [], add = (f, t, extra) => L.push(Object.assign({ f, t }, extra || {}));
+    for (let i = 0; i < 64; i++) { const c = b[i]; if (side(c) !== me) continue; const k = c.toLowerCase(), x = fileOf(i);
+      if (k === "p") { const dir = me === "w" ? -8 : 8, start = me === "w" ? 6 : 1, last = me === "w" ? 0 : 7, one = i + dir;
+        const push = (t, ex) => { if (((t / 8) | 0) === last) ["q", "r", "b", "n"].forEach((p) => add(i, t, Object.assign({ promo: p }, ex))); else add(i, t, ex); };
+        if (one >= 0 && one < 64 && b[one] === ".") { push(one); if (((i / 8) | 0) === start && b[one + dir] === ".") add(i, one + dir, { dbl: true }); }
+        for (const dx of [-1, 1]) { const t = one + dx; if (t < 0 || t >= 64 || Math.abs(fileOf(t) - x) !== 1) continue; if (b[t] !== "." && side(b[t]) !== me) push(t); else if (t === S.ep) add(i, t, { epx: true }); }
+      } else if (k === "n" || k === "k") { for (const d of k === "n" ? N8 : KD) { const t = i + d; if (t < 0 || t >= 64 || Math.abs(fileOf(t) - x) > (k === "n" ? 2 : 1)) continue; if (side(b[t]) !== me) add(i, t); }
+        if (k === "k") { const r = me === "w" ? 56 : 0, opp = me === "w" ? "b" : "w", C = S.castle;
+          if (i === r + 4 && !attacked(S, i, opp)) {
+            if (C[me === "w" ? "K" : "k"] && b[r + 5] === "." && b[r + 6] === "." && b[r + 7] === (me === "w" ? "R" : "r") && !attacked(S, r + 5, opp) && !attacked(S, r + 6, opp)) add(i, r + 6, { cs: "k" });
+            if (C[me === "w" ? "Q" : "q"] && b[r + 3] === "." && b[r + 2] === "." && b[r + 1] === "." && b[r] === (me === "w" ? "R" : "r") && !attacked(S, r + 3, opp) && !attacked(S, r + 2, opp)) add(i, r + 2, { cs: "q" });
+          } }
+      } else { const dirs = k === "r" ? [-8, 8, -1, 1] : k === "b" ? [-9, -7, 7, 9] : KD;
+        for (const d of dirs) { let t = i, px = x; for (;;) { t += d; if (t < 0 || t >= 64) break; const tx = fileOf(t); if (Math.abs(tx - px) > 1) break; px = tx; if (b[t] === ".") { add(i, t); continue; } if (side(b[t]) !== me) add(i, t); break; } } }
+    }
+    return L;
+  }
+  function play(S, m) { // returns the new position
+    const b = S.b.slice(), c = b[m.f], me = S.turn, N = { b, turn: me === "w" ? "b" : "w", castle: Object.assign({}, S.castle), ep: -1, half: S.half + 1 };
+    const took = b[m.t] !== "." || m.epx; if (took || c.toLowerCase() === "p") N.half = 0;
+    b[m.t] = m.promo ? (me === "w" ? m.promo.toUpperCase() : m.promo) : c; b[m.f] = ".";
+    if (m.epx) b[m.t + (me === "w" ? 8 : -8)] = ".";
+    if (m.dbl) N.ep = (m.f + m.t) / 2;
+    if (m.cs) { const r = me === "w" ? 56 : 0; if (m.cs === "k") { b[r + 5] = b[r + 7]; b[r + 7] = "."; } else { b[r + 3] = b[r]; b[r] = "."; } }
+    if (c === "K") N.castle.K = N.castle.Q = false; if (c === "k") N.castle.k = N.castle.q = false;
+    for (const [sq, key] of [[63, "K"], [56, "Q"], [7, "k"], [0, "q"]]) if (m.f === sq || m.t === sq) N.castle[key] = false;
+    return N;
+  }
+  const legal = (S) => pseudo(S).filter((m) => !inCheck(play(S, m), S.turn));
+  function score(S) { let s = 0; for (let i = 0; i < 64; i++) { const c = S.b[i]; if (c === ".") continue; const k = c.toLowerCase(), w = white(c); let v = VAL[k] + (k === "k" ? 0 : k === "p" ? (w ? 6 - ((i / 8) | 0) : ((i / 8) | 0) - 1) * 6 + CENTER[i] * 0.5 : CENTER[i]); s += w ? v : -v; } return S.turn === "w" ? s : -s; }
+  function search(S, depth, a, bt) {
+    const L = legal(S); if (!L.length) return inCheck(S, S.turn) ? -100000 - depth : 0;
+    if (depth === 0) return score(S);
+    L.sort((x, y) => (S.b[y.t] !== "." ? VAL[S.b[y.t].toLowerCase()] : 0) - (S.b[x.t] !== "." ? VAL[S.b[x.t].toLowerCase()] : 0));
+    for (const m of L) { const v = -search(play(S, m), depth - 1, -bt, -a); if (v >= bt) return v; if (v > a) a = v; }
+    return a;
+  }
+  function best(S, depth) {
+    const L = legal(S); let top = -Infinity, pick = [];
+    for (const m of L) { const v = -search(play(S, m), depth - 1, -Infinity, -top + 1); if (v > top) { top = v; pick = [m]; } else if (v === top) pick.push(m); }
+    return pick[(Math.random() * pick.length) | 0];
+  }
+  const sqName = (i) => "abcdefgh"[fileOf(i)] + (8 - ((i / 8) | 0));
+  function onlyKings(S) { const L = S.b.filter((c) => c !== "."); return L.length <= 3 && L.every((c) => /[kKnNbB]/.test(c)) && L.filter((c) => /[nNbB]/.test(c)).length <= 1; }
+
+  NX.apps.chess = { name: "Nova Chess", icon: "chess", category: "Games", rating: "4.8", size: "1 MB", w: 620, h: 720, minW: 340, minH: 460,
+    desc: "Play chess against the computer at three levels, or with a friend on the same screen. Every rule is in: castling, en passant, promotion and checkmate.",
+    open(body, win) {
+      body.classList.add("chs");
+      let S = fresh(), past = [], sel = -1, moves = [], mode = NX.data("chess-mode", "cpu1"), flip = false, last = null, thinking = false, over = "";
+      body.innerHTML = `<div class="chs-top"><div class="seg chs-mode"><button data-m="cpu0">Easy</button><button data-m="cpu1">Normal</button><button data-m="cpu2">Hard</button><button data-m="two">2 players</button></div><span class="chs-sp"></span><button class="btn sm" data-a="undo">Undo</button><button class="btn sm" data-a="flip">Flip</button><button class="btn sm" data-a="new">New game</button></div>
+        <div class="chs-wrap"><div class="chs-board" role="grid" aria-label="Chess board"></div></div><p class="chs-msg" aria-live="polite"></p>`;
+      const board = body.querySelector(".chs-board"), msg = body.querySelector(".chs-msg");
+      const cpu = () => mode !== "two", depth = () => ({ cpu0: 1, cpu1: 2, cpu2: 3 }[mode] || 2);
+      function draw() {
+        const L = []; for (let r = 0; r < 8; r++) for (let c = 0; c < 8; c++) { const i = flip ? 63 - (r * 8 + c) : r * 8 + c, p = S.b[i], dark = (((i / 8) | 0) + fileOf(i)) % 2 === 1, can = moves.some((m) => m.t === i), chk = p.toLowerCase() === "k" && side(p) === S.turn && inCheck(S, S.turn);
+          L.push(`<button class="cq${dark ? " d" : ""}${i === sel ? " sel" : ""}${last && (last.f === i || last.t === i) ? " last" : ""}${can ? (p !== "." || moves.find((m) => m.t === i).epx ? " cap" : " dot") : ""}${chk ? " chk" : ""}" data-i="${i}" role="gridcell" aria-label="${sqName(i)}${p !== "." ? ", " + (white(p) ? "white " : "black ") + NAME[p.toLowerCase()] : ""}">${p !== "." ? `<svg class="pc ${white(p) ? "w" : "b"}" viewBox="0 0 45 45" aria-hidden="true">${GLYPH[p.toLowerCase()]}</svg>` : ""}${c === 0 ? `<i class="rk">${8 - ((i / 8) | 0)}</i>` : ""}${r === 7 ? `<i class="fl">${"abcdefgh"[fileOf(i)]}</i>` : ""}</button>`); }
+        board.innerHTML = L.join("");
+        body.querySelectorAll("[data-m]").forEach((b) => b.classList.toggle("on", b.dataset.m === mode));
+        if (!over) msg.textContent = thinking ? "The computer is thinking..." : (S.turn === "w" ? "White" : "Black") + " to move" + (inCheck(S, S.turn) ? " - check!" : ".");
+      }
+      function finish() {
+        const L = legal(S);
+        if (!L.length) over = inCheck(S, S.turn) ? "Checkmate! " + (S.turn === "w" ? "Black" : "White") + " wins." : "Stalemate. It's a draw.";
+        else if (S.half >= 100) over = "Fifty moves with no capture. It's a draw.";
+        else if (onlyKings(S)) over = "Not enough pieces left to mate. It's a draw.";
+        if (over) { msg.textContent = over; msg.className = "chs-msg end"; if (cpu() && /White wins/.test(over)) NX.setData("chess-wins", NX.data("chess-wins", 0) + 1); }
+      }
+      function doMove(m) { past.push({ S, last }); S = play(S, m); last = m; sel = -1; moves = []; finish(); draw(); if (!over && cpu() && S.turn === "b") think(); }
+      function think() { thinking = true; draw(); setTimeout(() => { if (!thinking) return; const m = best(S, depth()); thinking = false; if (m) doMove(m); else draw(); }, 250); }
+      board.addEventListener("click", (e) => {
+        const b = e.target.closest(".cq"); if (!b || over || thinking) return; const i = +b.dataset.i;
+        if (cpu() && S.turn === "b") return;
+        const hit = moves.filter((m) => m.t === i);
+        if (sel >= 0 && hit.length) { doMove(hit.find((m) => !m.promo || m.promo === "q")); return; } // pawns become queens
+        if (side(S.b[i]) === S.turn) { sel = i === sel ? -1 : i; moves = sel < 0 ? [] : legal(S).filter((m) => m.f === sel); } else { sel = -1; moves = []; }
+        draw();
+      });
+      body.querySelector(".chs-top").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.m) { mode = b.dataset.m; NX.setData("chess-mode", mode); S = fresh(); past = []; last = null; over = ""; thinking = false; msg.className = "chs-msg"; sel = -1; moves = []; flip = false; draw(); return; }
+        const a = b.dataset.a;
+        if (a === "new") { S = fresh(); past = []; last = null; over = ""; thinking = false; msg.className = "chs-msg"; }
+        else if (a === "flip") flip = !flip;
+        else if (a === "undo" && past.length) { thinking = false; let n = cpu() && S.turn === "w" && past.length >= 2 ? 2 : 1; while (n-- && past.length) ({ S, last } = past.pop()); over = ""; msg.className = "chs-msg"; }
+        sel = -1; moves = []; draw(); });
+      const fit = () => { const w = body.querySelector(".chs-wrap"); board.style.setProperty("--cs", Math.max(30, Math.floor(Math.min(w.clientWidth - 24, w.clientHeight - 24, 640) / 8)) + "px"); };
+      new ResizeObserver(fit).observe(body.querySelector(".chs-wrap"));
+      win.chess = { state: () => S, legal: () => legal(S), move: (f, t) => { const m = legal(S).find((x) => x.f === f && x.t === t && (!x.promo || x.promo === "q")); if (m) doMove(m); return !!m; }, sq: (n) => "abcdefgh".indexOf(n[0]) + (8 - +n[1]) * 8, over: () => over, thinking: () => thinking, best: (d) => best(S, d) };
+      fit(); draw();
+    },
+  };
+})();

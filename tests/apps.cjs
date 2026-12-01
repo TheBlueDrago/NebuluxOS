@@ -728,6 +728,17 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { document.querySelector(".win[data-app=mines] [data-lv=hard]").click(); }); await wait(200);
   ok(await p.evaluate(() => { const m = NX.wins.get("mines").mines; return m.size().join() === "30,16,99" && document.querySelectorAll(".win[data-app=mines] .mc").length === 480 && !m.over(); }), "Hard starts a new 30 by 16 game with 99 mines");
   await p.evaluate(() => { NX.setData("mines-lv", "easy"); NX.closeAll(); });
+  // Nova Chess: a click picks a piece and shows its moves, the computer answers, the rules hold (castling, mate)
+  await p.evaluate(() => { NX.closeAll(); NX.setData("chess-mode", "cpu0"); NX.install("chess"); NX.open("chess"); }); await wait(500);
+  await p.evaluate(() => { const c = NX.wins.get("chess").chess; document.querySelector(".win[data-app=chess] .cq[data-i='" + c.sq("e2") + "']").click(); }); await wait(150);
+  ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=chess] .cq.dot").length === 2 && NX.wins.get("chess").chess.legal().length === 20), "Nova Chess: picking a pawn shows its two moves, and there are 20 first moves");
+  await p.evaluate(() => { const c = NX.wins.get("chess").chess; document.querySelector(".win[data-app=chess] .cq[data-i='" + c.sq("e4") + "']").click(); }); await wait(1500);
+  ok(await p.evaluate(() => { const c = NX.wins.get("chess").chess, S = c.state(); return S.turn === "w" && S.b[c.sq("e4")] === "P" && S.b.filter((x, i) => i < 16 && x === ".").length === 1; }), "the computer answers with a move");
+  ok(await p.evaluate(() => { const c = NX.wins.get("chess").chess; document.querySelector(".win[data-app=chess] [data-a=new]").click(); document.querySelector(".win[data-app=chess] [data-m=two]").click();
+    for (const [f, t] of [["f2", "f3"], ["e7", "e5"], ["g2", "g4"], ["d8", "h4"]]) c.move(c.sq(f), c.sq(t)); return /Checkmate! Black wins/.test(c.over()); }), "two players: the quickest checkmate ends the game");
+  ok(await p.evaluate(() => { const c = NX.wins.get("chess").chess; document.querySelector(".win[data-app=chess] [data-a=new]").click();
+    for (const [f, t] of [["e2", "e4"], ["e7", "e5"], ["g1", "f3"], ["b8", "c6"], ["f1", "c4"], ["g8", "f6"]]) c.move(c.sq(f), c.sq(t)); const okc = c.move(c.sq("e1"), c.sq("g1")), S = c.state(); return okc && S.b[c.sq("g1")] === "K" && S.b[c.sq("f1")] === "R"; }), "castling moves the king and the rook");
+  await p.evaluate(() => { NX.setData("chess-mode", "cpu1"); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };

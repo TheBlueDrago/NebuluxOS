@@ -1102,3 +1102,21 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .trm-ps{color:#4ade80;white-space:nowrap;flex:none;max-width:60%;overflow:hidden;text-overflow:ellipsis}
 .trm-in{flex:1;min-width:0;background:none;border:0;outline:0;color:#f8fafc;font:inherit;caret-color:#4ade80;padding:0}
 .trm-in:focus,.trm-in:focus-visible{outline:0!important;box-shadow:none!important}
+
+/* Nova Chess */
+.chs{display:flex;flex-direction:column;height:100%}
+.chs-top{display:flex;align-items:center;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line);flex-wrap:wrap}.chs-sp{flex:1}
+.chs-wrap{flex:1;min-height:0;display:grid;place-items:center;padding:12px;background:radial-gradient(120% 90% at 50% 0%,#3b2a14,#120c05)}
+.chs-board{display:grid;grid-template-columns:repeat(8,var(--cs,56px));border-radius:10px;overflow:hidden;box-shadow:0 16px 50px #000a,0 0 0 3px #78350f}
+.cq{position:relative;width:var(--cs,56px);height:var(--cs,56px);border:0;padding:0;background:#f3e3c3;display:grid;place-items:center;cursor:pointer}
+.cq.d{background:#b07a46}.cq.last{background:#e9d36a}.cq.d.last{background:#c9a93a}.cq.sel{background:#8fd18a!important}
+.cq.dot::after{content:"";width:28%;height:28%;border-radius:50%;background:#1e293b55}
+.cq.cap::after{content:"";position:absolute;inset:6%;border-radius:50%;border:calc(var(--cs,56px) * .07) solid #1e293b55}
+.cq.chk{background:radial-gradient(circle,#ef4444 0%,#ef444400 75%),#f3e3c3}.cq.d.chk{background:radial-gradient(circle,#ef4444 0%,#ef444400 75%),#b07a46}
+.pc{width:86%;height:86%;pointer-events:none;position:relative;z-index:1;filter:drop-shadow(0 2px 1.5px #0007)}
+.pc path,.pc circle{stroke-width:1.5;stroke-linejoin:round;stroke-linecap:round}
+.pc.w path,.pc.w circle{fill:#fffaf0;stroke:#2b1a0a}.pc.b path,.pc.b circle{fill:#221c18;stroke:#d9c7a6;stroke-width:1.2}
+.pc.b .eye{fill:#fef3c7;stroke:none}.pc.w .eye{fill:#2b1a0a;stroke:none}.pc .cut{fill:none!important;stroke-width:1.6}.pc.b .cut{stroke:#fef3c7}
+.cq .rk,.cq .fl{position:absolute;font:700 calc(var(--cs,56px) * .2) var(--font, system-ui);font-style:normal;color:#7c4a1e;opacity:.85}.cq.d .rk,.cq.d .fl{color:#fbe8c8}
+.cq .rk{left:3px;top:2px}.cq .fl{right:4px;bottom:1px}
+.chs-msg{margin:0;padding:8px 12px;min-height:20px;text-align:center;font-weight:600;font-size:14px}.chs-msg.end{color:#fbbf24}

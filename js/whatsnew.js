@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.6";
   NX.whatsNew = [
+    ["Nova Chess", "A new game in the Store: play the computer at Easy, Normal or Hard, or a friend on the same screen. Every rule is in, with castling, en passant, promotion, check and checkmate, plus Undo and Flip."],
     ["Terminal", "A new command line, like Windows Terminal and the Mac's Terminal. Type ls, cd, cat, mkdir, echo, cp, mv and open to work with your files and apps. Tab finishes names and the Up arrow brings back commands. Type help to see them all."],
     ["Nova Mines", "A new game in the Store: open every safe square and flag the hidden mines. The first click is always safe, right-click or press and hold puts a flag, and best times are kept for Easy, Medium and Hard."],
     ["Whiteboard", "A new app for sticky notes, drawing, shapes and text on an endless board. Drag empty space to move around, scroll to zoom, and save it as a picture."],
