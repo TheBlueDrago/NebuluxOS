@@ -844,6 +844,11 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { NX.closeAll(); NX.setPref("startOrder", []); NX.shell.closeFlyouts(); document.querySelector("#tb-start").click(); }); await wait(400);
   const firstTwo = await p.evaluate(() => { const t = [...document.querySelectorAll("#start .sm-grid .sm-tile")]; const dt = new DataTransfer(); t[3].dispatchEvent(new DragEvent("dragstart", { dataTransfer: dt, bubbles: true })); t[0].dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true })); return t[3].dataset.app; }); await wait(300);
   ok(await p.evaluate((id) => document.querySelector("#start .sm-grid .sm-tile").dataset.app === id && NX.prefs().startOrder[0] === id, firstTwo), "dragging a pinned app in Start moves it");
+  // Start: typing a web address offers to open that website first
+  await p.evaluate(() => { NX.shell.closeFlyouts(); document.querySelector("#tb-start").click(); }); await wait(300);
+  await p.type("#start .sm-search input", "nebuluxai.com"); await wait(200);
+  ok(await p.evaluate(() => { const r = document.querySelector("#start .sm-res"); return r && r.dataset.url === "https://nebuluxai.com" && /Open nebuluxai.com/.test(r.textContent) && NX.webAddr("hello world") === "" && NX.webAddr("notes.txt") === ""; }), "Start: a typed web address shows Open nebuluxai.com first");
+  await p.evaluate(() => NX.shell.closeFlyouts());
   // Start folders: drop an app on the middle of another to make a folder, open it, rename it, take an app back out
   await p.evaluate(() => { NX.setPref("startOrder", []); NX.setPref("startFolders", []); NX.shell.closeFlyouts(); document.querySelector("#tb-start").click(); }); await wait(400);
   const pair = await p.evaluate(() => { const t = [...document.querySelectorAll("#start .sm-grid .sm-tile")], r = t[0].getBoundingClientRect(), dt = new DataTransfer(), ids = [t[0].dataset.app, t[2].dataset.app]; t[2].dispatchEvent(new DragEvent("dragstart", { dataTransfer: dt, bubbles: true })); t[0].dispatchEvent(new DragEvent("drop", { dataTransfer: dt, bubbles: true, cancelable: true, clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 })); return ids; }); await wait(300);

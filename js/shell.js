@@ -354,6 +354,9 @@
       b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); menu(e.clientX, e.clientY, [["Open", () => { closeFlyouts(); NX.open(b.dataset.app); }], ["Move out of folder", () => { NX.startUnfold(fid, b.dataset.app); startDraw(""); const f2 = (NX.prefs().startFolders || []).find((x) => x.id === fid); if (f2) foldOpen($("#start"), fid); }]]); }; });
   }
   NX.startFoldOpen = (fid) => foldOpen($("#start"), fid);
+  // a web address typed in Start (nebuluxai.com, https://...) opens that website
+  const webAddr = (q) => { const t = String(q || "").trim(); if (!/^(https?:\/\/)?([a-z0-9-]+\.)+[a-z]{2,}(:\d+)?(\/\S*)?$/i.test(t) || /\s/.test(t) || /\.(txt|md|png|jpe?g|gif|webp|mp3|mp4|webm|pdf|zip|vcf|csv|json|html?|docx?|xlsx?|pptx?)$/i.test(t)) return ""; return /^https?:/i.test(t) ? t : "https://" + t; };
+  NX.webAddr = webAddr;
   function startDraw(q, view) {
     const p = NX.prefs(), all = visibleApps(), me = NX.me;
     if (view === "all" && !q) return allAppsDraw(all, me);
@@ -366,7 +369,7 @@
       return `<button class="sm-tile" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 36)}<span>${NX.esc(NX.apps[id].name)}</span></button>`; };
     const rec = p.recent.filter((id) => all.includes(id)).slice(0, 4);
     $("#start").innerHTML = `<label class="sm-search">${NX.icon("search", 16)}<input placeholder="Search for apps, settings and the web" aria-label="Search" value="${NX.esc(q || "")}"></label>
-      <div class="sm-body ${q ? "sm-searching" : ""}">${q ? `<div class="sm-split"><div class="sm-left"><h4>Best match</h4><div class="sm-results">${list.map((id) => `<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 32)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>App</small></span></button>`).join("")}<button class="sm-res" data-web="1">${NX.icon("google", 32)}<span><b>${NX.esc(q)}</b><small>Search the web with Google</small></span></button></div></div><aside class="sm-detail" aria-label="Details"></aside></div>` :
+      <div class="sm-body ${q ? "sm-searching" : ""}">${q ? `<div class="sm-split"><div class="sm-left"><h4>Best match</h4><div class="sm-results">${webAddr(q) ? `<button class="sm-res" data-url="${NX.esc(webAddr(q))}">${NX.icon("google", 32)}<span><b>Open ${NX.esc(q.trim())}</b><small>Go to this website</small></span></button>` : ""}${list.map((id) => `<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 32)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>App</small></span></button>`).join("")}<button class="sm-res" data-web="1">${NX.icon("google", 32)}<span><b>${NX.esc(q)}</b><small>Search the web with Google</small></span></button></div></div><aside class="sm-detail" aria-label="Details"></aside></div>` :
       `<div class="sm-h"><h4>Pinned</h4><button class="sm-all" data-allapps="1">All apps ${NX.icon("chevron", 12)}</button></div><div class="sm-grid">${list.map(tileHTML).join("")}</div>
       <div class="sm-h"><h4>Recommended</h4>${NX.prefs().showrecent !== false && NX.data("recent-files", []).length ? `<button class="sm-all" data-recmore="1">More ${NX.icon("chevron", 11)}</button>` : ""}</div><div class="sm-rec">${recHTML(rec)}</div>`}</div>
       ${smFoot(me)}`;
@@ -376,6 +379,7 @@
     if (q) { startExtras(q, S); wireDetail(S); }
     S.querySelectorAll("[data-app]").forEach((b) => { b.onclick = () => { closeFlyouts(); NX.open(b.dataset.app); }; b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const id = b.dataset.app, a = NX.apps[id]; const r = S.getBoundingClientRect(); const mx = e.clientX, my = e.clientY; const items = [[p.pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)], [p.desktop.includes(id) ? "Remove from desktop" : "Add to desktop", () => NX.setPref("desktop", p.desktop.includes(id) ? p.desktop.filter((x) => x !== id) : [...p.desktop, id])], ...(a.builtIn ? [] : [["Uninstall", () => NX.uninstall(id)]])]; menu(mx, my, items); void r; }; });
     const web = $("[data-web]", S); if (web) web.onclick = () => { closeFlyouts(); NX.searchWeb(q); };
+    const go = $("[data-url]", S); if (go) go.onclick = () => { closeFlyouts(); NX.open("google", { url: go.dataset.url }); };
     const st = $("[data-store]", S); if (st) st.onclick = () => { closeFlyouts(); NX.open("store"); };
     const aa = $("[data-allapps]", S); if (aa) aa.onclick = (e) => { e.stopPropagation(); startDraw("", "all"); };
     S.querySelectorAll("[data-rfile]").forEach((b) => (b.onclick = () => { const f = NX.data("recent-files", [])[+b.dataset.rfile]; closeFlyouts(); if (f) NX.openFile(f); }));
