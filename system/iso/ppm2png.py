@@ -57,10 +57,26 @@ def page_drawn(w, h, rgb):
     top = max(counts.values())
     return (total - top) / total > 0.008 and len(counts) > 12 and purple / total < 0.35
 
+def browser_front(w, h, rgb):
+    # the full web browser is in front: its light tab strip runs across the top, and the page under it isn't one flat color
+    light, total = 0, 0
+    for y in range(2, 36, 3):
+        for x in range(0, w, 6):
+            r, g, b = rgb[(y * w + x) * 3:(y * w + x) * 3 + 3]
+            total += 1
+            if r > 170 and g > 170 and b > 170: light += 1
+    counts = {}
+    for y in range(100, h - 60, 4):
+        for x in range(0, w, 6):
+            r, g, b = rgb[(y * w + x) * 3:(y * w + x) * 3 + 3]; k = (r >> 4, g >> 4, b >> 4); counts[k] = counts.get(k, 0) + 1
+    return total and light / total > 0.6 and len(counts) > 12
+
 if __name__ == "__main__":
     try:
         if sys.argv[1] == "--full":
             w, h, rgb = read_ppm(sys.argv[2]); sys.exit(0 if fills_screen(w, h, rgb) else 1)
+        if sys.argv[1] == "--browser":
+            w, h, rgb = read_ppm(sys.argv[2]); sys.exit(0 if browser_front(w, h, rgb) else 1)
         if sys.argv[1] == "--page":
             w, h, rgb = read_ppm(sys.argv[2]); sys.exit(0 if page_drawn(w, h, rgb) else 1)
         if sys.argv[1] == "--check":

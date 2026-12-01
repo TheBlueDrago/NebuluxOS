@@ -848,6 +848,9 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { NX.shell.closeFlyouts(); document.querySelector("#tb-start").click(); }); await wait(300);
   await p.type("#start .sm-search input", "nebuluxai.com"); await wait(200);
   ok(await p.evaluate(() => { const r = document.querySelector("#start .sm-res"); return r && r.dataset.url === "https://nebuluxai.com" && /Open nebuluxai.com/.test(r.textContent) && NX.webAddr("hello world") === "" && NX.webAddr("notes.txt") === ""; }), "Start: a typed web address shows Open nebuluxai.com first");
+  await p.evaluate(() => { const i = document.querySelector("#start .sm-search input"); i.value = ""; i.dispatchEvent(new Event("input")); }); await wait(150);
+  await p.type("#start .sm-search input", "nebulux arcade"); await wait(200);
+  ok(await p.evaluate(() => { const r = document.querySelector("#start .sm-res"); return r && r.dataset.sapp === "arcade" && /Get it from the Nebulux Store/.test(r.textContent); }), "Start: an app you haven't installed shows first, from the Store, before a web search");
   await p.evaluate(() => NX.shell.closeFlyouts());
   // Start folders: drop an app on the middle of another to make a folder, open it, rename it, take an app back out
   await p.evaluate(() => { NX.setPref("startOrder", []); NX.setPref("startFolders", []); NX.shell.closeFlyouts(); document.querySelector("#tb-start").click(); }); await wait(400);

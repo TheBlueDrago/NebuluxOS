@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.7";
   NX.whatsNew = [
+    ["Apps from the Store in Start", "Type the name of an app you haven't installed yet, and Start shows it first from the Nebulux Store instead of searching the web."],
     ["New on Nebulux OS in the Store", "The Store's Home page starts with the games made for Nebulux OS: Nova Chess, Star Solitaire, Nova Sudoku, Nova Mines and more."],
     ["Reload a stuck app", "If an app from the Store shows a white page or stops loading, right-click it on the taskbar and pick Reload. Open in Google shows the same website in Google instead, and an app that takes too long to open offers it too."],
     ["Layouts with new names", "Settings > Personalization > Layout now calls its two layouts Taskbar and Menu bar."],

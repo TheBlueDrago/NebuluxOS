@@ -86,10 +86,9 @@ boot() { # BIOS or UEFI
   keys meta_l; sleep 2; typeword "youtube"; sleep 1; keys ret; sleep 25; shot 5c-youtube
   if python3 "$(dirname "$0")/ppm2png.py" --page /tmp/nx.ppm; then echo "ok   ($MODE): YouTube opens and draws its page"; else echo "FAIL ($MODE): YouTube didn't draw a page (blank, or it never opened)"; FAILS=$((FAILS + 1)); fi
   keys meta_l; sleep 2; typeword "nebulux arcade"; sleep 1; keys ret; sleep 25; shot 5d-arcade
-  if python3 "$(dirname "$0")/ppm2png.py" --page /tmp/nx.ppm; then echo "ok   ($MODE): Nebulux Arcade opens and draws its page"; else echo "FAIL ($MODE): Nebulux Arcade didn't draw a page (blank, or it never opened)"; FAILS=$((FAILS + 1)); fi
   # a web address typed in Start opens that website (in Google's full browser window, with its address bar)
   keys meta_l; sleep 2; typeword "nebuluxai.com"; sleep 2; keys ret; sleep 25; shot 5e-weburl
-  if python3 "$(dirname "$0")/ppm2png.py" --page /tmp/nx.ppm; then echo "ok   ($MODE): nebuluxai.com typed in Start opens the website"; else echo "FAIL ($MODE): nebuluxai.com typed in Start didn't open the website"; FAILS=$((FAILS + 1)); fi
+  if python3 "$(dirname "$0")/ppm2png.py" --browser /tmp/nx.ppm; then echo "ok   ($MODE): nebuluxai.com typed in Start opens the website"; else echo "FAIL ($MODE): nebuluxai.com typed in Start didn't open the website"; FAILS=$((FAILS + 1)); fi
   keys meta_l; sleep 2; typeword "settings"; sleep 1; keys ret; sleep 6; shot 6-settings
   keys meta_l; sleep 2; typeword "file explorer"; sleep 1; keys ret; sleep 5; shot 7-files
   # Ctrl + W closes the window in front (File Explorer, then Settings) and never the whole Nebulux OS screen:
