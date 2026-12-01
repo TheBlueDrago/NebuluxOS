@@ -93,7 +93,9 @@
   NX.nativeToggle = (id) => { const a = NX.apps[id]; return NX.api("POST", "/native/toggle", { wm: NX.isNative(id) ? a.native.wm : webWm(id) }).then(() => setTimeout(nativeRunning, 300)).catch(() => {}); };
   // a web app that's stuck (a white page, half loaded): load it again, like pressing F5 in it
   NX.webAppReload = (id) => NX.api("POST", "/webapp/reload", { wm: webWm(id) }).then((r) => { if (!r || !r.ok) NX.toast("Couldn't reload " + NX.apps[id].name + ". Try closing it and opening it again."); }).catch((e) => NX.toast(e.message));
-  NX.nativeHideActive = () => { if (NX.nativeActive.size) NX.api("POST", "/native/hide", { apps: nativeMap() }).catch(() => {}); };
+  // Start, the desktop and the OS's own windows need the keyboard: the app window in front steps aside. Asked whenever an
+  // app is running (not only when the last check saw one in front: a window that just opened may not have been seen yet)
+  NX.nativeHideActive = () => { if (NX.nativeActive.size || NX.nativeRunning.size || (NX.webOpened && NX.webOpened.size)) NX.api("POST", "/native/hide", { apps: nativeMap() }).catch(() => {}); };
   async function nativeRunning() {
     const m = nativeMap(); if (!Object.keys(m).length) { if (NX.nativeRunning.size) { NX.nativeRunning.clear(); NX.shell && NX.shell.taskbar(); } return; }
     try { const r = await NX.api("POST", "/native/running", { apps: m }); const s = new Set(r.running || []), a = new Set(r.active || []); const changed = [...s].join() !== [...NX.nativeRunning].join() || [...a].join() !== [...NX.nativeActive].join(); NX.nativeRunning = s; NX.nativeActive = a; if (changed && NX.shell) NX.shell.taskbar(); } catch (e) { /* next time */ }

@@ -637,7 +637,7 @@ module.exports = function more({ api, run, FAKE }) {
     const all = await windows(), act = await activeId();
     let hid = 0; for (const wm of Object.values(b.apps || {}).slice(0, 60)) { if (!okWm(wm)) continue; for (const x of mineOf(all, wm)) if (parseInt(x.id, 16) === act || b.all) { await run("xdotool", ["windowminimize", String(parseInt(x.id, 16))], 4000); hid++; } }
     // nothing matched, but the window in front is one of the OS's app windows: tuck that one away
-    if (!hid && act) { const c = await activeCls(act); if (/^nebuluxapp-/.test(c) && Object.values(b.apps || {}).some((wm) => String(wm).toLowerCase() === c)) { await run("xdotool", ["windowminimize", String(act)], 4000); hid++; } }
+    if (!hid && act) { const c = await activeCls(act); if (/^nebuluxapp-/.test(c)) { /* any Nebulux app window (web apps and Google) in front */ await run("xdotool", ["windowminimize", String(act)], 4000); hid++; } }
     if (hid) await shellFocus(); // the keyboard comes back to Nebulux OS (typing in Start went to the app before)
     return { ok: true };
   };
