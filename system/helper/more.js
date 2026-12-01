@@ -482,6 +482,18 @@ module.exports = function more({ api, run, FAKE }) {
   let fakeWebOn = false;
   api["GET /webapp"] = async () => ({ available: FAKE ? fakeWebOn : browserOK(), drm: await hasChrome() });
   if (FAKE) api["POST /fake/webapps-on"] = async (b) => { fakeWebOn = !!(b && b.on); return { ok: true }; };
+  // After the computer is switched off without shutting down, the web engine's "this profile is in use" lock stays on the
+  // USB. Process numbers start over after a restart, so the engine can think another copy still has the profile and
+  // refuse to open (the app never loads). When no engine is using that profile, the old lock is cleared first.
+  const clearStaleLock = async (dir) => {
+    try {
+      const has = (n) => { try { fs.lstatSync(path.join(dir, n)); return true; } catch (e) { return false; } }; // the lock is a link to nothing, so lstat
+      if (!has("SingletonLock") && !has("SingletonSocket")) return;
+      const ps = await run("pgrep", ["-f", "--", "--user-data-dir=" + dir], 3000);
+      if (ps.out.trim()) return; // really open: leave it
+      for (const n of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) { try { fs.unlinkSync(path.join(dir, n)); } catch (e) { /* not there */ } }
+    } catch (e) { /* the engine copes on its own */ }
+  };
   api["POST /webapp/open"] = async (b) => {
     const url = String(b.url || ""); if (!okId(b.id) || !/^https:\/\/[^\s]{1,2000}$/i.test(url)) throw new Error("That app doesn't look right.");
     const cls = "NebuluxApp-" + b.id, wm = cls.toLowerCase();
@@ -498,6 +510,7 @@ module.exports = function more({ api, run, FAKE }) {
     const sc = readScale(), common = ["--class=" + cls, "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--start-maximized", "--disk-cache-dir=" + cache, "--disable-features=Translate,MediaRouter,OptimizationHints", ...gfx, ...(sc !== "1" ? ["--force-device-scale-factor=" + sc] : []), b.bar ? url : "--app=" + url]; // bar: a full browser window with an address bar and tabs (Google)
     const drm = !!b.drm && await hasChrome();
     let p;
+    await clearStaleLock(path.join(drm ? CHROMEDIR : APPDIR, b.id));
     if (drm) { fs.mkdirSync(CHROMEDIR, { recursive: true }); p = spawn("flatpak", ["run", "com.google.Chrome", "--user-data-dir=" + path.join(CHROMEDIR, b.id), ...common], { detached: true, stdio: "ignore" }); }
     else {
       // the app-window add-on keeps the app's own links inside its window (no browser windows with an address bar)
@@ -514,6 +527,7 @@ module.exports = function more({ api, run, FAKE }) {
     if (!browserOK()) throw new Error("The web browser isn't available here.");
     const flags = (process.env.NX_BROWSER_FLAGS || "").split(" ").filter(Boolean);
     const sc = readScale(); if (sc !== "1") flags.push("--force-device-scale-factor=" + sc); // the same display scale as Nebulux OS
+    await clearStaleLock(WEBDIR);
     const p = spawn("chromium", ["--user-data-dir=" + WEBDIR, "--class=NebuluxWeb", "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--password-store=basic", ...flags, b.app ? "--app=" + url : url], { detached: true, stdio: "ignore" });
     p.unref(); if (!(web && web.exitCode == null)) { web = p; p.on("exit", () => { if (web === p) web = null; }); }
     for (let k = 0; k < 15; k++) { await new Promise((ok) => setTimeout(ok, 300)); const w = await webWins(); if (w.length) { await run("xdotool", ["windowactivate", w[w.length - 1]], 4000); break; } }
