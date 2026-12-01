@@ -1201,3 +1201,7 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .cam-fx i{width:54px;height:38px;border-radius:6px;background:linear-gradient(135deg,#f59e0b,#ef4444 35%,#3b82f6 70%,#10b981)}
 .cam-fx .cam-mir{justify-content:center;padding:0 12px;border-color:#ffffff40}.cam-fx .cam-mir.on{border-color:var(--accent,#7c5cff)}
 .cam-fxb.on{color:var(--accent,#7c5cff)}
+
+/* Star Spider */
+.spd .sol-table{background:radial-gradient(130% 100% at 50% 0%,#3b2a6b,#1a1036 70%,#0f0a24)}
+.spd .sol-table{overflow:hidden}.spd-stock{cursor:pointer;height:calc(var(--ch) * .75)}.spd-run{height:calc(var(--ch) * .75)}.spd-run{cursor:default}.sc.hint{box-shadow:0 0 0 3px #fde68a,0 0 18px #fde68a}.sol-msg.bad{color:#fca5a5}

@@ -781,6 +781,11 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { document.querySelector(".win[data-app=camera] .cam-fxb").click(); document.querySelector(".win[data-app=camera] [data-fx=sepia]").click(); document.querySelector(".win[data-app=camera] [data-mirror]").click(); }); await wait(150);
   ok(await p.evaluate(() => { const v = document.querySelector(".win[data-app=camera] video"); return /sepia/.test(v.style.filter) && v.style.transform === "none" && NX.data("cam-fx") === "sepia" && NX.data("cam-mirror") === false && !document.querySelector(".win[data-app=camera] .cam-fx").hidden; }), "Camera: an effect and the mirror switch change the preview and are kept");
   await p.evaluate(() => { NX.setData("cam-fx", "none"); NX.setData("cam-mirror", true); NX.closeAll(); });
+  // Star Spider: 104 cards dealt (54 on the table, 50 in the stock), a run moves, a full king-to-ace run clears
+  await p.evaluate(() => { NX.closeAll(); NX.setData("spider-suits", 1); NX.install("spider"); NX.open("spider"); }); await wait(600);
+  ok(await p.evaluate(() => { const G = NX.wins.get("spider").spider.state(); return G.stock.length === 50 && G.t.flat().length === 54 && G.t.every((t) => t[t.length - 1].up) && G.t[0].length === 6 && G.t[9].length === 5; }), "Star Spider deals 54 cards in 10 columns and keeps 50 in the stock");
+  ok(await p.evaluate(() => { const s = NX.wins.get("spider").spider, c = (r, up = true) => ({ s: 0, r, up }); const run = []; for (let r = 13; r >= 2; r--) run.push(c(r)); s.set({ stock: [], done: [], t: [[c(5, false), ...run], [c(1)], [c(9)], [c(4)], [], [], [], [], [], []] }); const ok1 = s.move(3, 0, 0) === false; const ok2 = s.move(1, 0, 0); const G = s.state(); return ok1 && ok2 && G.done.length === 1 && G.t[0].length === 1 && G.t[0][0].up; }), "a king-to-ace run of one suit clears and the card under it turns up");
+  await p.evaluate(() => NX.closeAll());
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };

@@ -633,3 +633,84 @@
     },
   };
 })();
+
+// ---------- Star Spider: the two-deck solitaire; build king-to-ace runs of one suit to clear them ----------
+(function () {
+  const SUIT = [
+    "M10 1C6 6 2 8.5 2 12a4 4 0 0 0 7 2.6L8 19h4l-1-4.4A4 4 0 0 0 18 12c0-3.5-4-6-8-11z",
+    "M10 18C4 13 1 10 1 6.5A4.5 4.5 0 0 1 10 4a4.5 4.5 0 0 1 9 2.5C19 10 16 13 10 18z",
+    "M10 1l7 9-7 9-7-9z",
+    "M10 2a3.6 3.6 0 0 0-3.3 5A3.6 3.6 0 1 0 8.6 13.4L7.5 19h5l-1.1-5.6A3.6 3.6 0 1 0 13.3 7 3.6 3.6 0 0 0 10 2z",
+  ];
+  const RN = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"], SNAME = ["spades", "hearts", "diamonds", "clubs"], RNAME = ["", "ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king"];
+  const red = (c) => c.s === 1 || c.s === 2, suit = (s, cls) => `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true"><path d="${SUIT[s]}"/></svg>`;
+  NX.apps.spider = { name: "Star Spider", icon: "spider", category: "Games", rating: "4.8", size: "1 MB", w: 980, h: 680, minW: 420, minH: 460,
+    desc: "The two-deck solitaire. Build runs from king down to ace in one suit to clear them. Play with one, two or four suits.",
+    open(body, win) {
+      body.classList.add("sol", "spd");
+      let suits = NX.data("spider-suits", 1), G, past, t0 = 0, tick = 0, moves = 0, done = false, cw = 70, ch = 98, gap = 8, ox = 0;
+      if (![1, 2, 4].includes(suits)) suits = 1;
+      body.innerHTML = `<div class="sol-top"><div class="seg"><button data-n="1">1 suit</button><button data-n="2">2 suits</button><button data-n="4">4 suits</button></div><span class="sol-st"><b class="sol-mv">0</b> moves</span><span class="sol-st"><b class="spd-done">0</b> of 8 runs</span><span class="sol-sp"></span><button class="btn sm" data-a="hint">Hint</button><button class="btn sm" data-a="undo">Undo</button><button class="btn sm" data-a="new">New game</button></div><div class="sol-table"></div><p class="sol-msg" aria-live="polite"></p>`;
+      const table = body.querySelector(".sol-table"), msg = body.querySelector(".sol-msg");
+      const clone = () => JSON.parse(JSON.stringify(G));
+      function deal() {
+        const deck = []; for (let k = 0; k < 8; k++) for (let r = 1; r <= 13; r++) deck.push({ s: suits === 1 ? 0 : suits === 2 ? [0, 1][k % 2] : k % 4, r, up: false });
+        for (let i = deck.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [deck[i], deck[j]] = [deck[j], deck[i]]; }
+        G = { t: Array.from({ length: 10 }, () => []), stock: [], done: [] };
+        for (let i = 0; i < 54; i++) G.t[i % 10].push(deck.pop()); G.t.forEach((t) => (t[t.length - 1].up = true)); G.stock = deck;
+        past = []; moves = 0; done = false; clearInterval(tick); t0 = 0; msg.textContent = "Move a card onto one a rank higher. A run of one suit moves together. Click the stock to deal a new row."; msg.className = "sol-msg";
+        body.querySelectorAll("[data-n]").forEach((b) => b.classList.toggle("on", +b.dataset.n === suits)); table.classList.remove("won"); layout();
+      }
+      const save = () => { past.push(clone()); if (past.length > 300) past.shift(); moves++; if (!t0) t0 = Date.now(); };
+      // the cards from idx down are one suit, each one lower than the last
+      const runFrom = (t, idx) => { if (!t[idx] || !t[idx].up) return false; for (let k = idx; k < t.length - 1; k++) if (t[k + 1].s !== t[k].s || t[k + 1].r !== t[k].r - 1) return false; return true; };
+      const fits = (card, t) => !t.length || (t[t.length - 1].up && t[t.length - 1].r === card.r + 1);
+      function clearRuns() { for (const t of G.t) { if (t.length >= 13) { const i = t.length - 13; if (t[i].r === 13 && runFrom(t, i)) { G.done.push(t.splice(i)[0].s); if (t.length && !t[t.length - 1].up) t[t.length - 1].up = true; } } } }
+      function tryMove(from, idx, to) { const src = G.t[from], dst = G.t[to]; if (from === to || !runFrom(src, idx) || !fits(src[idx], dst)) return false;
+        save(); dst.push(...src.splice(idx)); if (src.length && !src[src.length - 1].up) src[src.length - 1].up = true; clearRuns(); after(); return true; }
+      function autoMove(from, idx) { const card = G.t[from][idx]; if (!runFrom(G.t[from], idx)) return false;
+        const order = [...Array(10).keys()].filter((i) => i !== from && G.t[i].length && fits(card, G.t[i])).sort((a, b) => (G.t[b][G.t[b].length - 1].s === card.s) - (G.t[a][G.t[a].length - 1].s === card.s));
+        const empty = [...Array(10).keys()].filter((i) => i !== from && !G.t[i].length);
+        const to = order.length ? order[0] : idx > 0 && empty.length ? empty[0] : -1; return to >= 0 ? tryMove(from, idx, to) : false; }
+      function dealRow() { if (!G.stock.length || done) return; if (G.t.some((t) => !t.length)) { msg.textContent = "Every column needs a card before you deal a new row."; msg.className = "sol-msg bad"; return; }
+        save(); for (const t of G.t) { const c = G.stock.pop(); c.up = true; t.push(c); } clearRuns(); after(); }
+      function after() { layout(); if (G.done.length === 8) { done = true; const s = Math.round((Date.now() - t0) / 1000), key = "spider-best" + suits, best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s);
+        msg.textContent = `You cleared every run in ${moves} moves!` + (nb ? " A new best time." : ""); msg.className = "sol-msg good"; table.classList.add("won"); } else if (!/bad/.test(msg.className)) { msg.textContent = ""; } msg.className = done ? "sol-msg good" : "sol-msg"; }
+      function hint() { for (let f = 0; f < 10; f++) { const t = G.t[f]; for (let i = 0; i < t.length; i++) { if (!runFrom(t, i)) continue; for (let to = 0; to < 10; to++) if (to !== f && G.t[to].length && fits(t[i], G.t[to]) && (i === 0 || t[i - 1].r !== t[i].r + 1 || t[i - 1].s !== t[i].s || !t[i - 1].up)) { const el = table.querySelector(`.sc[data-p="${f}"][data-i="${i}"]`); if (el) { el.classList.add("hint"); setTimeout(() => el.classList.remove("hint"), 900); } msg.textContent = `Try the ${RNAME[t[i].r]} on the ${RNAME[G.t[to][G.t[to].length - 1].r]}.`; return; } break; } }
+        msg.textContent = G.stock.length ? "No moves on the table. Deal a new row from the stock." : "No moves left. Undo, or start a new game."; }
+      function size() { const W = table.clientWidth || 900, H = table.clientHeight || 560; gap = W < 600 ? 3 : 8; cw = Math.max(32, Math.min(92, Math.floor((W - gap * 11) / 10))); ch = Math.round(cw * 1.4); ox = Math.max(0, Math.floor((W - (cw * 10 + gap * 11)) / 2)); table.style.setProperty("--cw", cw + "px"); table.style.setProperty("--ch", ch + "px"); return { W, H }; }
+      const xOf = (i) => ox + gap + i * (cw + gap);
+      const face = (c) => !c.up ? `<div class="sc-back"></div>` : `<span class="sc-r">${RN[c.r]}${suit(c.s, "sc-s")}</span>${c.r > 10 ? `<b class="sc-face">${RN[c.r]}</b>${suit(c.s, "sc-fs")}` : suit(c.s, "sc-big")}`;
+      function layout() {
+        const { H } = size(), top = gap, L = [];
+        G.t.forEach((t, i) => { L.push(`<div class="sp" data-slot="${i}" style="transform:translate(${xOf(i)}px,${top}px)"></div>`); const ups = t.filter((c) => c.up).length, downs = t.length - ups; let du = Math.round(ch * 0.1), uu = Math.round(ch * 0.24); const room = H - top - gap * 3 - ch * 0.75;
+          if (downs * du + Math.max(0, ups - 1) * uu + ch > room && ups > 1) uu = Math.max(Math.round(ch * 0.12), Math.floor((room - ch - downs * du) / (ups - 1)));
+          let y = top; t.forEach((c, k) => { L.push(`<div class="sc${c.up ? "" : " down"}${red(c) ? " red" : ""}" data-p="${i}" data-i="${k}" style="transform:translate(${xOf(i)}px,${y}px);z-index:${10 + k}" role="button" aria-label="${c.up ? RNAME[c.r] + " of " + SNAME[c.s] : "face down card"}">${face(c)}</div>`); y += c.up ? uu : du; }); });
+        const sy = H - Math.round(ch * 0.75) - gap, rows = Math.ceil(G.stock.length / 10);
+        for (let k = 0; k < rows; k++) L.push(`<div class="sc down spd-stock" data-stock="1" style="transform:translate(${ox + gap + (cw + gap) * 9 - k * 10}px,${sy}px);z-index:${5 + k}" role="button" aria-label="Deal a new row, ${rows} left"><div class="sc-back"></div></div>`);
+        G.done.forEach((s, k) => L.push(`<div class="sc spd-run${s === 1 || s === 2 ? " red" : ""}" style="transform:translate(${xOf(0) + k * Math.round(cw * 0.3)}px,${sy}px);z-index:${5 + k}"><span class="sc-r">K${suit(s, "sc-s")}</span>${suit(s, "sc-big")}</div>`));
+        table.innerHTML = L.join(""); body.querySelector(".sol-mv").textContent = moves; body.querySelector(".spd-done").textContent = G.done.length; body.querySelector("[data-a=undo]").disabled = !past.length;
+      }
+      let drag = null;
+      table.addEventListener("pointerdown", (e) => { if (done) return; if (e.target.closest("[data-stock]")) return dealRow(); const el = e.target.closest(".sc[data-p]"); if (!el) return;
+        const f = +el.dataset.p, i = +el.dataset.i; if (!runFrom(G.t[f], i)) return;
+        const els = [...table.querySelectorAll(`.sc[data-p="${f}"]`)].filter((x) => +x.dataset.i >= i);
+        drag = { f, i, els, x: e.clientX, y: e.clientY, moved: false, base: els.map((x) => x.style.transform) }; el.setPointerCapture(e.pointerId); e.preventDefault(); });
+      table.addEventListener("pointermove", (e) => { if (!drag) return; const dx = e.clientX - drag.x, dy = e.clientY - drag.y; if (!drag.moved && Math.hypot(dx, dy) < 5) return; drag.moved = true;
+        drag.els.forEach((x, k) => { x.style.transform = drag.base[k] + ` translate(${dx}px,${dy}px)`; x.style.zIndex = 500 + k; x.classList.add("lift"); }); });
+      table.addEventListener("pointerup", () => { if (!drag) return; const d = drag; drag = null;
+        if (!d.moved) { if (!autoMove(d.f, d.i)) { d.els[0].classList.add("nope"); setTimeout(() => d.els[0].classList.remove("nope"), 300); } return; }
+        const r = d.els[0].getBoundingClientRect(), cx = r.left + r.width / 2; let to = -1, bd = Infinity;
+        table.querySelectorAll(".sp[data-slot]").forEach((s) => { const rr = s.getBoundingClientRect(), dist = Math.abs(rr.left + rr.width / 2 - cx); if (dist < bd && dist < cw * 0.8) { bd = dist; to = +s.dataset.slot; } });
+        if (to < 0 || !tryMove(d.f, d.i, to)) layout(); });
+      table.addEventListener("pointercancel", () => { if (drag) { drag = null; layout(); } });
+      body.querySelector(".sol-top").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.n) { suits = +b.dataset.n; NX.setData("spider-suits", suits); deal(); }
+        else if (b.dataset.a === "new") deal(); else if (b.dataset.a === "hint") hint();
+        else if (b.dataset.a === "undo" && past.length && !done) { G = past.pop(); moves++; layout(); } });
+      new ResizeObserver(() => G && !drag && layout()).observe(table);
+      win.spider = { state: () => G, set: (g) => { G = g; layout(); }, move: tryMove, deal: dealRow, done: () => done };
+      deal();
+    },
+  };
+})();
