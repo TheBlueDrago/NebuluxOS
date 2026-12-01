@@ -584,9 +584,14 @@ module.exports = function more({ api, run, FAKE }) {
     await run("flatpak", ["uninstall", "--user", "-y", "--noninteractive", b.app], 180000); return { ok: true };
   };
   // the windows on screen with their class (one quick wmctrl call); a window id like 0x03a00004
-  const windows = async () => FAKE ? [] : (await run("wmctrl", ["-lx"], 4000)).out.split("\n").map((l) => { const m = /^(0x[0-9a-f]+)\s+-?\d+\s+(\S+)/i.exec(l); return m ? { id: m[1], cls: m[2].toLowerCase() } : null; }).filter(Boolean);
-  const mineOf = (all, wm) => { const w = String(wm || "").toLowerCase(); return w ? all.filter((x) => x.cls.split(".").includes(w)) : []; };
+  // a full browser window with its own profile can name itself with a space ("chromium (/home/.../google).NebuluxApp-google"),
+  // so the class is read past the brackets, and the rest of the line is kept for a second look
+  const windows = async () => FAKE ? [] : (await run("wmctrl", ["-lx"], 4000)).out.split("\n").map((l) => { const m = /^(0x[0-9a-f]+)\s+-?\d+\s+(\S+ \([^)]*\)\S*|\S+)(.*)$/i.exec(l); return m ? { id: m[1], cls: m[2].toLowerCase(), rest: (m[3] || "").toLowerCase() } : null; }).filter(Boolean);
+  const mineOf = (all, wm) => { const w = String(wm || "").toLowerCase(); if (!w) return []; const near = new RegExp("(^|[.\\s)])" + w.replace(/[^a-z0-9]/g, "\\$&") + "(\\s|$)");
+    return all.filter((x) => x.cls.split(".").includes(w) || (/^nebuluxapp-/.test(w) && near.test(x.cls + " " + x.rest))); };
   const activeId = async () => +(await run("xdotool", ["getactivewindow"], 3000)).out.trim() || 0;
+  // the class of the window in front, straight from the window manager (a second way to know which app it is)
+  const activeCls = async (act) => (act ? (await run("xdotool", ["getwindowclassname", String(act)], 3000)).out.trim().toLowerCase() : "");
   api["POST /native/open"] = async (b) => {
     if (!okApp(b.app) || (b.wm && !okWm(b.wm))) throw new Error("That app name doesn't look right.");
     if (FAKE) { fakeRunning.add(b.wm || b.app); return { ok: true }; } // the made-up computer keeps window classes, like the real one
@@ -600,6 +605,7 @@ module.exports = function more({ api, run, FAKE }) {
     if (FAKE) return { running: Object.entries(b.apps || {}).filter(([, wm]) => fakeRunning.has(wm)).map(([app]) => app), active: [] };
     const all = await windows(), act = await activeId(), running = [], active = [];
     for (const [app, wm] of Object.entries(b.apps || {}).slice(0, 60)) { if (!okWm(wm)) continue; const mine = mineOf(all, wm); if (mine.length) { running.push(app); if (mine.some((x) => parseInt(x.id, 16) === act)) active.push(app); } }
+    if (!active.length && act) { const c = await activeCls(act); for (const [app, wm] of Object.entries(b.apps || {}).slice(0, 60)) if (okWm(wm) && c && c === String(wm).toLowerCase()) { active.push(app); if (!running.includes(app)) running.push(app); } }
     return { running, active };
   };
   api["POST /native/toggle"] = async (b) => {
@@ -621,6 +627,8 @@ module.exports = function more({ api, run, FAKE }) {
     if (FAKE) return { ok: true };
     const all = await windows(), act = await activeId();
     let hid = 0; for (const wm of Object.values(b.apps || {}).slice(0, 60)) { if (!okWm(wm)) continue; for (const x of mineOf(all, wm)) if (parseInt(x.id, 16) === act || b.all) { await run("xdotool", ["windowminimize", String(parseInt(x.id, 16))], 4000); hid++; } }
+    // nothing matched, but the window in front is one of the OS's app windows: tuck that one away
+    if (!hid && act) { const c = await activeCls(act); if (/^nebuluxapp-/.test(c) && Object.values(b.apps || {}).some((wm) => String(wm).toLowerCase() === c)) { await run("xdotool", ["windowminimize", String(act)], 4000); hid++; } }
     if (hid) await shellFocus(); // the keyboard comes back to Nebulux OS (typing in Start went to the app before)
     return { ok: true };
   };

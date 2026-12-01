@@ -96,7 +96,7 @@
     <!-- app windows (Store web apps) and real apps get a Nebulux title bar with minimize, maximize/restore and close -->
     <application class="*"><decor>yes</decor><focus>yes</focus></application>
     <!-- Google opens as a full browser window (address bar and tabs), which draws its own buttons -->
-    <application class="NebuluxApp-*" name="chromium"><decor>no</decor></application>
+    <application class="NebuluxApp-*" name="chromium*"><decor>no</decor></application>
     <application class="NebuluxWeb"><decor>yes</decor><maximized>yes</maximized><layer>normal</layer><focus>yes</focus></application>
     <!-- the web browser itself draws its own tabs and buttons -->
     <application class="NebuluxWeb" name="chromium"><decor>no</decor></application>
