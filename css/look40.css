@@ -1247,3 +1247,15 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .mpl-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:inherit;font:inherit;text-align:left;cursor:pointer}
 .mpl-card:hover{background:var(--hover)}.mpl-card i{display:grid;place-items:center;width:100%;aspect-ratio:1.4;border-radius:8px;background:linear-gradient(135deg,#7c5cff,#38bdf8 60%,#d946ef);color:#fff;margin-bottom:6px}.mpl-card small{color:var(--sub)}
 .mpl-empty{color:var(--sub);padding:16px;text-align:center}
+
+/* Paint layers (4.7.1) */
+.p-wrap canvas.p-layer{position:absolute;left:0;top:0;background:transparent!important;box-shadow:none!important;pointer-events:none}
+.p-wrap{position:relative}
+.p-layers{position:absolute;right:10px;top:10px;z-index:50;width:210px;padding:10px;border-radius:12px;background:var(--bg2);border:1px solid var(--line);box-shadow:0 14px 40px #0008;color:var(--txt);display:flex;flex-direction:column;gap:8px}
+.pl-head{display:flex;align-items:center;justify-content:space-between}.pl-head span{display:flex;gap:2px}.pl-head .wv-b:disabled{opacity:.35}
+.pl-list{display:flex;flex-direction:column;gap:2px;max-height:220px;overflow-y:auto}
+.pl-row{display:flex;align-items:center;gap:6px;padding:4px;border-radius:8px}.pl-row.on{background:color-mix(in srgb,var(--accent,#7c5cff) 30%,transparent)}
+.pl-eye{width:22px;height:22px;flex:none;border-radius:6px;border:1px solid var(--line);background:transparent;cursor:pointer;position:relative}.pl-eye.on::after{content:"";position:absolute;inset:6px;border-radius:50%;background:var(--txt)}
+.pl-name{flex:1;min-width:0;text-align:left;border:0;background:none;color:inherit;font:inherit;font-size:13px;padding:4px;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pl-op{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}.pl-op input{flex:1}
+.pl-flip{display:inline-flex;transform:rotate(180deg)}

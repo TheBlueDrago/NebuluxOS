@@ -803,6 +803,19 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => document.querySelector(".win[data-app=media] [data-a=all]").click()); await wait(600);
   ok(await p.evaluate(() => !!document.querySelector(".win[data-app=media] audio, .win[data-app=media] video") && document.querySelectorAll(".win[data-app=media] .mp-item").length >= 3 && [...document.querySelectorAll(".win[data-app=media] .mp-item")].some((b) => /Comet Ride/.test(b.textContent))), "Play all plays the songs, all of them in Up next");
   await p.evaluate(() => { NX.setData("mp-playlists", []); NX.closeAll(); });
+  // Paint layers: a new layer, a box drawn on it, the Background stays white under it, hiding the layer and erasing on it
+  await p.evaluate(() => { NX.closeAll(); NX.install("paint"); NX.open("paint"); }); await wait(700);
+  await p.evaluate(() => { document.querySelector(".win[data-app=paint] [data-t=layers]").click(); document.querySelector(".win[data-app=paint] [data-l=add]").click(); }); await wait(200);
+  ok(await p.evaluate(() => { const t = NX.wins.get("paint").paintTest; return t.layers().length === 2 && t.cur() === 1 && document.querySelectorAll(".win[data-app=paint] .p-wrap canvas").length === 2 && document.querySelectorAll(".win[data-app=paint] .pl-row").length === 2; }), "Paint: Layers adds a new layer and picks it");
+  { const r = await (await p.$(".win[data-app=paint] .p-wrap canvas")).boundingBox(); await p.evaluate(() => { const t = NX.wins.get("paint").paintTest; t.setTool("rect"); t.setCol("#ef4444"); });
+    await p.mouse.move(r.x + 40, r.y + 40); await p.mouse.down(); await p.mouse.move(r.x + 140, r.y + 120, { steps: 6 }); await p.mouse.up(); await wait(150); }
+  ok(await p.evaluate(() => { const t = NX.wins.get("paint").paintTest, top = document.querySelectorAll(".win[data-app=paint] .p-wrap canvas")[1].getContext("2d"), bg = document.querySelectorAll(".win[data-app=paint] .p-wrap canvas")[0].getContext("2d"); return top.getImageData(40, 80, 1, 1).data[3] > 200 && top.getImageData(90, 80, 1, 1).data[3] === 0 && bg.getImageData(40, 80, 1, 1).data.slice(0, 3).join() === "255,255,255"; }), "a box drawn on the new layer stays on it, and the Background under it stays white");
+  await p.evaluate(() => { document.querySelector(".win[data-app=paint] .pl-row [data-eye='1']").click(); }); await wait(100);
+  ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=paint] .p-wrap canvas")[1].style.visibility === "hidden" && !NX.wins.get("paint").paintTest.layers()[1].show), "the eye hides a layer");
+  await p.evaluate(() => { document.querySelector(".win[data-app=paint] .pl-row [data-eye='1']").click(); NX.wins.get("paint").paintTest.setTool("eraser"); }); await wait(100);
+  { const r = await (await p.$(".win[data-app=paint] .p-wrap canvas")).boundingBox(); await p.mouse.move(r.x + 40, r.y + 60); await p.mouse.down(); await p.mouse.move(r.x + 40, r.y + 100, { steps: 5 }); await p.mouse.up(); await wait(100); }
+  ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=paint] .p-wrap canvas")[1].getContext("2d").getImageData(40, 80, 1, 1).data[3] === 0), "the eraser on a layer makes it see-through, not white");
+  await p.evaluate(() => NX.closeAll());
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
