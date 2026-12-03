@@ -816,6 +816,18 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   { const r = await (await p.$(".win[data-app=paint] .p-wrap canvas")).boundingBox(); await p.mouse.move(r.x + 40, r.y + 60); await p.mouse.down(); await p.mouse.move(r.x + 40, r.y + 100, { steps: 5 }); await p.mouse.up(); await wait(100); }
   ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=paint] .p-wrap canvas")[1].getContext("2d").getImageData(40, 80, 1, 1).data[3] === 0), "the eraser on a layer makes it see-through, not white");
   await p.evaluate(() => NX.closeAll());
+  // Nebulux Write: type, make a title and bold, save to Documents as a web page, and open it again
+  await p.evaluate(() => { NX.closeAll(); NX.setData("write-doc", null); NX.open("write"); }); await wait(500);
+  await p.click(".win[data-app=write] .wr-page"); await p.keyboard.type("Trip plan"); await p.evaluate(() => { const s = document.querySelector(".win[data-app=write] [data-sel=block]"); s.value = "h1"; s.dispatchEvent(new Event("change")); });
+  await p.keyboard.press("End"); await p.keyboard.press("Enter"); await p.evaluate(() => { const s = document.querySelector(".win[data-app=write] [data-sel=block]"); s.value = "p"; s.dispatchEvent(new Event("change")); });
+  await p.click(".win[data-app=write] [data-cmd=bold]"); await p.keyboard.type("Pack the tent"); await p.click(".win[data-app=write] [data-cmd=bold]"); await p.keyboard.type(" and snacks."); await wait(700);
+  ok(await p.evaluate(() => { const h = NX.wins.get("write").write.html(); return /<h1[^>]*>Trip plan<\/h1>/i.test(h) && /(<b>|<strong>|font-weight: ?(bold|700))[^]*Pack the tent/i.test(h) && /3 words|6 words|7 words/.test(NX.wins.get("write").write.words()) && (NX.data("write-doc", {}).html || "").includes("Trip plan"); }), "Nebulux Write makes a title and bold text, counts words and keeps the document");
+  await p.evaluate(() => document.querySelector(".win[data-app=write] [data-a=save]").click()); await wait(300);
+  { const inp = await p.$(".win[data-app=write] .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Trip plan.html"); await p.keyboard.press("Enter"); await wait(400); }
+  ok(await p.evaluate(async () => { const t2 = await NX.fs.read(NX.fs.join(await NX.folder("Documents"), "Trip plan.html")); return /<!DOCTYPE html>/.test(t2) && /Trip plan/.test(t2) && /Pack the tent/.test(t2); }), "Save to Documents writes a web page anyone can open");
+  await p.evaluate(async () => { NX.closeAll(); NX.setData("write-doc", null); NX.openFile({ name: "Trip plan.html", path: NX.fs.join(await NX.folder("Documents"), "Trip plan.html"), dir: false }); }); await wait(700);
+  ok(await p.evaluate(() => !!NX.wins.get("write") && /Pack the tent/.test(NX.wins.get("write").write.html()) && !/<!DOCTYPE/i.test(NX.wins.get("write").write.html())), "opening the .html file from File Explorer brings it back into Nebulux Write");
+  await p.evaluate(() => { NX.setData("write-doc", null); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };

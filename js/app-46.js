@@ -730,3 +730,84 @@
     },
   };
 })();
+
+// ---------- Nebulux Write: documents with formatting (bold, headings, lists, pictures, tables), saved as web pages or Word files ----------
+(function () {
+  const FONTS = [["Segoe UI, Noto Sans, Arial, sans-serif", "Clean"], ["Georgia, Noto Serif, Times New Roman, serif", "Book"], ["Consolas, DejaVu Sans Mono, monospace", "Typewriter"], ["Trebuchet MS, Verdana, sans-serif", "Friendly"]];
+  const SIZES = [["2", "Small"], ["3", "Normal"], ["4", "Large"], ["5", "Larger"], ["6", "Huge"]];
+  const ic = (d) => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+  const I = {
+    undo: ic('<path d="M9 6L5 10l4 4"/><path d="M5 10h9a5 5 0 010 10h-3"/>'), redo: ic('<path d="M15 6l4 4-4 4"/><path d="M19 10h-9a5 5 0 000 10h3"/>'),
+    bold: ic('<path d="M7 5h6a3.5 3.5 0 010 7H7zM7 12h7a3.5 3.5 0 010 7H7z"/>'), italic: ic('<path d="M10 5h8M6 19h8M14 5l-4 14"/>'), underline: ic('<path d="M7 4v7a5 5 0 0010 0V4M5 20h14"/>'), strike: ic('<path d="M4 12h16M16 6.5A4 4 0 0012 5c-2.5 0-4 1.3-4 3M8 17.5A4 4 0 0012 19c2.5 0 4-1.3 4-3.2"/>'),
+    ul: ic('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1" fill="currentColor"/><circle cx="4.5" cy="12" r="1" fill="currentColor"/><circle cx="4.5" cy="18" r="1" fill="currentColor"/>'), ol: ic('<path d="M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M3.5 13.5a1.5 1.5 0 013 .5c0 1.2-3 2-3 3.5h3"/>'),
+    left: ic('<path d="M4 6h16M4 10h10M4 14h16M4 18h10"/>'), center: ic('<path d="M4 6h16M7 10h10M4 14h16M7 18h10"/>'), right: ic('<path d="M4 6h16M10 10h10M4 14h16M10 18h10"/>'),
+    link: ic('<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>'), image: ic('<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8 8"/>'),
+    table: ic('<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 10h17M3.5 14.5h17M9.5 5v14M15 5v14"/>'), clear: ic('<path d="M6 5h12M12 5l-3 14M15 13l5 5M20 13l-5 5"/>'),
+  };
+  NX.apps.write = { name: "Nebulux Write", icon: "write", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 980, h: 680, minW: 380, minH: 380,
+    desc: "Write documents with bold, headings, lists, pictures and tables. Saves by itself, and saves to Documents as a web page or a Word file.",
+    open(body, win, opts) {
+      body.classList.add("wr");
+      const btn = (cmd, label, svg, val) => `<button class="wr-b" data-cmd="${cmd}"${val ? ` data-val="${val}"` : ""} title="${label}" aria-label="${label}">${svg}</button>`;
+      body.innerHTML = `<div class="wr-file"><button class="btn sm" data-a="new">New</button><button class="btn sm" data-a="open">Open</button><button class="btn sm primary" data-a="save">Save to Documents</button><button class="btn sm" data-a="word">Save as Word</button><button class="btn sm" data-a="print">Print or PDF</button><span class="wr-sp"></span><span class="wr-saved" aria-live="polite"></span></div>
+        <div class="wr-bar" role="toolbar" aria-label="Formatting">${btn("undo", "Undo (Ctrl + Z)", I.undo)}${btn("redo", "Redo (Ctrl + Y)", I.redo)}<i class="wr-sep"></i>
+        <select class="wr-sel" data-sel="block" aria-label="Paragraph style"><option value="p">Normal text</option><option value="h1">Title</option><option value="h2">Heading</option><option value="h3">Subheading</option><option value="blockquote">Quote</option></select>
+        <select class="wr-sel" data-sel="font" aria-label="Font">${FONTS.map(([v, n]) => `<option value="${v}">${n}</option>`).join("")}</select>
+        <select class="wr-sel" data-sel="size" aria-label="Text size">${SIZES.map(([v, n]) => `<option value="${v}"${v === "3" ? " selected" : ""}>${n}</option>`).join("")}</select><i class="wr-sep"></i>
+        ${btn("bold", "Bold (Ctrl + B)", I.bold)}${btn("italic", "Italic (Ctrl + I)", I.italic)}${btn("underline", "Underline (Ctrl + U)", I.underline)}${btn("strikeThrough", "Strikethrough", I.strike)}
+        <label class="wr-col" title="Text color"><span>A</span><input type="color" value="#7c5cff" data-color="foreColor" aria-label="Text color"></label><label class="wr-col wr-hl" title="Highlight"><span>A</span><input type="color" value="#fde68a" data-color="hiliteColor" aria-label="Highlight color"></label><i class="wr-sep"></i>
+        ${btn("insertUnorderedList", "Bullets", I.ul)}${btn("insertOrderedList", "Numbers", I.ol)}${btn("justifyLeft", "Align left", I.left)}${btn("justifyCenter", "Center", I.center)}${btn("justifyRight", "Align right", I.right)}<i class="wr-sep"></i>
+        ${btn("link", "Link", I.link)}${btn("image", "Picture", I.image)}${btn("table", "Table", I.table)}${btn("removeFormat", "Clear formatting", I.clear)}</div>
+        <div class="wr-scroll"><article class="wr-page" contenteditable="true" spellcheck="true" aria-label="Document" data-ph="Start writing..."></article></div>
+        <div class="wr-status"><span class="wr-count"></span><span class="wr-name"></span></div><input type="file" accept="image/*" class="wr-img" hidden>`;
+      const page = body.querySelector(".wr-page"), saved = body.querySelector(".wr-saved"), count = body.querySelector(".wr-count"), nameEl = body.querySelector(".wr-name");
+      let file = null, t = 0;
+      const clean = (html) => { const d = document.createElement("div"); d.innerHTML = html; d.querySelectorAll("script,style,iframe,object,embed,link,meta").forEach((x) => x.remove()); d.querySelectorAll("*").forEach((x) => [...x.attributes].forEach((a) => { if (/^on/i.test(a.name) || (/^(href|src)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) x.removeAttribute(a.name); })); return d.innerHTML; };
+      const words = () => { const s = page.innerText.trim(); const n = s ? s.split(/\s+/).length : 0; count.textContent = n + (n === 1 ? " word" : " words") + " - " + page.innerText.replace(/\s/g, "").length + " characters"; };
+      const title = () => (page.querySelector("h1,h2,p,div") || page).innerText.trim().split("\n")[0].slice(0, 40) || "Document";
+      const keep = () => { clearTimeout(t); saved.textContent = "Saving..."; t = setTimeout(() => { NX.setData("write-doc", { html: page.innerHTML, file }); saved.textContent = "Saved on this PC"; }, 500); words(); };
+      const doc = NX.data("write-doc", null); page.innerHTML = clean((doc && doc.html) || ""); file = doc && doc.file; nameEl.textContent = file ? NX.fs.base(file) : ""; words();
+      document.execCommand("styleWithCSS", false, true);
+      const run = (cmd, val) => { page.focus(); document.execCommand(cmd, false, val); keep(); state(); };
+      function state() { body.querySelectorAll("[data-cmd]").forEach((b) => { let on = false; try { on = ["bold", "italic", "underline", "strikeThrough", "insertUnorderedList", "insertOrderedList", "justifyCenter", "justifyRight"].includes(b.dataset.cmd) && document.queryCommandState(b.dataset.cmd); } catch (e) { on = false; } b.classList.toggle("on", !!on); b.setAttribute("aria-pressed", !!on); });
+        try { const bl = String(document.queryCommandValue("formatBlock") || "p").toLowerCase(); body.querySelector("[data-sel=block]").value = ["h1", "h2", "h3", "blockquote"].includes(bl) ? bl : "p"; } catch (e) { /* fine */ } }
+      page.addEventListener("input", keep); document.addEventListener("selectionchange", () => { if (document.activeElement === page) state(); });
+      // keep the selection when a toolbar button is pressed
+      body.querySelector(".wr-bar").addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
+      body.querySelector(".wr-bar").addEventListener("click", async (e) => { const b = e.target.closest("[data-cmd]"); if (!b) return; const c = b.dataset.cmd;
+        if (c === "link") { const sel = getSelection(), range = sel.rangeCount ? sel.getRangeAt(0) : null; const u = await NX.ask(body, { title: "Link to", input: true, value: "https://", ok: "Add link" }); if (!u || !/^(https?:\/\/|mailto:)/i.test(u)) return; if (range) { sel.removeAllRanges(); sel.addRange(range); } run(range && !range.collapsed ? "createLink" : "insertHTML", range && !range.collapsed ? u : `<a href="${NX.esc(u)}">${NX.esc(u)}</a>`); return; }
+        if (c === "image") { body.querySelector(".wr-img").click(); return; }
+        if (c === "table") { const row = `<tr>${"<td><br></td>".repeat(3)}</tr>`; run("insertHTML", `<table class="wr-t"><tbody>${row.repeat(3)}</tbody></table><p><br></p>`); return; }
+        run(c); });
+      body.querySelector(".wr-img").onchange = (e) => { const fl = e.target.files[0]; e.target.value = ""; if (!fl) return; if (fl.size > 4e6) { NX.toast("That picture is too big. Pick one under 4 MB."); return; } const r = new FileReader(); r.onload = () => run("insertHTML", `<img src="${r.result}" alt="">`); r.readAsDataURL(fl); };
+      body.querySelectorAll(".wr-sel").forEach((s) => (s.onchange = () => { const k = s.dataset.sel; if (k === "block") run("formatBlock", s.value); if (k === "font") run("fontName", s.value); if (k === "size") run("fontSize", s.value); }));
+      body.querySelectorAll("[data-color]").forEach((inp) => { inp.oninput = () => { inp.parentElement.style.setProperty("--c", inp.value); }; inp.onchange = () => run(inp.dataset.color, inp.value); });
+      page.addEventListener("keydown", (e) => { if (e.key === "Tab") { e.preventDefault(); run(e.shiftKey ? "outdent" : "indent"); } if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); body.querySelector("[data-a=save]").click(); } });
+      page.addEventListener("click", (e) => { const a = e.target.closest("a[href]"); if (a && (e.ctrlKey || e.metaKey)) { e.preventDefault(); NX.open("google", { url: a.href }); } });
+      // the whole document as its own web page (opens in any browser, and in Word as a .doc)
+      const pageHTML = (word) => `<!DOCTYPE html><html><head><meta charset="utf-8"><title>${NX.esc(title())}</title><style>body{font-family:Segoe UI,Arial,sans-serif;max-width:760px;margin:40px auto;line-height:1.55;color:#1f2937}h1{font-size:2em}table{border-collapse:collapse}td,th{border:1px solid #cbd5e1;padding:6px 10px}img{max-width:100%}blockquote{border-left:4px solid #a78bfa;margin:0;padding:4px 14px;color:#475569}</style></head><body>${page.innerHTML}</body></html>`;
+      body.querySelector(".wr-file").addEventListener("click", async (e) => { const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
+        if (a === "new") { if (page.innerText.trim() && !(await NX.ask(body, { title: "Start a new document?", text: "What's here goes away unless you saved it to Documents.", ok: "New document" }))) return; page.innerHTML = ""; file = null; nameEl.textContent = ""; keep(); page.focus(); }
+        else if (a === "save" || a === "word") {
+          let nm = await NX.ask(body, { title: a === "word" ? "Save as a Word file in Documents" : "Save in Documents", input: true, value: (file && a !== "word" ? NX.fs.base(file).replace(/\.[^.]+$/, "") : title()) + (a === "word" ? ".doc" : ".html"), ok: "Save" }); if (!nm) return;
+          nm = String(nm).trim().replace(/[\\/:*?"<>|]/g, "").slice(0, 80) || "Document"; const ext = a === "word" ? ".doc" : ".html"; if (!nm.toLowerCase().endsWith(ext)) nm = nm.replace(/\.(html?|doc)$/i, "") + ext;
+          try { const p = NX.fs.join(await NX.folder("Documents"), nm); await NX.fs.write(p, pageHTML(a === "word")); if (a !== "word") { file = p; nameEl.textContent = nm; keep(); } NX.toast("Saved in Documents as " + nm + "."); NX.filesChanged && NX.filesChanged(); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }
+        else if (a === "open") {
+          let L = []; try { L = (await NX.fs.list(await NX.folder("Documents"))).entries.filter((x) => !x.dir && /\.(html?|doc|txt|md)$/i.test(x.name)); } catch (er) { L = []; }
+          if (!L.length) { NX.toast("There are no documents in Documents yet."); return; }
+          const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.name, () => openPath(x.path), "ftext"])); }
+        else if (a === "print") { const fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;width:0;height:0;border:0;left:-9999px"; document.body.appendChild(fr); fr.contentDocument.open(); fr.contentDocument.write(pageHTML()); fr.contentDocument.close(); setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (er) { NX.toast("Printing isn't available here."); } setTimeout(() => fr.remove(), 2000); }, 300); }
+      });
+      async function openPath(p) { try { const s = await NX.fs.read(p); const isHtml = /\.(html?|doc)$/i.test(p); let html = s; if (isHtml) { const m = s.match(/<body[^>]*>([\s\S]*)<\/body>/i); html = m ? m[1] : s; } else html = s.split(/\n/).map((l) => `<p>${NX.esc(l) || "<br>"}</p>`).join(""); page.innerHTML = clean(html); file = /\.html?$/i.test(p) ? p : null; nameEl.textContent = NX.fs.base(p); keep(); win.el.querySelector(".wt-name").textContent = NX.fs.base(p) + " - Nebulux Write"; } catch (er) { NX.toast(er.message || "That document couldn't be opened."); } }
+      win.onopts = (o) => { if (o && o.file) openPath(o.file); }; if (opts && opts.file) openPath(opts.file);
+      win.write = { page, run, html: () => page.innerHTML, words: () => count.textContent, pageHTML };
+      setTimeout(() => page.focus(), 50);
+    },
+  };
+})();
+
+// documents open in Nebulux Write from File Explorer (Open with), and .html and .doc files open there by double-click
+(function () {
+  const ow0 = NX.openWith; if (ow0) NX.openWith = (e, list) => { const O = ow0(e, list); if (!e.dir && /\.(html?|doc|txt|md)$/i.test(e.name)) O.unshift(["Nebulux Write", () => NX.open("write", { file: e.path }), "write"]); return O; };
+  const of0 = NX.openFile; if (of0) NX.openFile = (e, list) => { if (e && !e.dir && /\.(html?|doc)$/i.test(e.name || "")) return NX.open("write", { file: e.path }); return of0(e, list); };
+})();
