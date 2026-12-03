@@ -914,6 +914,26 @@
       grid.addEventListener("mousedown", (e) => { const el = e.target.closest("td"); if (!el || e.target.closest(".sh-edit")) return; e.preventDefault(); grid.focus(); go(+el.dataset.c, +el.dataset.r, e.shiftKey);
         const mv = (ev) => { const o = ev.target.closest && ev.target.closest("td"); if (o) { if (!anchor) anchor = [+el.dataset.c, +el.dataset.r]; sel = [+o.dataset.c, +o.dataset.r]; mark(); } }, up = () => { grid.removeEventListener("mouseover", mv); removeEventListener("mouseup", up); };
         grid.addEventListener("mouseover", mv); addEventListener("mouseup", up); });
+      // rows and columns: insert, delete and sort from the right-click menu on a header (formulas that point at moved cells follow them)
+      const shiftRefs = (fn) => { for (const k of Object.keys(cells)) { const v = cells[k]; if (typeof v === "string" && v.startsWith("=")) cells[k] = "=" + v.slice(1).replace(/(^|[^A-Za-z0-9_"])([A-Za-z])(\d{1,3})(?![A-Za-z0-9_(])/g, (m, pre, L2, n) => { const r = fn(LET.indexOf(L2.toUpperCase()), +n - 1); return r ? pre + name(r[0], r[1]) : pre + "#REF!"; }); } };
+      const remap = (fn) => { const nc = {}, nf = {}; for (const k of Object.keys(cells)) { const p2 = parseRef(k), r = p2 && fn(p2[0], p2[1]); if (r && r[0] < COLS && r[1] < ROWS) nc[name(r[0], r[1])] = cells[k]; } for (const k of Object.keys(fmt)) { const p2 = parseRef(k), r = p2 && fn(p2[0], p2[1]); if (r && r[0] < COLS && r[1] < ROWS) nf[name(r[0], r[1])] = fmt[k]; } cells = nc; fmt = nf; shiftRefs(fn); paint(); keep(); };
+      const rowsOp = (r0, n) => remap((c, r) => (n > 0 ? [c, r >= r0 ? r + n : r] : r >= r0 && r < r0 - n ? null : [c, r >= r0 - n ? r + n : r]));
+      const colsOp = (c0, n) => remap((c, r) => (n > 0 ? [c >= c0 ? c + n : c, r] : c >= c0 && c < c0 - n ? null : [c >= c0 - n ? c + n : c, r]));
+      function sortBy(col, down) { commit(); let last = -1; Object.keys(cells).forEach((k) => { const p2 = parseRef(k); if (p2) last = Math.max(last, p2[1]); }); if (last < 1) return;
+        const head = Object.keys(fmt).some((k) => /^[A-Z]1$/.test(k) && fmt[k].b) || (typeof get(col, 0) === "string" && typeof get(col, 1) === "number"); const from = head ? 1 : 0;
+        const rows = []; for (let r = from; r <= last; r++) { const row = {}, rf = {}; for (let c = 0; c < COLS; c++) { const k = name(c, r); if (k in cells) row[c] = cells[k]; if (k in fmt) rf[c] = fmt[k]; } rows.push({ row, rf, key: get(col, r) }); }
+        rows.sort((a, b) => { const x = a.key, y = b.key, ex = x === "" || x == null, ey = y === "" || y == null; if (ex !== ey) return ex ? 1 : -1; const d = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: "base" }); return down ? -d : d; });
+        rows.forEach((o, k) => { const r = from + k; for (let c = 0; c < COLS; c++) { const key = name(c, r); if (c in o.row) cells[key] = o.row[c]; else delete cells[key]; if (c in o.rf) fmt[key] = o.rf[c]; else delete fmt[key]; } }); paint(); keep(); NX.toast("Sorted by column " + LET[col] + (head ? ", under the header row." : ".")); }
+      grid.addEventListener("contextmenu", (e) => { const th = e.target.closest("th"), cell = e.target.closest("td"); if (!th && !cell) return; e.preventDefault();
+        const col = th && th.dataset.hc != null ? +th.dataset.hc : cell ? +cell.dataset.c : null, row = th && th.dataset.hc == null && !th.classList.contains("sh-corner") ? +th.textContent - 1 : cell ? +cell.dataset.r : null;
+        const M = [];
+        if (row != null && !isNaN(row)) M.push(["Insert a row above", () => rowsOp(row, 1)], ["Insert a row below", () => rowsOp(row + 1, 1)], ["Delete row " + (row + 1), () => rowsOp(row, -1)]);
+        if (col != null) { if (M.length) M.push(["", null]); M.push(["Insert a column left", () => colsOp(col, 1)], ["Insert a column right", () => colsOp(col + 1, 1)], ["Delete column " + LET[col], () => colsOp(col, -1)], ["", null], ["Sort A to Z by " + LET[col], () => sortBy(col, false)], ["Sort Z to A by " + LET[col], () => sortBy(col, true)]); }
+        NX.menu(e.clientX, e.clientY, M); });
+      // drag the right edge of a column letter to make the column wider or narrower
+      grid.addEventListener("pointerdown", (e) => { const th = e.target.closest("th[data-hc]"); if (!th) return; const r = th.getBoundingClientRect(); if (e.clientX < r.right - 6) return; e.preventDefault(); e.stopPropagation();
+        const c = +th.dataset.hc, x0 = e.clientX, w0 = r.width; const mv = (ev) => { widths[c] = Math.max(40, Math.min(600, Math.round(w0 + ev.clientX - x0))); th.style.width = th.style.minWidth = widths[c] + "px"; }, up = () => { removeEventListener("pointermove", mv); removeEventListener("pointerup", up); keep(); };
+        addEventListener("pointermove", mv); addEventListener("pointerup", up); }, true);
       grid.addEventListener("dblclick", (e) => { if (e.target.closest("td")) edit(); });
       grid.addEventListener("keydown", (e) => { if (editing) return; const k = e.key, ctl = e.ctrlKey || e.metaKey;
         const mv = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k];

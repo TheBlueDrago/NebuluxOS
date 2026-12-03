@@ -859,6 +859,17 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.keyboard.press("Escape"); await wait(200);
   ok(await p.evaluate(() => !document.querySelector(".sl-show") && NX.wins.get("slides").slides.cur() === 1), "Escape ends the show on the slide you were on");
   await p.evaluate(() => { NX.setData("slides-doc", null); NX.closeAll(); });
+  // Sheets: insert a row (formulas follow the cells) and sort a column under its header
+  await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);
+  await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.set("A1", "Name"); s.set("B1", "Score"); s.set("A2", "Mia"); s.set("B2", "7"); s.set("A3", "Ben"); s.set("B3", "12"); s.set("A4", "Ava"); s.set("B4", "3"); s.set("B5", "=SUM(B2:B4)"); });
+  await p.evaluate(() => { const th = [...document.querySelectorAll(".win[data-app=sheets] tbody th")][2], r = th.getBoundingClientRect(); th.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5 })); }); await wait(150);
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /Insert a row above/.test(x.textContent)).click()); await wait(150);
+  ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets, c = s.cells(); return c.A4 === "Ben" && !c.A3 && c.B6 === "=SUM(B2:B5)" && s.value("B6") === "22"; }), "Sheets: inserting a row moves the cells down and the formula follows them");
+  await p.evaluate(() => NX.wins.get("sheets").sheets.set("B6", ""));
+  await p.evaluate(() => { const th = document.querySelector(".win[data-app=sheets] th[data-hc='1']"), r = th.getBoundingClientRect(); th.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5 })); }); await wait(150);
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /Sort Z to A by B/.test(x.textContent)).click()); await wait(150);
+  ok(await p.evaluate(() => { const c = NX.wins.get("sheets").sheets.cells(); return c.A1 === "Name" && c.A2 === "Ben" && c.B2 === "12" && c.A3 === "Mia" && c.A4 === "Ava"; }), "sorting by a column keeps the header row on top and moves whole rows");
+  await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   // File Explorer: right-click New spreadsheet makes the file in that folder and opens it in Nebulux Sheets
   await p.evaluate(async () => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(700);
   await p.evaluate(() => { const l = document.querySelector(".win[data-app=files] .fx-list"), r = l.getBoundingClientRect(); l.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.right - 20, clientY: r.bottom - 20 })); }); await wait(200);

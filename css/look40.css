@@ -1324,3 +1324,5 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .sl-showbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:14px;padding:8px 14px;background:#000a;color:#fff;font-size:13px;opacity:0;transition:opacity .2s;cursor:default}.sl-show:hover .sl-showbar{opacity:1}
 .sl-shownotes{flex:1;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sl-showbar .btn{margin-left:auto}
 @media (max-width:640px){.sl-list{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.sl-main{flex-direction:column}.sl-mini{width:110px;height:61.9px}.sl-mini .sl-slide{transform:scale(.11458)}}
+
+.sh-grid thead th[data-hc]{cursor:default;background-image:linear-gradient(90deg,transparent calc(100% - 5px),#cbd5e1 calc(100% - 5px),#cbd5e1 calc(100% - 4px),transparent calc(100% - 4px))}.sh-grid thead th[data-hc]:hover{background-color:#e2e8f0}
