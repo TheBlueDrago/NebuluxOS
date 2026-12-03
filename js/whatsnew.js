@@ -4,7 +4,7 @@
   NX.version = "4.7.1";
   NX.whatsNew = [
     ["An Office folder in Start", "Nebulux Write, Sheets and Slides come together in an Office folder in Start. In Sheets on a touch screen, tap a picked cell to type in it."],
-    ["New documents from File Explorer", "Right-click in a folder for New document, New spreadsheet and New presentation. The file is made right there and opens in Nebulux Write, Sheets or Slides, and Save keeps it in the same place."],
+    ["New documents from File Explorer", "Right-click in a folder or on the desktop for New document, New spreadsheet and New presentation. The file is made right there and opens in Nebulux Write, Sheets or Slides, and Save keeps it in the same place."],
     ["Nebulux Slides", "A new app for presentations: title, text and section slides, six themes, copy, delete and drag slides to reorder them, notes for you, and Present to show them full screen (arrow keys, Space or a click move on, Escape stops). Saves by itself and to Documents."],
     ["Nebulux Sheets", "A new spreadsheet app: type numbers and formulas like =SUM(A1:A10), =AVERAGE, =MIN, =MAX, =COUNT, =IF and math with cell names. Bold, italic, fill colors, money and percent formats, copy and paste with other apps, and the sum and average of what you pick. It saves by itself and opens and saves CSV files."],
     ["Nebulux Write", "A new app for documents: titles and headings, bold, italic, underline, fonts, sizes, colors and highlight, bullets and numbers, alignment, links, pictures and tables. It saves by itself, saves to Documents as a web page or a Word file, and prints or makes a PDF. Web pages and Word files you open in File Explorer open in it."],

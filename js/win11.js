@@ -202,6 +202,12 @@
   document.addEventListener("nx:prefs", (e) => { if (e.detail === "stacks") { const o = document.getElementById("nx-stack"); if (o) o.remove(); deskFiles(); } });
   document.addEventListener("nx:icons", deskFiles);
   document.addEventListener("nx:files", () => { if (NX.me) deskFiles(); });
+  // New document, spreadsheet or presentation on the desktop: made there and opened in its app
+  NX.desktopNewDoc = async (kind) => {
+    const D = { doc: ["New document", "New document.html", "write", '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Document</title></head><body><p><br></p></body></html>'], sheet: ["New spreadsheet", "New spreadsheet.csv", "sheets", ""], slides: ["New presentation", "New presentation.slides", "slides", JSON.stringify({ theme: "nebula", slides: [{ layout: "title", title: "", body: "", notes: "" }] })] }[kind];
+    try { const dir = await NX.folder("Desktop"), name = await NX.ask(document.getElementById("desktop"), { title: D[0], input: true, value: D[1], ok: "Make it" }); if (!name) return;
+      const r = await NX.fs.create(dir, name, false); if (D[3]) await NX.fs.write(r.path, D[3]); NX.filesChanged(); if (NX.apps[D[2]]) NX.open(D[2], { file: r.path }); } catch (e) { NX.toast(e.message); }
+  };
   NX.desktopNew = async (folder) => {
     try {
       const dir = await NX.folder("Desktop");
