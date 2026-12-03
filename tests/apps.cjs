@@ -828,6 +828,23 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(async () => { NX.closeAll(); NX.setData("write-doc", null); NX.openFile({ name: "Trip plan.html", path: NX.fs.join(await NX.folder("Documents"), "Trip plan.html"), dir: false }); }); await wait(700);
   ok(await p.evaluate(() => !!NX.wins.get("write") && /Pack the tent/.test(NX.wins.get("write").write.html()) && !/<!DOCTYPE/i.test(NX.wins.get("write").write.html())), "opening the .html file from File Explorer brings it back into Nebulux Write");
   await p.evaluate(() => { NX.setData("write-doc", null); NX.closeAll(); });
+  // Nebulux Sheets: type numbers and a formula with the keyboard, see the answer, the status bar sum, money format, and CSV
+  await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(600);
+  await p.evaluate(() => document.querySelector(".win[data-app=sheets] .sh-grid").focus());
+  for (const v of ["12", "30", "8"]) { await p.keyboard.type(v); await p.keyboard.press("Enter"); await wait(60); }
+  await p.keyboard.type("=SUM(A1:A3)*2"); await p.keyboard.press("Enter"); await wait(150);
+  ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; return s.value("A4") === "100" && s.cells().A4 === "=SUM(A1:A3)*2"; }), "Nebulux Sheets: typing numbers and =SUM(A1:A3)*2 gives 100");
+  ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.set("B1", "=A1/0"); s.set("B2", "=AVERAGE(A1:A3)"); s.set("B3", '=IF(A2>20,"big","small")'); s.set("C1", "=C2"); s.set("C2", "=C1"); return s.value("B1") === "#DIV/0!" && s.value("B2") === "16.6666666667" && s.value("B3") === "big" && s.value("C1") === "#LOOP!"; }), "formulas: AVERAGE, IF, a division by zero and a loop show the right answers and errors");
+  await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.select(0, 0, 0, 2); }); await wait(100);
+  ok(await p.evaluate(() => /Sum 50/.test(NX.wins.get("sheets").sheets.status())), "picking cells shows their sum in the status bar");
+  await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.select(0, 3); const f = document.querySelector(".win[data-app=sheets] [data-f=nf]"); f.value = "money"; f.dispatchEvent(new Event("change")); }); await wait(100);
+  ok(await p.evaluate(() => NX.wins.get("sheets").sheets.value("A4") === "$100.00"), "the money format shows $100.00");
+  await p.evaluate(() => { NX.wins.get("sheets").sheets.set("C1", ""); NX.wins.get("sheets").sheets.set("C2", ""); document.querySelector(".win[data-app=sheets] [data-a=save]").click(); }); await wait(300);
+  { const inp = await p.$(".win[data-app=sheets] .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Budget.csv"); await p.keyboard.press("Enter"); await wait(400); }
+  ok(await p.evaluate(async () => { const s = await NX.fs.read(NX.fs.join(await NX.folder("Documents"), "Budget.csv")); return /^12,#DIV\/0!/.test(s) && /^100(,|$)/.test(s.split("\n")[3] || ""); }), "Save as CSV writes the values (answers for formulas)");
+  await p.evaluate(async () => { NX.closeAll(); NX.setData("sheet-doc", null); NX.openFile({ name: "Budget.csv", path: NX.fs.join(await NX.folder("Documents"), "Budget.csv"), dir: false }); }); await wait(700);
+  ok(await p.evaluate(() => !!NX.wins.get("sheets") && NX.wins.get("sheets").sheets.value("A2") === "30"), "opening the .csv from File Explorer brings it into Nebulux Sheets");
+  await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };

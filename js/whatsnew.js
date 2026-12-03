@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.7.1";
   NX.whatsNew = [
+    ["Nebulux Sheets", "A new spreadsheet app: type numbers and formulas like =SUM(A1:A10), =AVERAGE, =MIN, =MAX, =COUNT, =IF and math with cell names. Bold, italic, fill colors, money and percent formats, copy and paste with other apps, and the sum and average of what you pick. It saves by itself and opens and saves CSV files."],
     ["Nebulux Write", "A new app for documents: titles and headings, bold, italic, underline, fonts, sizes, colors and highlight, bullets and numbers, alignment, links, pictures and tables. It saves by itself, saves to Documents as a web page or a Word file, and prints or makes a PDF. Web pages and Word files you open in File Explorer open in it."],
     ["Layers in Paint", "Paint has layers: add see-through layers over the Background, draw on the one you pick, hide or show each one, change its opacity, move it up or down, double-click to rename it, and the eraser makes a layer see-through. Save puts every layer you can see into one picture."],
     ["Media Player library and playlists", "Media Player opens on your library: Music (folders inside it work as albums), Videos and Playlists, with search, Play all and Shuffle. Make playlists, add songs with +, rename and delete them, and right-click a song in Up next to add it to a playlist or take it out."],

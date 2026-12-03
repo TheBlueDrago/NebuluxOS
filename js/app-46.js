@@ -811,3 +811,147 @@
   const ow0 = NX.openWith; if (ow0) NX.openWith = (e, list) => { const O = ow0(e, list); if (!e.dir && /\.(html?|doc|txt|md)$/i.test(e.name)) O.unshift(["Nebulux Write", () => NX.open("write", { file: e.path }), "write"]); return O; };
   const of0 = NX.openFile; if (of0) NX.openFile = (e, list) => { if (e && !e.dir && /\.(html?|doc)$/i.test(e.name || "")) return NX.open("write", { file: e.path }); return of0(e, list); };
 })();
+
+// ---------- Nebulux Sheets: a spreadsheet with formulas (=SUM(A1:A5), =B2*3, =IF(...)), formats and CSV files ----------
+(function () {
+  const COLS = 26, ROWS = 100, LET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+  const name = (c, r) => LET[c] + (r + 1);
+  const parseRef = (s) => { const m = /^([A-Z])(\d{1,3})$/.exec(s.toUpperCase()); if (!m) return null; const c = LET.indexOf(m[1]), r = +m[2] - 1; return r >= 0 && r < ROWS ? [c, r] : null; };
+  // a small formula reader: numbers, "text", cell names, ranges (A1:B3), + - * / ^ & comparisons, and the functions below
+  const FN = {
+    SUM: (a) => a.flat().filter((x) => typeof x === "number").reduce((s, x) => s + x, 0),
+    AVERAGE: (a) => { const n = a.flat().filter((x) => typeof x === "number"); if (!n.length) throw new Error("#DIV/0!"); return n.reduce((s, x) => s + x, 0) / n.length; },
+    MIN: (a) => Math.min(...a.flat().filter((x) => typeof x === "number")), MAX: (a) => Math.max(...a.flat().filter((x) => typeof x === "number")),
+    COUNT: (a) => a.flat().filter((x) => typeof x === "number").length, COUNTA: (a) => a.flat().filter((x) => x !== "" && x != null).length,
+    ROUND: (a) => { const k = Math.pow(10, a[1] || 0); return Math.round(a[0] * k) / k; }, ABS: (a) => Math.abs(a[0]), SQRT: (a) => Math.sqrt(a[0]),
+    IF: (a) => (a[0] ? a[1] : a.length > 2 ? a[2] : false), AND: (a) => a.flat().every(Boolean), OR: (a) => a.flat().some(Boolean), NOT: (a) => !a[0],
+    CONCAT: (a) => a.flat().join(""), LEN: (a) => String(a[0] == null ? "" : a[0]).length, UPPER: (a) => String(a[0]).toUpperCase(), LOWER: (a) => String(a[0]).toLowerCase(),
+    TODAY: () => new Date().toLocaleDateString(), NOW: () => new Date().toLocaleString(), PI: () => Math.PI,
+  };
+  function evaluate(src, get, seen) {
+    const toks = []; let i = 0; const s = src;
+    while (i < s.length) { const ch = s[i];
+      if (/\s/.test(ch)) { i++; continue; }
+      if (ch === '"') { let j = i + 1, v = ""; while (j < s.length && s[j] !== '"') v += s[j++]; toks.push({ t: "str", v }); i = j + 1; continue; }
+      const num = /^\d+(\.\d+)?%?/.exec(s.slice(i)); if (num) { toks.push({ t: "num", v: parseFloat(num[0]) / (num[0].endsWith("%") ? 100 : 1) }); i += num[0].length; continue; }
+      const rng = /^([A-Za-z]\d{1,3}):([A-Za-z]\d{1,3})/.exec(s.slice(i)); if (rng) { toks.push({ t: "rng", a: rng[1], b: rng[2] }); i += rng[0].length; continue; }
+      const id = /^[A-Za-z_][A-Za-z0-9_]*/.exec(s.slice(i)); if (id) { toks.push({ t: "id", v: id[0].toUpperCase() }); i += id[0].length; continue; }
+      const op = /^(<=|>=|<>|[-+*/^&(),=<>])/.exec(s.slice(i)); if (op) { toks.push({ t: "op", v: op[0] }); i += op[0].length; continue; }
+      throw new Error("#ERROR!"); }
+    let p = 0; const peek = () => toks[p], eat = (v) => { if (toks[p] && toks[p].v === v) { p++; return true; } return false; };
+    const val = (c, r) => { const k = name(c, r); if (seen.has(k)) throw new Error("#LOOP!"); return get(c, r, seen); };
+    const num = (x) => { if (typeof x === "number") return x; if (x === "" || x == null) return 0; if (typeof x === "boolean") return x ? 1 : 0; const n = parseFloat(x); if (isNaN(n)) throw new Error("#VALUE!"); return n; };
+    function cmp() { let a = cat(); while (peek() && ["=", "<", ">", "<=", ">=", "<>"].includes(peek().v)) { const o = toks[p++].v, b = cat(); a = o === "=" ? a == b : o === "<>" ? a != b : o === "<" ? a < b : o === ">" ? a > b : o === "<=" ? a <= b : a >= b; } return a; }
+    function cat() { let a = add(); while (eat("&")) a = String(a) + String(add()); return a; }
+    function add() { let a = mul(); while (peek() && (peek().v === "+" || peek().v === "-")) { const o = toks[p++].v, b = mul(); a = o === "+" ? num(a) + num(b) : num(a) - num(b); } return a; }
+    function mul() { let a = pow(); while (peek() && (peek().v === "*" || peek().v === "/")) { const o = toks[p++].v, b = pow(); if (o === "/" && num(b) === 0) throw new Error("#DIV/0!"); a = o === "*" ? num(a) * num(b) : num(a) / num(b); } return a; }
+    function pow() { let a = unary(); while (eat("^")) a = Math.pow(num(a), num(unary())); return a; }
+    function unary() { if (eat("-")) return -num(unary()); if (eat("+")) return num(unary()); return atom(); }
+    function atom() { const t = toks[p++]; if (!t) throw new Error("#ERROR!");
+      if (t.t === "num" || t.t === "str") return t.v;
+      if (t.t === "rng") { const a = parseRef(t.a), b = parseRef(t.b); if (!a || !b) throw new Error("#REF!"); const out = []; for (let r = Math.min(a[1], b[1]); r <= Math.max(a[1], b[1]); r++) for (let c = Math.min(a[0], b[0]); c <= Math.max(a[0], b[0]); c++) out.push(val(c, r)); return out; }
+      if (t.t === "op" && t.v === "(") { const v = cmp(); if (!eat(")")) throw new Error("#ERROR!"); return v; }
+      if (t.t === "id") { if (t.v === "TRUE") return true; if (t.v === "FALSE") return false;
+        if (FN[t.v] && peek() && peek().v === "(") { p++; const args = []; if (!eat(")")) { do { args.push(cmp()); } while (eat(",")); if (!eat(")")) throw new Error("#ERROR!"); } return FN[t.v](args.map((x) => (Array.isArray(x) ? x : x))); }
+        const ref = parseRef(t.v); if (ref) return val(ref[0], ref[1]); throw new Error("#NAME?"); }
+      throw new Error("#ERROR!"); }
+    const out = cmp(); if (p < toks.length) throw new Error("#ERROR!"); return out;
+  }
+  NX.sheetEval = evaluate;
+  NX.apps.sheets = { name: "Nebulux Sheets", icon: "sheets", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 1040, h: 660, minW: 380, minH: 360,
+    desc: "A spreadsheet with formulas like =SUM(A1:A10), number and money formats, bold and colors. Saves by itself and opens and saves CSV files.",
+    open(body, win, opts) {
+      body.classList.add("sh");
+      const saved = NX.data("sheet-doc", null);
+      let cells = (saved && saved.cells) || {}, fmt = (saved && saved.fmt) || {}, widths = (saved && saved.widths) || {}, sel = [0, 0], anchor = null, editing = false, file = (saved && saved.file) || null, t = 0;
+      body.innerHTML = `<div class="sh-file"><button class="btn sm" data-a="new">New</button><button class="btn sm" data-a="open">Open CSV</button><button class="btn sm primary" data-a="save">Save as CSV</button><span class="sh-sep"></span>
+        <button class="sh-b" data-f="b" title="Bold" aria-label="Bold"><b>B</b></button><button class="sh-b" data-f="i" title="Italic" aria-label="Italic"><i>I</i></button>
+        <select class="sh-sel" data-f="nf" aria-label="Number format"><option value="">General</option><option value="num">1,234.56</option><option value="money">$1,234.56</option><option value="pct">12%</option></select>
+        <select class="sh-sel" data-f="al" aria-label="Align"><option value="">Auto align</option><option value="l">Left</option><option value="c">Center</option><option value="r">Right</option></select>
+        <label class="sh-fill" title="Fill color"><span></span><input type="color" value="#fde68a" aria-label="Fill color"></label><button class="sh-b" data-f="nofill" title="No fill" aria-label="No fill">&#8856;</button>
+        <span class="sh-sp"></span><span class="sh-saved" aria-live="polite"></span></div>
+        <div class="sh-fx"><span class="sh-ref">A1</span><span class="sh-fxl">fx</span><input class="sh-in" spellcheck="false" aria-label="Cell contents"></div>
+        <div class="sh-grid" tabindex="0" role="grid" aria-label="Spreadsheet"><table><thead><tr><th class="sh-corner"></th>${LET.split("").map((l, c) => `<th data-hc="${c}">${l}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: ROWS }, (_, r) => `<tr><th>${r + 1}</th>${Array.from({ length: COLS }, (_, c) => `<td data-c="${c}" data-r="${r}"></td>`).join("")}</tr>`).join("")}</tbody></table></div>
+        <div class="sh-status"><span class="sh-sum"></span><span class="sh-name"></span></div>`;
+      const grid = body.querySelector(".sh-grid"), inp = body.querySelector(".sh-in"), refEl = body.querySelector(".sh-ref"), sumEl = body.querySelector(".sh-sum"), savedEl = body.querySelector(".sh-saved");
+      const td = (c, r) => grid.querySelector(`td[data-c="${c}"][data-r="${r}"]`);
+      const cache = new Map();
+      function get(c, r, seen) { const k = name(c, r); if (cache.has(k)) return cache.get(k); const raw = cells[k]; let v;
+        if (raw == null || raw === "") v = "";
+        else if (String(raw).startsWith("=")) { const s2 = new Set(seen || []); s2.add(k); try { v = evaluate(String(raw).slice(1), get, s2); } catch (e) { v = { err: /^#/.test(e.message) ? e.message : "#ERROR!" }; } }
+        else { const n = Number(String(raw).replace(/[$,]/g, "")); v = String(raw).trim() !== "" && !isNaN(n) && /^[\s$\d.,-]+%?$/.test(raw) ? (String(raw).trim().endsWith("%") ? n / 100 : n) : raw; }
+        if (v && typeof v === "object" && !Array.isArray(v) && v.err) { cache.set(k, v); if (seen) throw new Error(v.err); return v; }
+        cache.set(k, v); return v; }
+      const show = (v, f) => { if (v && typeof v === "object" && v.err) return v.err; if (Array.isArray(v)) return "#VALUE!"; if (typeof v === "boolean") return v ? "TRUE" : "FALSE";
+        if (typeof v === "number") { if (f === "money") return v.toLocaleString(undefined, { style: "currency", currency: "USD" }); if (f === "pct") return (v * 100).toLocaleString(undefined, { maximumFractionDigits: 2 }) + "%"; if (f === "num") return v.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }); return String(+v.toPrecision(12)); }
+        return String(v); };
+      function paint() { cache.clear();
+        grid.querySelectorAll("td").forEach((el) => { const c = +el.dataset.c, r = +el.dataset.r, k = name(c, r), v = get(c, r), f = fmt[k] || {}; el.textContent = cells[k] == null || cells[k] === "" ? "" : show(v, f.nf);
+          el.className = (typeof v === "number" ? "n" : "") + (v && v.err ? " err" : "") + (f.b ? " b" : "") + (f.i ? " it" : "") + (f.al ? " al-" + f.al : ""); el.style.background = f.bg || ""; });
+        Object.entries(widths).forEach(([c, w]) => { const th = grid.querySelector(`th[data-hc="${c}"]`); if (th) th.style.width = th.style.minWidth = w + "px"; });
+        mark(); }
+      const range = () => { const a = anchor || sel; return [Math.min(a[0], sel[0]), Math.min(a[1], sel[1]), Math.max(a[0], sel[0]), Math.max(a[1], sel[1])]; };
+      function mark() { const [c0, r0, c1, r1] = range();
+        grid.querySelectorAll("td.sel, td.in").forEach((x) => x.classList.remove("sel", "in")); for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) td(c, r).classList.add("in"); const cur = td(sel[0], sel[1]); cur.classList.add("sel");
+        refEl.textContent = c0 === c1 && r0 === r1 ? name(sel[0], sel[1]) : name(c0, r0) + ":" + name(c1, r1); if (!editing) inp.value = cells[name(sel[0], sel[1])] || "";
+        const f = fmt[name(sel[0], sel[1])] || {}; body.querySelector("[data-f=b]").classList.toggle("on", !!f.b); body.querySelector("[data-f=i]").classList.toggle("on", !!f.i); body.querySelector("[data-f=nf]").value = f.nf || ""; body.querySelector("[data-f=al]").value = f.al || "";
+        const nums = []; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const v = get(c, r); if (typeof v === "number") nums.push(v); }
+        sumEl.textContent = nums.length > 1 ? `Sum ${+nums.reduce((a, b) => a + b, 0).toPrecision(12)}   Average ${+(nums.reduce((a, b) => a + b, 0) / nums.length).toPrecision(10)}   Count ${nums.length}` : "";
+        cur.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+      const keep = () => { clearTimeout(t); savedEl.textContent = "Saving..."; t = setTimeout(() => { NX.setData("sheet-doc", { cells, fmt, widths, file }); savedEl.textContent = "Saved on this PC"; }, 500); };
+      const setCell = (k, v) => { if (v === "" || v == null) delete cells[k]; else cells[k] = v; };
+      const commit = () => { if (!editing) return; editing = false; setCell(name(sel[0], sel[1]), inp.value); const ed = grid.querySelector(".sh-edit"); if (ed) ed.remove(); paint(); keep(); };
+      const go = (c, r, extend) => { commit(); if (extend) { if (!anchor) anchor = [...sel]; } else anchor = null; sel = [Math.max(0, Math.min(COLS - 1, c)), Math.max(0, Math.min(ROWS - 1, r))]; mark(); };
+      function edit(start) { editing = true; const el = td(sel[0], sel[1]), rr = el.getBoundingClientRect(), gr = grid.getBoundingClientRect(); const box = document.createElement("input"); box.className = "sh-edit"; box.spellcheck = false;
+        box.style.left = rr.left - gr.left + grid.scrollLeft + "px"; box.style.top = rr.top - gr.top + grid.scrollTop + "px"; box.style.width = Math.max(rr.width, 120) + "px"; box.style.height = rr.height + "px";
+        box.value = start != null ? start : cells[name(sel[0], sel[1])] || ""; inp.value = box.value; grid.appendChild(box); box.focus(); box.setSelectionRange(box.value.length, box.value.length);
+        box.oninput = () => (inp.value = box.value);
+        box.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); inp.value = box.value; commit(); go(sel[0], sel[1] + (e.shiftKey ? -1 : 1)); grid.focus(); } else if (e.key === "Tab") { e.preventDefault(); inp.value = box.value; commit(); go(sel[0] + (e.shiftKey ? -1 : 1), sel[1]); grid.focus(); } else if (e.key === "Escape") { editing = false; box.remove(); mark(); grid.focus(); } e.stopPropagation(); };
+        box.onblur = () => { if (editing) { inp.value = box.value; commit(); } }; }
+      grid.addEventListener("mousedown", (e) => { const el = e.target.closest("td"); if (!el || e.target.closest(".sh-edit")) return; e.preventDefault(); grid.focus(); go(+el.dataset.c, +el.dataset.r, e.shiftKey);
+        const mv = (ev) => { const o = ev.target.closest && ev.target.closest("td"); if (o) { if (!anchor) anchor = [+el.dataset.c, +el.dataset.r]; sel = [+o.dataset.c, +o.dataset.r]; mark(); } }, up = () => { grid.removeEventListener("mouseover", mv); removeEventListener("mouseup", up); };
+        grid.addEventListener("mouseover", mv); addEventListener("mouseup", up); });
+      grid.addEventListener("dblclick", (e) => { if (e.target.closest("td")) edit(); });
+      grid.addEventListener("keydown", (e) => { if (editing) return; const k = e.key, ctl = e.ctrlKey || e.metaKey;
+        const mv = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[k];
+        if (mv) { e.preventDefault(); go(sel[0] + mv[0], sel[1] + mv[1], e.shiftKey); return; }
+        if (k === "Enter") { e.preventDefault(); if (e.shiftKey) go(sel[0], sel[1] - 1); else edit(); return; } if (k === "Tab") { e.preventDefault(); go(sel[0] + (e.shiftKey ? -1 : 1), sel[1]); return; }
+        if (k === "F2") { e.preventDefault(); edit(); return; }
+        if (k === "Delete" || k === "Backspace") { e.preventDefault(); const [c0, r0, c1, r1] = range(); for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) delete cells[name(c, r)]; paint(); keep(); return; }
+        if (ctl && k.toLowerCase() === "b") { e.preventDefault(); body.querySelector("[data-f=b]").click(); return; }
+        if (ctl && k.toLowerCase() === "i") { e.preventDefault(); body.querySelector("[data-f=i]").click(); return; }
+        if (ctl && k.toLowerCase() === "c") { e.preventDefault(); const [c0, r0, c1, r1] = range(), rows = []; for (let r = r0; r <= r1; r++) { const row = []; for (let c = c0; c <= c1; c++) row.push(show(get(c, r), (fmt[name(c, r)] || {}).nf)); rows.push(row.join("\t")); } navigator.clipboard && navigator.clipboard.writeText(rows.join("\n")).catch(() => {}); NX.toast("Copied."); return; }
+        if (ctl && k.toLowerCase() === "v") { e.preventDefault(); navigator.clipboard && navigator.clipboard.readText().then((s) => { s.replace(/\r/g, "").split("\n").filter((l, n, A) => l || n < A.length - 1).forEach((line, dr) => line.split("\t").forEach((v, dc) => { const c = sel[0] + dc, r = sel[1] + dr; if (c < COLS && r < ROWS) setCell(name(c, r), v); })); paint(); keep(); }).catch(() => NX.toast("Couldn't paste here.")); return; }
+        if (ctl && k.toLowerCase() === "a") { e.preventDefault(); anchor = [0, 0]; sel = [COLS - 1, ROWS - 1]; mark(); return; }
+        if (k.length === 1 && !ctl && !e.altKey) { e.preventDefault(); edit(k); } });
+      inp.addEventListener("focus", () => { editing = true; });
+      inp.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); commit(); go(sel[0], sel[1] + 1); grid.focus(); } if (e.key === "Escape") { editing = false; mark(); grid.focus(); } });
+      inp.addEventListener("blur", () => { if (editing && !grid.querySelector(".sh-edit")) commit(); });
+      const eachSel = (fn) => { const [c0, r0, c1, r1] = range(); for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const k = name(c, r); fmt[k] = fmt[k] || {}; fn(fmt[k]); if (!Object.values(fmt[k]).some(Boolean)) delete fmt[k]; } paint(); keep(); };
+      body.querySelector(".sh-file").addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b) return;
+        if (b.dataset.f === "b") return eachSel((f) => (f.b = !(fmt[name(sel[0], sel[1])] || {}).b));
+        if (b.dataset.f === "i") return eachSel((f) => (f.i = !(fmt[name(sel[0], sel[1])] || {}).i));
+        if (b.dataset.f === "nofill") return eachSel((f) => delete f.bg);
+        const a = b.dataset.a;
+        if (a === "new") { if (Object.keys(cells).length && !(await NX.ask(body, { title: "Start a new sheet?", text: "What's here goes away unless you saved it as CSV.", ok: "New sheet" }))) return; cells = {}; fmt = {}; widths = {}; file = null; sel = [0, 0]; anchor = null; paint(); keep(); body.querySelector(".sh-name").textContent = ""; }
+        if (a === "save") { let nm = await NX.ask(body, { title: "Save as CSV in Documents", input: true, value: file ? NX.fs.base(file) : "Sheet.csv", ok: "Save" }); if (!nm) return; nm = String(nm).trim().replace(/[\\/:*?"<>|]/g, "") || "Sheet.csv"; if (!/\.csv$/i.test(nm)) nm += ".csv";
+          let mr = -1, mc = -1; Object.keys(cells).forEach((k) => { const p2 = parseRef(k); if (p2) { mc = Math.max(mc, p2[0]); mr = Math.max(mr, p2[1]); } });
+          const q = (v) => (/[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v); const lines = []; for (let r = 0; r <= mr; r++) { const row = []; for (let c = 0; c <= mc; c++) row.push(q(show(get(c, r)) === "" ? "" : String(cells[name(c, r)] || "").startsWith("=") ? show(get(c, r)) : String(cells[name(c, r)] || ""))); lines.push(row.join(",")); }
+          try { const p2 = NX.fs.join(await NX.folder("Documents"), nm); await NX.fs.write(p2, lines.join("\n")); file = p2; keep(); body.querySelector(".sh-name").textContent = nm; NX.toast("Saved in Documents as " + nm + "."); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }
+        if (a === "open") { let L = []; try { L = (await NX.fs.list(await NX.folder("Documents"))).entries.filter((x) => !x.dir && /\.(csv|tsv)$/i.test(x.name)); } catch (er) { L = []; } if (!L.length) { NX.toast("There are no CSV files in Documents yet."); return; } const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.name, () => openPath(x.path), "file"])); }
+      });
+      body.querySelector("[data-f=nf]").onchange = (e) => eachSel((f) => (f.nf = e.target.value || undefined));
+      body.querySelector("[data-f=al]").onchange = (e) => eachSel((f) => (f.al = e.target.value || undefined));
+      const fill = body.querySelector(".sh-fill input"); fill.oninput = () => body.querySelector(".sh-fill span").style.background = fill.value; fill.onchange = () => eachSel((f) => (f.bg = fill.value));
+      function csvRows(s) { const rows = []; let row = [], v = "", q = false; for (let i = 0; i < s.length; i++) { const ch = s[i]; if (q) { if (ch === '"' && s[i + 1] === '"') { v += '"'; i++; } else if (ch === '"') q = false; else v += ch; } else if (ch === '"') q = true; else if (ch === "," || ch === "\t") { row.push(v); v = ""; } else if (ch === "\n") { row.push(v); rows.push(row); row = []; v = ""; } else if (ch !== "\r") v += ch; } if (v || row.length) { row.push(v); rows.push(row); } return rows; }
+      async function openPath(p2) { try { const s = await NX.fs.read(p2); cells = {}; fmt = {}; csvRows(s).forEach((row, r) => row.forEach((v, c) => { if (r < ROWS && c < COLS && v !== "") cells[name(c, r)] = v; })); file = p2; sel = [0, 0]; anchor = null; paint(); keep(); body.querySelector(".sh-name").textContent = NX.fs.base(p2); win.el.querySelector(".wt-name").textContent = NX.fs.base(p2) + " - Nebulux Sheets"; } catch (er) { NX.toast(er.message || "That file couldn't be opened."); } }
+      win.onopts = (o) => { if (o && o.file) openPath(o.file); }; if (opts && opts.file) openPath(opts.file);
+      win.sheets = { set: (k, v) => { setCell(k, v); paint(); }, value: (k) => { cache.clear(); const p2 = parseRef(k); return show(get(p2[0], p2[1]), (fmt[k] || {}).nf); }, cells: () => cells, select: (c, r, c2, r2) => { anchor = [c, r]; sel = [c2 == null ? c : c2, r2 == null ? r : r2]; mark(); }, status: () => sumEl.textContent };
+      body.querySelector(".sh-name").textContent = file ? NX.fs.base(file) : "";
+      paint(); setTimeout(() => grid.focus(), 50);
+    },
+  };
+  // .csv files open in Sheets from File Explorer
+  const of0 = NX.openFile; if (of0) NX.openFile = (e, list) => (e && !e.dir && /\.(csv|tsv)$/i.test(e.name || "") ? NX.open("sheets", { file: e.path }) : of0(e, list));
+  const ow0 = NX.openWith; if (ow0) NX.openWith = (e, list) => { const O = ow0(e, list); if (!e.dir && /\.(csv|tsv|txt)$/i.test(e.name)) O.unshift(["Nebulux Sheets", () => NX.open("sheets", { file: e.path }), "sheets"]); return O; };
+})();

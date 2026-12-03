@@ -1278,3 +1278,22 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .wr-status{display:flex;justify-content:space-between;gap:10px;padding:5px 12px;font-size:12px;color:var(--sub);border-top:1px solid var(--line)}
 @container (max-width:600px){.wr-page{padding:28px 22px}}
 @media (max-width:600px){.wr-page{padding:28px 20px}.wr-scroll{padding:12px 6px}}
+
+/* Nebulux Sheets (4.7.1) */
+.sh{display:flex;flex-direction:column;height:100%;background:var(--bg)}
+.sh-file{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}.sh-file>*{flex:none}.sh-sp{flex:1}.sh-sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.sh-b{width:32px;height:30px;border:0;border-radius:6px;background:none;color:var(--txt);font:inherit;font-size:15px;cursor:pointer}.sh-b:hover{background:var(--hover)}.sh-b.on{background:color-mix(in srgb,var(--accent,#7c5cff) 30%,transparent)}
+.sh-sel{height:30px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:13px;padding:0 6px}
+.sh-fill{position:relative;width:32px;height:30px;display:grid;place-items:center;border-radius:6px;cursor:pointer}.sh-fill:hover{background:var(--hover)}.sh-fill span{width:18px;height:14px;border-radius:3px;background:#fde68a;border:1px solid var(--line)}.sh-fill input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.sh-saved{font-size:12px;color:var(--sub)}
+.sh-fx{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line)}.sh-ref{min-width:64px;padding:4px 8px;border-radius:6px;background:var(--card);border:1px solid var(--line);font-size:13px;text-align:center}
+.sh-fxl{color:var(--sub);font-style:italic;font-weight:700}.sh-in{flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:13px Consolas,monospace;outline:0}.sh-in:focus{border-color:var(--accent,#7c5cff)}
+.sh-grid{position:relative;flex:1;min-height:0;overflow:auto;outline:0;background:#fff;color:#111827}
+.sh-grid table{border-collapse:separate;border-spacing:0;font:13px "Segoe UI",Arial,sans-serif;user-select:none}
+.sh-grid th{position:sticky;top:0;z-index:2;background:#f1f5f9;color:#475569;font-weight:600;border-right:1px solid #e2e8f0;border-bottom:1px solid #cbd5e1;padding:3px 6px;min-width:96px;width:96px;height:22px}
+.sh-grid tbody th{position:sticky;left:0;z-index:1;min-width:44px;width:44px;text-align:center}.sh-grid .sh-corner{left:0;z-index:3;min-width:44px;width:44px}
+.sh-grid td{border-right:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;padding:2px 6px;height:22px;max-width:240px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:cell}
+.sh-grid td.n{text-align:right}.sh-grid td.b{font-weight:700}.sh-grid td.it{font-style:italic}.sh-grid td.al-l{text-align:left}.sh-grid td.al-c{text-align:center}.sh-grid td.al-r{text-align:right}.sh-grid td.err{color:#dc2626}
+.sh-grid td.in{background-image:linear-gradient(#7c5cff1f,#7c5cff1f)}.sh-grid td.sel{outline:2px solid #7c5cff;outline-offset:-2px}
+.sh-edit{position:absolute;z-index:5;box-sizing:border-box;border:2px solid #7c5cff;padding:0 5px;font:13px "Segoe UI",Arial,sans-serif;outline:0;background:#fff;color:#111827}
+.sh-status{display:flex;justify-content:space-between;gap:10px;padding:5px 12px;font-size:12px;color:var(--sub);border-top:1px solid var(--line);white-space:pre}
