@@ -859,6 +859,13 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.keyboard.press("Escape"); await wait(200);
   ok(await p.evaluate(() => !document.querySelector(".sl-show") && NX.wins.get("slides").slides.cur() === 1), "Escape ends the show on the slide you were on");
   await p.evaluate(() => { NX.setData("slides-doc", null); NX.closeAll(); });
+  // File Explorer: right-click New spreadsheet makes the file in that folder and opens it in Nebulux Sheets
+  await p.evaluate(async () => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(700);
+  await p.evaluate(() => { const l = document.querySelector(".win[data-app=files] .fx-list"), r = l.getBoundingClientRect(); l.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.right - 20, clientY: r.bottom - 20 })); }); await wait(200);
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /New spreadsheet/.test(x.textContent)).click()); await wait(300);
+  { const inp = await p.$(".win[data-app=files] .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Chores.csv"); await p.keyboard.press("Enter"); await wait(900); }
+  ok(await p.evaluate(async () => (await NX.fs.list(await NX.folder("Documents"))).entries.some((e) => e.name === "Chores.csv") && !!NX.wins.get("sheets") && /Chores.csv/.test(document.querySelector(".win[data-app=sheets] .sh-name").textContent)), "File Explorer's New spreadsheet makes the file and opens it in Nebulux Sheets");
+  await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
