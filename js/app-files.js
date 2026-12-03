@@ -647,7 +647,7 @@
     open(body, win, opts) {
       body.classList.add("mp");
       let list = [], i = 0;
-      body.innerHTML = `<div class="mp-stage"></div><div class="mp-side"><div class="mp-head"><h4>Up next</h4><span><button class="mp-c mp-speed" data-mpc="speed" title="Playback speed" aria-label="Playback speed">1x</button><button class="mp-c" data-mpc="shuffle" title="Shuffle" aria-label="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button><button class="mp-c" data-mpc="repeat" title="Repeat: off" aria-label="Repeat: off"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><i></i></button></span></div><div class="mp-list"></div><button class="btn" data-lib="1">Music and videos</button></div>`;
+      body.innerHTML = `<div class="mp-stage"></div><div class="mp-side"><div class="mp-head"><h4>Up next</h4><span><button class="mp-c mp-speed" data-mpc="speed" title="Playback speed" aria-label="Playback speed">1x</button><button class="mp-c" data-mpc="shuffle" title="Shuffle" aria-label="Shuffle" aria-pressed="false"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3h5v5M4 20L21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button><button class="mp-c" data-mpc="repeat" title="Repeat: off" aria-label="Repeat: off"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11V9a3 3 0 0 1 3-3h15"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v2a3 3 0 0 1-3 3H3"/></svg><i></i></button></span></div><div class="mp-list"></div><button class="btn" data-lib="1">Library and playlists</button></div>`;
       const st = body.querySelector(".mp-stage"), li = body.querySelector(".mp-list");
       async function play() {
         const e = list[i]; if (!e) return library(); win.el.querySelector(".wt-name").textContent = e.name + " - Media Player";
@@ -686,12 +686,63 @@
         win.captions = { track: () => m.textTracks[0], file: sub.name };
       }
       const musicArt = (e) => `<div class="mp-art mp-music"><div class="mp-glow"></div>${NX.icon("faudio", 120)}<b>${NX.esc(e.name)}</b><div class="mp-bars" aria-hidden="true">${Array.from({ length: 28 }, (_, k) => `<i style="--d:${((k * 37) % 11) / 10 + 0.45}s;--h:${30 + ((k * 53) % 70)}%"></i>`).join("")}</div></div>`;
+      li.addEventListener("contextmenu", (ev) => { const b = ev.target.closest(".mp-item"); if (!b) return; ev.preventDefault(); ev.stopPropagation(); const k = +b.dataset.i, e = list[k]; if (!e) return;
+        NX.menu(ev.clientX, ev.clientY, [["Play", () => { i = k; play(); }, "media"], ["Add to a playlist", () => addToMenu(ev, e), "plus"], ["Take it out of Up next", () => { list.splice(k, 1); if (k < i) i--; else if (k === i) { if (list.length) { i = Math.min(i, list.length - 1); play(); } else library(); return; } drawList(); }, "close"]]); });
       function drawList() { li.innerHTML = list.map((e, k) => `<button class="mp-item ${k === i ? "on" : ""}" data-i="${k}">${NX.icon(e.kind === "video" ? "fvideo" : "faudio", 20)}<span>${NX.esc(e.name)}</span></button>`).join("") || `<p class="fx-none">Nothing to play yet.</p>`; li.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { i = +b.dataset.i; play(); })); }
-      async function library() {
-        win.el.querySelector(".wt-name").textContent = "Media Player"; list = [];
-        for (const f of ["Music", "Videos"]) { try { list.push(...(await NX.fs.list(await NX.folder(f))).entries.filter((x) => x.kind === "audio" || x.kind === "video")); } catch (e) { /* skip */ } }
-        st.innerHTML = `<div class="mp-art">${NX.icon("media", 96)}<b>${list.length ? "Pick something to play" : "No music or videos yet"}</b><small>${list.length ? "" : "Put them in your Music or Videos folders, or open them from a USB drive in File Explorer."}</small></div>`; i = -1; drawList();
+      // ---- the library (4.7.1): Music, Videos and Playlists, with search, Play all and Shuffle, and your own playlists ----
+      let tab = NX.data("mp-tab", "music"), lq = "", libItems = { music: [], videos: [] }, openPl = null;
+      const PL = () => NX.data("mp-playlists", []), setPL = (v) => NX.setData("mp-playlists", v);
+      const pick = (e) => ({ name: e.name, path: e.path, kind: e.kind });
+      async function scan(folder, kinds) { // the folder and the folders in it (albums), two levels down
+        const out = [], walk = async (p, d) => { let r; try { r = await NX.fs.list(p); } catch (e) { return; } for (const x of r.entries) { if (x.dir && d < 2) await walk(x.path, d + 1); else if (kinds.includes(x.kind)) out.push(Object.assign({ where: d ? NX.fs.base(p) : "" }, x)); } };
+        try { await walk(await NX.folder(folder), 0); } catch (e) { /* no such folder */ } return out.sort((x, y) => x.name.localeCompare(y.name, undefined, { numeric: true }));
       }
+      const playFrom = (L, k, shuffle) => { if (!L.length) return; list = L.map(pick); if (shuffle) { for (let n = list.length - 1; n > 0; n--) { const j = Math.floor(Math.random() * (n + 1)); [list[n], list[j]] = [list[j], list[n]]; } k = 0; } i = k; play(); };
+      function addToMenu(ev, item) { // the + on a song: pick a playlist, or make a new one
+        const L = PL(); NX.menu(ev.clientX, ev.clientY, [...L.map((p) => [p.name, () => { setPL(PL().map((x) => (x.id === p.id ? { ...x, items: [...x.items, pick(item)] } : x))); NX.toast("Added to " + p.name + "."); if (tab === "lists") libDraw(); }, "library"]), ...(L.length ? [["", null]] : []), ["New playlist", async () => { const n = await NX.ask(body, { title: "New playlist", input: true, value: "My playlist", ok: "Make it" }); if (!n) return; const p = { id: "p" + Date.now().toString(36), name: String(n).trim() || "My playlist", items: [pick(item)] }; setPL([...PL(), p]); NX.toast("Added to " + p.name + "."); if (tab === "lists") libDraw(); }, "plus"]]);
+      }
+      const row = (e, k, src, extra) => `<div class="mpl-row" data-k="${k}" data-src="${src}"><button class="mpl-play" data-k="${k}" data-src="${src}">${NX.icon(e.kind === "video" ? "fvideo" : "faudio", 22)}<span><b>${NX.esc(e.name.replace(/\.[^.]+$/, ""))}</b>${e.where ? `<small>${NX.esc(e.where)}</small>` : ""}</span></button>${extra || `<button class="wv-b mpl-add" data-k="${k}" data-src="${src}" title="Add to a playlist" aria-label="Add ${NX.esc(e.name)} to a playlist">${NX.icon("plus", 14)}</button>`}</div>`;
+      function libDraw() {
+        const ql = lq.toLowerCase(), f = (L) => L.filter((e) => !ql || e.name.toLowerCase().includes(ql) || (e.where || "").toLowerCase().includes(ql));
+        let main = "";
+        if (tab === "lists" && openPl) {
+          const p = PL().find((x) => x.id === openPl); if (!p) { openPl = null; return libDraw(); }
+          main = `<div class="mpl-bar"><button class="btn sm" data-a="back">${NX.icon("back", 14)} Playlists</button><b class="mpl-title">${NX.esc(p.name)}</b><span class="mpl-sp"></span><button class="btn sm primary" data-a="plall" ${p.items.length ? "" : "disabled"}>Play</button><button class="btn sm" data-a="plshuf" ${p.items.length ? "" : "disabled"}>Shuffle</button><button class="btn sm" data-a="plren">Rename</button><button class="btn sm" data-a="pldel">Delete</button></div>
+            <div class="mpl-rows">${p.items.map((e, k) => row(e, k, "pl", `<button class="wv-b" data-rm="${k}" title="Take it out of the playlist" aria-label="Take ${NX.esc(e.name)} out">${NX.icon("close", 14)}</button>`)).join("") || `<p class="mpl-empty">This playlist is empty. Press + next to a song in Music or Videos to add it here.</p>`}</div>`;
+        } else if (tab === "lists") {
+          main = `<div class="mpl-bar"><b class="mpl-title">Playlists</b><span class="mpl-sp"></span><button class="btn sm primary" data-a="plnew">${NX.icon("plus", 14)} New playlist</button></div><div class="mpl-grid">${PL().map((p) => `<button class="mpl-card" data-pl="${p.id}"><i>${NX.icon("library", 34)}</i><b>${NX.esc(p.name)}</b><small>${p.items.length} ${p.items.length === 1 ? "item" : "items"}</small></button>`).join("") || `<p class="mpl-empty">No playlists yet. Make one, then press + next to songs and videos to add them.</p>`}</div>`;
+        } else {
+          const L = f(libItems[tab]);
+          main = `<div class="mpl-bar"><b class="mpl-title">${tab === "music" ? "Music" : "Videos"}</b><small class="mpl-n">${L.length}</small><span class="mpl-sp"></span><button class="btn sm primary" data-a="all" ${L.length ? "" : "disabled"}>Play all</button><button class="btn sm" data-a="shuf" ${L.length ? "" : "disabled"}>Shuffle</button></div>
+            <div class="mpl-rows">${L.map((e, k) => row(e, k, tab)).join("") || `<p class="mpl-empty">${ql ? "Nothing matches." : tab === "music" ? "No music yet. Put songs in your Music folder (folders inside it work as albums)." : "No videos yet. Put them in your Videos folder."}</p>`}</div>`;
+        }
+        st.innerHTML = `<div class="mpl"><div class="mpl-top"><div class="seg">${[["music", "Music"], ["videos", "Videos"], ["lists", "Playlists"]].map(([k, t]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${t}</button>`).join("")}</div><label class="mpl-q">${NX.icon("search", 14)}<input placeholder="Search" value="${NX.esc(lq)}" aria-label="Search music and videos"></label></div>${main}</div>`;
+        const qi = st.querySelector(".mpl-q input"); qi.oninput = () => { lq = qi.value; const pos = qi.selectionStart; libDraw(); const n = st.querySelector(".mpl-q input"); n.focus(); n.setSelectionRange(pos, pos); };
+      }
+      const srcList = (src) => src === "pl" ? (PL().find((x) => x.id === openPl) || { items: [] }).items : libItems[src].filter((e) => !lq || e.name.toLowerCase().includes(lq.toLowerCase()) || (e.where || "").toLowerCase().includes(lq.toLowerCase()));
+      st.addEventListener("click", async (ev) => {
+        const b = ev.target.closest("button"); if (!b || !st.querySelector(".mpl")) return;
+        if (b.dataset.tab) { tab = b.dataset.tab; openPl = null; NX.setData("mp-tab", tab); libDraw(); return; }
+        if (b.classList.contains("mpl-play")) return playFrom(srcList(b.dataset.src), +b.dataset.k);
+        if (b.classList.contains("mpl-add")) return addToMenu(ev, srcList(b.dataset.src)[+b.dataset.k]);
+        if (b.dataset.pl) { openPl = b.dataset.pl; return libDraw(); }
+        if (b.dataset.rm != null) { setPL(PL().map((x) => (x.id === openPl ? { ...x, items: x.items.filter((_, k) => k !== +b.dataset.rm) } : x))); return libDraw(); }
+        const a = b.dataset.a, p = PL().find((x) => x.id === openPl);
+        if (a === "all" || a === "shuf") playFrom(srcList(tab), 0, a === "shuf");
+        else if (a === "plall" || a === "plshuf") { if (p) playFrom(p.items, 0, a === "plshuf"); }
+        else if (a === "back") { openPl = null; libDraw(); }
+        else if (a === "plnew") { const n = await NX.ask(body, { title: "New playlist", input: true, value: "My playlist", ok: "Make it" }); if (!n) return; const np = { id: "p" + Date.now().toString(36), name: String(n).trim() || "My playlist", items: [] }; setPL([...PL(), np]); openPl = np.id; libDraw(); }
+        else if (a === "plren" && p) { const n = await NX.ask(body, { title: "Rename playlist", input: true, value: p.name, ok: "Rename" }); if (!n) return; setPL(PL().map((x) => (x.id === p.id ? { ...x, name: String(n).trim() || x.name } : x))); libDraw(); }
+        else if (a === "pldel" && p) { if (!(await NX.ask(body, { title: "Delete " + p.name + "?", text: "The playlist goes away. The songs and videos stay in your folders.", ok: "Delete", danger: true }))) return; setPL(PL().filter((x) => x.id !== p.id)); openPl = null; libDraw(); }
+      });
+      async function library() {
+        win.el.querySelector(".wt-name").textContent = "Media Player"; const m0 = st.querySelector("video,audio"); if (m0) m0.pause();
+        st.innerHTML = `<div class="mp-art">${NX.icon("media", 72)}<b>Finding your music and videos...</b></div>`;
+        [libItems.music, libItems.videos] = await Promise.all([scan("Music", ["audio", "video"]), scan("Videos", ["video", "audio"])]);
+        if (!list.length) { list = [...libItems.music, ...libItems.videos].map(pick); i = -1; drawList(); }
+        libDraw();
+      }
+      win.mpLib = { show: library, tab: (t) => { tab = t; openPl = null; libDraw(); }, items: () => libItems, playlists: PL };
       body.querySelector("[data-lib]").onclick = library;
       const ctl = () => { const sh = NX.data("mp-shuffle", false), rp = NX.data("mp-repeat", "off"), s = body.querySelector("[data-mpc=shuffle]"), r = body.querySelector("[data-mpc=repeat]");
         s.classList.toggle("on", sh); s.setAttribute("aria-pressed", sh); r.classList.toggle("on", rp !== "off"); r.querySelector("i").textContent = rp === "one" ? "1" : ""; const t = "Repeat: " + { off: "off", all: "all", one: "this one" }[rp]; r.title = t; r.setAttribute("aria-label", t); };

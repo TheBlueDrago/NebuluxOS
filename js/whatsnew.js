@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.7.1";
   NX.whatsNew = [
+    ["Media Player library and playlists", "Media Player opens on your library: Music (folders inside it work as albums), Videos and Playlists, with search, Play all and Shuffle. Make playlists, add songs with +, rename and delete them, and right-click a song in Up next to add it to a playlist or take it out."],
     ["Pinch to zoom in Whiteboard", "On a touch screen, pinch with two fingers to zoom the board and move around it."],
     ["A new start-up look", "Nebulux OS starts on a starry night sky with twinkling stars, a glowing logo and a smooth progress bar."],
     ["Opening an app looks better", "While an app opens, its icon glows with its own colors and a ring turns around it."],

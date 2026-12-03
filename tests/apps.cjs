@@ -117,7 +117,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(/\(drawing\)\.png/.test(snipNames), "Snipping Tool draws on a screenshot and saves it as a copy");
   await p.evaluate(() => NX.closeAll());
   // Media Player: shuffle and repeat
-  await p.evaluate(() => { NX.closeAll(); NX.open("media"); }); await wait(700);
+  await p.evaluate(() => { NX.closeAll(); NX.open("media"); }); await p.waitForFunction(() => document.querySelectorAll(".win[data-app=media] .mp-item").length > 0, { timeout: 8000 }).catch(() => {}); await wait(300);
   await p.click(".win[data-app=media] [data-mpc=shuffle]"); await p.click(".win[data-app=media] [data-mpc=repeat]"); await p.click(".win[data-app=media] [data-mpc=repeat]"); await wait(200);
   ok(await p.evaluate(() => NX.data("mp-shuffle", false) === true && NX.data("mp-repeat", "off") === "one" && document.querySelector("[data-mpc=repeat]").classList.contains("on") && document.querySelector("[data-mpc=repeat] i").textContent === "1"), "Media Player has Shuffle and Repeat (all, then this one)");
   await shot("media");
@@ -786,6 +786,23 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { const G = NX.wins.get("spider").spider.state(); return G.stock.length === 50 && G.t.flat().length === 54 && G.t.every((t) => t[t.length - 1].up) && G.t[0].length === 6 && G.t[9].length === 5; }), "Star Spider deals 54 cards in 10 columns and keeps 50 in the stock");
   ok(await p.evaluate(() => { const s = NX.wins.get("spider").spider, c = (r, up = true) => ({ s: 0, r, up }); const run = []; for (let r = 13; r >= 2; r--) run.push(c(r)); s.set({ stock: [], done: [], t: [[c(5, false), ...run], [c(1)], [c(9)], [c(4)], [], [], [], [], [], []] }); const ok1 = s.move(3, 0, 0) === false; const ok2 = s.move(1, 0, 0); const G = s.state(); return ok1 && ok2 && G.done.length === 1 && G.t[0].length === 1 && G.t[0][0].up; }), "a king-to-ace run of one suit clears and the card under it turns up");
   await p.evaluate(() => NX.closeAll());
+  // Media Player library: songs from Music (and its album folders), Play all, a new playlist, and a song added to it
+  await p.evaluate(async () => { NX.closeAll(); NX.setData("mp-playlists", []); NX.setData("mp-tab", "music"); const mu = await NX.folder("Music"), wav = () => { const n = 800, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, t) => [...t].forEach((c, k) => v.setUint8(o + k, c.charCodeAt(0))); w(0, "RIFF"); v.setUint32(4, 36 + n, true); w(8, "WAVE"); w(12, "fmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, 8000, true); v.setUint32(28, 8000, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, "data"); v.setUint32(40, n, true); return new Blob([b], { type: "audio/wav" }); };
+    await NX.fs.upload(mu, "Morning Song.wav", wav()); const al = (await NX.fs.create(mu, "Space Album", true)).path; await NX.fs.upload(al, "Comet Ride.wav", wav()); await NX.fs.upload(al, "Star Dust.wav", wav()); NX.open("media"); }); await wait(1200);
+  ok(await p.evaluate(() => { const t = document.querySelector(".win[data-app=media] .mpl").innerText; return /Comet Ride/.test(t) && /Space Album/.test(t) && /Morning Song/.test(t); }), "Media Player's library lists the songs in Music and its album folders");
+  await p.type(".win[data-app=media] .mpl-q input", "star"); await wait(200);
+  ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=media] .mpl-row").length === 1), "searching the library narrows it down");
+  await p.evaluate(() => { const i = document.querySelector(".win[data-app=media] .mpl-q input"); i.value = ""; i.dispatchEvent(new Event("input")); document.querySelector(".win[data-app=media] [data-tab=lists]").click(); }); await wait(200);
+  await p.evaluate(() => document.querySelector(".win[data-app=media] [data-a=plnew]").click()); await wait(300);
+  { const inp = await p.$(".win[data-app=media] .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Road trip"); await p.keyboard.press("Enter"); await wait(300); }
+  ok(await p.evaluate(() => { const L = NX.data("mp-playlists", []); return L.length === 1 && L[0].name === "Road trip" && /Road trip/.test(document.querySelector(".win[data-app=media] .mpl-title").textContent); }), "a new playlist is made and opened");
+  await p.evaluate(() => document.querySelector(".win[data-app=media] [data-tab=music]").click()); await wait(200);
+  await p.evaluate(() => { const b = document.querySelector(".win[data-app=media] .mpl-add"), r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: r.x + 4, clientY: r.y + 4 })); }); await wait(200);
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /Road trip/.test(x.textContent)).click()); await wait(200);
+  ok(await p.evaluate(() => NX.data("mp-playlists", [])[0].items.length === 1), "+ adds a song to the playlist");
+  await p.evaluate(() => document.querySelector(".win[data-app=media] [data-a=all]").click()); await wait(600);
+  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=media] audio, .win[data-app=media] video") && document.querySelectorAll(".win[data-app=media] .mp-item").length >= 3 && [...document.querySelectorAll(".win[data-app=media] .mp-item")].some((b) => /Comet Ride/.test(b.textContent))), "Play all plays the songs, all of them in Up next");
+  await p.evaluate(() => { NX.setData("mp-playlists", []); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };

@@ -104,7 +104,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
 
   // Media Player and Snipping Tool open
   await p.evaluate(() => NX.open("media")); await wait(500);
-  ok(/No music or videos yet/.test(await txt(".win[data-app=media]")), "Media Player opens and says where music and videos go");
+  await wait(400); ok(/No music yet/.test(await txt(".win[data-app=media]")), "Media Player opens on its library and says where music goes");
   await p.evaluate(() => NX.close("media")); await wait(200);
   await p.evaluate(() => NX.open("snip")); await wait(400);
   ok(/Nebulux \+ Shift \+ S/.test(await txt(".win[data-app=snip]")), "Snipping Tool opens");
