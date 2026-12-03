@@ -329,8 +329,10 @@
   // ---------- flyouts: Start, quick settings, calendar ----------
   function closeFlyouts(except) { if (except !== "qs") qsEdit = false; if (except && NX.browserHide) NX.browserHide(); for (const id of ["start", "qs", "cal", "ctx", "widgets", "snapfly", "clip"]) if (id !== except) $("#" + id).hidden = true; $("#tb-start").classList.toggle("on", except === "start"); }
   // put app `from` in a folder with `to` (an app or "fld:<id>"); the new folder takes `to`'s place
+  // until you change your Start folders, Write, Sheets and Slides come together in an Office folder
+  const startFolders = (p) => (Array.isArray(p.startFolders) ? p.startFolders : NX.apps.write && NX.apps.sheets && NX.apps.slides ? [{ id: "office", name: "Office", apps: ["write", "sheets", "slides"] }] : []);
   NX.startFolder = (to, from) => {
-    const p = NX.prefs(), F = (p.startFolders || []).map((x) => ({ ...x, apps: x.apps.filter((a) => a !== from) }));
+    const p = NX.prefs(), F = startFolders(p).map((x) => ({ ...x, apps: x.apps.filter((a) => a !== from) }));
     if (to.startsWith("fld:")) { const fo = F.find((x) => "fld:" + x.id === to); if (fo) fo.apps.push(from); }
     else { const id = Date.now().toString(36), ord = [...(p.startOrder || [])], at = ord.indexOf(to); F.push({ id, name: "Folder", apps: [to, from] }); if (at >= 0) ord.splice(at, 1, "fld:" + id); else ord.push("fld:" + id); NX.setPref("startOrder", ord.filter((x) => x !== from)); }
     // a folder left with one app goes away and the app is back on its own
@@ -338,20 +340,20 @@
     NX.setPref("startOrder", ord); NX.setPref("startFolders", F.filter((x) => x.apps.length > 1));
     return F;
   };
-  NX.startUnfold = (fid, app) => { const p = NX.prefs(); let F = (p.startFolders || []).map((x) => (x.id === fid ? { ...x, apps: x.apps.filter((a) => a !== app) } : x)); const gone = F.find((x) => x.id === fid && x.apps.length < 2);
+  NX.startUnfold = (fid, app) => { const p = NX.prefs(); let F = startFolders(p).map((x) => (x.id === fid ? { ...x, apps: x.apps.filter((a) => a !== app) } : x)); const gone = F.find((x) => x.id === fid && x.apps.length < 2);
     if (gone) { F = F.filter((x) => x !== gone); const ord = (p.startOrder || []).map((k) => (k === "fld:" + fid ? gone.apps[0] : k)).filter(Boolean); NX.setPref("startOrder", ord); }
     NX.setPref("startFolders", F); };
   function foldOpen(S, fid) {
-    const fo = (NX.prefs().startFolders || []).find((x) => x.id === fid); if (!fo) return; const old = S.querySelector(".sm-fpanel"); if (old) old.remove();
+    const fo = startFolders(NX.prefs()).find((x) => x.id === fid); if (!fo) return; const old = S.querySelector(".sm-fpanel"); if (old) old.remove();
     const all = visibleApps(), apps = fo.apps.filter((a) => all.includes(a));
     const P = document.createElement("div"); P.className = "sm-fpanel"; P.innerHTML = `<div class="sm-fbox" role="dialog" aria-label="Folder"><input class="sm-fname" value="${NX.esc(fo.name)}" aria-label="Folder name" maxlength="40"><div class="sm-grid sm-fgrid">${apps.map((id) => `<button class="sm-tile" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 36)}<span>${NX.esc(NX.apps[id].name)}</span></button>`).join("")}</div><p class="sm-fhint">Right-click an app to take it out of the folder.</p></div>`;
     S.appendChild(P);
-    const nm = P.querySelector(".sm-fname"), keep = () => { const v = nm.value.trim() || "Folder"; NX.setPref("startFolders", (NX.prefs().startFolders || []).map((x) => (x.id === fid ? { ...x, name: v } : x))); };
+    const nm = P.querySelector(".sm-fname"), keep = () => { const v = nm.value.trim() || "Folder"; NX.setPref("startFolders", startFolders(NX.prefs()).map((x) => (x.id === fid ? { ...x, name: v } : x))); };
     nm.onchange = keep; nm.onkeydown = (e) => { if (e.key === "Enter") { keep(); nm.blur(); } e.stopPropagation(); };
     P.onclick = (e) => { if (e.target === P) { keep(); P.remove(); startDraw(""); } };
     P.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); keep(); P.remove(); startDraw(""); } };
     P.querySelectorAll("[data-app]").forEach((b) => { b.onclick = () => { closeFlyouts(); NX.open(b.dataset.app); };
-      b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); menu(e.clientX, e.clientY, [["Open", () => { closeFlyouts(); NX.open(b.dataset.app); }], ["Move out of folder", () => { NX.startUnfold(fid, b.dataset.app); startDraw(""); const f2 = (NX.prefs().startFolders || []).find((x) => x.id === fid); if (f2) foldOpen($("#start"), fid); }]]); }; });
+      b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); menu(e.clientX, e.clientY, [["Open", () => { closeFlyouts(); NX.open(b.dataset.app); }], ["Move out of folder", () => { NX.startUnfold(fid, b.dataset.app); startDraw(""); const f2 = startFolders(NX.prefs()).find((x) => x.id === fid); if (f2) foldOpen($("#start"), fid); }]]); }; });
   }
   NX.startFoldOpen = (fid) => foldOpen($("#start"), fid);
   // a web address typed in Start (nebuluxai.com, https://...) opens that website
@@ -367,7 +369,7 @@
     // your own order for the pinned apps (drag a tile onto another to move it there)
     const ord = p.startOrder || [], rank = (id) => { const i = ord.indexOf(id); return i < 0 ? 1000 + all.indexOf(id) : i; };
     // Start folders (like Windows 11): drop a pinned app on the middle of another to put them in a folder
-    const FOLD = (p.startFolders || []).map((fo) => ({ ...fo, apps: fo.apps.filter((id) => all.includes(id)) })).filter((fo) => fo.apps.length), inFold = new Set(FOLD.flatMap((fo) => fo.apps));
+    const FOLD = startFolders(p).map((fo) => ({ ...fo, apps: fo.apps.filter((id) => all.includes(id)) })).filter((fo) => fo.apps.length), inFold = new Set(FOLD.flatMap((fo) => fo.apps));
     const list = q ? all.filter((id) => NX.apps[id].name.toLowerCase().includes(q.toLowerCase())) : [...all.filter((id) => !inFold.has(id)), ...FOLD.map((fo) => "fld:" + fo.id)].sort((a, b) => rank(a) - rank(b));
     const tileHTML = (id) => { if (id.startsWith("fld:")) { const fo = FOLD.find((x) => "fld:" + x.id === id); return `<button class="sm-tile sm-fold" data-fold="${fo.id}" aria-label="Folder ${NX.esc(fo.name)}, ${fo.apps.length} apps"><span class="sm-fic">${fo.apps.slice(0, 4).map((a) => NX.icon(NX.apps[a].icon || a, 16)).join("")}</span><span>${NX.esc(fo.name)}</span></button>`; }
       return `<button class="sm-tile" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 36)}<span>${NX.esc(NX.apps[id].name)}</span></button>`; };

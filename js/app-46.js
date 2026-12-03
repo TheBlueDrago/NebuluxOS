@@ -909,6 +909,8 @@
         box.oninput = () => (inp.value = box.value);
         box.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); inp.value = box.value; commit(); go(sel[0], sel[1] + (e.shiftKey ? -1 : 1)); grid.focus(); } else if (e.key === "Tab") { e.preventDefault(); inp.value = box.value; commit(); go(sel[0] + (e.shiftKey ? -1 : 1), sel[1]); grid.focus(); } else if (e.key === "Escape") { editing = false; box.remove(); mark(); grid.focus(); } e.stopPropagation(); };
         box.onblur = () => { if (editing) { inp.value = box.value; commit(); } }; }
+      // a tap on the cell that is already picked starts typing in it (phones and tablets have no keys to start with)
+      grid.addEventListener("pointerdown", (e) => { const el = e.target.closest("td"); if (e.pointerType === "touch" && el && !editing && +el.dataset.c === sel[0] && +el.dataset.r === sel[1] && !anchor) { e.preventDefault(); setTimeout(() => edit(), 0); } });
       grid.addEventListener("mousedown", (e) => { const el = e.target.closest("td"); if (!el || e.target.closest(".sh-edit")) return; e.preventDefault(); grid.focus(); go(+el.dataset.c, +el.dataset.r, e.shiftKey);
         const mv = (ev) => { const o = ev.target.closest && ev.target.closest("td"); if (o) { if (!anchor) anchor = [+el.dataset.c, +el.dataset.r]; sel = [+o.dataset.c, +o.dataset.r]; mark(); } }, up = () => { grid.removeEventListener("mouseover", mv); removeEventListener("mouseup", up); };
         grid.addEventListener("mouseover", mv); addEventListener("mouseup", up); });
