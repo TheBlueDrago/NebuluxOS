@@ -547,7 +547,8 @@ module.exports = function more({ api, run, FAKE }) {
   const shellFocus = async () => {
     const ids = async (vis) => (await run("xdotool", ["search", ...(vis ? ["--onlyvisible"] : []), "--class", "NebuluxShell"], 4000)).out.split("\n").map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
     let s2 = await ids(true); if (!s2.length) s2 = await ids(false);
-    for (const id of s2) { await run("xdotool", ["windowactivate", "--sync", id], 4000); await run("xdotool", ["windowfocus", id], 3000); }
+    // raised as well as focused, so an app window can never stay drawn over Start or the OS's own windows
+    for (const id of s2) { await run("xdotool", ["windowactivate", "--sync", id], 4000); await run("xdotool", ["windowraise", id], 3000); await run("xdotool", ["windowfocus", id], 3000); }
   };
   api["POST /browser/show"] = async () => { const w = await webWins(); for (const id of w) { await run("xdotool", ["windowactivate", id], 4000); await run("xdotool", ["windowraise", id], 3000); } return { shown: w.length }; };
   api["POST /browser/hide"] = async () => { if (!(web && web.exitCode == null)) return { hidden: 0 }; const w = await webWins(); for (const id of w) await run("xdotool", ["windowminimize", id], 4000); await shellFocus(); return { hidden: w.length }; };
@@ -643,9 +644,10 @@ module.exports = function more({ api, run, FAKE }) {
   api["POST /native/hide"] = async (b) => {
     if (FAKE) return { ok: true };
     const all = await windows(), act = await activeId();
-    let hid = 0; for (const wm of Object.values(b.apps || {}).slice(0, 60)) { if (!okWm(wm)) continue; for (const x of mineOf(all, wm)) if (parseInt(x.id, 16) === act || b.all) { await run("xdotool", ["windowminimize", String(parseInt(x.id, 16))], 4000); hid++; } }
+    // the app in front steps aside: every one of its windows (a full browser window can have more than one)
+    let hid = 0; for (const wm of Object.values(b.apps || {}).slice(0, 60)) { if (!okWm(wm)) continue; const mine = mineOf(all, wm); if (b.all || mine.some((x) => parseInt(x.id, 16) === act)) for (const x of mine) { await run("xdotool", ["windowminimize", String(parseInt(x.id, 16))], 4000); hid++; } }
     // nothing matched, but the window in front is one of the OS's app windows: tuck that one away
-    if (!hid && act) { const c = await activeCls(act); if (/^nebuluxapp-/.test(c)) { /* any Nebulux app window (web apps and Google) in front */ await run("xdotool", ["windowminimize", String(act)], 4000); hid++; } }
+    if (!hid && act) { const c = await activeCls(act); if (/^nebuluxapp-/.test(c)) { /* any Nebulux app window (web apps and Google) in front, with its other windows */ await run("xdotool", ["windowminimize", String(act)], 4000); for (const x of mineOf(all, c)) if (parseInt(x.id, 16) !== act) await run("xdotool", ["windowminimize", String(parseInt(x.id, 16))], 4000); hid++; } }
     if (hid) await shellFocus(); // the keyboard comes back to Nebulux OS (typing in Start went to the app before)
     return { ok: true };
   };

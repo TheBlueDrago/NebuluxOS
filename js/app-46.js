@@ -759,7 +759,8 @@
         ${btn("insertUnorderedList", "Bullets", I.ul)}${btn("insertOrderedList", "Numbers", I.ol)}${btn("justifyLeft", "Align left", I.left)}${btn("justifyCenter", "Center", I.center)}${btn("justifyRight", "Align right", I.right)}<i class="wr-sep"></i>
         ${btn("link", "Link", I.link)}${btn("image", "Picture", I.image)}${btn("table", "Table", I.table)}${btn("removeFormat", "Clear formatting", I.clear)}</div>
         <div class="wr-scroll"><article class="wr-page" contenteditable="true" spellcheck="true" aria-label="Document" data-ph="Start writing..."></article></div>
-        <div class="wr-status"><span class="wr-count"></span><span class="wr-name"></span></div><input type="file" accept="image/*" class="wr-img" hidden>`;
+        <div class="wr-find" hidden><input class="wr-fq" placeholder="Find" aria-label="Find"><input class="wr-fr" placeholder="Replace with" aria-label="Replace with"><span class="wr-fn"></span><button class="btn sm" data-fa="next">Next</button><button class="btn sm" data-fa="rep">Replace</button><button class="btn sm" data-fa="all">Replace all</button><button class="wv-b" data-fa="x" aria-label="Close find">${NX.icon("close", 14)}</button></div>
+        <div class="wr-status"><span class="wr-count"></span><span class="wr-name"></span><span class="wr-zoom"><button class="wv-b" data-z="-1" aria-label="Zoom out">-</button><b class="wr-zl">100%</b><button class="wv-b" data-z="1" aria-label="Zoom in">+</button></span></div><input type="file" accept="image/*" class="wr-img" hidden>`;
       const page = body.querySelector(".wr-page"), saved = body.querySelector(".wr-saved"), count = body.querySelector(".wr-count"), nameEl = body.querySelector(".wr-name");
       let file = null, t = 0;
       const clean = (html) => { const d = document.createElement("div"); d.innerHTML = html; d.querySelectorAll("script,style,iframe,object,embed,link,meta").forEach((x) => x.remove()); d.querySelectorAll("*").forEach((x) => [...x.attributes].forEach((a) => { if (/^on/i.test(a.name) || (/^(href|src)$/i.test(a.name) && /^\s*javascript:/i.test(a.value))) x.removeAttribute(a.name); })); return d.innerHTML; };
@@ -801,7 +802,26 @@
       });
       async function openPath(p) { try { const s = await NX.fs.read(p); const isHtml = /\.(html?|doc)$/i.test(p); let html = s; if (isHtml) { const m = s.match(/<body[^>]*>([\s\S]*)<\/body>/i); html = m ? m[1] : s; } else html = s.split(/\n/).map((l) => `<p>${NX.esc(l) || "<br>"}</p>`).join(""); page.innerHTML = clean(html); file = /\.html?$/i.test(p) ? p : null; nameEl.textContent = NX.fs.base(p); keep(); win.el.querySelector(".wt-name").textContent = NX.fs.base(p) + " - Nebulux Write"; } catch (er) { NX.toast(er.message || "That document couldn't be opened."); } }
       win.onopts = (o) => { if (o && o.file) openPath(o.file); }; if (opts && opts.file) openPath(opts.file);
-      win.write = { page, run, html: () => page.innerHTML, words: () => count.textContent, pageHTML };
+      // find and replace (Ctrl + F, Ctrl + H): matches are found in the text, one after another
+      const fbar = body.querySelector(".wr-find"), fq = body.querySelector(".wr-fq"), fr = body.querySelector(".wr-fr"), fn = body.querySelector(".wr-fn");
+      const textNodes = () => { const w = document.createTreeWalker(page, NodeFilter.SHOW_TEXT), out = []; let n; while ((n = w.nextNode())) out.push(n); return out; };
+      const matches = () => { const q = fq.value; if (!q) return []; const ql = q.toLowerCase(), out = []; for (const n of textNodes()) { const t2 = n.nodeValue.toLowerCase(); let i = t2.indexOf(ql); while (i >= 0) { out.push([n, i, q.length]); i = t2.indexOf(ql, i + q.length); } } return out; };
+      let fi = -1; const showN = (L) => { fn.textContent = fq.value ? (L.length ? Math.max(1, fi + 1) + " of " + L.length : "No matches") : ""; };
+      function findNext() { const L = matches(); if (!L.length) { fi = -1; showN(L); return null; } fi = (fi + 1) % L.length; const [n, i, len] = L[fi], r = document.createRange(); r.setStart(n, i); r.setEnd(n, i + len); const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); (n.parentElement || page).scrollIntoView({ block: "center" }); showN(L); return r; }
+      function replaceOne() { const sel = getSelection(); if (!sel.rangeCount || sel.toString().toLowerCase() !== fq.value.toLowerCase()) { findNext(); return; } const r = sel.getRangeAt(0); r.deleteContents(); r.insertNode(document.createTextNode(fr.value)); page.normalize(); fi--; keep(); findNext(); }
+      function replaceAll() { const q = fq.value; if (!q) return 0; let n2 = 0; const re = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "gi"); for (const tn of textNodes()) { const v = tn.nodeValue.replace(re, () => { n2++; return fr.value; }); if (v !== tn.nodeValue) tn.nodeValue = v; } keep(); fi = -1; showN(matches()); NX.toast(n2 ? "Replaced " + n2 + (n2 === 1 ? " time." : " times.") : "Nothing to replace."); return n2; }
+      const openFind = (rep) => { fbar.hidden = false; fr.hidden = !rep; fbar.querySelector("[data-fa=rep]").hidden = !rep; fbar.querySelector("[data-fa=all]").hidden = !rep; const st = String(getSelection()); if (st && st.length < 80 && page.contains(getSelection().anchorNode)) fq.value = st; fq.focus(); fq.select(); fi = -1; showN(matches()); };
+      fq.oninput = () => { fi = -1; showN(matches()); };
+      fq.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); findNext(); } if (e.key === "Escape") { fbar.hidden = true; page.focus(); } };
+      fr.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); replaceOne(); } if (e.key === "Escape") { fbar.hidden = true; page.focus(); } };
+      fbar.addEventListener("click", (e) => { const b = e.target.closest("[data-fa]"); if (!b) return; const a = b.dataset.fa; if (a === "next") findNext(); if (a === "rep") replaceOne(); if (a === "all") replaceAll(); if (a === "x") { fbar.hidden = true; page.focus(); } });
+      body.addEventListener("keydown", (e) => { if (!(e.ctrlKey || e.metaKey)) return; const k = e.key.toLowerCase(); if (k === "f" || k === "h") { e.preventDefault(); openFind(k === "h"); }
+        if (k === "=" || k === "+") { e.preventDefault(); zoom(1); } if (k === "-") { e.preventDefault(); zoom(-1); } if (k === "0") { e.preventDefault(); z = 1; zoom(0); } });
+      // zoom: the page gets bigger or smaller (kept for next time)
+      let z = NX.data("write-zoom", 1); const zl = body.querySelector(".wr-zl");
+      function zoom(d) { z = Math.max(0.5, Math.min(2, Math.round((z + d * 0.1) * 10) / 10)); page.style.zoom = z; zl.textContent = Math.round(z * 100) + "%"; NX.setData("write-zoom", z); }
+      body.querySelector(".wr-zoom").addEventListener("click", (e) => { const b = e.target.closest("[data-z]"); if (b) zoom(+b.dataset.z); }); zoom(0);
+      win.write = { page, run, html: () => page.innerHTML, words: () => count.textContent, pageHTML, find: (q, r) => { openFind(r != null); fq.value = q; if (r != null) fr.value = r; fi = -1; showN(matches()); }, replaceAll, findNext, findCount: () => fn.textContent };
       setTimeout(() => page.focus(), 50);
     },
   };
