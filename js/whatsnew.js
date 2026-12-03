@@ -1,8 +1,9 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.7";
+  NX.version = "4.7.1";
   NX.whatsNew = [
+    ["Pinch to zoom in Whiteboard", "On a touch screen, pinch with two fingers to zoom the board and move around it."],
     ["A new start-up look", "Nebulux OS starts on a starry night sky with twinkling stars, a glowing logo and a smooth progress bar."],
     ["Opening an app looks better", "While an app opens, its icon glows with its own colors and a ring turns around it."],
     ["Star Spider", "A new game in the Store: the two-deck solitaire. Build runs from king down to ace in one suit to clear them, with one, two or four suits, hints and undo."],
@@ -326,6 +327,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Go to a website from Start"); // what came before 4.7 (4.6 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "A new start-up look"); // what came before 4.7.1 (4.7 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
