@@ -955,3 +955,82 @@
   const of0 = NX.openFile; if (of0) NX.openFile = (e, list) => (e && !e.dir && /\.(csv|tsv)$/i.test(e.name || "") ? NX.open("sheets", { file: e.path }) : of0(e, list));
   const ow0 = NX.openWith; if (ow0) NX.openWith = (e, list) => { const O = ow0(e, list); if (!e.dir && /\.(csv|tsv|txt)$/i.test(e.name)) O.unshift(["Nebulux Sheets", () => NX.open("sheets", { file: e.path }), "sheets"]); return O; };
 })();
+
+// ---------- Nebulux Slides: presentations with themes and layouts, shown full screen ----------
+(function () {
+  const THEMES = {
+    nebula: { name: "Nebula", bg: "radial-gradient(120% 90% at 20% 10%,#4c1d95,#1e1b4b 55%,#0b0820)", fg: "#f5f3ff", ac: "#c4b5fd" },
+    paper: { name: "Paper", bg: "#ffffff", fg: "#1f2937", ac: "#7c3aed" },
+    ocean: { name: "Ocean", bg: "linear-gradient(160deg,#0ea5e9,#1e3a8a)", fg: "#f0f9ff", ac: "#bae6fd" },
+    sunset: { name: "Sunset", bg: "linear-gradient(160deg,#f97316,#db2777 60%,#7c3aed)", fg: "#fff7ed", ac: "#fde68a" },
+    forest: { name: "Forest", bg: "linear-gradient(160deg,#14532d,#052e16)", fg: "#ecfdf5", ac: "#86efac" },
+    slate: { name: "Slate", bg: "#0f172a", fg: "#e2e8f0", ac: "#38bdf8" },
+  };
+  const LAYOUTS = { title: "Title", content: "Title and text", section: "Section", blank: "Just a title" };
+  const blank = (layout) => ({ layout: layout || "content", title: "", body: "", notes: "" });
+  const esc = (s) => NX.esc(s || "");
+  // a slide as HTML (the same for the editor, the thumbnails and presenting)
+  const slideHTML = (s, th, edit) => { const ce = edit ? ' contenteditable="true" spellcheck="true"' : "";
+    const bodyHTML = (s.body || "").split("\n").filter((l) => l.trim()).map((l) => `<li>${esc(l.replace(/^\s*[-*]\s*/, ""))}</li>`).join("");
+    return `<div class="sl-slide sl-l-${s.layout}" style="background:${th.bg};color:${th.fg};--ac:${th.ac}">
+      <h1 class="sl-title" data-k="title"${ce} data-ph="${s.layout === "title" ? "Your title" : "Slide title"}">${esc(s.title)}</h1>
+      ${s.layout === "title" ? `<p class="sl-sub" data-k="body"${ce} data-ph="A line about it">${esc(s.body)}</p>` : s.layout === "content" ? (edit ? `<div class="sl-body" data-k="body"${ce} data-ph="One point on each line">${esc(s.body).replace(/\n/g, "<br>")}</div>` : `<ul class="sl-body">${bodyHTML}</ul>`) : s.layout === "section" ? `<span class="sl-bar"></span>` : ""}</div>`; };
+  NX.apps.slides = { name: "Nebulux Slides", icon: "slides", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 1080, h: 680, minW: 420, minH: 400,
+    desc: "Make presentations with themes and layouts, then show them full screen. Saves by itself and saves to Documents.",
+    open(body, win, opts) {
+      body.classList.add("sld");
+      const saved = NX.data("slides-doc", null);
+      let deck = (saved && Array.isArray(saved.slides) && saved.slides.length ? saved : null) || { theme: "nebula", slides: [{ layout: "title", title: "", body: "", notes: "" }] }, cur = 0, t = 0;
+      body.innerHTML = `<div class="sl-top"><button class="btn sm" data-a="add">New slide</button><button class="btn sm" data-a="dup">Copy slide</button><button class="btn sm" data-a="del">Delete</button><span class="sl-sep"></span>
+        <select class="sl-sel" data-s="layout" aria-label="Layout">${Object.entries(LAYOUTS).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select>
+        <select class="sl-sel" data-s="theme" aria-label="Theme">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select>
+        <span class="sl-sp"></span><button class="btn sm" data-a="save">Save to Documents</button><button class="btn sm" data-a="open">Open</button><button class="btn sm primary" data-a="play">Present</button></div>
+        <div class="sl-main"><div class="sl-list" role="listbox" aria-label="Slides"></div><div class="sl-edit"><div class="sl-stage"></div><textarea class="sl-notes" placeholder="Notes for you (only you see them while presenting)" aria-label="Speaker notes"></textarea></div></div>`;
+      const list = body.querySelector(".sl-list"), stage = body.querySelector(".sl-stage"), notes = body.querySelector(".sl-notes");
+      const th = () => THEMES[deck.theme] || THEMES.nebula;
+      const keep = () => { clearTimeout(t); t = setTimeout(() => NX.setData("slides-doc", deck), 400); };
+      function thumbs() { list.innerHTML = deck.slides.map((s, k) => `<button class="sl-th${k === cur ? " on" : ""}" data-k="${k}" draggable="true" role="option" aria-selected="${k === cur}" aria-label="Slide ${k + 1}"><i>${k + 1}</i><span class="sl-mini">${slideHTML(s, th(), false)}</span></button>`).join(""); }
+      function draw() { cur = Math.max(0, Math.min(deck.slides.length - 1, cur)); const s = deck.slides[cur]; stage.innerHTML = slideHTML(s, th(), true); notes.value = s.notes || "";
+        body.querySelector("[data-s=layout]").value = s.layout; body.querySelector("[data-s=theme]").value = deck.theme; body.querySelector("[data-a=del]").disabled = deck.slides.length < 2; thumbs(); fit(); }
+      const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; const k = Math.min(w / 960, h / 540); const sl = stage.querySelector(".sl-slide"); if (sl) sl.style.transform = `translate(-50%, -50%) scale(${k})`; stage.style.setProperty("--k", k); };
+      new ResizeObserver(fit).observe(stage);
+      stage.addEventListener("input", (e) => { const el = e.target.closest("[data-k]"); if (!el) return; const s = deck.slides[cur]; s[el.dataset.k] = el.dataset.k === "body" && s.layout === "content" ? el.innerText.replace(/\n{3,}/g, "\n\n") : el.innerText.replace(/\n/g, " "); keep(); clearTimeout(stage.tt); stage.tt = setTimeout(thumbs, 300); });
+      stage.addEventListener("keydown", (e) => { const el = e.target.closest("[data-k=title]"); if (el && e.key === "Enter") { e.preventDefault(); const b = stage.querySelector("[data-k=body]"); if (b) b.focus(); } });
+      stage.addEventListener("paste", (e) => { e.preventDefault(); document.execCommand("insertText", false, (e.clipboardData || window.clipboardData).getData("text/plain")); });
+      notes.oninput = () => { deck.slides[cur].notes = notes.value; keep(); };
+      list.addEventListener("click", (e) => { const b = e.target.closest(".sl-th"); if (!b) return; cur = +b.dataset.k; draw(); });
+      // drag a slide in the list to move it
+      let dragK = -1; list.addEventListener("dragstart", (e) => { const b = e.target.closest(".sl-th"); if (b) { dragK = +b.dataset.k; e.dataTransfer.effectAllowed = "move"; } });
+      list.addEventListener("dragover", (e) => e.preventDefault()); list.addEventListener("drop", (e) => { e.preventDefault(); const b = e.target.closest(".sl-th"); if (!b || dragK < 0) return; const to = +b.dataset.k, [m] = deck.slides.splice(dragK, 1); deck.slides.splice(to, 0, m); cur = to; dragK = -1; keep(); draw(); });
+      list.addEventListener("keydown", (e) => { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); cur += e.key === "ArrowDown" ? 1 : -1; draw(); const b = list.querySelector(`[data-k="${Math.max(0, Math.min(deck.slides.length - 1, cur))}"]`); if (b) b.focus(); } if (e.key === "Delete" && deck.slides.length > 1) body.querySelector("[data-a=del]").click(); });
+      body.querySelector("[data-s=layout]").onchange = (e) => { deck.slides[cur].layout = e.target.value; keep(); draw(); };
+      body.querySelector("[data-s=theme]").onchange = (e) => { deck.theme = e.target.value; keep(); draw(); };
+      body.querySelector(".sl-top").addEventListener("click", async (e) => { const b = e.target.closest("[data-a]"); if (!b || b.disabled) return; const a = b.dataset.a;
+        if (a === "add") { deck.slides.splice(cur + 1, 0, blank("content")); cur++; keep(); draw(); setTimeout(() => { const ti = stage.querySelector("[data-k=title]"); if (ti) ti.focus(); }, 30); }
+        if (a === "dup") { deck.slides.splice(cur + 1, 0, JSON.parse(JSON.stringify(deck.slides[cur]))); cur++; keep(); draw(); }
+        if (a === "del" && deck.slides.length > 1) { deck.slides.splice(cur, 1); keep(); draw(); }
+        if (a === "play") present(cur);
+        if (a === "save") { let nm = await NX.ask(body, { title: "Save in Documents", input: true, value: (deck.slides[0].title || "Presentation").slice(0, 40) + ".slides", ok: "Save" }); if (!nm) return; nm = String(nm).trim().replace(/[\\/:*?"<>|]/g, "") || "Presentation"; if (!/\.slides$/i.test(nm)) nm += ".slides";
+          try { await NX.fs.write(NX.fs.join(await NX.folder("Documents"), nm), JSON.stringify(deck)); NX.toast("Saved in Documents as " + nm + "."); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }
+        if (a === "open") { let L = []; try { L = (await NX.fs.list(await NX.folder("Documents"))).entries.filter((x) => !x.dir && /\.slides$/i.test(x.name)); } catch (er) { L = []; } if (!L.length) { NX.toast("There are no presentations in Documents yet."); return; } const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.name, () => openPath(x.path), "slides"])); }
+      });
+      async function openPath(p) { try { const d = JSON.parse(await NX.fs.read(p)); if (!d || !Array.isArray(d.slides) || !d.slides.length) throw new Error("That isn't a presentation."); deck = { theme: THEMES[d.theme] ? d.theme : "nebula", slides: d.slides.map((s) => ({ layout: LAYOUTS[s.layout] ? s.layout : "content", title: String(s.title || ""), body: String(s.body || ""), notes: String(s.notes || "") })) }; cur = 0; keep(); draw(); win.el.querySelector(".wt-name").textContent = NX.fs.base(p) + " - Nebulux Slides"; } catch (er) { NX.toast(er.message || "That presentation couldn't be opened."); } }
+      // presenting: full screen, one slide at a time; arrows, Space and clicks move on, Escape stops
+      function present(from) {
+        const ov = document.createElement("div"); ov.className = "sl-show"; ov.tabIndex = 0; let k = from;
+        const show = () => { const s = deck.slides[k]; ov.innerHTML = `<div class="sl-showstage">${slideHTML(s, th(), false)}</div><div class="sl-showbar"><span>${k + 1} / ${deck.slides.length}</span>${s.notes ? `<span class="sl-shownotes">${esc(s.notes)}</span>` : ""}<button class="btn sm" data-x>End show</button></div>`; const sl = ov.querySelector(".sl-slide"), kk = Math.min(innerWidth / 960, innerHeight / 540); sl.style.transform = `translate(-50%, -50%) scale(${kk})`; };
+        const end = () => { removeEventListener("keydown", key, true); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); ov.remove(); cur = k; draw(); };
+        const key = (e) => { if (!document.body.contains(ov)) return; if (["ArrowRight", "ArrowDown", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); e.stopPropagation(); if (k < deck.slides.length - 1) { k++; show(); } else end(); }
+          else if (["ArrowLeft", "ArrowUp", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); e.stopPropagation(); if (k > 0) { k--; show(); } } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); end(); } else if (e.key === "Home") { k = 0; show(); } else if (e.key === "End") { k = deck.slides.length - 1; show(); } };
+        ov.addEventListener("click", (e) => { if (e.target.closest("[data-x]")) return end(); if (e.target.closest(".sl-showbar")) return; if (k < deck.slides.length - 1) { k++; show(); } else end(); });
+        document.body.appendChild(ov); show(); addEventListener("keydown", key, true); ov.focus(); if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {});
+        addEventListener("resize", () => document.body.contains(ov) && show());
+        win.slideShow = { at: () => k, end, next: () => key({ key: "ArrowRight", preventDefault() {}, stopPropagation() {} }) };
+      }
+      win.onopts = (o) => { if (o && o.file) openPath(o.file); }; if (opts && opts.file) openPath(opts.file);
+      win.slides = { deck: () => deck, cur: () => cur, pick: (k) => { cur = k; draw(); } };
+      draw(); setTimeout(() => { const ti = stage.querySelector("[data-k=title]"); if (ti && !deck.slides[0].title) ti.focus(); }, 60);
+    },
+  };
+  const of0 = NX.openFile; if (of0) NX.openFile = (e, list) => (e && !e.dir && /\.slides$/i.test(e.name || "") ? NX.open("slides", { file: e.path }) : of0(e, list));
+})();

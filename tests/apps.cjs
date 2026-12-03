@@ -845,6 +845,20 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(async () => { NX.closeAll(); NX.setData("sheet-doc", null); NX.openFile({ name: "Budget.csv", path: NX.fs.join(await NX.folder("Documents"), "Budget.csv"), dir: false }); }); await wait(700);
   ok(await p.evaluate(() => !!NX.wins.get("sheets") && NX.wins.get("sheets").sheets.value("A2") === "30"), "opening the .csv from File Explorer brings it into Nebulux Sheets");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
+  // Nebulux Slides: a title slide, a new slide with points, a theme, and presenting with the arrow keys
+  await p.evaluate(() => { NX.closeAll(); NX.setData("slides-doc", null); NX.open("slides"); }); await wait(600);
+  await p.click(".win[data-app=slides] .sl-stage [data-k=title]"); await p.keyboard.type("Camping trip");
+  await p.evaluate(() => document.querySelector(".win[data-app=slides] [data-a=add]").click()); await wait(200);
+  await p.keyboard.type("What to bring"); await p.keyboard.press("Enter"); await p.keyboard.type("Tent"); await p.keyboard.press("Enter"); await p.keyboard.type("Snacks"); await wait(600);
+  ok(await p.evaluate(() => { const d = NX.wins.get("slides").slides.deck(); return d.slides.length === 2 && d.slides[0].title === "Camping trip" && d.slides[1].title === "What to bring" && /Tent\s*\n+\s*Snacks/.test(d.slides[1].body) && document.querySelectorAll(".win[data-app=slides] .sl-th").length === 2 && (NX.data("slides-doc", {}).slides || []).length === 2; }), "Nebulux Slides: a title slide and a slide of points, kept by itself");
+  await p.evaluate(() => { const s = document.querySelector(".win[data-app=slides] [data-s=theme]"); s.value = "ocean"; s.dispatchEvent(new Event("change")); }); await wait(100);
+  ok(await p.evaluate(() => NX.wins.get("slides").slides.deck().theme === "ocean" && /0ea5e9|rgb\(14, 165, 233\)/.test(document.querySelector(".win[data-app=slides] .sl-stage .sl-slide").getAttribute("style"))), "a theme changes every slide");
+  await p.evaluate(() => { NX.wins.get("slides").slides.pick(0); document.querySelector(".win[data-app=slides] [data-a=play]").click(); }); await wait(300);
+  await p.keyboard.press("ArrowRight"); await wait(150);
+  ok(await p.evaluate(() => { const ov = document.querySelector(".sl-show"); return !!ov && /What to bring/.test(ov.innerText) && /2 \/ 2/.test(ov.innerText) && ov.querySelectorAll("li").length === 2; }), "Present shows the slides full screen and the arrow keys move on");
+  await p.keyboard.press("Escape"); await wait(200);
+  ok(await p.evaluate(() => !document.querySelector(".sl-show") && NX.wins.get("slides").slides.cur() === 1), "Escape ends the show on the slide you were on");
+  await p.evaluate(() => { NX.setData("slides-doc", null); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };

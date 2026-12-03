@@ -1297,3 +1297,30 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .sh-grid td.in{background-image:linear-gradient(#7c5cff1f,#7c5cff1f)}.sh-grid td.sel{outline:2px solid #7c5cff;outline-offset:-2px}
 .sh-edit{position:absolute;z-index:5;box-sizing:border-box;border:2px solid #7c5cff;padding:0 5px;font:13px "Segoe UI",Arial,sans-serif;outline:0;background:#fff;color:#111827}
 .sh-status{display:flex;justify-content:space-between;gap:10px;padding:5px 12px;font-size:12px;color:var(--sub);border-top:1px solid var(--line);white-space:pre}
+
+/* Nebulux Slides (4.7.1) */
+.sld{display:flex;flex-direction:column;height:100%}
+.sl-top{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}.sl-top>*{flex:none}.sl-sp{flex:1}.sl-sep{width:1px;height:22px;background:var(--line);margin:0 4px}
+.sl-sel{height:30px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:13px;padding:0 6px}
+.sl-main{flex:1;min-height:0;display:flex}
+.sl-list{width:190px;flex:none;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:10px;border-right:1px solid var(--line)}
+.sl-th{position:relative;display:flex;gap:6px;align-items:flex-start;border:0;background:none;padding:0;cursor:pointer;color:var(--sub)}.sl-th i{font-style:normal;font-size:11px;width:14px;text-align:right;margin-top:2px}
+.sl-mini{position:relative;display:block;width:150px;height:84.4px;border-radius:6px;overflow:hidden;box-shadow:0 0 0 2px transparent}.sl-th.on .sl-mini{box-shadow:0 0 0 3px var(--accent,#7c5cff)}.sl-th:hover .sl-mini{box-shadow:0 0 0 2px var(--line)}
+.sl-mini .sl-slide{position:absolute;left:0;top:0;transform:scale(.15625);transform-origin:0 0;pointer-events:none}
+.sl-edit{flex:1;min-width:0;display:flex;flex-direction:column;background:color-mix(in srgb,var(--bg) 70%,#000)}
+.sl-stage{position:relative;flex:1;min-height:0;overflow:hidden}
+.sl-stage .sl-slide{position:absolute;left:50%;top:50%;box-shadow:0 10px 40px #0008;border-radius:4px}
+.sl-notes{height:70px;resize:none;margin:0;border:0;border-top:1px solid var(--line);padding:10px 14px;background:var(--bg);color:var(--txt);font:inherit;font-size:13px;outline:0}
+.sl-slide{text-align:left;width:960px;height:540px;box-sizing:border-box;padding:64px 80px;display:flex;flex-direction:column;gap:22px;font-family:"Segoe UI","Noto Sans",Arial,sans-serif;overflow:hidden}
+.sl-title{margin:0;font-size:52px;font-weight:700;line-height:1.15;outline:0}.sl-body{margin:0;font-size:30px;line-height:1.5;outline:0;padding-left:0}.sl-body li{margin-left:36px}.sl-sub{margin:0;font-size:30px;opacity:.85;outline:0}
+.sl-title{color:inherit}.sl-l-content .sl-title{font-size:46px;border-bottom:3px solid var(--ac);padding-bottom:10px}
+.sl-l-title{justify-content:center;align-items:center;text-align:center}.sl-l-title .sl-title{font-size:68px}
+.sl-l-section{justify-content:center}.sl-l-section .sl-title{font-size:64px}.sl-l-section .sl-bar{width:160px;height:8px;border-radius:4px;background:var(--ac)}
+.sl-l-blank{justify-content:flex-start}
+.sl-slide [contenteditable]:empty::before{content:attr(data-ph);opacity:.45}
+.sl-slide [contenteditable]:focus{box-shadow:0 0 0 2px var(--ac);border-radius:6px}
+.sl-show{position:fixed;inset:0;z-index:9000;background:#000;outline:0;cursor:pointer}
+.sl-showstage{position:absolute;inset:0}.sl-showstage .sl-slide{position:absolute;left:50%;top:50%}
+.sl-showbar{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:14px;padding:8px 14px;background:#000a;color:#fff;font-size:13px;opacity:0;transition:opacity .2s;cursor:default}.sl-show:hover .sl-showbar{opacity:1}
+.sl-shownotes{flex:1;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sl-showbar .btn{margin-left:auto}
+@media (max-width:640px){.sl-list{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.sl-main{flex-direction:column}.sl-mini{width:110px;height:61.9px}.sl-mini .sl-slide{transform:scale(.11458)}}
