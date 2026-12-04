@@ -1364,3 +1364,48 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
   // videos can be trimmed from File Explorer (Open with) and from Media Player's right-click
   const ow0 = NX.openWith; if (ow0) NX.openWith = (e, list) => { const O = ow0(e, list); if (!e.dir && (e.kind === "video" || /\.(webm|mp4|mov)$/i.test(e.name))) O.push(["Nebulux Clips (trim)", () => NX.open("clips", { path: e.path }), "clips"]); return O; };
 })();
+
+// ---------- Nebulux Notes: folders, notes with checklists and formatting, pinned notes, search ----------
+(function () {
+  const when = (t) => { const d = new Date(t), n = new Date(); return d.toDateString() === n.toDateString() ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : d.toLocaleDateString([], { month: "short", day: "numeric" }); };
+  NX.apps.notebook = { name: "Nebulux Notes", icon: "notebook", builtIn: true, category: "Productivity", rating: "4.8", size: "1 MB", w: 1000, h: 640, minW: 380, minH: 400,
+    desc: "Notes in folders, with checklists, headings and lists. Pin the important ones, and search them all. Saves as you type.",
+    open(body, win) {
+      body.classList.add("nb");
+      let D = NX.data("notebook", null) || { folders: [{ id: "f0", name: "Notes" }], notes: [{ id: "n" + Date.now().toString(36), folder: "f0", html: "<h2>Welcome to Notes</h2><p>Write anything here. It saves by itself.</p><ul class=\"nb-check\"><li>Press the checklist button to make a list like this</li><li class=\"done\">Click the circle to tick a line off</li></ul>", pinned: true, t: Date.now() }] };
+      let fsel = "all", cur = D.notes[0] ? D.notes[0].id : null, q = "", t = 0;
+      body.innerHTML = `<aside class="nb-side"><div class="nb-sh"><b>Folders</b><button class="wv-b" data-a="newf" title="New folder" aria-label="New folder">${NX.icon("plus", 14)}</button></div><div class="nb-folders"></div></aside>
+        <section class="nb-listp"><div class="nb-lh"><label class="nb-q">${NX.icon("search", 14)}<input placeholder="Search notes" aria-label="Search notes"></label><button class="wv-b" data-a="new" title="New note" aria-label="New note">${NX.icon("plus", 16)}</button></div><div class="nb-list" role="listbox" aria-label="Notes"></div></section>
+        <section class="nb-ed"><div class="nb-bar"><button class="wr-b" data-c="formatBlock" data-v="h2" title="Heading" aria-label="Heading"><b>H</b></button><button class="wr-b" data-c="bold" title="Bold" aria-label="Bold"><b>B</b></button><button class="wr-b" data-c="italic" title="Italic" aria-label="Italic"><i>I</i></button><button class="wr-b" data-c="insertUnorderedList" title="Bullets" aria-label="Bullets">&#8226;</button><button class="wr-b nb-ck" data-c="check" title="Checklist" aria-label="Checklist"><span></span></button><span class="nb-sp"></span><button class="wv-b" data-a="pin" title="Pin" aria-label="Pin this note">${NX.icon("pin", 16)}</button><button class="wv-b" data-a="move" title="Move to a folder" aria-label="Move to a folder">${NX.icon("folder", 16)}</button><button class="wv-b" data-a="del" title="Delete note" aria-label="Delete note">${NX.icon("trash", 16)}</button></div>
+        <div class="nb-when"></div><article class="nb-page" contenteditable="true" spellcheck="true" aria-label="Note"></article></section>`;
+      const list = body.querySelector(".nb-list"), page = body.querySelector(".nb-page"), folders = body.querySelector(".nb-folders");
+      const save = () => { clearTimeout(t); t = setTimeout(() => NX.setData("notebook", D), 400); };
+      const title = (n) => { const d = document.createElement("textarea"); d.innerHTML = n.html.replace(/<(br|\/p|\/h\d|\/li|\/div|\/blockquote)[^>]*>/gi, "\n").replace(/<[^>]+>/g, ""); const lines = d.value.split("\n").map((x) => x.trim()).filter(Boolean); return { t: lines[0] || "New note", s: lines.slice(1).join(" ").slice(0, 80) }; };
+      const N = () => D.notes.find((n) => n.id === cur);
+      function drawFolders() { const cnt = (id) => D.notes.filter((n) => id === "all" || n.folder === id).length;
+        folders.innerHTML = [{ id: "all", name: "All notes" }, ...D.folders].map((f) => `<button class="nb-f${fsel === f.id ? " on" : ""}" data-f="${f.id}">${NX.icon(f.id === "all" ? "notebook" : "folder", 16)}<span>${NX.esc(f.name)}</span><small>${cnt(f.id)}</small></button>`).join(""); }
+      function drawList() { const ql = q.toLowerCase(); const L = D.notes.filter((n) => (fsel === "all" || n.folder === fsel) && (!ql || n.html.replace(/<[^>]+>/g, " ").toLowerCase().includes(ql))).sort((a, b) => (b.pinned - a.pinned) || b.t - a.t);
+        list.innerHTML = L.map((n) => { const x = title(n); return `<button class="nb-n${n.id === cur ? " on" : ""}" data-n="${n.id}" role="option" aria-selected="${n.id === cur}"><b>${n.pinned ? `<i class="nb-pinned">${NX.icon("pin", 12)}</i>` : ""}${NX.esc(x.t)}</b><small><span>${when(n.t)}</span> ${NX.esc(x.s)}</small></button>`; }).join("") || `<p class="nb-empty">${q ? "No notes match." : "No notes here yet. Press + to write one."}</p>`; }
+      function drawNote() { const n = N(); body.querySelector(".nb-ed").classList.toggle("none", !n); if (!n) { page.innerHTML = ""; body.querySelector(".nb-when").textContent = ""; return; } page.innerHTML = n.html; body.querySelector(".nb-when").textContent = new Date(n.t).toLocaleString([], { dateStyle: "long", timeStyle: "short" }); body.querySelector("[data-a=pin]").classList.toggle("on", !!n.pinned); }
+      const all = () => { drawFolders(); drawList(); drawNote(); };
+      page.addEventListener("input", () => { const n = N(); if (!n) return; n.html = page.innerHTML; n.t = Date.now(); save(); clearTimeout(page.tt); page.tt = setTimeout(() => { drawList(); drawFolders(); }, 300); });
+      // a click on the circle at the start of a checklist line ticks it off
+      page.addEventListener("click", (e) => { const li = e.target.closest(".nb-check > li"); if (!li) return; const r = li.getBoundingClientRect(); if (e.clientX - r.left > 26) return; li.classList.toggle("done"); page.dispatchEvent(new Event("input")); });
+      body.querySelector(".nb-bar").addEventListener("mousedown", (e) => { if (e.target.closest("button")) e.preventDefault(); });
+      body.querySelector(".nb-bar").addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b) return; const n = N();
+        if (b.dataset.c) { page.focus(); if (b.dataset.c === "check") { document.execCommand("insertUnorderedList"); const sel = getSelection(), ul = sel.anchorNode && (sel.anchorNode.nodeType === 1 ? sel.anchorNode : sel.anchorNode.parentElement).closest("ul"); if (ul && page.contains(ul)) ul.classList.toggle("nb-check"); } else document.execCommand(b.dataset.c, false, b.dataset.v ? "<" + b.dataset.v + ">" : null); page.dispatchEvent(new Event("input")); return; }
+        if (!n) return; const a = b.dataset.a;
+        if (a === "pin") { n.pinned = !n.pinned; save(); all(); }
+        if (a === "del") { if (!(await NX.ask(body, { title: "Delete this note?", text: "It can't be brought back.", ok: "Delete", danger: true }))) return; D.notes = D.notes.filter((x) => x.id !== n.id); cur = (D.notes.find((x) => fsel === "all" || x.folder === fsel) || {}).id || null; save(); all(); }
+        if (a === "move") { const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, D.folders.map((f) => [f.name, () => { n.folder = f.id; save(); all(); NX.toast("Moved to " + f.name + "."); }, "folder"])); } });
+      body.addEventListener("click", async (e) => { const f = e.target.closest("[data-f]"); if (f) { fsel = f.dataset.f; const first = D.notes.filter((n) => fsel === "all" || n.folder === fsel).sort((a, b) => (b.pinned - a.pinned) || b.t - a.t)[0]; cur = first ? first.id : null; all(); return; }
+        const nn = e.target.closest("[data-n]"); if (nn) { cur = nn.dataset.n; drawList(); drawNote(); return; }
+        const b = e.target.closest("[data-a]"); if (!b || b.closest(".nb-bar")) return;
+        if (b.dataset.a === "new") { const n = { id: "n" + Date.now().toString(36), folder: fsel === "all" ? D.folders[0].id : fsel, html: "", pinned: false, t: Date.now() }; D.notes.push(n); cur = n.id; q = ""; body.querySelector(".nb-q input").value = ""; save(); all(); page.focus(); }
+        if (b.dataset.a === "newf") { const nm = await NX.ask(body, { title: "New folder", input: true, value: "Folder", ok: "Make it" }); if (!nm) return; const f2 = { id: "f" + Date.now().toString(36), name: String(nm).trim() || "Folder" }; D.folders.push(f2); fsel = f2.id; cur = null; save(); all(); } });
+      body.querySelector(".nb-q input").oninput = (e) => { q = e.target.value; drawList(); };
+      win.notebook = { data: () => D, page, pick: (id) => { cur = id; all(); } };
+      all();
+    },
+  };
+})();

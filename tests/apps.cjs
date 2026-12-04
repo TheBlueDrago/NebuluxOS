@@ -957,6 +957,16 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { const v = document.querySelector(".win[data-app=clips] video"); v.muted = true; NX.wins.get("clips").clips.save(); }); await wait(3500);
   ok(await p.evaluate(async () => { const w = NX.wins.get("clips"); return !!w.lastClip && w.lastClip.size > 0 && (await NX.fs.list(await NX.folder("Videos"))).entries.some((e) => e.name === "Clip of Test video.webm"); }), "Save clip makes a new video in Videos");
   await p.evaluate(() => NX.closeAll());
+  // Nebulux Notes: a new note with a checklist, ticking a line off, pinning it, and search
+  await p.evaluate(() => { NX.closeAll(); NX.setData("notebook", null); NX.open("notebook"); }); await wait(500);
+  await p.evaluate(() => document.querySelector(".win[data-app=notebook] .nb-lh [data-a=new]").click()); await wait(200);
+  await p.keyboard.type("Groceries"); await p.keyboard.press("Enter"); await p.evaluate(() => document.querySelector(".win[data-app=notebook] [data-c=check]").click()); await p.keyboard.type("Eggs"); await p.keyboard.press("Enter"); await p.keyboard.type("Milk"); await wait(600);
+  ok(await p.evaluate(() => { const D = NX.data("notebook", {}), n = (D.notes || []).find((x) => /Groceries/.test(x.html)); return !!n && /nb-check/.test(n.html) && /Eggs/.test(n.html) && /Milk/.test(n.html) && /Groceries/.test(document.querySelector(".win[data-app=notebook] .nb-n.on").textContent); }), "Nebulux Notes: a new note with a checklist is saved and listed by its first line");
+  await p.evaluate(() => { const li = document.querySelector(".win[data-app=notebook] .nb-page .nb-check li"), r = li.getBoundingClientRect(); li.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: r.left + 8, clientY: r.top + 8 })); document.querySelector(".win[data-app=notebook] [data-a=pin]").click(); }); await wait(500);
+  ok(await p.evaluate(() => { const n = NX.data("notebook", {}).notes.find((x) => /Groceries/.test(x.html)); return /class="done"/.test(n.html) && n.pinned === true; }), "a click on the circle ticks a line off, and the note can be pinned");
+  await p.type(".win[data-app=notebook] .nb-q input", "milk"); await wait(150);
+  ok(await p.evaluate(() => { const L = document.querySelectorAll(".win[data-app=notebook] .nb-n"); return L.length === 1 && /Groceries/.test(L[0].textContent); }), "search finds the note by what's inside it");
+  await p.evaluate(() => { NX.setData("notebook", null); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
