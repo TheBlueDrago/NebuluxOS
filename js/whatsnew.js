@@ -5,7 +5,7 @@
   NX.whatsNew = [
     ["A Notes widget", "Settings > Personalization > Desktop widgets has Notes: your pinned notes from Nebulux Notes, right on the wallpaper."],
     ["Highlights in Sheets", "Pick cells in Nebulux Sheets and press Highlight to color numbers greater or less than a value, text that contains a word, or a color scale from low to high. Each sheet keeps its own."],
-    ["Bring your calendar and contacts", "Calendar's new Import or export button reads .ics files from Google Calendar, Outlook or your school, and saves your events as one. Contacts has Import for .vcf files from your phone or Google Contacts."],
+    ["Bring your calendar and contacts", "Calendar's new Import or export button reads .ics files from Google Calendar, Outlook or your school, and saves your events as one. Contacts has Import for .vcf files from your phone or Google Contacts, and an Email button that starts a Gmail message. Notes can open a note in Nebulux Write."],
     ["Live wallpapers", "Settings > Personalization > Live wallpaper puts drifting stars, nebula clouds or an aurora over your background. It stops while a window fills the screen, so apps stay fast."],
     ["Apps open more reliably", "Each Store app now keeps its own cache in a roomier place, with a limit, so having several apps open no longer stops the next one from opening its profile."],
     ["Apps checked on every build", "Every Nebulux OS build now starts on a test computer and opens Spotify, Discord, Twitch, SoundCloud, Poki and Wikipedia one after another, and the build stops if any of them doesn't show its page."],
