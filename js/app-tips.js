@@ -26,6 +26,8 @@
           ${card("files", "Your files", "File Explorer has your folders, the Recycle Bin and USB drives. Ctrl + T opens a tab.", "Open File Explorer", "files")}
           ${card("store", "Apps and games", "Get real apps like Spotify, Discord, Steam and VLC, and lots of web apps, from the Nebulux Store.", "Open the Nebulux Store", "store")}
           ${card("google", "The web", "Google, YouTube and every website open in a full web browser with tabs.", "Open Google", "google")}
+          ${NX.apps.write ? card("write", "Documents, sheets and slides", "Nebulux Write, Sheets and Slides come with Nebulux OS, in the Office folder in Start. Press New in any of them for a template.", "Open Nebulux Write", "write") : ""}
+          ${NX.apps.code ? card("code", "Write code", "Nebulux Code colors your web pages, JavaScript and Python, and Run shows your page live.", "Open Nebulux Code", "code") : ""}
           ${card("wifi", "Wi-Fi and Bluetooth", "Click the Wi-Fi or battery icons on the right of the taskbar for quick settings.", "Open quick settings", "qs")}
           ${card("sticky", "Sticky Notes", "Quick colored notes that save as you type. They show up in Widgets too.", "Open Sticky Notes", "notes")}
           ${card("search", "Quick Search", "Nebulux + Space finds apps, files and settings, works out sums, money and the time in other cities, and defines words.", "Try it", "qsearch")}
