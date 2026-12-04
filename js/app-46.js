@@ -1112,3 +1112,17 @@
   };
   const of0 = NX.openFile; if (of0) NX.openFile = (e, list) => (e && !e.dir && /\.slides$/i.test(e.name || "") ? NX.open("slides", { file: e.path }) : of0(e, list));
 })();
+
+// ---------- Default apps (Settings > Apps): which app opens text files, web pages, Word files and CSV files ----------
+(function () {
+  const KINDS = [["txt", "Text files (.txt, .md)", /.(txt|md|log)$/i, [["notepad", "Notepad"], ["write", "Nebulux Write"]], "notepad"],
+    ["html", "Web pages (.html)", /.html?$/i, [["write", "Nebulux Write"], ["notepad", "Notepad"]], "write"],
+    ["doc", "Word files (.doc)", /.doc$/i, [["write", "Nebulux Write"], ["notepad", "Notepad"]], "write"],
+    ["csv", "Spreadsheets (.csv)", /.(csv|tsv)$/i, [["sheets", "Nebulux Sheets"], ["notepad", "Notepad"]], "sheets"]];
+  const pick = (k) => { const d = NX.data("default-apps", {}), K = KINDS.find((x) => x[0] === k); return d[k] && K[3].some((o) => o[0] === d[k]) ? d[k] : K[4]; };
+  NX.defaultApp = (name) => { const K = KINDS.find((x) => x[2].test(name || "")); return K ? pick(K[0]) : null; };
+  NX.defaultAppsHTML = (row) => `<h3>Default apps</h3><div class="s-card">${KINDS.map(([k, t, , opts]) => row("apps", t, "Opens with", `<select class="s-sel" data-defapp="${k}" aria-label="${t}">${opts.filter(([id]) => NX.apps[id]).map(([id, n]) => `<option value="${id}"${pick(k) === id ? " selected" : ""}>${n}</option>`).join("")}</select>`)).join("")}</div>`;
+  document.addEventListener("change", (e) => { const sel = e.target.closest && e.target.closest("select[data-defapp]"); if (!sel) return; const d = Object.assign({}, NX.data("default-apps", {})); d[sel.dataset.defapp] = sel.value; NX.setData("default-apps", d); NX.toast("Saved. " + sel.options[sel.selectedIndex].text + " opens these files now."); });
+  const remember = (e) => { const rf = NX.data("recent-files", []).filter((x) => x.path !== e.path); rf.unshift({ name: e.name, path: e.path, kind: e.kind || "text", at: Date.now() }); NX.setData("recent-files", rf.slice(0, 8)); };
+  const of0 = NX.openFile; if (of0) NX.openFile = (e, list) => { if (e && !e.dir) { const app = NX.defaultApp(e.name); if (app && NX.apps[app]) { remember(e); if (app === "notepad") return NX.open("notepad", { file: e.path }); return NX.open(app, { file: e.path }); } } return of0(e, list); };
+})();

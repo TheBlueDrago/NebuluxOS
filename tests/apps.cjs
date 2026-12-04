@@ -892,6 +892,12 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   { const inp = await p.$("#desktop .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Pitch.slides"); await p.keyboard.press("Enter"); await wait(900); }
   ok(await p.evaluate(async () => (await NX.fs.list(await NX.folder("Desktop"))).entries.some((e) => e.name === "Pitch.slides") && !!NX.wins.get("slides")), "the desktop's New presentation makes the file on the desktop and opens Nebulux Slides");
   await p.evaluate(() => { NX.setData("slides-doc", null); NX.closeAll(); });
+  // Default apps: Settings > Apps picks Nebulux Write for text files, and a .txt opens there
+  await p.evaluate(() => { NX.closeAll(); NX.setData("default-apps", {}); NX.open("settings", { page: "apps" }); }); await wait(600);
+  await p.evaluate(() => { const s = document.querySelector(".win[data-app=settings] select[data-defapp=txt]"); s.value = "write"; s.dispatchEvent(new Event("change", { bubbles: true })); }); await wait(100);
+  await p.evaluate(async () => { NX.closeAll(); const d = await NX.folder("Documents"), r = await NX.fs.create(d, "Note.txt", false); await NX.fs.write(r.path, "Hello there"); NX.openFile({ name: "Note.txt", path: r.path, dir: false }); }); await wait(700);
+  ok(await p.evaluate(() => NX.data("default-apps", {}).txt === "write" && !!NX.wins.get("write") && /Hello there/.test(NX.wins.get("write").write.page.innerText)), "Default apps: picking Nebulux Write for text files opens a .txt in it");
+  await p.evaluate(() => { NX.setData("default-apps", {}); NX.setData("write-doc", null); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
