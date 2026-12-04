@@ -859,6 +859,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { const ov = document.querySelector(".sl-show"); return !!ov && /What to bring/.test(ov.innerText) && /2 \/ 2/.test(ov.innerText) && ov.querySelectorAll("li").length === 2; }), "Present shows the slides full screen and the arrow keys move on");
   await p.keyboard.press("Escape"); await wait(200);
   ok(await p.evaluate(() => !document.querySelector(".sl-show") && NX.wins.get("slides").slides.cur() === 1), "Escape ends the show on the slide you were on");
+  ok(await p.evaluate(() => { const cv = document.createElement("canvas"); cv.width = 20; cv.height = 20; NX.wins.get("slides").slides.setPic(cv.toDataURL("image/png")); const st = document.querySelector(".win[data-app=slides] .sl-stage"); return !!st.querySelector(".sl-pic") && !document.querySelector(".win[data-app=slides] [data-a=nopic]").hidden && /^data:image/.test(NX.wins.get("slides").slides.deck().slides[1].img); }), "a picture goes on the slide, and Take picture off shows");
   await p.evaluate(() => { NX.setData("slides-doc", null); NX.closeAll(); });
   // Sheets: insert a row (formulas follow the cells) and sort a column under its header
   await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);

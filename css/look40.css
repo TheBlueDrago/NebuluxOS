@@ -1334,3 +1334,8 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .sh-chhead{display:flex;align-items:center;gap:8px;margin-bottom:6px}.sh-chhead .seg{background:#f1f5f9}.sh-chhead .seg button{color:#334155}.sh-chhead .seg button.on{background:#7c5cff;color:#fff}
 .sh-chsvg{width:100%;height:auto;font:12px "Segoe UI",Arial,sans-serif;fill:#475569}.sh-grid-l{stroke:#e2e8f0}.sh-chnone{padding:20px;text-align:center;color:#64748b}
 .sh-chart .wv-b{color:#334155}.sh-chart .btn{background:#f1f5f9;color:#334155;border-color:#e2e8f0}
+
+.sl-slide{position:relative}.sl-pic{position:absolute;pointer-events:none}
+.sl-l-content.sl-haspic{padding-right:470px}.sl-l-content .sl-pic{right:56px;top:120px;width:380px;height:340px;object-fit:cover;border-radius:16px;box-shadow:0 12px 40px #0006}
+.sl-l-title .sl-pic,.sl-l-section .sl-pic{inset:0;width:100%;height:100%;object-fit:cover;opacity:.45}.sl-l-title>*:not(.sl-pic),.sl-l-section>*:not(.sl-pic){position:relative}
+.sl-l-blank .sl-pic{left:80px;right:80px;top:150px;width:800px;height:330px;object-fit:cover;border-radius:14px}

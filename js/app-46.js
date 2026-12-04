@@ -1046,7 +1046,8 @@
   // a slide as HTML (the same for the editor, the thumbnails and presenting)
   const slideHTML = (s, th, edit) => { const ce = edit ? ' contenteditable="true" spellcheck="true"' : "";
     const bodyHTML = (s.body || "").split("\n").filter((l) => l.trim()).map((l) => `<li>${esc(l.replace(/^\s*[-*]\s*/, ""))}</li>`).join("");
-    return `<div class="sl-slide sl-l-${s.layout}" style="background:${th.bg};color:${th.fg};--ac:${th.ac}">
+    const pic = /^data:image\/(png|jpe?g|gif|webp);base64,/.test(s.img || "") ? s.img : "";
+    return `<div class="sl-slide sl-l-${s.layout}${pic ? " sl-haspic" : ""}" style="background:${th.bg};color:${th.fg};--ac:${th.ac}">${pic ? `<img class="sl-pic" src="${pic}" alt="">` : ""}
       <h1 class="sl-title" data-k="title"${ce} data-ph="${s.layout === "title" ? "Your title" : "Slide title"}">${esc(s.title)}</h1>
       ${s.layout === "title" ? `<p class="sl-sub" data-k="body"${ce} data-ph="A line about it">${esc(s.body)}</p>` : s.layout === "content" ? (edit ? `<div class="sl-body" data-k="body"${ce} data-ph="One point on each line">${esc(s.body).replace(/\n/g, "<br>")}</div>` : `<ul class="sl-body">${bodyHTML}</ul>`) : s.layout === "section" ? `<span class="sl-bar"></span>` : ""}</div>`; };
   NX.apps.slides = { name: "Nebulux Slides", icon: "slides", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 1080, h: 680, minW: 420, minH: 400,
@@ -1055,7 +1056,7 @@
       body.classList.add("sld");
       const saved = NX.data("slides-doc", null);
       let deck = (saved && Array.isArray(saved.slides) && saved.slides.length ? saved : null) || { theme: "nebula", slides: [{ layout: "title", title: "", body: "", notes: "" }] }, cur = 0, t = 0;
-      body.innerHTML = `<div class="sl-top"><button class="btn sm" data-a="add">New slide</button><button class="btn sm" data-a="dup">Copy slide</button><button class="btn sm" data-a="del">Delete</button><span class="sl-sep"></span>
+      body.innerHTML = `<div class="sl-top"><button class="btn sm" data-a="add">New slide</button><button class="btn sm" data-a="dup">Copy slide</button><button class="btn sm" data-a="del">Delete</button><button class="btn sm" data-a="pic">Picture</button><button class="btn sm" data-a="nopic" hidden>Take picture off</button><input type="file" accept="image/*" class="sl-file" hidden><span class="sl-sep"></span>
         <select class="sl-sel" data-s="layout" aria-label="Layout">${Object.entries(LAYOUTS).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select>
         <select class="sl-sel" data-s="theme" aria-label="Theme">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select>
         <span class="sl-sp"></span><button class="btn sm" data-a="save">Save to Documents</button><button class="btn sm" data-a="open">Open</button><button class="btn sm primary" data-a="play">Present</button></div>
@@ -1065,7 +1066,7 @@
       const keep = () => { clearTimeout(t); t = setTimeout(() => NX.setData("slides-doc", deck), 400); };
       function thumbs() { list.innerHTML = deck.slides.map((s, k) => `<button class="sl-th${k === cur ? " on" : ""}" data-k="${k}" draggable="true" role="option" aria-selected="${k === cur}" aria-label="Slide ${k + 1}"><i>${k + 1}</i><span class="sl-mini">${slideHTML(s, th(), false)}</span></button>`).join(""); }
       function draw() { cur = Math.max(0, Math.min(deck.slides.length - 1, cur)); const s = deck.slides[cur]; stage.innerHTML = slideHTML(s, th(), true); notes.value = s.notes || "";
-        body.querySelector("[data-s=layout]").value = s.layout; body.querySelector("[data-s=theme]").value = deck.theme; body.querySelector("[data-a=del]").disabled = deck.slides.length < 2; thumbs(); fit(); }
+        body.querySelector("[data-s=layout]").value = s.layout; body.querySelector("[data-s=theme]").value = deck.theme; body.querySelector("[data-a=del]").disabled = deck.slides.length < 2; body.querySelector("[data-a=nopic]").hidden = !s.img; thumbs(); fit(); }
       const fit = () => { const w = stage.clientWidth, h = stage.clientHeight; const k = Math.min(w / 960, h / 540); const sl = stage.querySelector(".sl-slide"); if (sl) sl.style.transform = `translate(-50%, -50%) scale(${k})`; stage.style.setProperty("--k", k); };
       new ResizeObserver(fit).observe(stage);
       stage.addEventListener("input", (e) => { const el = e.target.closest("[data-k]"); if (!el) return; const s = deck.slides[cur]; s[el.dataset.k] = el.dataset.k === "body" && s.layout === "content" ? el.innerText.replace(/\n{3,}/g, "\n\n") : el.innerText.replace(/\n/g, " "); keep(); clearTimeout(stage.tt); stage.tt = setTimeout(thumbs, 300); });
@@ -1084,11 +1085,14 @@
         if (a === "dup") { deck.slides.splice(cur + 1, 0, JSON.parse(JSON.stringify(deck.slides[cur]))); cur++; keep(); draw(); }
         if (a === "del" && deck.slides.length > 1) { deck.slides.splice(cur, 1); keep(); draw(); }
         if (a === "play") present(cur);
+        if (a === "pic") body.querySelector(".sl-file").click();
+        if (a === "nopic") { delete deck.slides[cur].img; keep(); draw(); }
         if (a === "save") { let nm = await NX.ask(body, { title: "Save in Documents", input: true, value: (deck.slides[0].title || "Presentation").slice(0, 40) + ".slides", ok: "Save" }); if (!nm) return; nm = String(nm).trim().replace(/[\\/:*?"<>|]/g, "") || "Presentation"; if (!/\.slides$/i.test(nm)) nm += ".slides";
           try { await NX.fs.write(NX.fs.join(await NX.folder("Documents"), nm), JSON.stringify(deck)); NX.toast("Saved in Documents as " + nm + "."); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }
         if (a === "open") { let L = []; try { L = (await NX.fs.list(await NX.folder("Documents"))).entries.filter((x) => !x.dir && /\.slides$/i.test(x.name)); } catch (er) { L = []; } if (!L.length) { NX.toast("There are no presentations in Documents yet."); return; } const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.name, () => openPath(x.path), "slides"])); }
       });
-      async function openPath(p) { try { const d = JSON.parse(await NX.fs.read(p)); if (!d || !Array.isArray(d.slides) || !d.slides.length) throw new Error("That isn't a presentation."); deck = { theme: THEMES[d.theme] ? d.theme : "nebula", slides: d.slides.map((s) => ({ layout: LAYOUTS[s.layout] ? s.layout : "content", title: String(s.title || ""), body: String(s.body || ""), notes: String(s.notes || "") })) }; cur = 0; keep(); draw(); win.el.querySelector(".wt-name").textContent = NX.fs.base(p) + " - Nebulux Slides"; } catch (er) { NX.toast(er.message || "That presentation couldn't be opened."); } }
+      body.querySelector(".sl-file").onchange = (e) => { const fl = e.target.files[0]; e.target.value = ""; if (!fl) return; if (fl.size > 3e6) { NX.toast("That picture is too big. Pick one under 3 MB."); return; } const r = new FileReader(); r.onload = () => { deck.slides[cur].img = r.result; keep(); draw(); }; r.readAsDataURL(fl); };
+      async function openPath(p) { try { const d = JSON.parse(await NX.fs.read(p)); if (!d || !Array.isArray(d.slides) || !d.slides.length) throw new Error("That isn't a presentation."); deck = { theme: THEMES[d.theme] ? d.theme : "nebula", slides: d.slides.map((s) => ({ layout: LAYOUTS[s.layout] ? s.layout : "content", title: String(s.title || ""), body: String(s.body || ""), notes: String(s.notes || ""), ...(/^data:image\//.test(s.img || "") ? { img: s.img } : {}) })) }; cur = 0; keep(); draw(); win.el.querySelector(".wt-name").textContent = NX.fs.base(p) + " - Nebulux Slides"; } catch (er) { NX.toast(er.message || "That presentation couldn't be opened."); } }
       // presenting: full screen, one slide at a time; arrows, Space and clicks move on, Escape stops
       function present(from) {
         const ov = document.createElement("div"); ov.className = "sl-show"; ov.tabIndex = 0; let k = from;
@@ -1102,7 +1106,7 @@
         win.slideShow = { at: () => k, end, next: () => key({ key: "ArrowRight", preventDefault() {}, stopPropagation() {} }) };
       }
       win.onopts = (o) => { if (o && o.file) openPath(o.file); }; if (opts && opts.file) openPath(opts.file);
-      win.slides = { deck: () => deck, cur: () => cur, pick: (k) => { cur = k; draw(); } };
+      win.slides = { deck: () => deck, cur: () => cur, pick: (k) => { cur = k; draw(); }, setPic: (d) => { deck.slides[cur].img = d; keep(); draw(); } };
       draw(); setTimeout(() => { const ti = stage.querySelector("[data-k=title]"); if (ti && !deck.slides[0].title) ti.focus(); }, 60);
     },
   };
