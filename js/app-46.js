@@ -1573,3 +1573,16 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
         NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.where !== "Documents" ? x.name + " (" + x.where + ")" : x.name, async () => { try { const n = NX.importIcs(await NX.fs.read(x.path)); NX.toast(n ? "Added " + n + (n === 1 ? " event." : " events.") : "Those events are already in your calendar."); if (NX.wins.get("calendar")) { NX.close("calendar"); setTimeout(() => NX.open("calendar"), 200); } } catch (er) { NX.toast(er.message || "That file couldn't be read."); } }, "calendar"])); }, "calendar"],
       ["Export my events (.ics)", async () => { try { const p = NX.fs.join(await NX.folder("Documents"), "My calendar.ics"); await NX.fs.write(p, NX.exportIcs()); NX.toast("Saved My calendar.ics in Documents. Google Calendar and Outlook can import it."); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }, "download"]]); });
 })();
+
+// ---------- the Notes desktop widget (4.8): your pinned notes from Nebulux Notes, right on the wallpaper ----------
+(function () {
+  if (!NX.deskWidgetKinds || !NX.dwHTML) return;
+  NX.deskWidgetKinds.notes = "Notes";
+  const dw0 = NX.dwHTML;
+  NX.dwHTML = (k) => {
+    if (k !== "notes") return dw0(k);
+    const D = NX.data("notebook", null), L = (D && D.notes ? D.notes : []).filter((n) => n.pinned).sort((a, b) => b.t - a.t).slice(0, 3);
+    const txt = (h) => { const d = document.createElement("textarea"); d.innerHTML = String(h).replace(/<(br|\/p|\/h\d|\/li|\/div)[^>]*>/gi, "\n").replace(/<[^>]+>/g, ""); return d.value.split("\n").map((x) => x.trim()).filter(Boolean); };
+    return `<section class="dw dw-ev dw-notes" data-dw="notes"><h4>Notes</h4>${L.length ? L.map((n) => { const t = txt(n.html); return `<div><i style="background:#f59e0b"></i><span><b>${NX.esc(t[0] || "Note")}</b>${t[1] ? `<small>${NX.esc(t.slice(1).join(" ").slice(0, 60))}</small>` : ""}</span></div>`; }).join("") : `<div><span><b>No pinned notes</b><small>Pin a note in Nebulux Notes to see it here.</small></span></div>`}</section>`;
+  };
+})();

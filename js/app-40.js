@@ -316,7 +316,7 @@
     if (box.innerHTML !== html) box.innerHTML = html;
   }
   NX.deskWidgets = deskWidgets;
-  document.addEventListener("click", (e) => { const w = e.target.closest && e.target.closest("#nx-dwidgets [data-dw]"); if (!w) return; const k = w.dataset.dw; NX.open(k === "clock" ? "clock" : k === "weather" ? "weather" : k === "events" ? "calendar" : k === "todos" ? "reminders" : k === "photo" ? "photos" : "settings", k === "battery" ? { page: "system" } : undefined); });
+  document.addEventListener("click", (e) => { const w = e.target.closest && e.target.closest("#nx-dwidgets [data-dw]"); if (!w) return; const k = w.dataset.dw; NX.open(k === "clock" ? "clock" : k === "weather" ? "weather" : k === "events" ? "calendar" : k === "todos" ? "reminders" : k === "photo" ? "photos" : k === "notes" ? "notebook" : "settings", k === "battery" ? { page: "system" } : undefined); });
   document.addEventListener("nx:prefs", () => setTimeout(deskWidgets, 30)); document.addEventListener("nx:todos", () => setTimeout(deskWidgets, 30)); setInterval(deskWidgets, 15000); setTimeout(deskWidgets, 1500);
 
   // ---------- Nebulux + Shift + S: take the screen, then drag over the part you want (Esc keeps all of it) ----------
