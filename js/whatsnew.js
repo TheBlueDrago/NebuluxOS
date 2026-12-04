@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.8";
   NX.whatsNew = [
+    ["Live wallpapers", "Settings > Personalization > Live wallpaper puts drifting stars, nebula clouds or an aurora over your background. It stops while a window fills the screen, so apps stay fast."],
     ["Apps checked on every build", "Every Nebulux OS build now starts on a test computer and opens Spotify, Discord, Twitch, SoundCloud, Poki and Wikipedia one after another, and the build stops if any of them doesn't show its page."],
     ["Nebulux Write", "A new app for documents: titles and headings, bold, italic, underline, fonts, sizes, colors and highlight, bullets and numbers, alignment, links, pictures and tables. It saves by itself, saves to Documents as a web page or a Word file, and prints or makes a PDF. Web pages and Word files you open in File Explorer open in it."],
     ["Nebulux Sheets", "A new spreadsheet app: type numbers and formulas like =SUM(A1:A10), =AVERAGE, =MIN, =MAX, =COUNT, =IF and math with cell names. Bold, italic, fill colors, money and percent formats, copy and paste with other apps, and the sum and average of what you pick. Right-click a row or column to insert, delete or sort, drag a column edge to size it, make a bar, line or pie chart of the cells you pick, and drag the fill handle to continue numbers and copy formulas. Also SUMIF, COUNTIF, VLOOKUP, MEDIAN and IFERROR, and several sheets in one file with tabs along the bottom. It saves by itself and opens and saves CSV files."],

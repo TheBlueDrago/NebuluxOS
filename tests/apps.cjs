@@ -127,7 +127,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { NX.setData("mp-speed", 1); document.querySelector(".win[data-app=media] [data-mpc=speed]").click(); document.querySelector(".win[data-app=media] [data-mpc=speed]").click(); }); await wait(200);
   ok(await p.evaluate(() => NX.data("mp-speed", 1) === 1.5 && document.querySelector(".win[data-app=media] video, .win[data-app=media] audio").playbackRate === 1.5 && document.querySelector(".win[data-app=media] [data-mpc=speed]").textContent === "1.5x"), "Media Player's speed button changes the playback speed");
   await p.evaluate(() => { NX.setData("mp-speed", 1); const m = document.querySelector(".win[data-app=media] video, .win[data-app=media] audio"); if (m) m.playbackRate = 1; });
-  await p.evaluate(() => { const m = document.querySelector(".win[data-app=media] video, .win[data-app=media] audio"); m.muted = true; m.play().catch(() => {}); document.querySelector(".win[data-app=media] .mp-stage").focus(); }); await wait(300);
+  await p.evaluate(() => { const m = document.querySelector(".win[data-app=media] video, .win[data-app=media] audio"); m.muted = true; m.loop = true; m.play().catch(() => {}); document.querySelector(".win[data-app=media] .mp-stage").focus(); }); await wait(300);
   await p.keyboard.press("Space"); await wait(300);
   ok(await p.evaluate(() => document.querySelector(".win[data-app=media] video, .win[data-app=media] audio").paused), "Space pauses Media Player");
   await p.evaluate(() => { const m = document.querySelector(".win[data-app=media] video, .win[data-app=media] audio"); if (m) { m.loop = true; m.muted = true; m.play().catch(() => {}); } NX.shell.lockKeep(); }); await wait(1600); await shot("lock-np");
@@ -980,6 +980,13 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { document.querySelector(".win[data-app=vault] .vt-p1").value = ""; }); await p.type(".win[data-app=vault] .vt-p1", "Nebula-Key-2027"); await p.keyboard.press("Enter"); await wait(1500);
   ok(await p.evaluate(() => NX.wins.get("vault").vault.unlocked() && NX.wins.get("vault").vault.items()[0].user === "ada@example.com"), "the right one opens it with the password still there");
   await p.evaluate(() => { NX.setData("vault-box", null); NX.closeAll(); });
+  // live wallpapers: Settings > Personalization turns on the aurora (a canvas behind the icons), and Off takes it away
+  await p.evaluate(() => { NX.closeAll(); NX.setPref("liveWall", "off"); NX.open("settings", { page: "personal" }); }); await wait(600);
+  await p.evaluate(() => { const s2 = document.querySelector(".win[data-app=settings] select[data-livewall]"); s2.value = "aurora"; s2.dispatchEvent(new Event("change", { bubbles: true })); }); await wait(400);
+  ok(await p.evaluate(() => { const c = document.getElementById("nx-live"); return NX.prefs().liveWall === "aurora" && !!c && c.parentElement.id === "desktop" && NX.liveWall.running(); }), "Live wallpaper: the aurora runs on the desktop");
+  await p.evaluate(() => NX.setPref("liveWall", "off")); await wait(200);
+  ok(await p.evaluate(() => !document.getElementById("nx-live")), "and Off takes it away");
+  await p.evaluate(() => NX.closeAll());
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };

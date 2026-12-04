@@ -1483,3 +1483,39 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
     },
   };
 })();
+
+// ---------- Live wallpapers (4.8): stars, nebula clouds or an aurora moving over your background ----------
+// Drawn at half size and 24 frames a second, and stopped while a window fills the screen, the screen is locked or the
+// OS is in the background, so apps don't get slower.
+(function () {
+  const KINDS = [["off", "Off"], ["stars", "Drifting stars"], ["nebula", "Nebula clouds"], ["aurora", "Aurora"]];
+  let cv = null, g = null, raf = 0, last = 0, kind = "off", W = 0, H = 0, stars = [], t0 = performance.now();
+  const pick = () => (NX.me && NX.prefs().liveWall) || "off";
+  function size() { if (!cv) return; const d = document.getElementById("desktop"); W = Math.max(200, Math.round((d ? d.clientWidth : innerWidth) / 2)); H = Math.max(150, Math.round((d ? d.clientHeight : innerHeight) / 2)); cv.width = W; cv.height = H;
+    stars = Array.from({ length: Math.round(W * H / 900) }, () => ({ x: Math.random() * W, y: Math.random() * H, z: Math.random() * 0.8 + 0.2, p: Math.random() * 6.28 })); }
+  const covered = () => { const lk = document.getElementById("lock"); if (document.hidden || (lk && !lk.hidden)) return true; return !![...document.querySelectorAll(".win")].find((w) => w.classList.contains("max") && !w.classList.contains("min") && !w.hidden && getComputedStyle(w).display !== "none"); };
+  function frame(now) {
+    raf = requestAnimationFrame(frame); if (now - last < 41 || covered()) return; last = now; const t = (now - t0) / 1000;
+    g.clearRect(0, 0, W, H);
+    if (kind === "stars") { for (const s of stars) { s.x -= s.z * 0.35; if (s.x < -2) { s.x = W + 2; s.y = Math.random() * H; } const a = 0.35 + 0.65 * (0.5 + 0.5 * Math.sin(t * 2 * s.z + s.p)); g.fillStyle = `rgba(255,255,255,${(a * s.z).toFixed(3)})`; g.fillRect(s.x, s.y, s.z * 1.6, s.z * 1.6); } }
+    else if (kind === "nebula") { g.globalCompositeOperation = "lighter"; const B = [["124,92,255", 0.35, 0.3, 0.13], ["56,189,248", 0.7, 0.4, 0.09], ["217,70,239", 0.5, 0.75, 0.11], ["52,211,153", 0.2, 0.7, 0.07]];
+      B.forEach(([c, bx, by, sp], k) => { const x = W * (bx + 0.12 * Math.sin(t * sp + k)), y = H * (by + 0.1 * Math.cos(t * sp * 1.3 + k * 2)), r = Math.max(W, H) * (0.32 + 0.05 * Math.sin(t * 0.3 + k)); const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, `rgba(${c},0.22)`); rg.addColorStop(1, `rgba(${c},0)`); g.fillStyle = rg; g.fillRect(0, 0, W, H); });
+      g.globalCompositeOperation = "source-over"; for (let k = 0; k < stars.length; k += 3) { const s = stars[k], a = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin(t * 1.5 + s.p)); g.fillStyle = `rgba(255,255,255,${(a * 0.7).toFixed(3)})`; g.fillRect(s.x, s.y, 1, 1); } }
+    else if (kind === "aurora") { g.globalCompositeOperation = "lighter"; for (let band = 0; band < 3; band++) { const hue = [150, 190, 280][band]; g.beginPath(); const base = H * (0.22 + band * 0.1); g.moveTo(0, H);
+        for (let x = 0; x <= W; x += 8) g.lineTo(x, base + Math.sin(x / W * 6 + t * (0.5 + band * 0.2) + band) * H * 0.07 + Math.sin(x / W * 13 - t * 0.7) * H * 0.025);
+        g.lineTo(W, H); g.closePath(); const lg = g.createLinearGradient(0, base - H * 0.1, 0, base + H * 0.35); lg.addColorStop(0, `hsla(${hue},90%,65%,0)`); lg.addColorStop(0.25, `hsla(${hue},90%,60%,0.28)`); lg.addColorStop(1, `hsla(${hue},90%,50%,0)`); g.fillStyle = lg; g.fill(); }
+      g.globalCompositeOperation = "source-over"; }
+  }
+  function apply() { kind = pick(); const d = document.getElementById("desktop"); cancelAnimationFrame(raf); raf = 0;
+    if (kind === "off" || !d) { if (cv) { cv.remove(); cv = null; } return; }
+    if (!cv) { cv = document.createElement("canvas"); cv.id = "nx-live"; cv.setAttribute("aria-hidden", "true"); d.prepend(cv); g = cv.getContext("2d"); size(); }
+    raf = requestAnimationFrame(frame); }
+  NX.liveWall = { apply, kinds: KINDS, running: () => !!raf && !!cv, kind: () => kind };
+  addEventListener("resize", () => { if (cv) size(); });
+  document.addEventListener("nx:prefs", (e) => { if (e.detail === "liveWall") apply(); });
+  document.addEventListener("nx:signin", () => setTimeout(apply, 300));
+  // the setting, in Settings > Personalization (under Themes)
+  NX.liveWallRow = (row) => `${row("display", "Live wallpaper", "Moving stars or colors over your background. It stops while a window fills the screen.", `<select class="s-sel" data-livewall aria-label="Live wallpaper">${KINDS.map(([k, n]) => `<option value="${k}"${pick() === k ? " selected" : ""}>${n}</option>`).join("")}</select>`)}`;
+  document.addEventListener("change", (e) => { const s = e.target.closest && e.target.closest("select[data-livewall]"); if (!s) return; NX.setPref("liveWall", s.value); });
+  if (NX.me) setTimeout(apply, 300);
+})();
