@@ -84,6 +84,8 @@ boot() { # BIOS or UEFI
   click 640 304; sleep 1; typeword "nebulux"; sleep 3; shot 5b-browser-click
   # apps open as apps (their own window, no web address): YouTube and Nebulux Arcade, each closed with Alt + F4
   keys meta_l; sleep 2; typeword "youtube"; sleep 1; keys ret; sleep 25; shot 5c-youtube
+  # a slow network can keep a page blank for a while: look once more before calling it a failure
+  python3 "$(dirname "$0")/ppm2png.py" --page /tmp/nx.ppm || { sleep 12; shot 5c-youtube-again; }
   if python3 "$(dirname "$0")/ppm2png.py" --page /tmp/nx.ppm; then echo "ok   ($MODE): YouTube opens and draws its page"; else echo "FAIL ($MODE): YouTube didn't draw a page (blank, or it never opened)"; FAILS=$((FAILS + 1)); fi
   # how fast apps open: the helper writes how long each app took to show its window
   for T in $(grep -aoE "NEBULUX-DIAG appopen=[a-z0-9-]+:-?[0-9]+" "$SHOTS/$MODE-serial.log" | sed 's/.*appopen=//'); do A=${T%%:*}; MS=${T##*:}; if [ "$MS" -gt 0 ] 2>/dev/null && [ "$MS" -le 5000 ]; then echo "ok   ($MODE): $A opened its window in $MS ms"; else echo "note ($MODE): $A took $MS ms to open its window"; fi; done
@@ -110,6 +112,7 @@ boot() { # BIOS or UEFI
     # the log can arrive late (it is written in bursts): wait for this app's line for a while, then go by the clock
     for _ in $(seq 1 6); do grep -aq "NEBULUX-DIAG sweep=$APP" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
     sleep 17; shot 9-app-$APP
+    python3 "$(dirname "$0")/ppm2png.py" --app /tmp/nx.ppm || { sleep 3; shot 9-app-$APP-again; }
     if python3 "$(dirname "$0")/ppm2png.py" --app /tmp/nx.ppm; then echo "ok   ($MODE): $APP opens and shows its page"; else echo "FAIL ($MODE): $APP didn't show its page"; FAILS=$((FAILS + 1)); fi
   done
   echo "system_powerdown" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null 2>&1
