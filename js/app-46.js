@@ -1062,7 +1062,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
         <select class="sl-sel" data-s="layout" aria-label="Layout">${Object.entries(LAYOUTS).map(([k, n]) => `<option value="${k}">${n}</option>`).join("")}</select>
         <select class="sl-sel" data-s="tr" aria-label="Transition"><option value="fade">Fade</option><option value="slide">Slide in</option><option value="zoom">Zoom</option><option value="none">No transition</option></select>
         <select class="sl-sel" data-s="theme" aria-label="Theme">${Object.entries(THEMES).map(([k, v]) => `<option value="${k}">${v.name}</option>`).join("")}</select>
-        <span class="sl-sp"></span><button class="btn sm" data-a="save">Save to Documents</button><button class="btn sm" data-a="open">Open</button><button class="btn sm primary" data-a="play">Present</button></div>
+        <span class="sl-sp"></span><button class="btn sm" data-a="save">Save to Documents</button><button class="btn sm" data-a="open">Open</button><button class="btn sm" data-a="print">Print or PDF</button><button class="btn sm primary" data-a="play">Present</button></div>
         <div class="sl-main"><div class="sl-list" role="listbox" aria-label="Slides"></div><div class="sl-edit"><div class="sl-stage"></div><textarea class="sl-notes" placeholder="Notes for you (only you see them while presenting)" aria-label="Speaker notes"></textarea></div></div>`;
       const list = body.querySelector(".sl-list"), stage = body.querySelector(".sl-stage"), notes = body.querySelector(".sl-notes");
       const th = () => THEMES[deck.theme] || THEMES.nebula;
@@ -1089,6 +1089,11 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
         if (a === "dup") { deck.slides.splice(cur + 1, 0, JSON.parse(JSON.stringify(deck.slides[cur]))); cur++; keep(); draw(); }
         if (a === "del" && deck.slides.length > 1) { deck.slides.splice(cur, 1); keep(); draw(); }
         if (a === "play") present(cur);
+        if (a === "print") { // every slide on its own page (landscape), for paper or a PDF
+          const css = [...document.styleSheets].map((sh) => { try { return [...sh.cssRules].map((r) => r.cssText).filter((t) => /\.sl-/.test(t)).join("\n"); } catch (er) { return ""; } }).join("\n");
+          const fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;width:0;height:0;border:0;left:-9999px"; document.body.appendChild(fr);
+          fr.contentDocument.open(); fr.contentDocument.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${NX.esc(deck.slides[0].title || "Presentation")}</title>${/.sl-slide/.test(css) ? "" : [...document.querySelectorAll("link[rel=stylesheet]")].map((l) => `<link rel="stylesheet" href="${NX.esc(l.href)}">`).join("")}<style>${css}@page{size:landscape;margin:0}body{margin:0}.pg{width:100vw;height:100vh;display:grid;place-items:center;page-break-after:always;overflow:hidden}.pg .sl-slide{transform:scale(1);-webkit-print-color-adjust:exact;print-color-adjust:exact}</style></head><body>${deck.slides.map((sl) => `<div class="pg">${slideHTML(sl, th(), false)}</div>`).join("")}</body></html>`); fr.contentDocument.close();
+          setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (er) { NX.toast("Printing isn't available here."); } setTimeout(() => fr.remove(), 2000); }, 400); }
         if (a === "pic") body.querySelector(".sl-file").click();
         if (a === "nopic") { delete deck.slides[cur].img; keep(); draw(); }
         if (a === "save") { let nm = await NX.ask(body, { title: "Save in Documents", input: true, value: (deck.slides[0].title || "Presentation").slice(0, 40) + ".slides", ok: "Save" }); if (!nm) return; nm = String(nm).trim().replace(/[\\/:*?"<>|]/g, "") || "Presentation"; if (!/\.slides$/i.test(nm)) nm += ".slides";
