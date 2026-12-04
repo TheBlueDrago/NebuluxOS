@@ -948,6 +948,15 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => NX.wins.get("photos").albums.open(NX.data("photo-albums", [])[0].id)); await wait(500);
   ok(await p.evaluate(() => { const t2 = [...document.querySelectorAll(".win[data-app=photos] .ph-tile")]; return t2.length === 1 && /Beach/.test(t2[0].title); }), "the album shows only its pictures");
   await p.evaluate(() => { NX.setData("photo-albums", []); NX.closeAll(); });
+  // Nebulux Clips: a short video made in the test opens, the timeline sets where the clip starts and ends, and Save makes a new video
+  const clipPath = await p.evaluate(async () => { NX.closeAll(); const cv = document.createElement("canvas"); cv.width = 64; cv.height = 48; const g = cv.getContext("2d"), st = cv.captureStream(15), rec = new MediaRecorder(st, { mimeType: "video/webm" }), parts = []; rec.ondataavailable = (e) => e.data.size && parts.push(e.data); let k = 0; const iv = setInterval(() => { g.fillStyle = "hsl(" + (k++ * 20) + ",80%,50%)"; g.fillRect(0, 0, 64, 48); }, 60); rec.start(200); await new Promise((r) => setTimeout(r, 2200)); rec.stop(); await new Promise((r) => (rec.onstop = r)); clearInterval(iv); const r2 = await NX.fs.upload(await NX.folder("Videos"), "Test video.webm", new Blob(parts, { type: "video/webm" })); return r2.path; });
+  await p.evaluate((pth) => NX.open("clips", { path: pth }), clipPath); await wait(1800);
+  ok(await p.evaluate(() => { const c = NX.wins.get("clips").clips; return c.dur() > 1 && !document.querySelector(".win[data-app=clips] .clp-tl").hidden; }), "Nebulux Clips opens a video and shows its timeline");
+  await p.evaluate(() => NX.wins.get("clips").clips.setRange(250, 750)); await wait(100);
+  ok(await p.evaluate(() => /to/.test(NX.wins.get("clips").clips.times()) && /clip 0:01|clip 0:00/.test(NX.wins.get("clips").clips.times())), "the timeline sets where the clip starts and ends");
+  await p.evaluate(() => { const v = document.querySelector(".win[data-app=clips] video"); v.muted = true; NX.wins.get("clips").clips.save(); }); await wait(3500);
+  ok(await p.evaluate(async () => { const w = NX.wins.get("clips"); return !!w.lastClip && w.lastClip.size > 0 && (await NX.fs.list(await NX.folder("Videos"))).entries.some((e) => e.name === "Clip of Test video.webm"); }), "Save clip makes a new video in Videos");
+  await p.evaluate(() => NX.closeAll());
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };

@@ -1306,3 +1306,61 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
   const ow0 = NX.openWith; if (ow0) NX.openWith = (e, list) => { const O = ow0(e, list); if (!e.dir && /\.(html?|css|js|mjs|cjs|json|py|md|txt)$/i.test(e.name)) O.push(["Nebulux Code", () => NX.open("code", { file: e.path }), "code"]); return O; };
   const of0 = NX.openFile; if (of0) NX.openFile = (e, list) => (e && !e.dir && /\.(css|js|mjs|cjs|json|py)$/i.test(e.name || "") ? NX.open("code", { file: e.path }) : of0(e, list));
 })();
+
+// ---------- Nebulux Clips: trim a video (start and end on a timeline), change its speed or sound, and save the clip ----------
+(function () {
+  const fmtT = (s) => { s = Math.max(0, s || 0); const m = Math.floor(s / 60), r = s - m * 60; return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1); };
+  NX.apps.clips = { name: "Nebulux Clips", icon: "clips", builtIn: true, category: "Photo & video", rating: "4.6", size: "1 MB", w: 980, h: 660, minW: 380, minH: 420,
+    desc: "Trim your videos: pick where the clip starts and ends, make it faster or slower, take the sound off, and save it to Videos.",
+    open(body, win, opts) {
+      body.classList.add("clp");
+      body.innerHTML = `<div class="clp-top"><button class="btn sm" data-a="open">Open a video</button><span class="clp-name"></span><span class="clp-sp"></span><button class="btn sm primary" data-a="save" disabled>Save clip</button></div>
+        <div class="clp-stage"><video class="clp-v" playsinline></video><div class="clp-empty">${NX.icon("clips", 64)}<b>Open a video to start</b><small>Videos from your Videos folder, Camera and screen recordings work.</small></div></div>
+        <div class="clp-tl" hidden><div class="clp-bar"><div class="clp-sel"></div><div class="clp-play"></div><input type="range" class="clp-a" min="0" max="1000" value="0" aria-label="Clip starts at"><input type="range" class="clp-b" min="0" max="1000" value="1000" aria-label="Clip ends at"></div>
+          <div class="clp-row"><button class="btn sm" data-a="play">Play the clip</button><span class="clp-times"></span><span class="clp-sp"></span><label>Speed <select class="clp-speed"><option value="0.5">Half</option><option value="1" selected>Normal</option><option value="1.5">1.5x</option><option value="2">2x</option></select></label><label class="clp-mute"><input type="checkbox"> No sound</label></div>
+          <div class="clp-prog" hidden><i></i><span></span></div></div>`;
+      const v = body.querySelector(".clp-v"), tl = body.querySelector(".clp-tl"), a = body.querySelector(".clp-a"), bR = body.querySelector(".clp-b"), selEl = body.querySelector(".clp-sel"), ph = body.querySelector(".clp-play"), times = body.querySelector(".clp-times"), speed = body.querySelector(".clp-speed"), mute = body.querySelector(".clp-mute input"), prog = body.querySelector(".clp-prog");
+      let src = null, dur = 0, busy = false, url = null;
+      const tA = () => (+a.value / 1000) * dur, tB = () => (+bR.value / 1000) * dur;
+      function drawSel() { if (+a.value > +bR.value - 5) { if (document.activeElement === a) a.value = +bR.value - 5; else bR.value = +a.value + 5; } selEl.style.left = a.value / 10 + "%"; selEl.style.width = (bR.value - a.value) / 10 + "%"; const len = (tB() - tA()) / +speed.value; times.textContent = fmtT(tA()) + " to " + fmtT(tB()) + "  -  clip " + fmtT(len); }
+      a.oninput = () => { drawSel(); if (dur) v.currentTime = tA(); }; bR.oninput = () => { drawSel(); if (dur) v.currentTime = tB(); }; speed.onchange = () => { v.playbackRate = +speed.value; drawSel(); };
+      v.addEventListener("timeupdate", () => { if (dur) ph.style.left = (v.currentTime / dur) * 100 + "%"; if (!busy && !v.paused && v.currentTime >= tB()) { v.pause(); v.currentTime = tA(); } });
+      async function load(path, name) {
+        try { if (url) URL.revokeObjectURL(url); const s2 = NX.native ? NX.rawURL(path) : await NX.fs.url(path); url = null; src = { path, name }; v.src = s2; v.muted = false;
+          await new Promise((ok, no) => { v.onloadedmetadata = ok; v.onerror = () => no(new Error("This video can't be played here.")); });
+          dur = isFinite(v.duration) ? v.duration : 0;
+          if (!dur) { v.currentTime = 1e9; await new Promise((ok) => setTimeout(ok, 400)); dur = isFinite(v.duration) ? v.duration : 0; v.currentTime = 0; } // some recordings only know their length after a seek
+          a.value = 0; bR.value = 1000; body.querySelector(".clp-empty").hidden = true; tl.hidden = false; body.querySelector("[data-a=save]").disabled = !dur; body.querySelector(".clp-name").textContent = name; win.el.querySelector(".wt-name").textContent = name + " - Nebulux Clips"; drawSel();
+        } catch (e) { NX.toast(e.message || "That video couldn't be opened."); }
+      }
+      // saving: the picked part plays (out of sight) while it is recorded into a new .webm in Videos
+      async function save() {
+        if (!dur || busy) return; if (!v.captureStream && !v.mozCaptureStream) { NX.toast("Saving clips isn't available here."); return; }
+        busy = true; prog.hidden = false; const bar = prog.querySelector("i"), lab = prog.querySelector("span"); body.querySelector("[data-a=save]").disabled = true;
+        try {
+          v.pause(); v.currentTime = tA(); await new Promise((ok) => { v.onseeked = ok; setTimeout(ok, 800); }); v.playbackRate = +speed.value; v.muted = false;
+          const st = (v.captureStream || v.mozCaptureStream).call(v); if (mute.checked) st.getAudioTracks().forEach((t2) => st.removeTrack(t2));
+          const type = ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((x) => window.MediaRecorder && MediaRecorder.isTypeSupported(x)) || "";
+          const rec = new MediaRecorder(st, type ? { mimeType: type } : undefined), parts = []; rec.ondataavailable = (e) => e.data.size && parts.push(e.data);
+          const done = new Promise((ok) => (rec.onstop = ok)); const vol = v.volume; v.volume = mute.checked ? 0 : vol;
+          rec.start(250); await v.play().catch(() => {});
+          await new Promise((ok) => { const tick = () => { const p = Math.min(1, (v.currentTime - tA()) / Math.max(0.1, tB() - tA())); bar.style.width = p * 100 + "%"; lab.textContent = "Saving " + Math.round(p * 100) + "%"; if (v.currentTime >= tB() || v.ended || !busy) return ok(); requestAnimationFrame(tick); }; tick(); });
+          v.pause(); rec.stop(); await done; v.volume = vol;
+          const blob = new Blob(parts, { type: "video/webm" }), nm = "Clip of " + src.name.replace(/\.[^.]+$/, "") + ".webm", r = await NX.fs.upload(await NX.folder("Videos"), nm, blob);
+          NX.toast("Saved in Videos as " + r.name + "."); NX.filesChanged && NX.filesChanged(); win.lastClip = { name: r.name, size: blob.size };
+        } catch (e) { NX.toast(e.message || "The clip couldn't be saved."); }
+        busy = false; prog.hidden = true; body.querySelector("[data-a=save]").disabled = false; v.playbackRate = +speed.value;
+      }
+      body.addEventListener("click", async (e) => { const b = e.target.closest("[data-a]"); if (!b) return; const k = b.dataset.a;
+        if (k === "open") { let L = []; for (const f of ["Videos", "Pictures", "Downloads", "Desktop"]) { try { (await NX.fs.list(await NX.folder(f))).entries.forEach((x) => { if (!x.dir && (x.kind === "video" || /\.(webm|mp4|mov|mkv)$/i.test(x.name))) L.push(Object.assign({ where: f }, x)); }); } catch (er) { /* skip */ } }
+          if (!L.length) { NX.toast("There are no videos yet. Record one with Camera, or put one in Videos."); return; } const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 20).map((x) => [x.where !== "Videos" ? x.name + " (" + x.where + ")" : x.name, () => load(x.path, x.name), "fvideo"])); }
+        if (k === "play") { if (!dur) return; v.currentTime = tA(); v.playbackRate = +speed.value; v.muted = mute.checked; v.play().catch(() => {}); }
+        if (k === "save") save(); });
+      const cl = win.onclose; win.onclose = () => { busy = false; v.pause(); v.removeAttribute("src"); v.load(); if (cl) cl(); };
+      win.onopts = (o) => { if (o && o.path) load(o.path, NX.fs.base(o.path)); }; if (opts && opts.path) load(opts.path, NX.fs.base(opts.path));
+      win.clips = { load, setRange: (x, y) => { a.value = x; bR.value = y; drawSel(); }, times: () => times.textContent, dur: () => dur, save };
+    },
+  };
+  // videos can be trimmed from File Explorer (Open with) and from Media Player's right-click
+  const ow0 = NX.openWith; if (ow0) NX.openWith = (e, list) => { const O = ow0(e, list); if (!e.dir && (e.kind === "video" || /\.(webm|mp4|mov)$/i.test(e.name))) O.push(["Nebulux Clips (trim)", () => NX.open("clips", { path: e.path }), "clips"]); return O; };
+})();
