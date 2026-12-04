@@ -1177,3 +1177,89 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
   const remember = (e) => { const rf = NX.data("recent-files", []).filter((x) => x.path !== e.path); rf.unshift({ name: e.name, path: e.path, kind: e.kind || "text", at: Date.now() }); NX.setData("recent-files", rf.slice(0, 8)); };
   const of0 = NX.openFile; if (of0) NX.openFile = (e, list) => { if (e && !e.dir) { const app = NX.defaultApp(e.name); if (app && NX.apps[app]) { remember(e); if (app === "notepad") return NX.open("notepad", { file: e.path }); return NX.open(app, { file: e.path }); } } return of0(e, list); };
 })();
+
+// ---------- Nebulux Code: a code editor with colors, tabs, line numbers and Run (web pages and JavaScript) ----------
+(function () {
+  const LANG = (n) => (/\.html?$/i.test(n) ? "html" : /\.css$/i.test(n) ? "css" : /\.(js|mjs|cjs)$/i.test(n) ? "js" : /\.json$/i.test(n) ? "json" : /\.py$/i.test(n) ? "py" : /\.md$/i.test(n) ? "md" : "txt");
+  const KW = { js: "await|async|break|case|catch|class|const|continue|default|delete|do|else|export|extends|finally|for|function|if|import|in|instanceof|let|new|of|return|super|switch|this|throw|try|typeof|var|void|while|yield|true|false|null|undefined",
+    py: "and|as|assert|async|await|break|class|continue|def|del|elif|else|except|False|finally|for|from|global|if|import|in|is|lambda|None|nonlocal|not|or|pass|print|raise|return|True|try|while|with|yield" };
+  const esc = (s) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  // colors for code: one pass with a combined pattern, so strings and comments win over keywords inside them
+  function color(src, lang) {
+    if (lang === "html") return esc(src).replace(/(&lt;!--[\s\S]*?--&gt;)|(&lt;\/?)([a-zA-Z][\w-]*)([^&]*?)(\/?&gt;)/g, (m, com, open, tag, attrs, close) => com ? `<i class="c-com">${com}</i>` : `<i class="c-tag">${open}${tag}</i>${attrs.replace(/([\w-:]+)(=)("[^"]*"|'[^']*')/g, '<i class="c-attr">$1</i>$2<i class="c-str">$3</i>')}<i class="c-tag">${close}</i>`);
+    if (lang === "css") return esc(src).replace(/(\/\*[\s\S]*?\*\/)|("[^"]*"|'[^']*')|(#[0-9a-fA-F]{3,8}\b)|([\w-]+)(\s*:)|(-?\d*\.?\d+)(px|em|rem|%|vh|vw|s|ms|deg)?/g, (m, com, str, hex, prop, colon, num, unit) => com ? `<i class="c-com">${com}</i>` : str ? `<i class="c-str">${str}</i>` : hex ? `<i class="c-num">${hex}</i>` : prop ? `<i class="c-attr">${prop}</i>${colon}` : num ? `<i class="c-num">${num}${unit || ""}</i>` : m);
+    if (lang === "js" || lang === "json" || lang === "py") {
+      const kw = KW[lang === "json" ? "js" : lang], cm = lang === "py" ? "#[^\\n]*" : "\\/\\/[^\\n]*|\\/\\*[\\s\\S]*?\\*\\/";
+      const re = new RegExp(`(${cm})|("(?:\\\\.|[^"\\\\\\n])*"|'(?:\\\\.|[^'\\\\\\n])*'|\`(?:\\\\.|[^\`\\\\])*\`)|\\b(${kw})\\b|\\b(\\d+(?:\\.\\d+)?)\\b|\\b([A-Za-z_$][\\w$]*)(?=\\s*\\()`, "g");
+      let out = "", last = 0; src.replace(re, (m, com, str, k, num, fn, at) => { out += esc(src.slice(last, at)); out += com ? `<i class="c-com">${esc(com)}</i>` : str ? `<i class="c-str">${esc(str)}</i>` : k ? `<i class="c-kw">${k}</i>` : num ? `<i class="c-num">${num}</i>` : `<i class="c-fn">${esc(fn)}</i>`; last = at + m.length; return m; });
+      return out + esc(src.slice(last)); }
+    if (lang === "md") return esc(src).replace(/^(#{1,6} .*)$/gm, '<i class="c-kw">$1</i>').replace(/(\*\*[^*]+\*\*)/g, '<i class="c-fn">$1</i>').replace(/(`[^`]+`)/g, '<i class="c-str">$1</i>');
+    return esc(src);
+  }
+  NX.codeColor = color;
+  const STARTER = `<!DOCTYPE html>\n<html>\n<head>\n  <title>My page</title>\n  <style>\n    body { font-family: sans-serif; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; height: 100vh; margin: 0; }\n    button { font-size: 18px; padding: 10px 18px; border-radius: 10px; border: 0; background: #7c5cff; color: white; }\n  </style>\n</head>\n<body>\n  <div>\n    <h1>Hello from Nebulux Code</h1>\n    <button id="b">Click me</button> <span id="n">0</span>\n  </div>\n  <script>\n    let count = 0;\n    document.getElementById("b").onclick = () => {\n      count++;\n      document.getElementById("n").textContent = count;\n      console.log("clicked", count);\n    };\n  </script>\n</body>\n</html>\n`;
+  NX.apps.code = { name: "Nebulux Code", icon: "code", builtIn: true, category: "Developer tools", rating: "4.8", size: "1 MB", w: 1100, h: 700, minW: 420, minH: 380,
+    desc: "Write web pages, JavaScript, Python and more with colors, tabs and line numbers. Run shows your page live, with its console.",
+    open(body, win, opts) {
+      body.classList.add("cd");
+      const saved = NX.data("code-tabs", null);
+      let tabs = (saved && Array.isArray(saved.tabs) && saved.tabs.length ? saved.tabs : [{ name: "index.html", path: null, text: STARTER, dirty: false }]), cur = Math.min((saved && saved.cur) || 0, tabs.length - 1), t = 0;
+      body.innerHTML = `<div class="cd-top"><div class="cd-tabs" role="tablist"></div><button class="wv-b" data-a="newtab" title="New file" aria-label="New file">${NX.icon("plus", 14)}</button><span class="cd-sp"></span><button class="btn sm" data-a="open">Open</button><button class="btn sm" data-a="save">Save</button><button class="btn sm primary" data-a="run">Run</button></div>
+        <div class="cd-main"><div class="cd-ed"><div class="cd-gut" aria-hidden="true"></div><div class="cd-wrap"><pre class="cd-hl" aria-hidden="true"></pre><textarea class="cd-ta" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Code"></textarea></div></div>
+        <div class="cd-run" hidden><div class="cd-runbar"><b>Preview</b><span class="cd-sp"></span><button class="wv-b" data-a="rerun" title="Run again" aria-label="Run again">${NX.icon("reload", 14)}</button><button class="wv-b" data-a="closerun" aria-label="Close preview">${NX.icon("close", 14)}</button></div><iframe class="cd-frame" sandbox="allow-scripts allow-modals" title="Preview"></iframe><div class="cd-con" aria-live="polite"></div></div></div>
+        <div class="cd-status"><span class="cd-pos">Ln 1, Col 1</span><span class="cd-lang"></span><span class="cd-saved"></span></div>`;
+      const ta = body.querySelector(".cd-ta"), hl = body.querySelector(".cd-hl"), gut = body.querySelector(".cd-gut"), tabsEl = body.querySelector(".cd-tabs"), run = body.querySelector(".cd-run"), frame = body.querySelector(".cd-frame"), con = body.querySelector(".cd-con");
+      const T = () => tabs[cur];
+      const keep = () => { clearTimeout(t); t = setTimeout(() => NX.setData("code-tabs", { tabs: tabs.map((x) => ({ name: x.name, path: x.path, text: x.text.length < 400000 ? x.text : "", dirty: x.dirty })), cur }), 500); };
+      function paint() { const tx = ta.value, lang = LANG(T().name); hl.innerHTML = color(tx, lang) + "\n"; const n = tx.split("\n").length; let g = ""; for (let k = 1; k <= n; k++) g += k + "\n"; gut.textContent = g; body.querySelector(".cd-lang").textContent = { html: "HTML", css: "CSS", js: "JavaScript", json: "JSON", py: "Python", md: "Markdown", txt: "Plain text" }[lang]; sync(); }
+      const sync = () => { hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; gut.scrollTop = ta.scrollTop; };
+      const pos = () => { const before = ta.value.slice(0, ta.selectionStart).split("\n"); body.querySelector(".cd-pos").textContent = "Ln " + before.length + ", Col " + (before[before.length - 1].length + 1); };
+      function drawTabs() { tabsEl.innerHTML = tabs.map((x, k) => `<button class="cd-tab${k === cur ? " on" : ""}" data-k="${k}" role="tab" aria-selected="${k === cur}">${NX.esc(x.name)}${x.dirty ? '<i class="cd-dot"></i>' : ""}<span class="cd-x" data-x="${k}" aria-label="Close ${NX.esc(x.name)}">${NX.icon("close", 10)}</span></button>`).join(""); body.querySelector(".cd-saved").textContent = T().path ? NX.fs.base(T().path) + (T().dirty ? " - not saved" : " - saved") : T().dirty ? "Not saved to a file yet" : ""; }
+      function show() { ta.value = T().text; paint(); drawTabs(); pos(); }
+      ta.addEventListener("input", () => { T().text = ta.value; if (!T().dirty) { T().dirty = true; drawTabs(); } paint(); keep(); pos(); });
+      ta.addEventListener("scroll", sync); ta.addEventListener("click", pos); ta.addEventListener("keyup", pos);
+      // keys like a code editor: Tab indents (Shift + Tab takes it back), Enter keeps the indent, brackets close themselves, Ctrl + S saves, Ctrl + Enter runs
+      const PAIRS = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
+      ta.addEventListener("keydown", (e) => {
+        const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, put = (txt, ca, cb) => { ta.setRangeText(txt, a, b, "end"); if (ca != null) ta.setSelectionRange(ca, cb == null ? ca : cb); ta.dispatchEvent(new Event("input")); };
+        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); body.querySelector("[data-a=save]").click(); return; }
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); doRun(); return; }
+        if ((e.ctrlKey || e.metaKey) && e.key === "/") { e.preventDefault(); const ls = v.lastIndexOf("\n", a - 1) + 1, le = v.indexOf("\n", b), end = le < 0 ? v.length : le, lines = v.slice(ls, end).split("\n"), mark = LANG(T().name) === "py" ? "# " : LANG(T().name) === "html" ? null : "// "; if (!mark) return; const all = lines.every((l) => l.trim().startsWith(mark.trim())); const out = lines.map((l) => (all ? l.replace(mark.trim() + " ", "").replace(mark.trim(), "") : mark + l)).join("\n"); ta.setRangeText(out, ls, end, "select"); ta.dispatchEvent(new Event("input")); return; }
+        if (e.key === "Tab") { e.preventDefault(); if (a === b && !e.shiftKey) return put("  ", a + 2); const ls = v.lastIndexOf("\n", a - 1) + 1, le = v.indexOf("\n", b), end = le < 0 ? v.length : le; const lines = v.slice(ls, end).split("\n").map((l) => (e.shiftKey ? l.replace(/^ {1,2}/, "") : "  " + l)).join("\n"); ta.setRangeText(lines, ls, end, "select"); ta.dispatchEvent(new Event("input")); return; }
+        if (e.key === "Enter") { e.preventDefault(); const ls = v.lastIndexOf("\n", a - 1) + 1, ind = (v.slice(ls, a).match(/^\s*/) || [""])[0], prev = v[a - 1], next = v[a]; const more = /[{[(:]$/.test(v.slice(ls, a).trimEnd()) ? "  " : ""; if (more && PAIRS[prev] === next) return put("\n" + ind + more + "\n" + ind, a + 1 + ind.length + more.length); return put("\n" + ind + more, a + 1 + ind.length + more.length); }
+        if (PAIRS[e.key] && !e.ctrlKey && !e.metaKey) { if ((e.key === '"' || e.key === "'" || e.key === "`") && v[a] === e.key && a === b) { e.preventDefault(); ta.setSelectionRange(a + 1, a + 1); return; } e.preventDefault(); const sel = v.slice(a, b); return put(e.key + sel + PAIRS[e.key], a + 1, a + 1 + sel.length); }
+        if ([")", "]", "}"].includes(e.key) && v[a] === e.key && a === b) { e.preventDefault(); ta.setSelectionRange(a + 1, a + 1); }
+      });
+      // Run: web pages show live (their console shows underneath); JavaScript runs in a blank page and its console.log shows
+      function doRun() {
+        const lang = LANG(T().name); let html;
+        const bridge = `<script>(function(){const send=(k,a)=>parent.postMessage({nxcode:1,k,t:[...a].map(x=>{try{return typeof x==="object"?JSON.stringify(x):String(x)}catch(e){return String(x)}}).join(" ")},"*");["log","info","warn","error"].forEach(k=>{const o=console[k];console[k]=function(){send(k,arguments);o.apply(console,arguments)}});addEventListener("error",e=>send("error",[e.message+" (line "+e.lineno+")"]));})();<\/script>`;
+        if (lang === "html") html = /<head[^>]*>/i.test(ta.value) ? ta.value.replace(/<head[^>]*>/i, (m) => m + bridge) : bridge + ta.value;
+        else if (lang === "js") html = `<!DOCTYPE html><html><body style="font-family:sans-serif;color:#94a3b8;background:#0b0f19">${bridge}<script>${ta.value.replace(/<\/script/gi, "<\\/script")}<\/script></body></html>`;
+        else if (lang === "css") html = `<!DOCTYPE html><html><head>${bridge}<style>${ta.value}</style></head><body><h1>Heading</h1><p>A paragraph with a <a href="#">link</a>.</p><button>Button</button></body></html>`;
+        else { NX.toast("Run works for web pages (.html), JavaScript (.js) and CSS."); return; }
+        con.innerHTML = ""; run.hidden = false; frame.srcdoc = html; body.classList.add("cd-split");
+      }
+      const onMsg = (e) => { if (e.source !== frame.contentWindow || !e.data || !e.data.nxcode) return; const d = document.createElement("div"); d.className = "cd-ln " + e.data.k; d.textContent = e.data.t; con.appendChild(d); while (con.children.length > 300) con.firstChild.remove(); con.scrollTop = con.scrollHeight; };
+      addEventListener("message", onMsg);
+      const cl = win.onclose; win.onclose = () => { removeEventListener("message", onMsg); if (cl) cl(); };
+      async function openPath(p) { try { const text = await NX.fs.read(p); const ex = tabs.findIndex((x) => x.path === p); if (ex >= 0) cur = ex; else { tabs.push({ name: NX.fs.base(p), path: p, text, dirty: false }); cur = tabs.length - 1; } keep(); show(); } catch (er) { NX.toast(er.message || "That file couldn't be opened."); } }
+      body.querySelector(".cd-top").addEventListener("click", async (e) => {
+        const x = e.target.closest("[data-x]"); if (x) { e.stopPropagation(); const k = +x.dataset.x; if (tabs[k].dirty && !(await NX.ask(body, { title: "Close " + tabs[k].name + "?", text: "It has changes that aren't saved.", ok: "Close it" }))) return; tabs.splice(k, 1); if (!tabs.length) tabs.push({ name: "untitled.js", path: null, text: "", dirty: false }); cur = Math.min(cur, tabs.length - 1); keep(); show(); return; }
+        const tb = e.target.closest(".cd-tab"); if (tb) { cur = +tb.dataset.k; keep(); show(); ta.focus(); return; }
+        const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
+        if (a === "newtab") { const n = await NX.ask(body, { title: "New file", input: true, value: "script.js", ok: "Make it" }); if (!n) return; tabs.push({ name: String(n).trim() || "untitled.js", path: null, text: "", dirty: false }); cur = tabs.length - 1; keep(); show(); ta.focus(); }
+        if (a === "run") doRun();
+        if (a === "save") { let p = T().path; if (!p) { const n = await NX.ask(body, { title: "Save in Documents", input: true, value: T().name, ok: "Save" }); if (!n) return; p = NX.fs.join(await NX.folder("Documents"), String(n).trim().replace(/[\\/:*?"<>|]/g, "") || T().name); }
+          try { await NX.fs.write(p, ta.value); T().path = p; T().name = NX.fs.base(p); T().dirty = false; keep(); drawTabs(); paint(); NX.toast("Saved " + T().name + "."); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }
+        if (a === "open") { const L = await NX.docFiles(/\.(html?|css|js|mjs|json|py|md|txt)$/i); if (!L.length) { NX.toast("There are no code files in Documents, Desktop or Downloads yet."); return; } const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 20).map((x2) => [x2.where !== "Documents" ? x2.name + " (" + x2.where + ")" : x2.name, () => openPath(x2.path), "code"])); }
+      });
+      body.querySelector(".cd-runbar").addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (!b) return; if (b.dataset.a === "rerun") doRun(); if (b.dataset.a === "closerun") { run.hidden = true; body.classList.remove("cd-split"); frame.srcdoc = ""; } });
+      win.onopts = (o) => { if (o && o.file) openPath(o.file); }; if (opts && opts.file) openPath(opts.file);
+      win.code = { ta, run: doRun, tabs: () => tabs, cur: () => cur, hl: () => hl.innerHTML, console: () => con.innerText, type: (s2) => { ta.focus(); ta.setRangeText(s2, ta.selectionStart, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input")); } };
+      show(); setTimeout(() => ta.focus(), 50);
+    },
+  };
+  const ow0 = NX.openWith; if (ow0) NX.openWith = (e, list) => { const O = ow0(e, list); if (!e.dir && /\.(html?|css|js|mjs|cjs|json|py|md|txt)$/i.test(e.name)) O.push(["Nebulux Code", () => NX.open("code", { file: e.path }), "code"]); return O; };
+  const of0 = NX.openFile; if (of0) NX.openFile = (e, list) => (e && !e.dir && /\.(css|js|mjs|cjs|json|py)$/i.test(e.name || "") ? NX.open("code", { file: e.path }) : of0(e, list));
+})();

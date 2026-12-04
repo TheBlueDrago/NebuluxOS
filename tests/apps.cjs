@@ -913,6 +913,17 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => document.querySelector(".win[data-app=slides] [data-tp=project]").click()); await wait(200);
   ok(await p.evaluate(() => { const d = NX.wins.get("slides").slides.deck(); return d.slides.length === 5 && d.theme === "ocean" && d.slides[1].title === "The question" && document.querySelectorAll(".win[data-app=slides] .sl-th").length === 5; }), "Slides: the School project template makes five slides");
   await p.evaluate(() => { NX.setData("slides-doc", null); NX.closeAll(); });
+  // Nebulux Code: a new JavaScript file, colors, a closing bracket, Run with console.log
+  await p.evaluate(() => { NX.closeAll(); NX.setData("code-tabs", null); NX.open("code"); }); await wait(600);
+  ok(await p.evaluate(() => { const c = NX.wins.get("code").code; return c.tabs()[0].name === "index.html" && /c-tag/.test(c.hl()) && /c-attr|c-str/.test(c.hl()); }), "Nebulux Code opens with a starter web page in color");
+  await p.evaluate(() => { const L = NX.wins.get("code").code.tabs(); });
+  await p.evaluate(() => { const b2 = document.querySelector(".win[data-app=code] [data-a=newtab]"); b2.click(); }); await wait(250);
+  { const inp = await p.$(".win[data-app=code] .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("hello.js"); await p.keyboard.press("Enter"); await wait(250); }
+  await p.focus(".win[data-app=code] .cd-ta"); await p.keyboard.type("const n = 2 * 21;"); await p.keyboard.press("Enter"); await p.keyboard.type("console.log(\"answer\", n"); await wait(200);
+  ok(await p.evaluate(() => { const c = NX.wins.get("code").code; return /\)$/.test(c.ta.value.trim()) && /c-kw">const/.test(c.hl()) && /c-num">2/.test(c.hl()) && c.tabs()[c.cur()].name === "hello.js"; }), "typing JavaScript gets colors and the bracket closes itself");
+  await p.evaluate(() => document.querySelector(".win[data-app=code] [data-a=run]").click()); await wait(1200);
+  ok(await p.evaluate(() => /answer 42/.test(NX.wins.get("code").code.console())), "Run runs the JavaScript and shows console.log");
+  await p.evaluate(() => { NX.setData("code-tabs", null); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
