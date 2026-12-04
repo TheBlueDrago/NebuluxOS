@@ -893,6 +893,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /New presentation/.test(x.textContent)).click()); await wait(300);
   { const inp = await p.$("#desktop .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Pitch.slides"); await p.keyboard.press("Enter"); await wait(900); }
   ok(await p.evaluate(async () => (await NX.fs.list(await NX.folder("Desktop"))).entries.some((e) => e.name === "Pitch.slides") && !!NX.wins.get("slides")), "the desktop's New presentation makes the file on the desktop and opens Nebulux Slides");
+  await p.evaluate(() => document.querySelector(".win[data-app=slides] [data-a=open]").click()); await wait(400);
+  ok(await p.evaluate(() => { const t = document.querySelector("#ctx").innerText; document.querySelector("#ctx").hidden = true; return /Pitch\.slides \(Desktop\)/.test(t); }), "Open in Slides finds presentations on the desktop too");
   await p.evaluate(() => { NX.setData("slides-doc", null); NX.closeAll(); });
   // Default apps: Settings > Apps picks Nebulux Write for text files, and a .txt opens there
   await p.evaluate(() => { NX.closeAll(); NX.setData("default-apps", {}); NX.open("settings", { page: "apps" }); }); await wait(600);

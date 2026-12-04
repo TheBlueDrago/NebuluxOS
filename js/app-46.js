@@ -731,6 +731,8 @@
   };
 })();
 
+// the documents an app can open: in Documents, Desktop and Downloads, newest first
+NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Desktop", "Downloads"]) { try { const r = await NX.fs.list(await NX.folder(f)); r.entries.forEach((x) => { if (!x.dir && rx.test(x.name)) out.push(Object.assign({ where: f }, x)); }); } catch (e) { /* no such folder */ } } return out.sort((a, b) => (b.mtime || 0) - (a.mtime || 0)); };
 // ---------- Nebulux Write: documents with formatting (bold, headings, lists, pictures, tables), saved as web pages or Word files ----------
 (function () {
   const FONTS = [["Segoe UI, Noto Sans, Arial, sans-serif", "Clean"], ["Georgia, Noto Serif, Times New Roman, serif", "Book"], ["Consolas, DejaVu Sans Mono, monospace", "Typewriter"], ["Trebuchet MS, Verdana, sans-serif", "Friendly"]];
@@ -795,9 +797,9 @@
           nm = String(nm).trim().replace(/[\\/:*?"<>|]/g, "").slice(0, 80) || "Document"; const ext = a === "word" ? ".doc" : ".html"; if (!nm.toLowerCase().endsWith(ext)) nm = nm.replace(/\.(html?|doc)$/i, "") + ext;
           try { const p = NX.fs.join(await NX.folder("Documents"), nm); await NX.fs.write(p, pageHTML(a === "word")); if (a !== "word") { file = p; nameEl.textContent = nm; keep(); } NX.toast("Saved in Documents as " + nm + "."); NX.filesChanged && NX.filesChanged(); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }
         else if (a === "open") {
-          let L = []; try { L = (await NX.fs.list(await NX.folder("Documents"))).entries.filter((x) => !x.dir && /\.(html?|doc|txt|md)$/i.test(x.name)); } catch (er) { L = []; }
-          if (!L.length) { NX.toast("There are no documents in Documents yet."); return; }
-          const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.name, () => openPath(x.path), "ftext"])); }
+          let L = []; try { L = await NX.docFiles(/\.(html?|doc|txt|md)$/i); } catch (er) { L = []; }
+          if (!L.length) { NX.toast("There are no documents in Documents, Desktop or Downloads yet."); return; }
+          const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.where && x.where !== "Documents" ? x.name + " (" + x.where + ")" : x.name, () => openPath(x.path), "ftext"])); }
         else if (a === "print") { const fr = document.createElement("iframe"); fr.style.cssText = "position:fixed;width:0;height:0;border:0;left:-9999px"; document.body.appendChild(fr); fr.contentDocument.open(); fr.contentDocument.write(pageHTML()); fr.contentDocument.close(); setTimeout(() => { try { fr.contentWindow.focus(); fr.contentWindow.print(); } catch (er) { NX.toast("Printing isn't available here."); } setTimeout(() => fr.remove(), 2000); }, 300); }
       });
       async function openPath(p) { try { const s = await NX.fs.read(p); const isHtml = /\.(html?|doc)$/i.test(p); let html = s; if (isHtml) { const m = s.match(/<body[^>]*>([\s\S]*)<\/body>/i); html = m ? m[1] : s; } else html = s.split(/\n/).map((l) => `<p>${NX.esc(l) || "<br>"}</p>`).join(""); page.innerHTML = clean(html); file = /\.html?$/i.test(p) ? p : null; nameEl.textContent = NX.fs.base(p); keep(); win.el.querySelector(".wt-name").textContent = NX.fs.base(p) + " - Nebulux Write"; } catch (er) { NX.toast(er.message || "That document couldn't be opened."); } }
@@ -982,7 +984,7 @@
           let mr = -1, mc = -1; Object.keys(cells).forEach((k) => { const p2 = parseRef(k); if (p2) { mc = Math.max(mc, p2[0]); mr = Math.max(mr, p2[1]); } });
           const q = (v) => (/[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v); const lines = []; for (let r = 0; r <= mr; r++) { const row = []; for (let c = 0; c <= mc; c++) row.push(q(show(get(c, r)) === "" ? "" : String(cells[name(c, r)] || "").startsWith("=") ? show(get(c, r)) : String(cells[name(c, r)] || ""))); lines.push(row.join(",")); }
           try { const p2 = b.dataset.again && file ? file : NX.fs.join(await NX.folder("Documents"), nm); delete b.dataset.again; await NX.fs.write(p2, lines.join("\n")); file = p2; keep(); body.querySelector(".sh-name").textContent = nm; NX.toast("Saved in Documents as " + nm + "."); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }
-        if (a === "open") { let L = []; try { L = (await NX.fs.list(await NX.folder("Documents"))).entries.filter((x) => !x.dir && /\.(csv|tsv)$/i.test(x.name)); } catch (er) { L = []; } if (!L.length) { NX.toast("There are no CSV files in Documents yet."); return; } const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.name, () => openPath(x.path), "file"])); }
+        if (a === "open") { let L = []; try { L = await NX.docFiles(/\.(csv|tsv)$/i); } catch (er) { L = []; } if (!L.length) { NX.toast("There are no CSV files in Documents, Desktop or Downloads yet."); return; } const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.where && x.where !== "Documents" ? x.name + " (" + x.where + ")" : x.name, () => openPath(x.path), "file"])); }
       });
       body.querySelector("[data-f=nf]").onchange = (e) => eachSel((f) => (f.nf = e.target.value || undefined));
       body.querySelector("[data-f=al]").onchange = (e) => eachSel((f) => (f.al = e.target.value || undefined));
@@ -1091,7 +1093,7 @@
         if (a === "nopic") { delete deck.slides[cur].img; keep(); draw(); }
         if (a === "save") { let nm = await NX.ask(body, { title: "Save in Documents", input: true, value: (deck.slides[0].title || "Presentation").slice(0, 40) + ".slides", ok: "Save" }); if (!nm) return; nm = String(nm).trim().replace(/[\\/:*?"<>|]/g, "") || "Presentation"; if (!/\.slides$/i.test(nm)) nm += ".slides";
           try { await NX.fs.write(NX.fs.join(await NX.folder("Documents"), nm), JSON.stringify(deck)); NX.toast("Saved in Documents as " + nm + "."); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }
-        if (a === "open") { let L = []; try { L = (await NX.fs.list(await NX.folder("Documents"))).entries.filter((x) => !x.dir && /\.slides$/i.test(x.name)); } catch (er) { L = []; } if (!L.length) { NX.toast("There are no presentations in Documents yet."); return; } const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.name, () => openPath(x.path), "slides"])); }
+        if (a === "open") { let L = []; try { L = await NX.docFiles(/\.slides$/i); } catch (er) { L = []; } if (!L.length) { NX.toast("There are no presentations in Documents, Desktop or Downloads yet."); return; } const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.where && x.where !== "Documents" ? x.name + " (" + x.where + ")" : x.name, () => openPath(x.path), "slides"])); }
       });
       body.querySelector(".sl-file").onchange = (e) => { const fl = e.target.files[0]; e.target.value = ""; if (!fl) return; if (fl.size > 3e6) { NX.toast("That picture is too big. Pick one under 3 MB."); return; } const r = new FileReader(); r.onload = () => { deck.slides[cur].img = r.result; keep(); draw(); }; r.readAsDataURL(fl); };
       async function openPath(p) { try { const d = JSON.parse(await NX.fs.read(p)); if (!d || !Array.isArray(d.slides) || !d.slides.length) throw new Error("That isn't a presentation."); deck = { theme: THEMES[d.theme] ? d.theme : "nebula", tr: ["fade", "slide", "zoom", "none"].includes(d.tr) ? d.tr : "fade", slides: d.slides.map((s) => ({ layout: LAYOUTS[s.layout] ? s.layout : "content", title: String(s.title || ""), body: String(s.body || ""), notes: String(s.notes || ""), ...(/^data:image\//.test(s.img || "") ? { img: s.img } : {}) })) }; cur = 0; keep(); draw(); win.el.querySelector(".wt-name").textContent = NX.fs.base(p) + " - Nebulux Slides"; } catch (er) { NX.toast(er.message || "That presentation couldn't be opened."); } }
