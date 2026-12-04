@@ -1002,6 +1002,13 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => document.querySelector(".win[data-app=notebook] [data-a=towrite]").click()); await wait(900);
   ok(await p.evaluate(() => !!NX.wins.get("write") && /Trip plan/.test(NX.wins.get("write").write.html()) && /Leave at 8/.test(NX.wins.get("write").write.page.innerText)), "Notes: Open in Write makes the note a document in Nebulux Write");
   await p.evaluate(() => { NX.setData("notebook", null); NX.setData("write-doc", null); NX.closeAll(); });
+  // Start search finds people in Contacts and words inside Nebulux Notes
+  await p.evaluate(() => { NX.closeAll(); NX.setData("contacts", [{ id: "c1", first: "Maya", last: "Lopez", phone: "555-0142" }]); NX.setData("notebook", { folders: [{ id: "f0", name: "Notes" }], notes: [{ id: "n1", folder: "f0", html: "<h2>Camping list</h2><p>Bring the lantern</p>", pinned: false, t: Date.now() }] }); NX.shell.closeFlyouts(); document.querySelector("#tb-start").click(); }); await wait(300);
+  await p.type("#start .sm-search input", "maya"); await wait(300);
+  ok(await p.evaluate(() => !!document.querySelector("#start [data-sperson=c1]") && /Maya Lopez/.test(document.querySelector("#start [data-sperson=c1]").textContent)), "Start search finds a person in Contacts");
+  await p.evaluate(() => { const i = document.querySelector("#start .sm-search input"); i.value = ""; i.dispatchEvent(new Event("input")); }); await wait(150); await p.type("#start .sm-search input", "lantern"); await wait(300);
+  ok(await p.evaluate(() => !!document.querySelector("#start [data-snote=n1]") && /Camping list/.test(document.querySelector("#start [data-snote=n1]").textContent)), "and a word inside a note");
+  await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setData("contacts", []); NX.setData("notebook", null); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };

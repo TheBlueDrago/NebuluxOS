@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.8";
   NX.whatsNew = [
+    ["Start finds people and notes", "Type a name in Start to find someone in Contacts, or a word to find the notes it's in."],
     ["A Notes widget", "Settings > Personalization > Desktop widgets has Notes: your pinned notes from Nebulux Notes, right on the wallpaper."],
     ["Highlights in Sheets", "Pick cells in Nebulux Sheets and press Highlight to color numbers greater or less than a value, text that contains a word, or a color scale from low to high. Each sheet keeps its own."],
     ["Bring your calendar and contacts", "Calendar's new Import or export button reads .ics files from Google Calendar, Outlook or your school, and saves your events as one. Contacts has Import for .vcf files from your phone or Google Contacts, and an Email button that starts a Gmail message. Notes can open a note in Nebulux Write."],
