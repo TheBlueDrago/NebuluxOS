@@ -871,6 +871,13 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /Sort Z to A by B/.test(x.textContent)).click()); await wait(150);
   ok(await p.evaluate(() => { const c = NX.wins.get("sheets").sheets.cells(); return c.A1 === "Name" && c.A2 === "Ben" && c.B2 === "12" && c.A3 === "Mia" && c.A4 === "Ava"; }), "sorting by a column keeps the header row on top and moves whole rows");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
+  // Sheets charts: picked cells become bars (one series per column, labels from the first column), then a pie
+  await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);
+  await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.set("A1", "Item"); s.set("B1", "Cost"); s.set("A2", "Tent"); s.set("B2", "120"); s.set("A3", "Fuel"); s.set("B3", "60"); s.select(0, 0, 1, 2); document.querySelector(".win[data-app=sheets] [data-a=chart]").click(); }); await wait(200);
+  ok(await p.evaluate(() => { const c = NX.wins.get("sheets").chart, d = c.data(); return d.labels.join() === "Tent,Fuel" && d.series.length === 1 && d.series[0].name === "Cost" && d.series[0].vals.join() === "120,60" && document.querySelectorAll(".win[data-app=sheets] .sh-chart rect").length === 2; }), "Sheets: Chart draws the picked cells as bars with the right labels");
+  await p.evaluate(() => [...document.querySelectorAll(".win[data-app=sheets] [data-ck=pie]")][0].click()); await wait(100);
+  ok(await p.evaluate(() => NX.wins.get("sheets").chart.kind() === "pie" && document.querySelectorAll(".win[data-app=sheets] .sh-chart .sh-chsvg path").length === 2 && /67%/.test(document.querySelector(".win[data-app=sheets] .sh-chart").textContent)), "and as a pie with the share of each");
+  await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   // File Explorer: right-click New spreadsheet makes the file in that folder and opens it in Nebulux Sheets
   await p.evaluate(async () => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(700);
   await p.evaluate(() => { const l = document.querySelector(".win[data-app=files] .fx-list"), r = l.getBoundingClientRect(); l.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.right - 20, clientY: r.bottom - 20 })); }); await wait(200);

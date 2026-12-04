@@ -1329,3 +1329,8 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 
 .wr-find{display:flex;align-items:center;gap:6px;padding:6px 12px;border-top:1px solid var(--line);flex-wrap:wrap}.wr-find input{flex:1;min-width:110px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;outline:0}.wr-find input:focus{border-color:var(--accent,#7c5cff)}.wr-fn{font-size:12px;color:var(--sub);min-width:60px}
 .wr-zoom{display:flex;align-items:center;gap:4px;margin-left:auto}.wr-zoom .wv-b{width:24px;height:22px;font-weight:700}.wr-zl{min-width:40px;text-align:center;font-weight:600}.wr-status{align-items:center}
+
+.sh{position:relative}.sh-chart{position:absolute;right:16px;top:110px;z-index:20;width:min(600px,calc(100% - 32px));padding:12px;border-radius:14px;background:#fff;color:#334155;box-shadow:0 18px 50px #0007;border:1px solid #e2e8f0}
+.sh-chhead{display:flex;align-items:center;gap:8px;margin-bottom:6px}.sh-chhead .seg{background:#f1f5f9}.sh-chhead .seg button{color:#334155}.sh-chhead .seg button.on{background:#7c5cff;color:#fff}
+.sh-chsvg{width:100%;height:auto;font:12px "Segoe UI",Arial,sans-serif;fill:#475569}.sh-grid-l{stroke:#e2e8f0}.sh-chnone{padding:20px;text-align:center;color:#64748b}
+.sh-chart .wv-b{color:#334155}.sh-chart .btn{background:#f1f5f9;color:#334155;border-color:#e2e8f0}
