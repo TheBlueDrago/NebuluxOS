@@ -1462,6 +1462,14 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
       const lock = () => { S = null; sel = null; clearTimeout(idle); drawLock(); };
       const poke = () => { clearTimeout(idle); idle = setTimeout(() => { if (S) { lock(); NX.toast("Nebulux Vault locked itself."); } }, 5 * 60000); };
       const store = async () => { NX.setData("vault-box", await seal(S.key, S.salt, S.items)); };
+      function importCsv(text) { const rows = []; let row = [], v = "", q = false; for (let i = 0; i < text.length; i++) { const ch = text[i]; if (q) { if (ch === '"' && text[i + 1] === '"') { v += '"'; i++; } else if (ch === '"') q = false; else v += ch; } else if (ch === '"') q = true; else if (ch === ",") { row.push(v); v = ""; } else if (ch === "\n") { row.push(v); rows.push(row); row = []; v = ""; } else if (ch !== "\r") v += ch; } if (v || row.length) { row.push(v); rows.push(row); }
+        const head = (rows.shift() || []).map((h) => h.trim().toLowerCase()), col = (...names) => head.findIndex((h) => names.includes(h));
+        const ci = { site: col("name", "title"), url: col("url", "login_uri", "website"), user: col("username", "login_username", "user"), pass: col("password", "login_password"), note: col("note", "notes", "extra") };
+        if (ci.pass < 0) throw new Error("That file doesn't have a password column."); let n = 0;
+        for (const r of rows) { const pass = r[ci.pass] || ""; if (!pass) continue; let site = (ci.site >= 0 && r[ci.site]) || ""; const url = ci.url >= 0 ? r[ci.url] || "" : ""; if (!site && url) { try { site = new URL(url).hostname.replace(/^www\./, ""); } catch (e) { site = url; } }
+          const user = ci.user >= 0 ? r[ci.user] || "" : ""; if (S.items.some((x) => x.site === site && x.user === user && x.pass === pass)) continue;
+          S.items.push({ id: "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), site: site || "Imported", user, pass, notes: [url, ci.note >= 0 ? r[ci.note] : ""].filter(Boolean).join("\n"), t: Date.now() }); n++; }
+        return n; }
       function drawLock() {
         const has = !!box();
         body.innerHTML = `<div class="vt-lock"><div class="vt-card">${NX.icon("vault", 64)}<h2>${has ? "Nebulux Vault is locked" : "Make your vault"}</h2><p>${has ? "Type your master password to open it." : "Pick a master password. It locks every password you keep here. Write it down somewhere safe: if it's forgotten, nobody can open the vault, not even us."}</p>
@@ -1475,7 +1483,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
         setTimeout(() => p1.focus(), 30);
       }
       function drawMain() {
-        body.innerHTML = `<aside class="vt-side"><div class="vt-sh"><label class="vt-q">${NX.icon("search", 14)}<input placeholder="Search" aria-label="Search passwords"></label><button class="wv-b" data-a="add" title="Add a password" aria-label="Add a password">${NX.icon("plus", 16)}</button></div><div class="vt-list" role="listbox" aria-label="Passwords"></div><div class="vt-foot"><button class="btn sm" data-a="gen">Make a password</button><button class="btn sm" data-a="lock">${NX.icon("lock", 14)} Lock</button></div></aside><section class="vt-main"></section>`;
+        body.innerHTML = `<aside class="vt-side"><div class="vt-sh"><label class="vt-q">${NX.icon("search", 14)}<input placeholder="Search" aria-label="Search passwords"></label><button class="wv-b" data-a="add" title="Add a password" aria-label="Add a password">${NX.icon("plus", 16)}</button></div><div class="vt-list" role="listbox" aria-label="Passwords"></div><div class="vt-foot"><button class="btn sm" data-a="gen">Make a password</button><button class="btn sm" data-a="import" title="Passwords exported from Chrome, Edge or Firefox (.csv)">Import</button><button class="btn sm" data-a="lock">${NX.icon("lock", 14)} Lock</button></div></aside><section class="vt-main"></section>`;
         body.querySelector(".vt-q input").oninput = (e) => { q = e.target.value; drawList(); };
         drawList(); drawItem();
       }
@@ -1507,10 +1515,12 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
         if (a === "regen") { const pin = body.querySelector("[name=pass]"); pin.value = makePass(16, true); pin.dispatchEvent(new Event("input")); }
         if (a === "show") { const s2 = body.querySelector(".vt-secret"); const on = s2.dataset.shown === "1"; s2.dataset.shown = on ? "0" : "1"; s2.textContent = on ? "•".repeat(Math.min(16, x.pass.length)) : x.pass; }
         if (a === "del" && x) { if (!(await NX.ask(body, { title: "Delete " + x.site + "?", text: "This password goes away for good.", ok: "Delete", danger: true }))) return; S.items = S.items.filter((i) => i !== x); sel = null; await store(); drawList(); drawItem(); }
+        if (a === "import") { const L = await NX.docFiles(/\.csv$/i); if (!L.length) { NX.toast("Export your passwords from Chrome, Edge or Firefox as a .csv file into Downloads first."); return; } const r = b.getBoundingClientRect();
+          NX.menu(r.left, r.top - 8, L.slice(0, 15).map((x2) => [x2.where !== "Documents" ? x2.name + " (" + x2.where + ")" : x2.name, async () => { try { const n = importCsv(await NX.fs.read(x2.path)); await store(); drawList(); drawItem(); NX.toast(n ? "Added " + n + (n === 1 ? " password." : " passwords.") + " You can delete the .csv file now." : "No new passwords in that file."); } catch (er) { NX.toast(er.message || "That file couldn't be read."); } }, "file"])); }
         if (a === "gen") { const p2 = makePass(20, true); try { await navigator.clipboard.writeText(p2); } catch (er) { /* no clipboard */ } NX.toast("A strong password was copied: " + p2.slice(0, 4) + "..."); } });
       body.addEventListener("keydown", poke);
       const cl = win.onclose; win.onclose = () => { clearTimeout(idle); S = null; if (cl) cl(); };
-      win.vault = { unlocked: () => !!S, items: () => (S ? S.items : null), lock, box, makePass, strength };
+      win.vault = { importCsv: (t2) => importCsv(t2), unlocked: () => !!S, items: () => (S ? S.items : null), lock, box, makePass, strength };
       drawLock();
     },
   };

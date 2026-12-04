@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.8";
   NX.whatsNew = [
+    ["Bring your passwords", "Nebulux Vault can import the passwords you export from Chrome, Edge or Firefox (.csv), and skips the ones it already has."],
     ["Start finds people and notes", "Type a name in Start to find someone in Contacts, or a word to find the notes it's in."],
     ["A Notes widget", "Settings > Personalization > Desktop widgets has Notes: your pinned notes from Nebulux Notes, right on the wallpaper."],
     ["Highlights in Sheets", "Pick cells in Nebulux Sheets and press Highlight to color numbers greater or less than a value, text that contains a word, or a color scale from low to high. Each sheet keeps its own."],
