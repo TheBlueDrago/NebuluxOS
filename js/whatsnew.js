@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.7.1";
   NX.whatsNew = [
+    ["Slide transitions", "Pick Fade, Slide in or Zoom for when you present in Nebulux Slides."],
     ["Default apps", "Settings > Apps > Default apps picks which app opens text files, web pages, Word files and spreadsheets: Notepad, Nebulux Write or Nebulux Sheets."],
     ["An Office folder in Start", "Nebulux Write, Sheets and Slides come together in an Office folder in Start, show their own icon on your files in File Explorer, and list your recent files when you right-click them on the taskbar. In Sheets on a touch screen, tap a picked cell to type in it."],
     ["New documents from File Explorer", "Right-click in a folder or on the desktop for New document, New spreadsheet and New presentation. The file is made right there and opens in Nebulux Write, Sheets or Slides, and Save keeps it in the same place."],

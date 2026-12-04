@@ -1339,3 +1339,9 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .sl-l-content.sl-haspic{padding-right:470px}.sl-l-content .sl-pic{right:56px;top:120px;width:380px;height:340px;object-fit:cover;border-radius:16px;box-shadow:0 12px 40px #0006}
 .sl-l-title .sl-pic,.sl-l-section .sl-pic{inset:0;width:100%;height:100%;object-fit:cover;opacity:.45}.sl-l-title>*:not(.sl-pic),.sl-l-section>*:not(.sl-pic){position:relative}
 .sl-l-blank .sl-pic{left:80px;right:80px;top:150px;width:800px;height:330px;object-fit:cover;border-radius:14px}
+
+.sl-tr-fade{animation:slFade .45s ease both}.sl-tr-slide{animation:slSlide .5s cubic-bezier(.2,.8,.2,1) both}.sl-tr-zoom{animation:slZoom .5s cubic-bezier(.2,.8,.2,1) both}
+@keyframes slFade{from{opacity:0}to{opacity:1}}
+@keyframes slSlide{from{opacity:0;transform:translate(-30%,-50%) scale(var(--kk,1))}to{opacity:1;transform:translate(-50%,-50%) scale(var(--kk,1))}}
+@keyframes slZoom{from{opacity:0;transform:translate(-50%,-50%) scale(calc(var(--kk,1) * .85))}to{opacity:1;transform:translate(-50%,-50%) scale(var(--kk,1))}}
+@media (prefers-reduced-motion:reduce){.sl-tr-fade,.sl-tr-slide,.sl-tr-zoom{animation:none}}
