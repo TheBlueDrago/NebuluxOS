@@ -1409,3 +1409,77 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
     },
   };
 })();
+
+// ---------- Nebulux Vault: passwords kept locked with one master password (encrypted on this PC with AES-GCM) ----------
+(function () {
+  const enc = new TextEncoder(), dec = new TextDecoder();
+  const b64 = (u8) => btoa(String.fromCharCode(...new Uint8Array(u8))), unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
+  async function keyFrom(pass, salt) { const base = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]); return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 250000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]); }
+  async function seal(key, salt, obj) { const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, enc.encode(JSON.stringify(obj))); return { v: 1, salt: b64(salt), iv: b64(iv), data: b64(ct) }; }
+  async function unseal(pass, box) { const salt = unb64(box.salt), key = await keyFrom(pass, salt); const pt = await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(box.iv) }, key, unb64(box.data)); return { key, salt, items: JSON.parse(dec.decode(pt)) }; }
+  // a strong password: letters, numbers and (if wanted) symbols, picked with the crypto random source
+  function makePass(n, sym) { const A = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789" + (sym ? "!@#$%^&*-_=+?" : ""), r = crypto.getRandomValues(new Uint32Array(n)); let s = ""; for (let i = 0; i < n; i++) s += A[r[i] % A.length]; return s; }
+  function strength(p) { let sc = 0; if (p.length >= 8) sc++; if (p.length >= 12) sc++; if (p.length >= 16) sc++; if (/[a-z]/.test(p) && /[A-Z]/.test(p)) sc++; if (/\d/.test(p)) sc++; if (/[^\w]/.test(p)) sc++; return Math.min(4, Math.floor(sc * 4 / 6)); }
+  const SW = ["Very weak", "Weak", "Okay", "Strong", "Very strong"];
+  NX.apps.vault = { name: "Nebulux Vault", icon: "vault", builtIn: true, category: "Utilities", rating: "4.8", size: "1 MB", w: 900, h: 600, minW: 380, minH: 420,
+    desc: "Keep your passwords locked with one master password. Make strong passwords, copy them with a click, and it locks by itself.",
+    open(body, win) {
+      body.classList.add("vt");
+      let S = null, sel = null, q = "", idle = 0;
+      const box = () => NX.data("vault-box", null);
+      const lock = () => { S = null; sel = null; clearTimeout(idle); drawLock(); };
+      const poke = () => { clearTimeout(idle); idle = setTimeout(() => { if (S) { lock(); NX.toast("Nebulux Vault locked itself."); } }, 5 * 60000); };
+      const store = async () => { NX.setData("vault-box", await seal(S.key, S.salt, S.items)); };
+      function drawLock() {
+        const has = !!box();
+        body.innerHTML = `<div class="vt-lock"><div class="vt-card">${NX.icon("vault", 64)}<h2>${has ? "Nebulux Vault is locked" : "Make your vault"}</h2><p>${has ? "Type your master password to open it." : "Pick a master password. It locks every password you keep here. Write it down somewhere safe: if it's forgotten, nobody can open the vault, not even us."}</p>
+          <form class="vt-form"><input type="password" class="vt-p1" placeholder="Master password" autocomplete="off" aria-label="Master password">${has ? "" : `<input type="password" class="vt-p2" placeholder="Type it again" autocomplete="off" aria-label="Type the master password again"><div class="vt-meter"><i></i><span></span></div>`}<p class="vt-err" aria-live="polite"></p><button class="btn primary" type="submit">${has ? "Unlock" : "Make my vault"}</button></form></div></div>`;
+        const f = body.querySelector(".vt-form"), p1 = body.querySelector(".vt-p1"), err = body.querySelector(".vt-err");
+        if (!has) p1.oninput = () => { const k = strength(p1.value), m = body.querySelector(".vt-meter"); m.querySelector("i").style.width = (k + 1) * 20 + "%"; m.dataset.k = k; m.querySelector("span").textContent = p1.value ? SW[k] : ""; };
+        f.onsubmit = async (e) => { e.preventDefault(); err.textContent = ""; const pass = p1.value;
+          if (has) { try { S = await unseal(pass, box()); poke(); drawMain(); } catch (er) { err.textContent = "That isn't the master password."; p1.select(); } return; }
+          if (pass.length < 8) { err.textContent = "Use at least 8 characters."; return; } if (body.querySelector(".vt-p2").value !== pass) { err.textContent = "The two don't match."; return; }
+          const salt = crypto.getRandomValues(new Uint8Array(16)); S = { key: await keyFrom(pass, salt), salt, items: [] }; await store(); poke(); drawMain(); };
+        setTimeout(() => p1.focus(), 30);
+      }
+      function drawMain() {
+        body.innerHTML = `<aside class="vt-side"><div class="vt-sh"><label class="vt-q">${NX.icon("search", 14)}<input placeholder="Search" aria-label="Search passwords"></label><button class="wv-b" data-a="add" title="Add a password" aria-label="Add a password">${NX.icon("plus", 16)}</button></div><div class="vt-list" role="listbox" aria-label="Passwords"></div><div class="vt-foot"><button class="btn sm" data-a="gen">Make a password</button><button class="btn sm" data-a="lock">${NX.icon("lock", 14)} Lock</button></div></aside><section class="vt-main"></section>`;
+        body.querySelector(".vt-q input").oninput = (e) => { q = e.target.value; drawList(); };
+        drawList(); drawItem();
+      }
+      function drawList() { const ql = q.toLowerCase(), L = S.items.filter((x) => !ql || (x.site + " " + x.user).toLowerCase().includes(ql)).sort((a, b) => a.site.localeCompare(b.site));
+        body.querySelector(".vt-list").innerHTML = L.map((x) => `<button class="vt-row${x.id === sel ? " on" : ""}" data-id="${x.id}" role="option" aria-selected="${x.id === sel}"><i>${NX.esc((x.site || "?")[0].toUpperCase())}</i><span><b>${NX.esc(x.site)}</b><small>${NX.esc(x.user)}</small></span></button>`).join("") || `<p class="vt-empty">${q ? "Nothing matches." : "No passwords yet. Press + to add one."}</p>`; }
+      function drawItem(edit) {
+        const m = body.querySelector(".vt-main"), x = S.items.find((i) => i.id === sel);
+        if (!x && !edit) { m.innerHTML = `<div class="vt-none">${NX.icon("vault", 56)}<p>${S.items.length} saved. Pick one, or press + to add a password.</p></div>`; return; }
+        if (edit) { const it = x || { site: "", user: "", pass: makePass(16, true), notes: "" };
+          m.innerHTML = `<form class="vt-edit"><h2>${x ? "Edit" : "Add a password"}</h2><label>Website or app<input name="site" value="${NX.esc(it.site)}" required></label><label>Username or email<input name="user" value="${NX.esc(it.user)}" autocomplete="off"></label><label>Password<span class="vt-pw"><input name="pass" type="text" value="${NX.esc(it.pass)}" autocomplete="off" spellcheck="false"><button type="button" class="btn sm" data-a="regen">New</button></span></label><div class="vt-meter"><i></i><span></span></div><label>Notes<textarea name="notes" rows="3">${NX.esc(it.notes)}</textarea></label><div class="vt-acts">${x ? `<button type="button" class="btn sm danger" data-a="del">Delete</button>` : ""}<span class="vt-sp"></span><button type="button" class="btn sm" data-a="cancel">Cancel</button><button class="btn sm primary" type="submit">Save</button></div></form>`;
+          const F = m.querySelector("form"), pin = F.querySelector("[name=pass]"), meter = () => { const k = strength(pin.value), mt = m.querySelector(".vt-meter"); mt.querySelector("i").style.width = (k + 1) * 20 + "%"; mt.dataset.k = k; mt.querySelector("span").textContent = SW[k]; };
+          pin.oninput = meter; meter();
+          F.onsubmit = async (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(F)); if (!String(v.site).trim()) return; if (x) Object.assign(x, v, { t: Date.now() }); else { const n = Object.assign({ id: "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: Date.now() }, v); S.items.push(n); sel = n.id; } await store(); drawList(); drawItem(); NX.toast("Saved in your vault."); };
+          setTimeout(() => F.querySelector("[name=site]").focus(), 30); return; }
+        const k = strength(x.pass);
+        m.innerHTML = `<div class="vt-view"><div class="vt-vh"><i>${NX.esc((x.site || "?")[0].toUpperCase())}</i><h2>${NX.esc(x.site)}</h2><span class="vt-sp"></span><button class="btn sm" data-a="edit">Edit</button></div>
+          <div class="vt-f"><span>Username</span><b>${NX.esc(x.user) || "-"}</b><button class="wv-b" data-copy="user" title="Copy" aria-label="Copy the username">${NX.icon("copy", 14)}</button></div>
+          <div class="vt-f"><span>Password</span><b class="vt-secret" data-shown="0">${"&#8226;".repeat(Math.min(16, x.pass.length))}</b><button class="wv-b" data-a="show" title="Show" aria-label="Show the password">${NX.icon("eye", 14)}</button><button class="wv-b" data-copy="pass" title="Copy" aria-label="Copy the password">${NX.icon("copy", 14)}</button></div>
+          <div class="vt-f"><span>Strength</span><div class="vt-meter" data-k="${k}"><i style="width:${(k + 1) * 20}%"></i><span>${SW[k]}</span></div></div>
+          ${x.notes ? `<div class="vt-f wide"><span>Notes</span><p>${NX.esc(x.notes)}</p></div>` : ""}</div>`;
+      }
+      body.addEventListener("click", async (e) => { if (!S) return; poke(); const r = e.target.closest(".vt-row"); if (r) { sel = r.dataset.id; drawList(); drawItem(); return; }
+        const c = e.target.closest("[data-copy]"); if (c) { const x = S.items.find((i) => i.id === sel); if (!x) return; try { await navigator.clipboard.writeText(x[c.dataset.copy]); } catch (er) { /* no clipboard */ } NX.toast(c.dataset.copy === "pass" ? "Password copied. It clears from the clipboard in 30 seconds." : "Username copied."); if (c.dataset.copy === "pass") setTimeout(() => navigator.clipboard && navigator.clipboard.readText().then((t2) => { if (t2 === x.pass) navigator.clipboard.writeText(""); }).catch(() => {}), 30000); return; }
+        const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a, x = S.items.find((i) => i.id === sel);
+        if (a === "add") { sel = null; drawList(); drawItem(true); }
+        if (a === "edit") drawItem(true);
+        if (a === "cancel") drawItem();
+        if (a === "lock") lock();
+        if (a === "regen") { const pin = body.querySelector("[name=pass]"); pin.value = makePass(16, true); pin.dispatchEvent(new Event("input")); }
+        if (a === "show") { const s2 = body.querySelector(".vt-secret"); const on = s2.dataset.shown === "1"; s2.dataset.shown = on ? "0" : "1"; s2.textContent = on ? "•".repeat(Math.min(16, x.pass.length)) : x.pass; }
+        if (a === "del" && x) { if (!(await NX.ask(body, { title: "Delete " + x.site + "?", text: "This password goes away for good.", ok: "Delete", danger: true }))) return; S.items = S.items.filter((i) => i !== x); sel = null; await store(); drawList(); drawItem(); }
+        if (a === "gen") { const p2 = makePass(20, true); try { await navigator.clipboard.writeText(p2); } catch (er) { /* no clipboard */ } NX.toast("A strong password was copied: " + p2.slice(0, 4) + "..."); } });
+      body.addEventListener("keydown", poke);
+      const cl = win.onclose; win.onclose = () => { clearTimeout(idle); S = null; if (cl) cl(); };
+      win.vault = { unlocked: () => !!S, items: () => (S ? S.items : null), lock, box, makePass, strength };
+      drawLock();
+    },
+  };
+})();

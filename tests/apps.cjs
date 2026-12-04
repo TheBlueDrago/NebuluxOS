@@ -967,6 +967,19 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.type(".win[data-app=notebook] .nb-q input", "milk"); await wait(150);
   ok(await p.evaluate(() => { const L = document.querySelectorAll(".win[data-app=notebook] .nb-n"); return L.length === 1 && /Groceries/.test(L[0].textContent); }), "search finds the note by what's inside it");
   await p.evaluate(() => { NX.setData("notebook", null); NX.closeAll(); });
+  // Nebulux Vault: make a vault, save a password, lock it; the right master password opens it, a wrong one doesn't, and what's stored is encrypted
+  await p.evaluate(() => { NX.closeAll(); NX.setData("vault-box", null); NX.open("vault"); }); await wait(500);
+  await p.type(".win[data-app=vault] .vt-p1", "Nebula-Key-2027"); await p.type(".win[data-app=vault] .vt-p2", "Nebula-Key-2027"); await p.keyboard.press("Enter"); await wait(1500);
+  ok(await p.evaluate(() => NX.wins.get("vault").vault.unlocked() && !!document.querySelector(".win[data-app=vault] .vt-side")), "Nebulux Vault: a vault is made with a master password");
+  await p.evaluate(() => document.querySelector(".win[data-app=vault] [data-a=add]").click()); await wait(150);
+  await p.type(".win[data-app=vault] [name=site]", "Nebulux AI"); await p.type(".win[data-app=vault] [name=user]", "ada@example.com"); await p.evaluate(() => document.querySelector(".win[data-app=vault] .vt-edit [type=submit]").click()); await wait(800);
+  ok(await p.evaluate(() => { const box = NX.data("vault-box", {}), raw = JSON.stringify(box); return NX.wins.get("vault").vault.items().length === 1 && NX.wins.get("vault").vault.items()[0].pass.length === 16 && !raw.includes("ada@example.com") && !raw.includes("Nebulux AI"); }), "a password is saved, with a strong one made for it, and the stored vault is encrypted");
+  await p.evaluate(() => NX.wins.get("vault").vault.lock()); await wait(150);
+  await p.type(".win[data-app=vault] .vt-p1", "wrong password"); await p.keyboard.press("Enter"); await wait(1500);
+  ok(await p.evaluate(() => !NX.wins.get("vault").vault.unlocked() && /isn't the master password/.test(document.querySelector(".win[data-app=vault] .vt-err").textContent)), "a wrong master password doesn't open it");
+  await p.evaluate(() => { document.querySelector(".win[data-app=vault] .vt-p1").value = ""; }); await p.type(".win[data-app=vault] .vt-p1", "Nebula-Key-2027"); await p.keyboard.press("Enter"); await wait(1500);
+  ok(await p.evaluate(() => NX.wins.get("vault").vault.unlocked() && NX.wins.get("vault").vault.items()[0].user === "ada@example.com"), "the right one opens it with the password still there");
+  await p.evaluate(() => { NX.setData("vault-box", null); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
