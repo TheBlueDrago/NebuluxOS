@@ -895,6 +895,10 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => document.querySelector(".win[data-app=sheets] [data-sk='0']").click()); await wait(150);
   ok(await p.evaluate(() => NX.wins.get("sheets").sheets.value("A1") === "first"), "clicking the first tab goes back to its cells");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
+  // Sheets highlights: numbers greater than 10 turn green, and a color scale colors low to high
+  await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);
+  ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; ["5", "12", "30"].forEach((v, k) => s.set("A" + (k + 1), v)); s.select(0, 0, 0, 2); s.addRuleNow("gt", 10); const a = s.bg("A1"), b2 = s.bg("A2"); s.set("B1", "1"); s.set("B2", "50"); s.set("B3", "100"); s.select(1, 0, 1, 2); s.addRuleNow("scale"); return !a && /187, 247, 208|bbf7d0/.test(b2) && s.bg("B1") !== s.bg("B3") && !!s.bg("B2") && NX.data("sheet-doc", null) !== undefined; }), "Sheets: highlight rules color numbers greater than 10, and a color scale colors low to high");
+  await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   // File Explorer: right-click New spreadsheet makes the file in that folder and opens it in Nebulux Sheets
   await p.evaluate(async () => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(700);
   await p.evaluate(() => { const l = document.querySelector(".win[data-app=files] .fx-list"), r = l.getBoundingClientRect(); l.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.right - 20, clientY: r.bottom - 20 })); }); await wait(200);
