@@ -3,6 +3,7 @@
 (function () {
   NX.version = "4.8";
   NX.whatsNew = [
+    ["Bring your calendar and contacts", "Calendar's new Import or export button reads .ics files from Google Calendar, Outlook or your school, and saves your events as one. Contacts has Import for .vcf files from your phone or Google Contacts."],
     ["Live wallpapers", "Settings > Personalization > Live wallpaper puts drifting stars, nebula clouds or an aurora over your background. It stops while a window fills the screen, so apps stay fast."],
     ["Apps checked on every build", "Every Nebulux OS build now starts on a test computer and opens Spotify, Discord, Twitch, SoundCloud, Poki and Wikipedia one after another, and the build stops if any of them doesn't show its page."],
     ["Nebulux Write", "A new app for documents: titles and headings, bold, italic, underline, fonts, sizes, colors and highlight, bullets and numbers, alignment, links, pictures and tables. It saves by itself, saves to Documents as a web page or a Word file, and prints or makes a PDF. Web pages and Word files you open in File Explorer open in it."],

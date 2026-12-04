@@ -592,12 +592,28 @@
   if (calEv0) NX.calEvents = () => { const L = calEv0(), y = new Date().getFullYear(); if (!NX.me) return L;
     const B = []; for (const c of list()) { if (!/^\d{4}-\d\d-\d\d$/.test(c.birthday || "")) continue; for (const yy of [y - 1, y, y + 1]) B.push({ id: "bday-" + c.id + "-" + yy, date: yy + c.birthday.slice(4), time: "", title: full(c) + "'s birthday", color: "#ec4899", holiday: true, birthday: true }); }
     return [...L, ...B]; };
+  NX.importVcf = (text) => {
+    const lines = String(text).replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "").split(/\r?\n/), out = []; let c = null;
+    const val = (l) => l.slice(l.indexOf(":") + 1).replace(/\\n/g, "\n").replace(/\\([,;\\])/g, "$1").trim();
+    for (const l of lines) { const key = l.split(":")[0].split(";")[0].toUpperCase();
+      if (key === "BEGIN") c = {}; else if (key === "END") { if (c && (c.first || c.last || c.company || c.phone || c.email)) out.push(c); c = null; }
+      else if (c) { const v = val(l);
+        if (key === "N") { const [last, first] = v.split(";"); c.last = c.last || last || ""; c.first = c.first || first || ""; }
+        else if (key === "FN" && !c.first && !c.last) { const p = v.split(" "); c.first = p.shift() || ""; c.last = p.join(" "); }
+        else if (key === "TEL" && !c.phone) c.phone = v; else if (key === "EMAIL" && !c.email) c.email = v; else if (key === "ORG" && !c.company) c.company = v.split(";")[0];
+        else if (key === "NOTE") c.notes = v; else if (key === "ADR" && !c.address) c.address = v.split(";").filter(Boolean).join(", ");
+        else if (key === "BDAY") { const m = /(\d{4})-?(\d{2})-?(\d{2})/.exec(v); if (m) c.birthday = m[1] + "-" + m[2] + "-" + m[3]; } } }
+    const all = list(), sig = (x) => ((x.first || "") + " " + (x.last || "")).trim().toLowerCase() + "|" + String(x.phone || "").replace(/\D/g, "");
+    const have = new Set(all.map(sig)); let n = 0;
+    for (const x of out) { if (have.has(sig(x))) continue; have.add(sig(x)); all.push(Object.assign({ id: "c" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }, x)); n++; }
+    NX.setData("contacts", all); return n;
+  };
   NX.apps.contacts = { name: "Contacts", icon: "contacts", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 820, h: 560, minW: 360, minH: 380,
     desc: "Keep the people you know in one place: phone numbers, emails, addresses and birthdays, which show up in Calendar.",
     open(body, win) {
       body.classList.add("cts");
       let sel = null, q = "", editing = false;
-      body.innerHTML = `<aside class="cts-side"><div class="cts-bar"><label class="cts-q">${NX.icon("search", 14)}<input placeholder="Search" aria-label="Search contacts"></label><button class="wv-b" data-a="new" title="New contact" aria-label="New contact">${NX.icon("plus", 16)}</button></div><div class="cts-list" role="listbox" aria-label="Contacts"></div><div class="cts-foot"><span class="cts-n"></span><button class="btn sm" data-a="export">Export</button></div></aside><section class="cts-card"></section>`;
+      body.innerHTML = `<aside class="cts-side"><div class="cts-bar"><label class="cts-q">${NX.icon("search", 14)}<input placeholder="Search" aria-label="Search contacts"></label><button class="wv-b" data-a="new" title="New contact" aria-label="New contact">${NX.icon("plus", 16)}</button></div><div class="cts-list" role="listbox" aria-label="Contacts"></div><div class="cts-foot"><span class="cts-n"></span><button class="btn sm" data-a="import">Import</button><button class="btn sm" data-a="export">Export</button></div></aside><section class="cts-card"></section>`;
       const L = body.querySelector(".cts-list"), card = body.querySelector(".cts-card"), qi = body.querySelector(".cts-q input");
       const save = (all) => NX.setData("contacts", all);
       const sorted = () => list().slice().sort((a, b) => (a.last || a.first || a.company || "").localeCompare(b.last || b.first || b.company || "", undefined, { sensitivity: "base" }) || full(a).localeCompare(full(b)));
@@ -640,6 +656,9 @@
         else if (a === "del" && c) { if (!(await NX.ask(body, { title: "Delete " + full(c) + "?", text: "This contact will be gone from Contacts, and their birthday from Calendar.", ok: "Delete", danger: true }))) return; save(list().filter((x) => x.id !== sel)); sel = null; editing = false; drawList(); drawCard(); document.dispatchEvent(new CustomEvent("nx:events")); }
         else if (a === "cal" && c) NX.open("calendar", { date: new Date().getFullYear() + c.birthday.slice(4) });
         else if (a === "map" && c) NX.searchWeb ? NX.searchWeb(c.address + " map") : NX.open("google");
+        else if (a === "import") { // vCard files (.vcf) from a phone, Google or another computer
+          const L = await NX.docFiles(/\.vcf$/i); if (!L.length) { NX.toast("Put a .vcf file in Documents, Desktop or Downloads first. Phones and Google Contacts can export one."); return; }
+          const r = b.getBoundingClientRect(); NX.menu(r.left, r.top - 8, L.slice(0, 15).map((x) => [x.where !== "Documents" ? x.name + " (" + x.where + ")" : x.name, async () => { try { const n = NX.importVcf(await NX.fs.read(x.path)); drawList(); drawCard(); NX.toast(n ? "Added " + n + (n === 1 ? " contact." : " contacts.") : "Those contacts are already here."); } catch (er) { NX.toast(er.message || "That file couldn't be read."); } }, "contacts"])); }
         else if (a === "export") { // all your contacts as one vCard file in Documents
           const v = sorted().map((x) => ["BEGIN:VCARD", "VERSION:3.0", "N:" + (x.last || "") + ";" + (x.first || "") + ";;;", "FN:" + full(x), x.company && "ORG:" + x.company, x.phone && "TEL:" + x.phone, x.email && "EMAIL:" + x.email, x.birthday && "BDAY:" + x.birthday, x.address && "ADR:;;" + x.address.replace(/[,;]/g, " ") + ";;;;", x.notes && "NOTE:" + x.notes.replace(/\n/g, "\\n"), "END:VCARD"].filter(Boolean).join("\r\n")).join("\r\n");
           try { const dir = await NX.folder("Documents"), p = NX.fs.join(dir, "Contacts.vcf"); await NX.fs.write(p, v); NX.toast("Saved Contacts.vcf in Documents."); } catch (er) { NX.toast(er.message || "Couldn't save the file."); } }
@@ -1518,4 +1537,28 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
   NX.liveWallRow = (row) => `${row("display", "Live wallpaper", "Moving stars or colors over your background. It stops while a window fills the screen.", `<select class="s-sel" data-livewall aria-label="Live wallpaper">${KINDS.map(([k, n]) => `<option value="${k}"${pick() === k ? " selected" : ""}>${n}</option>`).join("")}</select>`)}`;
   document.addEventListener("change", (e) => { const s = e.target.closest && e.target.closest("select[data-livewall]"); if (!s) return; NX.setPref("liveWall", s.value); });
   if (NX.me) setTimeout(apply, 300);
+})();
+
+// ---------- Calendar files (4.8): import an .ics (from Google Calendar, Outlook, a school or team) and export your events ----------
+(function () {
+  const z = (n) => String(n).padStart(2, "0");
+  // the events in an .ics file: date, time, title and how often they repeat
+  NX.importIcs = (text) => {
+    const lines = String(text).replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "").split(/\r?\n/), out = []; let e = null;
+    for (const l of lines) { const key = l.split(":")[0].split(";")[0].toUpperCase(), v = l.slice(l.indexOf(":") + 1).replace(/\\n/g, " ").replace(/\\([,;\\])/g, "$1").trim();
+      if (l.startsWith("BEGIN:VEVENT")) e = {}; else if (l.startsWith("END:VEVENT")) { if (e && e.date && e.title) out.push(e); e = null; }
+      else if (e) { if (key === "SUMMARY") e.title = v.slice(0, 80);
+        else if (key === "DTSTART") { const m = /(\d{4})(\d{2})(\d{2})(?:T(\d{2})(\d{2}))?(Z)?/.exec(v); if (m) { if (m[4] && m[6]) { const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5])); e.date = d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()); e.time = z(d.getHours()) + ":" + z(d.getMinutes()); } else { e.date = m[1] + "-" + m[2] + "-" + m[3]; e.time = m[4] ? m[4] + ":" + m[5] : ""; } } }
+        else if (key === "RRULE") { const fq = (/FREQ=(\w+)/.exec(v) || [])[1]; e.repeat = { WEEKLY: "week", MONTHLY: "month", YEARLY: "year" }[fq] || ""; } } }
+    const all = NX.data("events", []), sig = (x) => x.date + "|" + (x.time || "") + "|" + x.title.toLowerCase(), have = new Set(all.map(sig)); let n = 0;
+    for (const x of out) { if (have.has(sig(x))) continue; have.add(sig(x)); all.push({ id: "e" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), date: x.date, time: x.time || "", title: x.title, color: "#0ea5e9", ...(x.repeat ? { repeat: x.repeat } : {}) }); n++; }
+    NX.setData("events", all); return n;
+  };
+  NX.exportIcs = () => { const esc = (t) => String(t).replace(/([,;\\])/g, "\\$1"), L = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Nebulux LLC//Nebulux OS Calendar//EN"];
+    for (const e of NX.data("events", [])) { const d = e.date.replace(/-/g, ""); L.push("BEGIN:VEVENT", "UID:" + e.id + "@nebulux-os", e.time ? "DTSTART:" + d + "T" + e.time.replace(":", "") + "00" : "DTSTART;VALUE=DATE:" + d, "SUMMARY:" + esc(e.title)); if (e.repeat) L.push("RRULE:FREQ=" + { week: "WEEKLY", month: "MONTHLY", year: "YEARLY" }[e.repeat]); L.push("END:VEVENT"); }
+    L.push("END:VCALENDAR"); return L.join("\r\n"); };
+  document.addEventListener("click", async (ev) => { const b = ev.target.closest && ev.target.closest("[data-ics]"); if (!b) return; const r = b.getBoundingClientRect();
+    NX.menu(r.left, r.bottom + 4, [["Import a calendar file (.ics)", async () => { const L = await NX.docFiles(/\.ics$/i); if (!L.length) { NX.toast("Put an .ics file in Documents, Desktop or Downloads first. Google Calendar and Outlook can export one."); return; }
+        NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.where !== "Documents" ? x.name + " (" + x.where + ")" : x.name, async () => { try { const n = NX.importIcs(await NX.fs.read(x.path)); NX.toast(n ? "Added " + n + (n === 1 ? " event." : " events.") : "Those events are already in your calendar."); if (NX.wins.get("calendar")) { NX.close("calendar"); setTimeout(() => NX.open("calendar"), 200); } } catch (er) { NX.toast(er.message || "That file couldn't be read."); } }, "calendar"])); }, "calendar"],
+      ["Export my events (.ics)", async () => { try { const p = NX.fs.join(await NX.folder("Documents"), "My calendar.ics"); await NX.fs.write(p, NX.exportIcs()); NX.toast("Saved My calendar.ics in Documents. Google Calendar and Outlook can import it."); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }, "download"]]); });
 })();
