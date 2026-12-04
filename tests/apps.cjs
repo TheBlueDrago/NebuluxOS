@@ -930,6 +930,16 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => document.querySelector(".win[data-app=code] [data-a=run]").click()); await wait(1200);
   ok(await p.evaluate(() => /answer 42/.test(NX.wins.get("code").code.console())), "Run runs the JavaScript and shows console.log");
   await p.evaluate(() => { NX.setData("code-tabs", null); NX.closeAll(); });
+  // Photos albums: a new album from a picture, then the album shows only that picture
+  await p.evaluate(async () => { NX.closeAll(); NX.setData("photo-albums", []); const pics = await NX.folder("Pictures"); for (const n of ["Beach.png", "Forest.png"]) { const cv = document.createElement("canvas"); cv.width = 30; cv.height = 20; cv.getContext("2d").fillRect(0, 0, 30, 20); await NX.fs.upload(pics, n, await new Promise((ok) => cv.toBlob(ok, "image/png"))); } NX.open("photos"); }); await wait(900);
+  await p.evaluate(() => { const t2 = [...document.querySelectorAll(".win[data-app=photos] .ph-tile")].find((x) => /Beach/.test(x.title)); t2.click(); }); await wait(400);
+  await p.evaluate(() => document.querySelector(".win[data-app=photos] .ph-addalb").click()); await wait(150);
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /New album/.test(x.textContent)).click()); await wait(250);
+  { const inp = await p.$(".win[data-app=photos] .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Summer"); await p.keyboard.press("Enter"); await wait(250); }
+  ok(await p.evaluate(() => { const L = NX.data("photo-albums", []); return L.length === 1 && L[0].name === "Summer" && L[0].paths.length === 1 && /Beach/.test(L[0].paths[0]); }), "Photos: Add to album makes a new album with the picture");
+  await p.evaluate(() => NX.wins.get("photos").albums.open(NX.data("photo-albums", [])[0].id)); await wait(500);
+  ok(await p.evaluate(() => { const t2 = [...document.querySelectorAll(".win[data-app=photos] .ph-tile")]; return t2.length === 1 && /Beach/.test(t2[0].title); }), "the album shows only its pictures");
+  await p.evaluate(() => { NX.setData("photo-albums", []); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
