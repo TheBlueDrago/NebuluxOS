@@ -1,0 +1,15 @@
+# a one-off check that this repo's workflows may still create releases (makes a draft, then deletes it)
+name: release-probe
+on: workflow_dispatch
+permissions:
+  contents: write
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -x
+          ID=$(gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" -f tag_name=probe-check -f name=probe -F draft=true --jq .id) && echo "created draft $ID"
+          [ -n "$ID" ] && gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/$ID" && echo "deleted"
