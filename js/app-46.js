@@ -888,8 +888,21 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
     ROUND: (a) => { const k = Math.pow(10, a[1] || 0); return Math.round(a[0] * k) / k; }, ABS: (a) => Math.abs(a[0]), SQRT: (a) => Math.sqrt(a[0]),
     IF: (a) => (a[0] ? a[1] : a.length > 2 ? a[2] : false), AND: (a) => a.flat().every(Boolean), OR: (a) => a.flat().some(Boolean), NOT: (a) => !a[0],
     CONCAT: (a) => a.flat().join(""), LEN: (a) => String(a[0] == null ? "" : a[0]).length, UPPER: (a) => String(a[0]).toUpperCase(), LOWER: (a) => String(a[0]).toLowerCase(),
+    MEDIAN: (a) => { const n = a.flat().filter((x) => typeof x === "number").sort((x, y) => x - y); if (!n.length) throw new Error("#NUM!"); const m = n.length >> 1; return n.length % 2 ? n[m] : (n[m - 1] + n[m]) / 2; },
+    ROUNDUP: (a) => { const k = Math.pow(10, a[1] || 0); return Math.ceil(a[0] * k) / k; }, ROUNDDOWN: (a) => { const k = Math.pow(10, a[1] || 0); return Math.floor(a[0] * k) / k; },
+    POWER: (a) => Math.pow(a[0], a[1]), MOD: (a) => { if (!a[1]) throw new Error("#DIV/0!"); return ((a[0] % a[1]) + a[1]) % a[1]; }, INT: (a) => Math.floor(a[0]),
+    SUMIF: (a) => { const L = a[0], S = a[2] || a[0], m = crit(a[1]); return L.reduce((t2, x, k) => t2 + (m(x) && typeof S[k] === "number" ? S[k] : 0), 0); },
+    COUNTIF: (a) => a[0].filter(crit(a[1])).length,
+    AVERAGEIF: (a) => { const L = a[0], S = a[2] || a[0], m = crit(a[1]), v = L.map((x, k) => (m(x) ? S[k] : null)).filter((x) => typeof x === "number"); if (!v.length) throw new Error("#DIV/0!"); return v.reduce((t2, x) => t2 + x, 0) / v.length; },
+    VLOOKUP: (a) => { const key = a[0], tb = a[1], col = Math.floor(a[2]), w = tb.w || 1, exact = a.length > 3 ? !a[3] : true; if (!(col >= 1 && col <= w)) throw new Error("#REF!"); const rows = tb.length / w;
+      for (let r = 0; r < rows; r++) { const v = tb[r * w]; if (exact ? String(v).toLowerCase() === String(key).toLowerCase() : v === key) return tb[r * w + col - 1]; }
+      if (!exact) { let best = -1; for (let r = 0; r < rows; r++) { const v = tb[r * w]; if (typeof v === "number" && v <= key) best = r; } if (best >= 0) return tb[best * w + col - 1]; } throw new Error("#N/A"); },
+    IFERROR: (a) => a[0], LEFT: (a) => String(a[0]).slice(0, a.length > 1 ? a[1] : 1), RIGHT: (a) => { const t2 = String(a[0]), n = a.length > 1 ? a[1] : 1; return n ? t2.slice(-n) : ""; }, TRIM: (a) => String(a[0]).trim().replace(/\s+/g, " "),
     TODAY: () => new Date().toLocaleDateString(), NOW: () => new Date().toLocaleString(), PI: () => Math.PI,
   };
+  // a criteria like ">10", "<=5", "<>done" or "apples" for SUMIF, COUNTIF and AVERAGEIF
+  function crit(c) { const m = /^(<=|>=|<>|<|>|=)?(.*)$/.exec(String(c)), op = m[1] || "=", raw = m[2], n = Number(raw), num = raw !== "" && !isNaN(n);
+    return (x) => { const a = num && typeof x === "number" ? x : String(x).toLowerCase(), b = num && typeof x === "number" ? n : raw.toLowerCase(); return op === "=" ? a === b || (num && Number(x) === n) : op === "<>" ? a !== b : op === "<" ? a < b : op === ">" ? a > b : op === "<=" ? a <= b : a >= b; }; }
   function evaluate(src, get, seen) {
     const toks = []; let i = 0; const s = src;
     while (i < s.length) { const ch = s[i];
@@ -911,9 +924,10 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
     function unary() { if (eat("-")) return -num(unary()); if (eat("+")) return num(unary()); return atom(); }
     function atom() { const t = toks[p++]; if (!t) throw new Error("#ERROR!");
       if (t.t === "num" || t.t === "str") return t.v;
-      if (t.t === "rng") { const a = parseRef(t.a), b = parseRef(t.b); if (!a || !b) throw new Error("#REF!"); const out = []; for (let r = Math.min(a[1], b[1]); r <= Math.max(a[1], b[1]); r++) for (let c = Math.min(a[0], b[0]); c <= Math.max(a[0], b[0]); c++) out.push(val(c, r)); return out; }
+      if (t.t === "rng") { const a = parseRef(t.a), b = parseRef(t.b); if (!a || !b) throw new Error("#REF!"); const out = []; for (let r = Math.min(a[1], b[1]); r <= Math.max(a[1], b[1]); r++) for (let c = Math.min(a[0], b[0]); c <= Math.max(a[0], b[0]); c++) out.push(val(c, r)); out.w = Math.abs(b[0] - a[0]) + 1; return out; }
       if (t.t === "op" && t.v === "(") { const v = cmp(); if (!eat(")")) throw new Error("#ERROR!"); return v; }
       if (t.t === "id") { if (t.v === "TRUE") return true; if (t.v === "FALSE") return false;
+        if (t.v === "IFERROR" && peek() && peek().v === "(") { p++; const s0 = p; let v; try { v = cmp(); } catch (e) { let depth = 0; p = s0; while (p < toks.length) { const tk = toks[p]; if (tk.v === "(") depth++; if (tk.v === ")") depth--; if (depth === 0 && tk.v === ",") break; p++; } v = undefined; } if (!eat(",")) throw new Error("#ERROR!"); const alt = cmp(); if (!eat(")")) throw new Error("#ERROR!"); return v === undefined ? alt : v; }
         if (FN[t.v] && peek() && peek().v === "(") { p++; const args = []; if (!eat(")")) { do { args.push(cmp()); } while (eat(",")); if (!eat(")")) throw new Error("#ERROR!"); } return FN[t.v](args.map((x) => (Array.isArray(x) ? x : x))); }
         const ref = parseRef(t.v); if (ref) return val(ref[0], ref[1]); throw new Error("#NAME?"); }
       throw new Error("#ERROR!"); }
@@ -959,7 +973,25 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
         const f = fmt[name(sel[0], sel[1])] || {}; body.querySelector("[data-f=b]").classList.toggle("on", !!f.b); body.querySelector("[data-f=i]").classList.toggle("on", !!f.i); body.querySelector("[data-f=nf]").value = f.nf || ""; body.querySelector("[data-f=al]").value = f.al || "";
         const nums = []; for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const v = get(c, r); if (typeof v === "number") nums.push(v); }
         sumEl.textContent = nums.length > 1 ? `Sum ${+nums.reduce((a, b) => a + b, 0).toPrecision(12)}   Average ${+(nums.reduce((a, b) => a + b, 0) / nums.length).toPrecision(10)}   Count ${nums.length}` : "";
-        cur.scrollIntoView({ block: "nearest", inline: "nearest" }); }
+        cur.scrollIntoView({ block: "nearest", inline: "nearest" }); placeHandle(); }
+      // the fill handle: the small square at the corner of the picked cells; drag it down or across to fill
+      const handle = document.createElement("div"); handle.className = "sh-fh"; handle.title = "Drag to fill"; grid.appendChild(handle);
+      function placeHandle() { const [, , c1, r1] = range(), el = td(c1, r1); if (!el) return; const gr = grid.getBoundingClientRect(), r = el.getBoundingClientRect(); handle.style.left = r.right - gr.left + grid.scrollLeft - 4 + "px"; handle.style.top = r.bottom - gr.top + grid.scrollTop - 4 + "px"; }
+      // a formula moved by (dc, dr): its cell names move with it
+      const moveFormula = (v, dc, dr) => "=" + v.slice(1).replace(/(^|[^A-Za-z0-9_"])([A-Za-z])(\d{1,3})(?![A-Za-z0-9_(])/g, (m, pre, L2, n) => { const c = LET.indexOf(L2.toUpperCase()) + dc, r = +n - 1 + dr; return c < 0 || r < 0 || c >= COLS || r >= ROWS ? pre + "#REF!" : pre + name(c, r); });
+      function fillTo(c0, r0, c1, r1, tc, tr) { // the block c0..c1 x r0..r1 is copied out to tc, tr (down or right)
+        const down = tr > r1, H = r1 - r0 + 1, W = c1 - c0 + 1;
+        const line = (k) => { const vals = []; for (let j = 0; j < (down ? H : W); j++) vals.push(cells[down ? name(k, r0 + j) : name(c0 + j, k)]); return vals; };
+        const series = (vals) => { const n = vals.map((v) => (v != null && v !== "" && !String(v).startsWith("=") && !isNaN(+v) ? +v : NaN)); if (n.length < 2 || n.some(isNaN)) return null; const st = n[1] - n[0]; return n.every((x, k) => !k || Math.abs(x - n[k - 1] - st) < 1e-9) ? { last: n[n.length - 1], st } : null; };
+        if (down) { for (let c = c0; c <= c1; c++) { const vals = line(c), se = series(vals); for (let r = r1 + 1; r <= tr; r++) { const k = (r - r0) % H, src = vals[k], key = name(c, r); if (se) cells[key] = String(+(se.last + se.st * (r - r1)).toPrecision(12)); else if (src == null || src === "") delete cells[key]; else cells[key] = String(src).startsWith("=") ? moveFormula(String(src), 0, r - (r0 + k)) : src; const fk = name(c, r0 + k); if (fmt[fk]) fmt[key] = JSON.parse(JSON.stringify(fmt[fk])); } } }
+        else { for (let r = r0; r <= r1; r++) { const vals = line(r), se = series(vals); for (let c = c1 + 1; c <= tc; c++) { const k = (c - c0) % W, src = vals[k], key = name(c, r); if (se) cells[key] = String(+(se.last + se.st * (c - c1)).toPrecision(12)); else if (src == null || src === "") delete cells[key]; else cells[key] = String(src).startsWith("=") ? moveFormula(String(src), c - (c0 + k), 0) : src; const fk = name(c0 + k, r); if (fmt[fk]) fmt[key] = JSON.parse(JSON.stringify(fmt[fk])); } } }
+        anchor = [c0, r0]; sel = [down ? c1 : tc, down ? tr : r1]; paint(); keep(); }
+      handle.addEventListener("pointerdown", (e) => { e.preventDefault(); e.stopPropagation(); commit(); const [c0, r0, c1, r1] = range(); let tc = c1, tr = r1; handle.setPointerCapture(e.pointerId);
+        const mv = (ev) => { const el = document.elementFromPoint(ev.clientX, ev.clientY), cell = el && el.closest && el.closest("td"); if (!cell || !grid.contains(cell)) return; const c = +cell.dataset.c, r = +cell.dataset.r; if (r - r1 >= c - c1) { tr = Math.max(r1, r); tc = c1; } else { tc = Math.max(c1, c); tr = r1; }
+          grid.querySelectorAll("td.fillp").forEach((x) => x.classList.remove("fillp")); for (let rr = r0; rr <= tr; rr++) for (let cc = c0; cc <= tc; cc++) if (rr > r1 || cc > c1) td(cc, rr).classList.add("fillp"); };
+        const up = () => { handle.removeEventListener("pointermove", mv); handle.removeEventListener("pointerup", up); grid.querySelectorAll("td.fillp").forEach((x) => x.classList.remove("fillp")); if (tr > r1 || tc > c1) fillTo(c0, r0, c1, r1, tc, tr); };
+        handle.addEventListener("pointermove", mv); handle.addEventListener("pointerup", up); });
+      grid.addEventListener("scroll", placeHandle);
       const keep = () => { clearTimeout(t); savedEl.textContent = "Saving..."; t = setTimeout(() => { NX.setData("sheet-doc", { cells, fmt, widths, file }); savedEl.textContent = "Saved on this PC"; }, 500); };
       const setCell = (k, v) => { if (v === "" || v == null) delete cells[k]; else cells[k] = v; };
       const commit = () => { if (!editing) return; editing = false; setCell(name(sel[0], sel[1]), inp.value); const ed = grid.querySelector(".sh-edit"); if (ed) ed.remove(); paint(); keep(); };
@@ -1062,7 +1094,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
           kind = k; drawC(); });
         drawC(); body.appendChild(box); win.chart = { kind: () => kind, data: () => d, svg: () => box.innerHTML }; }
       body.querySelector("[data-a=chart]").addEventListener("click", (e) => { e.stopPropagation(); openChart(); });
-      win.sheets = { set: (k, v) => { setCell(k, v); paint(); }, value: (k) => { cache.clear(); const p2 = parseRef(k); return show(get(p2[0], p2[1]), (fmt[k] || {}).nf); }, cells: () => cells, select: (c, r, c2, r2) => { anchor = [c, r]; sel = [c2 == null ? c : c2, r2 == null ? r : r2]; mark(); }, status: () => sumEl.textContent };
+      win.sheets = { fill: (c0, r0, c1, r1, tc, tr) => fillTo(c0, r0, c1, r1, tc, tr), set: (k, v) => { setCell(k, v); paint(); }, value: (k) => { cache.clear(); const p2 = parseRef(k); return show(get(p2[0], p2[1]), (fmt[k] || {}).nf); }, cells: () => cells, select: (c, r, c2, r2) => { anchor = [c, r]; sel = [c2 == null ? c : c2, r2 == null ? r : r2]; mark(); }, status: () => sumEl.textContent };
       body.querySelector(".sh-name").textContent = file ? NX.fs.base(file) : "";
       paint(); setTimeout(() => grid.focus(), 50);
     },

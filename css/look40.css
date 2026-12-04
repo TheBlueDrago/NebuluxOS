@@ -1377,3 +1377,5 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .cd-con{height:110px;overflow:auto;padding:6px 10px;background:#0b0f19;border-top:1px solid #1e293b;font:12px/1.5 Consolas,monospace;color:#cbd5e1}.cd-ln.warn{color:#fbbf24}.cd-ln.error{color:#f87171}.cd-con:empty::before{content:"Console: console.log shows here";color:#475569}
 .cd-status{display:flex;gap:16px;padding:4px 12px;font-size:12px;color:#94a3b8;background:#0f1424;border-top:1px solid #1e293b}
 @media (max-width:700px){.cd-main{flex-direction:column}.cd-run{width:auto;height:45%;border-left:0;border-top:1px solid #1e293b}}
+
+.sh-fh{position:absolute;z-index:4;width:8px;height:8px;background:#7c5cff;border:2px solid #fff;border-radius:2px;cursor:crosshair;box-sizing:content-box}.sh-grid td.fillp{background-image:linear-gradient(#7c5cff26,#7c5cff26);outline:1px dashed #7c5cff;outline-offset:-1px}

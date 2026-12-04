@@ -881,6 +881,12 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => [...document.querySelectorAll(".win[data-app=sheets] [data-ck=pie]")][0].click()); await wait(100);
   ok(await p.evaluate(() => NX.wins.get("sheets").chart.kind() === "pie" && document.querySelectorAll(".win[data-app=sheets] .sh-chart .sh-chsvg path").length === 2 && /67%/.test(document.querySelector(".win[data-app=sheets] .sh-chart").textContent)), "and as a pie with the share of each");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
+  // Sheets: the fill handle continues 1, 2 into 3, 4, 5 and copies a formula down with its cell names moving; new functions
+  await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);
+  ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.set("A1", "1"); s.set("A2", "2"); s.set("B1", "=A1*10"); s.fill(0, 0, 0, 1, 0, 4); s.fill(1, 0, 1, 0, 1, 4); const c = s.cells(); return c.A5 === "5" && c.B5 === "=A5*10" && s.value("B5") === "50"; }), "Sheets: the fill handle continues a number series and moves formulas down");
+  ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.set("D1", "apple"); s.set("E1", "3"); s.set("D2", "pear"); s.set("E2", "5"); s.set("D3", "apple"); s.set("E3", "4"); s.set("F1", '=SUMIF(D1:D3,"apple",E1:E3)'); s.set("F2", '=COUNTIF(E1:E3,">3")'); s.set("F3", '=VLOOKUP("pear",D1:E3,2,FALSE)'); s.set("F4", "=MEDIAN(E1:E3)"); s.set("F5", '=IFERROR(1/0,"none")'); return s.value("F1") === "7" && s.value("F2") === "2" && s.value("F3") === "5" && s.value("F4") === "4" && s.value("F5") === "none"; }), "SUMIF, COUNTIF, VLOOKUP, MEDIAN and IFERROR work");
+  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=sheets] .sh-fh")), "the fill handle sits at the corner of the picked cells");
+  await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   // File Explorer: right-click New spreadsheet makes the file in that folder and opens it in Nebulux Sheets
   await p.evaluate(async () => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(700);
   await p.evaluate(() => { const l = document.querySelector(".win[data-app=files] .fx-list"), r = l.getBoundingClientRect(); l.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.right - 20, clientY: r.bottom - 20 })); }); await wait(200);
