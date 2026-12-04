@@ -291,6 +291,7 @@ const api = {
     return { present: false };
   },
   async "POST /diag"(b) {
+    if (b.sweep) { if (!FAKE) fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG sweep=" + String(b.sweep).replace(/[^a-z0-9-]/g, "").slice(0, 20) + "\n", () => {}); return { ok: true }; }
     if (b.stage) { if (!FAKE) fs.appendFile("/dev/ttyS0", "NEBULUX-BOOT " + String(b.stage).replace(/[^a-z-]/g, "").slice(0, 20) + " at " + os.uptime().toFixed(1) + "s\n", () => {}); return { ok: true }; }
     const line = "NEBULUX-DIAG " + (b.open ? "open=" + String(b.open).replace(/[^a-z0-9-]/gi, "").slice(0, 20) : ["ext=" + (b.ext ? 1 : 0), "screen=" + (+b.w || 0) + "x" + (+b.h || 0), "native=1", "voices=" + (Number.isFinite(+b.voices) ? +b.voices : -1)].join(" ")) + "\n";
     if (!FAKE) fs.appendFile("/dev/ttyS0", line, () => {});

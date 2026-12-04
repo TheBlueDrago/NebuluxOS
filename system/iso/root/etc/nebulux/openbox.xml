@@ -30,6 +30,7 @@
     <keybind key="A-S-Sys_Req"><action name="Execute"><command>/usr/local/bin/nebulux-key contrast</command></action></keybind>
     <keybind key="W-Pause"><action name="Execute"><command>/usr/local/bin/nebulux-key about</command></action></keybind>
     <keybind key="W-l"><action name="Execute"><command>/usr/local/bin/nebulux-key lock</command></action></keybind>
+    <keybind key="C-A-S-F12"><action name="Execute"><command>/usr/local/bin/nebulux-key appsweep</command></action></keybind>
     <keybind key="W-Tab"><action name="Execute"><command>/usr/local/bin/nebulux-key tview</command></action></keybind>
     <keybind key="W-v"><action name="Execute"><command>/usr/local/bin/nebulux-key clip</command></action></keybind>
     <keybind key="C-W-Left"><action name="Execute"><command>/usr/local/bin/nebulux-key desk-prev</command></action></keybind>
