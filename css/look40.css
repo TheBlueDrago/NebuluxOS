@@ -1345,3 +1345,13 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 @keyframes slSlide{from{opacity:0;transform:translate(-30%,-50%) scale(var(--kk,1))}to{opacity:1;transform:translate(-50%,-50%) scale(var(--kk,1))}}
 @keyframes slZoom{from{opacity:0;transform:translate(-50%,-50%) scale(calc(var(--kk,1) * .85))}to{opacity:1;transform:translate(-50%,-50%) scale(var(--kk,1))}}
 @media (prefers-reduced-motion:reduce){.sl-tr-fade,.sl-tr-slide,.sl-tr-zoom{animation:none}}
+
+/* templates (4.7.1) */
+.wr,.sld{position:relative}
+.tp-pop{position:absolute;inset:0;z-index:40;display:grid;place-items:center;background:#0008;backdrop-filter:blur(4px);animation:fadein .15s}
+.tp-box{width:min(760px,calc(100% - 28px));max-height:calc(100% - 28px);overflow:auto;padding:18px;border-radius:16px;background:var(--bg2,var(--bg));border:1px solid var(--line);box-shadow:0 24px 60px #0009}
+.tp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.tp-head b{font-size:18px}
+.tp-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
+.tp-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:14px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;text-align:left;cursor:pointer}
+.tp-card:hover,.tp-card:focus-visible{background:var(--hover);border-color:var(--accent,#7c5cff)}.tp-card small{color:var(--sub);font-size:12px;line-height:1.35}
+.tp-ic{display:grid;place-items:center;width:100%;aspect-ratio:1.8;border-radius:8px;background:linear-gradient(135deg,#7c5cff33,#38bdf833);margin-bottom:6px}

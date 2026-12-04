@@ -902,6 +902,17 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(async () => { NX.closeAll(); const d = await NX.folder("Documents"), r = await NX.fs.create(d, "Note.txt", false); await NX.fs.write(r.path, "Hello there"); NX.openFile({ name: "Note.txt", path: r.path, dir: false }); }); await wait(700);
   ok(await p.evaluate(() => NX.data("default-apps", {}).txt === "write" && !!NX.wins.get("write") && /Hello there/.test(NX.wins.get("write").write.page.innerText)), "Default apps: picking Nebulux Write for text files opens a .txt in it");
   await p.evaluate(() => { NX.setData("default-apps", {}); NX.setData("write-doc", null); NX.closeAll(); });
+  // templates: New in Sheets offers the Monthly budget, and its formulas work out the totals
+  await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);
+  await p.evaluate(() => document.querySelector(".win[data-app=sheets] [data-a=new]").click()); await wait(200);
+  ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=sheets] .tp-card").length === 5), "Sheets: New shows Blank and four templates");
+  await p.evaluate(() => document.querySelector(".win[data-app=sheets] [data-tp=budget]").click()); await wait(200);
+  ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; return s.value("B6") === "$2,550.00" && s.value("B15") === "$1,850.00" && s.value("B17") === "$700.00" && !document.querySelector(".win[data-app=sheets] .tp-pop"); }), "the Monthly budget template fills in and adds up");
+  await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); NX.setData("slides-doc", null); NX.open("slides"); }); await wait(500);
+  await p.evaluate(() => { document.querySelector(".win[data-app=slides] [data-a=newdeck]").click(); }); await wait(200);
+  await p.evaluate(() => document.querySelector(".win[data-app=slides] [data-tp=project]").click()); await wait(200);
+  ok(await p.evaluate(() => { const d = NX.wins.get("slides").slides.deck(); return d.slides.length === 5 && d.theme === "ocean" && d.slides[1].title === "The question" && document.querySelectorAll(".win[data-app=slides] .sl-th").length === 5; }), "Slides: the School project template makes five slides");
+  await p.evaluate(() => { NX.setData("slides-doc", null); NX.closeAll(); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
   await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
