@@ -507,8 +507,10 @@ module.exports = function more({ api, run, FAKE }) {
     // the browser is unsupported. The cache lives in memory, not on the USB stick, so apps start and load fast.
     const gpuOn = /--ignore-gpu-blocklist/.test(process.env.NX_BROWSER_FLAGS || "");
     const gfx = gpuOn ? ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] : ["--disable-gpu-compositing", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-rasterization"];
-    const run2 = process.env.XDG_RUNTIME_DIR || "/tmp", cache = path.join(run2, "nebulux-app-cache", b.id);
-    const sc = readScale(), common = ["--class=" + cls, "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--start-maximized", "--disk-cache-dir=" + cache, "--disable-features=Translate,MediaRouter,OptimizationHints", "--disable-sync", "--disable-default-apps", "--no-pings", "--disable-background-networking", ...gfx, ...(sc !== "1" ? ["--force-device-scale-factor=" + sc] : []), b.bar ? url : "--app=" + url]; // bar: a full browser window with an address bar and tabs (Google)
+    // the cache lives in /tmp (the small runtime folder filled up with a few apps open, and then the next app's profile
+    // couldn't open), and each app keeps at most 80 MB
+    const cache = path.join(os.tmpdir(), "nebulux-app-cache", b.id);
+    const sc = readScale(), common = ["--class=" + cls, "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--start-maximized", "--disk-cache-dir=" + cache, "--disk-cache-size=83886080", "--disable-features=Translate,MediaRouter,OptimizationHints", "--disable-sync", "--disable-default-apps", "--no-pings", "--disable-background-networking", ...gfx, ...(sc !== "1" ? ["--force-device-scale-factor=" + sc] : []), b.bar ? url : "--app=" + url]; // bar: a full browser window with an address bar and tabs (Google)
     const drm = !!b.drm && await hasChrome();
     let p;
     await clearStaleLock(path.join(drm ? CHROMEDIR : APPDIR, b.id));
