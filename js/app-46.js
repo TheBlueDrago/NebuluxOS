@@ -948,7 +948,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
         <span class="sh-sp"></span><span class="sh-saved" aria-live="polite"></span></div>
         <div class="sh-fx"><span class="sh-ref">A1</span><span class="sh-fxl">fx</span><input class="sh-in" spellcheck="false" aria-label="Cell contents"></div>
         <div class="sh-grid" tabindex="0" role="grid" aria-label="Spreadsheet"><table><thead><tr><th class="sh-corner"></th>${LET.split("").map((l, c) => `<th data-hc="${c}">${l}</th>`).join("")}</tr></thead><tbody>${Array.from({ length: ROWS }, (_, r) => `<tr><th>${r + 1}</th>${Array.from({ length: COLS }, (_, c) => `<td data-c="${c}" data-r="${r}"></td>`).join("")}</tr>`).join("")}</tbody></table></div>
-        <div class="sh-status"><span class="sh-sum"></span><span class="sh-name"></span></div>`;
+        <div class="sh-tabs" role="tablist" aria-label="Sheets"></div><div class="sh-status"><span class="sh-sum"></span><span class="sh-name"></span></div>`;
       const grid = body.querySelector(".sh-grid"), inp = body.querySelector(".sh-in"), refEl = body.querySelector(".sh-ref"), sumEl = body.querySelector(".sh-sum"), savedEl = body.querySelector(".sh-saved");
       const td = (c, r) => grid.querySelector(`td[data-c="${c}"][data-r="${r}"]`);
       const cache = new Map();
@@ -992,7 +992,18 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
         const up = () => { handle.removeEventListener("pointermove", mv); handle.removeEventListener("pointerup", up); grid.querySelectorAll("td.fillp").forEach((x) => x.classList.remove("fillp")); if (tr > r1 || tc > c1) fillTo(c0, r0, c1, r1, tc, tr); };
         handle.addEventListener("pointermove", mv); handle.addEventListener("pointerup", up); });
       grid.addEventListener("scroll", placeHandle);
-      const keep = () => { clearTimeout(t); savedEl.textContent = "Saving..."; t = setTimeout(() => { NX.setData("sheet-doc", { cells, fmt, widths, file }); savedEl.textContent = "Saved on this PC"; }, 500); };
+      // sheets (4.7.1): tabs along the bottom; each sheet keeps its own cells, formats and column widths
+      let book = saved && Array.isArray(saved.sheets) && saved.sheets.length ? saved.sheets : [{ name: "Sheet1", cells, fmt, widths }], sheetI = Math.min((saved && saved.cur) || 0, book.length - 1);
+      cells = book[sheetI].cells || {}; fmt = book[sheetI].fmt || {}; widths = book[sheetI].widths || {};
+      const syncBook = () => { book[sheetI] = { name: book[sheetI].name, cells, fmt, widths }; };
+      const resetBook = () => { book = [{ name: "Sheet1", cells, fmt, widths }]; sheetI = 0; drawTabs(); };
+      function drawTabs() { const el = body.querySelector(".sh-tabs"); el.innerHTML = book.map((b2, k) => `<button class="sh-tab${k === sheetI ? " on" : ""}" data-sk="${k}" role="tab" aria-selected="${k === sheetI}">${NX.esc(b2.name)}</button>`).join("") + `<button class="sh-tadd" data-sadd="1" title="New sheet" aria-label="New sheet">${NX.icon("plus", 12)}</button>`; }
+      function goSheet(k) { commit(); syncBook(); sheetI = Math.max(0, Math.min(book.length - 1, k)); cells = book[sheetI].cells || {}; fmt = book[sheetI].fmt || {}; widths = book[sheetI].widths || {}; grid.querySelectorAll("th[data-hc]").forEach((th) => (th.style.width = th.style.minWidth = "")); sel = [0, 0]; anchor = null; paint(); drawTabs(); keep(); }
+      body.querySelector(".sh-tabs").addEventListener("click", (e) => { const b2 = e.target.closest("[data-sk]"); if (b2) return goSheet(+b2.dataset.sk); if (e.target.closest("[data-sadd]")) { syncBook(); let n = book.length + 1; while (book.some((x) => x.name === "Sheet" + n)) n++; book.push({ name: "Sheet" + n, cells: {}, fmt: {}, widths: {} }); goSheet(book.length - 1); } });
+      body.querySelector(".sh-tabs").addEventListener("dblclick", async (e) => { const b2 = e.target.closest("[data-sk]"); if (!b2) return; const k = +b2.dataset.sk, n = await NX.ask(body, { title: "Rename sheet", input: true, value: book[k].name, ok: "Rename" }); if (!n) return; book[k].name = String(n).trim().slice(0, 30) || book[k].name; drawTabs(); keep(); });
+      body.querySelector(".sh-tabs").addEventListener("contextmenu", (e) => { const b2 = e.target.closest("[data-sk]"); if (!b2) return; e.preventDefault(); const k = +b2.dataset.sk;
+        NX.menu(e.clientX, e.clientY, [["Rename", () => b2.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))], ["Copy sheet", () => { syncBook(); book.splice(k + 1, 0, JSON.parse(JSON.stringify({ ...book[k], name: book[k].name + " (2)" }))); goSheet(k + 1); }], ...(book.length > 1 ? [["Delete sheet", async () => { if (!(await NX.ask(body, { title: "Delete " + book[k].name + "?", text: "Everything on this sheet goes away.", ok: "Delete", danger: true }))) return; syncBook(); book.splice(k, 1); sheetI = Math.min(sheetI, book.length - 1); cells = book[sheetI].cells; fmt = book[sheetI].fmt; widths = book[sheetI].widths; paint(); drawTabs(); keep(); }]] : [])]); });
+      const keep = () => { clearTimeout(t); savedEl.textContent = "Saving..."; syncBook(); t = setTimeout(() => { NX.setData("sheet-doc", { cells, fmt, widths, file, sheets: book, cur: sheetI }); savedEl.textContent = "Saved on this PC"; }, 500); };
       const setCell = (k, v) => { if (v === "" || v == null) delete cells[k]; else cells[k] = v; };
       const commit = () => { if (!editing) return; editing = false; setCell(name(sel[0], sel[1]), inp.value); const ed = grid.querySelector(".sh-edit"); if (ed) ed.remove(); paint(); keep(); };
       const go = (c, r, extend) => { commit(); if (extend) { if (!anchor) anchor = [...sel]; } else anchor = null; sel = [Math.max(0, Math.min(COLS - 1, c)), Math.max(0, Math.min(ROWS - 1, r))]; mark(); };
@@ -1050,7 +1061,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
         if (b.dataset.f === "nofill") return eachSel((f) => delete f.bg);
         const a = b.dataset.a;
         if (a === "new") { if (Object.keys(cells).length && !(await NX.ask(body, { title: "Start a new sheet?", text: "What's here goes away unless you saved it as CSV.", ok: "New sheet" }))) return;
-          NX.templateGallery(body, "sheets", (d) => { cells = d ? Object.assign({}, d.cells) : {}; fmt = d ? JSON.parse(JSON.stringify(d.fmt || {})) : {}; widths = d ? { 0: 150 } : {}; file = null; sel = [0, 0]; anchor = null; paint(); keep(); body.querySelector(".sh-name").textContent = ""; grid.focus(); }); }
+          NX.templateGallery(body, "sheets", (d) => { cells = d ? Object.assign({}, d.cells) : {}; fmt = d ? JSON.parse(JSON.stringify(d.fmt || {})) : {}; widths = d ? { 0: 150 } : {}; file = null; sel = [0, 0]; anchor = null; resetBook(); paint(); keep(); body.querySelector(".sh-name").textContent = ""; grid.focus(); }); }
         if (a === "save" && file && !e.shiftKey) { b.dataset.again = "1"; }
         if (a === "save") { let nm = b.dataset.again && file ? NX.fs.base(file) : await NX.ask(body, { title: "Save as CSV in Documents", input: true, value: file ? NX.fs.base(file) : "Sheet.csv", ok: "Save" }); if (!nm) return; nm = String(nm).trim().replace(/[\\/:*?"<>|]/g, "") || "Sheet.csv"; if (!/\.csv$/i.test(nm)) nm += ".csv";
           let mr = -1, mc = -1; Object.keys(cells).forEach((k) => { const p2 = parseRef(k); if (p2) { mc = Math.max(mc, p2[0]); mr = Math.max(mr, p2[1]); } });
@@ -1062,7 +1073,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
       body.querySelector("[data-f=al]").onchange = (e) => eachSel((f) => (f.al = e.target.value || undefined));
       const fill = body.querySelector(".sh-fill input"); fill.oninput = () => body.querySelector(".sh-fill span").style.background = fill.value; fill.onchange = () => eachSel((f) => (f.bg = fill.value));
       function csvRows(s) { const rows = []; let row = [], v = "", q = false; for (let i = 0; i < s.length; i++) { const ch = s[i]; if (q) { if (ch === '"' && s[i + 1] === '"') { v += '"'; i++; } else if (ch === '"') q = false; else v += ch; } else if (ch === '"') q = true; else if (ch === "," || ch === "\t") { row.push(v); v = ""; } else if (ch === "\n") { row.push(v); rows.push(row); row = []; v = ""; } else if (ch !== "\r") v += ch; } if (v || row.length) { row.push(v); rows.push(row); } return rows; }
-      async function openPath(p2) { try { const s = await NX.fs.read(p2); cells = {}; fmt = {}; csvRows(s).forEach((row, r) => row.forEach((v, c) => { if (r < ROWS && c < COLS && v !== "") cells[name(c, r)] = v; })); file = p2; sel = [0, 0]; anchor = null; paint(); keep(); body.querySelector(".sh-name").textContent = NX.fs.base(p2); win.el.querySelector(".wt-name").textContent = NX.fs.base(p2) + " - Nebulux Sheets"; } catch (er) { NX.toast(er.message || "That file couldn't be opened."); } }
+      async function openPath(p2) { try { const s = await NX.fs.read(p2); cells = {}; fmt = {}; widths = {}; resetBook(); csvRows(s).forEach((row, r) => row.forEach((v, c) => { if (r < ROWS && c < COLS && v !== "") cells[name(c, r)] = v; })); file = p2; sel = [0, 0]; anchor = null; paint(); keep(); body.querySelector(".sh-name").textContent = NX.fs.base(p2); win.el.querySelector(".wt-name").textContent = NX.fs.base(p2) + " - Nebulux Sheets"; } catch (er) { NX.toast(er.message || "That file couldn't be opened."); } }
       win.onopts = (o) => { if (o && o.file) openPath(o.file); }; if (opts && opts.file) openPath(opts.file);
       // charts: the picked cells as bars, a line or a pie; words in the first column (or row) become the labels
       const PALETTE = ["#7c5cff", "#38bdf8", "#f472b6", "#34d399", "#fbbf24", "#fb7185", "#a78bfa", "#2dd4bf"];
@@ -1094,9 +1105,9 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
           kind = k; drawC(); });
         drawC(); body.appendChild(box); win.chart = { kind: () => kind, data: () => d, svg: () => box.innerHTML }; }
       body.querySelector("[data-a=chart]").addEventListener("click", (e) => { e.stopPropagation(); openChart(); });
-      win.sheets = { fill: (c0, r0, c1, r1, tc, tr) => fillTo(c0, r0, c1, r1, tc, tr), set: (k, v) => { setCell(k, v); paint(); }, value: (k) => { cache.clear(); const p2 = parseRef(k); return show(get(p2[0], p2[1]), (fmt[k] || {}).nf); }, cells: () => cells, select: (c, r, c2, r2) => { anchor = [c, r]; sel = [c2 == null ? c : c2, r2 == null ? r : r2]; mark(); }, status: () => sumEl.textContent };
+      win.sheets = { book: () => { syncBook(); return book; }, goSheet: (k) => goSheet(k), fill: (c0, r0, c1, r1, tc, tr) => fillTo(c0, r0, c1, r1, tc, tr), set: (k, v) => { setCell(k, v); paint(); }, value: (k) => { cache.clear(); const p2 = parseRef(k); return show(get(p2[0], p2[1]), (fmt[k] || {}).nf); }, cells: () => cells, select: (c, r, c2, r2) => { anchor = [c, r]; sel = [c2 == null ? c : c2, r2 == null ? r : r2]; mark(); }, status: () => sumEl.textContent };
       body.querySelector(".sh-name").textContent = file ? NX.fs.base(file) : "";
-      paint(); setTimeout(() => grid.focus(), 50);
+      drawTabs(); paint(); setTimeout(() => grid.focus(), 50);
     },
   };
   // .csv files open in Sheets from File Explorer

@@ -1379,3 +1379,5 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 @media (max-width:700px){.cd-main{flex-direction:column}.cd-run{width:auto;height:45%;border-left:0;border-top:1px solid #1e293b}}
 
 .sh-fh{position:absolute;z-index:4;width:8px;height:8px;background:#7c5cff;border:2px solid #fff;border-radius:2px;cursor:crosshair;box-sizing:content-box}.sh-grid td.fillp{background-image:linear-gradient(#7c5cff26,#7c5cff26);outline:1px dashed #7c5cff;outline-offset:-1px}
+
+.sh-tabs{display:flex;align-items:center;gap:2px;padding:4px 8px 0;background:#f1f5f9;border-top:1px solid #cbd5e1;overflow-x:auto}.sh-tab{padding:5px 14px;border:0;border-radius:0 0 8px 8px;background:transparent;color:#475569;font:13px var(--font, system-ui);cursor:pointer;white-space:nowrap}.sh-tab:hover{background:#e2e8f0}.sh-tab.on{background:#fff;color:#111827;font-weight:600;box-shadow:inset 0 2px 0 #16a34a}.sh-tadd{display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:6px;background:none;color:#475569;cursor:pointer}.sh-tadd:hover{background:#e2e8f0}

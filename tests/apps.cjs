@@ -887,6 +887,14 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.set("D1", "apple"); s.set("E1", "3"); s.set("D2", "pear"); s.set("E2", "5"); s.set("D3", "apple"); s.set("E3", "4"); s.set("F1", '=SUMIF(D1:D3,"apple",E1:E3)'); s.set("F2", '=COUNTIF(E1:E3,">3")'); s.set("F3", '=VLOOKUP("pear",D1:E3,2,FALSE)'); s.set("F4", "=MEDIAN(E1:E3)"); s.set("F5", '=IFERROR(1/0,"none")'); return s.value("F1") === "7" && s.value("F2") === "2" && s.value("F3") === "5" && s.value("F4") === "4" && s.value("F5") === "none"; }), "SUMIF, COUNTIF, VLOOKUP, MEDIAN and IFERROR work");
   ok(await p.evaluate(() => !!document.querySelector(".win[data-app=sheets] .sh-fh")), "the fill handle sits at the corner of the picked cells");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
+  // Sheets tabs: a second sheet keeps its own cells, and both are kept
+  await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);
+  await p.evaluate(() => { NX.wins.get("sheets").sheets.set("A1", "first"); document.querySelector(".win[data-app=sheets] [data-sadd]").click(); }); await wait(150);
+  await p.evaluate(() => NX.wins.get("sheets").sheets.set("A1", "second")); await wait(700);
+  ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets, B = s.book(), d = NX.data("sheet-doc", {}); return B.length === 2 && B[0].cells.A1 === "first" && B[1].cells.A1 === "second" && B[1].name === "Sheet2" && (d.sheets || []).length === 2 && document.querySelectorAll(".win[data-app=sheets] .sh-tab").length === 2; }), "Sheets: a new sheet tab keeps its own cells, and both are saved");
+  await p.evaluate(() => document.querySelector(".win[data-app=sheets] [data-sk='0']").click()); await wait(150);
+  ok(await p.evaluate(() => NX.wins.get("sheets").sheets.value("A1") === "first"), "clicking the first tab goes back to its cells");
+  await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   // File Explorer: right-click New spreadsheet makes the file in that folder and opens it in Nebulux Sheets
   await p.evaluate(async () => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(700);
   await p.evaluate(() => { const l = document.querySelector(".win[data-app=files] .fx-list"), r = l.getBoundingClientRect(); l.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.right - 20, clientY: r.bottom - 20 })); }); await wait(200);
