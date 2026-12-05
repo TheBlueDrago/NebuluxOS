@@ -260,6 +260,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   const addTx = async (k, a, n) => { await p.evaluate((MN, k, a, n) => { document.querySelector(MN + "[data-k=" + k + "]").click(); const f = document.querySelector(MN + ".mn-add"); f.querySelector(".mn-amt").value = a; const nt = f.querySelector(".mn-note"); nt.value = n; nt.dispatchEvent(new Event("input")); f.requestSubmit(); }, MN, k, a, n); await wait(150); };
   await addTx("in", "100", "Allowance"); await addTx("out", "12.50", "lunch"); await addTx("out", "3", "bus");
   ok(await p.evaluate((MN) => { const v = (k) => document.querySelector(MN + "[data-v=" + k + "]").textContent; return v("in") === "$100.00" && v("out") === "$15.50" && v("left") === "$84.50" && NX.data("money", {}).tx.length === 3; }, MN), "adding money in and spending shows in, spent and what's left");
+  ok(await p.evaluate((MN) => { const b = document.querySelectorAll(MN + ".mn-mb"); return b.length === 6 && b[5].classList.contains("on") && parseFloat(b[5].querySelector("i.in").style.height) === 100; }, MN), "Money shows the last six months side by side");
+  await shot("money-chart");
   ok(await p.evaluate((MN) => { const c = [...document.querySelectorAll(MN + ".mn-c")].map((x) => x.dataset.cat); return c.join() === "Food,Transport"; }, MN), "typing lunch and bus picks Food and Transport by itself, biggest first");
   await p.evaluate((MN) => document.querySelector(MN + "[data-a=budgets]").click(), MN); await wait(200);
   await p.evaluate((MN) => { document.querySelector(MN + "[data-b=Food]").value = "10"; document.querySelector(MN + ".mn-bud [data-a=ok]").click(); }, MN); await wait(200);

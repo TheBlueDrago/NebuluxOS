@@ -715,7 +715,7 @@
         <div class="mn-tiles"><div class="mn-t in"><small>Money in</small><b data-v="in"></b></div><div class="mn-t out"><small>Spent</small><b data-v="out"></b></div><div class="mn-t left"><small>Left</small><b data-v="left"></b></div></div>
         <form class="mn-add" autocomplete="off"><div class="mn-kind"><button type="button" data-k="out" class="on">Spent</button><button type="button" data-k="in">Got</button></div>
           <input class="s-in mn-amt" inputmode="decimal" placeholder="0.00" aria-label="Amount"><select class="s-sel mn-cat" aria-label="Type"></select><input class="s-in mn-note" maxlength="80" placeholder="What for (lunch, bus, pay)" aria-label="What for"><input type="date" class="s-in mn-day" aria-label="Day"><label class="mn-rep" title="Adds it again on the same day every month"><input type="checkbox" class="mn-repc"> Every month</label><button class="btn primary" type="submit">Add</button></form>
-        <div class="mn-body"><div class="mn-cats"></div><div class="mn-tx"></div></div>`;
+        <div class="mn-body"><div><div class="mn-chart"></div><div class="mn-cats"></div></div><div class="mn-tx"></div></div>`;
       const $ = (s) => body.querySelector(s), cat = $(".mn-cat"), amt = $(".mn-amt"), note = $(".mn-note"), day = $(".mn-day");
       day.value = key(new Date());
       const cats = () => { cat.innerHTML = NX.moneyCats[kind].map((c) => `<option>${c}</option>`).join(""); };
@@ -727,6 +727,10 @@
         const [y, m] = ym.split("-").map(Number), M = NX.moneyMonth(D, ym);
         $("h2").textContent = new Date(y, m - 1, 1).toLocaleDateString([], { month: "long", year: "numeric" });
         $("[data-v=in]").textContent = f(M.in); $("[data-v=out]").textContent = f(M.out); $("[data-v=left]").textContent = f(M.left); $(".mn-t.left").classList.toggle("neg", M.left < 0);
+        // the last six months side by side: money in and spent
+        const six = [...Array(6)].map((_, k) => { const d = new Date(y, m - 1 - (5 - k), 1), s = d.getFullYear() + "-" + pad(d.getMonth() + 1), x = NX.moneyMonth(D, s); return { s, name: d.toLocaleDateString([], { month: "short" }), in: x.in, out: x.out }; }), top = Math.max(1, ...six.map((x) => Math.max(x.in, x.out)));
+        $(".mn-chart").innerHTML = six.some((x) => x.in || x.out) ? `<h3>The last six months</h3><div class="mn-bars">${six.map((x) => `<button class="mn-mb${x.s === ym ? " on" : ""}" data-ym="${x.s}" title="${x.name}: in ${f(x.in)}, spent ${f(x.out)}"><span class="mn-bb"><i class="in" style="height:${((x.in / top) * 100).toFixed(1)}%"></i><i class="out" style="height:${((x.out / top) * 100).toFixed(1)}%"></i></span><small>${x.name}</small></button>`).join("")}</div>` : "";
+        $(".mn-chart").querySelectorAll("[data-ym]").forEach((b) => (b.onclick = () => { ym = b.dataset.ym; draw(); }));
         const names = [...new Set([...Object.keys(M.cats), ...Object.keys(D.budgets).filter((k) => D.budgets[k] > 0)])].sort((a, b) => (M.cats[b] || 0) - (M.cats[a] || 0));
         $(".mn-cats").innerHTML = `<h3>Spending by type</h3>` + (names.length ? names.map((c) => { const s = M.cats[c] || 0, lim = D.budgets[c] || 0, max = lim || M.out || 1, pc = Math.min(100, (s / max) * 100), over = lim && s > lim, near = lim && !over && s >= lim * 0.8;
           return `<div class="mn-c${over ? " over" : near ? " near" : ""}" data-cat="${c}"><div><b>${c}</b><span>${f(s)}${lim ? " of " + f(lim) : ""}</span></div><i><u style="width:${pc.toFixed(1)}%;background:${over ? "#ef4444" : CC[c] || "#64748b"}"></u></i>${over ? `<small>Over budget by ${f(s - lim)}</small>` : near ? `<small>${f(lim - s)} left in this budget</small>` : ""}</div>`; }).join("") : `<p class="mn-none">Nothing spent this month yet.</p>`);
