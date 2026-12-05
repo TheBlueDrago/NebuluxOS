@@ -1090,3 +1090,108 @@
       show(tab);
     } };
 })();
+
+// ---------- Nebulux Piano: play with the mouse, a finger or the keyboard; four sounds, record and play back, and learn songs one key at a time ----------
+(function () {
+  // two octaves from C4; the computer keys follow the usual piano-app layout
+  const NOTES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const KEYS = "awsedftgyhujkolp;']".split(""); // C4 .. F#5
+  const keyName = (i) => NOTES[i % 12] + (4 + Math.floor(i / 12));
+  NX.pianoFreq = (i) => 261.6256 * Math.pow(2, i / 12); // i = half steps above middle C
+  const SOUNDS = { piano: "Piano", organ: "Organ", synth: "Synth", bells: "Bells" };
+  // songs everyone knows, all old enough to be free for anyone: [name, notes as half steps above middle C]
+  NX.pianoSongs = [
+    ["Twinkle, Twinkle, Little Star", [0, 0, 7, 7, 9, 9, 7, 5, 5, 4, 4, 2, 2, 0, 7, 7, 5, 5, 4, 4, 2, 7, 7, 5, 5, 4, 4, 2, 0, 0, 7, 7, 9, 9, 7, 5, 5, 4, 4, 2, 2, 0]],
+    ["Mary Had a Little Lamb", [4, 2, 0, 2, 4, 4, 4, 2, 2, 2, 4, 7, 7, 4, 2, 0, 2, 4, 4, 4, 4, 2, 2, 4, 2, 0]],
+    ["Ode to Joy", [4, 4, 5, 7, 7, 5, 4, 2, 0, 0, 2, 4, 4, 2, 2, 4, 4, 5, 7, 7, 5, 4, 2, 0, 0, 2, 4, 2, 0, 0]],
+    ["Jingle Bells", [4, 4, 4, 4, 4, 4, 4, 7, 0, 2, 4, 5, 5, 5, 5, 5, 4, 4, 4, 4, 2, 2, 4, 2, 7]],
+    ["Happy Birthday", [0, 0, 2, 0, 5, 4, 0, 0, 2, 0, 7, 5, 0, 0, 12, 9, 5, 4, 2, 10, 10, 9, 5, 7, 5]],
+    ["Row, Row, Row Your Boat", [0, 0, 0, 2, 4, 4, 2, 4, 5, 7, 12, 12, 12, 7, 7, 7, 4, 4, 4, 0, 0, 0, 7, 5, 4, 2, 0]]
+  ];
+  let ctx = null, master = null;
+  const ac = () => { if (!ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; ctx = new A(); master = ctx.createGain(); master.gain.value = 0.5; master.connect(ctx.destination); } if (ctx.state === "suspended") ctx.resume(); return ctx; };
+  // one note: a few oscillators and a volume shape for each sound
+  NX.pianoNote = (i, sound, vol) => {
+    const C = ac(); if (!C) return null; const t = C.currentTime, f = NX.pianoFreq(i), g = C.createGain(), out = C.createGain(); out.gain.value = vol == null ? 1 : vol; g.connect(out); out.connect(master);
+    const osc = (type, mul, amp) => { const o = C.createOscillator(), a = C.createGain(); o.type = type; o.frequency.value = f * mul; a.gain.value = amp; o.connect(a); a.connect(g); o.start(t); return o; };
+    let O = [], len = 1.6;
+    if (sound === "organ") { O = [osc("sine", 1, 0.5), osc("sine", 2, 0.3), osc("sine", 3, 0.15), osc("sine", 4, 0.08)]; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.35, t + 0.02); len = 99; }
+    else if (sound === "synth") { O = [osc("sawtooth", 1, 0.25), osc("square", 0.5, 0.12)]; const lp = C.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = f * 6; g.disconnect(); g.connect(lp); lp.connect(out); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.4, t + 0.01); g.gain.setTargetAtTime(0.25, t + 0.05, 0.2); len = 99; }
+    else if (sound === "bells") { O = [osc("sine", 1, 0.5), osc("sine", 2.76, 0.25), osc("sine", 5.4, 0.12)]; g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.001, t + 2.4); len = 2.4; }
+    else { O = [osc("triangle", 1, 0.55), osc("sine", 2, 0.18), osc("sine", 3, 0.06)]; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.6, t + 0.008); g.gain.exponentialRampToValueAtTime(0.18, t + 0.4); g.gain.exponentialRampToValueAtTime(0.001, t + len); }
+    const stop = () => { const n = C.currentTime; try { g.gain.cancelScheduledValues(n); g.gain.setValueAtTime(Math.max(0.0001, g.gain.value), n); g.gain.exponentialRampToValueAtTime(0.0001, n + (sound === "bells" ? 0.8 : 0.25)); O.forEach((o) => o.stop(n + 0.9)); } catch (e) { /* already stopped */ } };
+    if (len < 99) O.forEach((o) => o.stop(t + len + 0.1));
+    return { stop };
+  };
+
+  NX.apps.piano = { name: "Nebulux Piano", icon: "piano", builtIn: true, category: "Music", rating: "4.8", size: "1 MB", w: 940, h: 520, minW: 360, minH: 360,
+    desc: "Play the piano with the mouse, a finger or the keyboard (A to K are the white keys). Pick piano, organ, synth or bells, record what you play and play it back, or learn a song with the next key lighting up. It works without the internet.",
+    open(body, win) {
+      body.classList.add("pn");
+      let sound = NX.data("piano-sound", "piano"), labels = NX.data("piano-labels", true), rec = null, take = NX.data("piano-take", null), learn = null, playing = [];
+      const held = new Map();
+      body.innerHTML = `<div class="pn-top"><div class="pn-sounds">${Object.entries(SOUNDS).map(([k, n]) => `<button class="tr-chip" data-s="${k}">${n}</button>`).join("")}</div>
+          <div class="pn-acts"><button class="btn sm pn-rec" data-a="rec">Record</button><button class="btn sm" data-a="play" disabled>Play back</button><select class="s-sel pn-song" aria-label="Learn a song"><option value="">Learn a song...</option>${NX.pianoSongs.map((s, i) => `<option value="${i}">${NX.esc(s[0])}</option>`).join("")}</select><label class="pn-lab"><input type="checkbox" data-a="labels"> Key names</label></div></div>
+        <div class="pn-msg"></div><div class="pn-wrap"><div class="pn-keys"></div></div>`;
+      const $ = (s) => body.querySelector(s), keys = $(".pn-keys"), msg = $(".pn-msg");
+      // 24 keys from C4; white keys in a row, black keys sit on top
+      const N = 24; let wi = 0, h = "";
+      for (let i = 0; i < N; i++) { const black = NOTES[i % 12].includes("#"); if (!black) wi++; h += `<button class="pn-k ${black ? "b" : "w"}" data-n="${i}" style="${black ? `left:calc(var(--ww) * ${wi} - var(--bw) / 2)` : ""}" aria-label="${keyName(i)}"><span class="pn-kn">${NOTES[i % 12].replace("#", "♯")}</span><span class="pn-kk">${(KEYS[i] || "").toUpperCase()}</span></button>`; }
+      keys.innerHTML = h; keys.style.setProperty("--whites", wi);
+      const el = (i) => keys.querySelector(`[data-n="${i}"]`);
+      const down = (i, from) => {
+        if (i < 0 || i >= N || held.has(i + ":" + from)) return; const n = NX.pianoNote(i, sound); held.set(i + ":" + from, n);
+        const k = el(i); if (k) k.classList.add("on");
+        if (rec) rec.notes.push([i, performance.now() - rec.t0, 0]);
+        if (learn) step(i);
+      };
+      const up = (i, from) => {
+        const n = held.get(i + ":" + from); if (!n && !held.has(i + ":" + from)) return; held.delete(i + ":" + from); if (n) n.stop();
+        if (![...held.keys()].some((k) => k.startsWith(i + ":"))) { const k = el(i); if (k) k.classList.remove("on"); }
+        if (rec) { const r = rec.notes.slice().reverse().find((x) => x[0] === i && !x[2]); if (r) r[2] = Math.max(60, performance.now() - rec.t0 - r[1]); }
+      };
+      // mouse and touch: sliding across the keys plays each one (glissando)
+      let ptr = null;
+      keys.addEventListener("pointerdown", (e) => { const k = e.target.closest(".pn-k"); if (!k) return; e.preventDefault(); ptr = +k.dataset.n; keys.setPointerCapture && keys.setPointerCapture(e.pointerId); down(ptr, "p"); });
+      keys.addEventListener("pointermove", (e) => { if (ptr == null) return; const t = document.elementFromPoint(e.clientX, e.clientY), k = t && t.closest && t.closest(".pn-k"); if (k && +k.dataset.n !== ptr) { up(ptr, "p"); ptr = +k.dataset.n; down(ptr, "p"); } });
+      const pend = () => { if (ptr != null) { up(ptr, "p"); ptr = null; } };
+      keys.addEventListener("pointerup", pend); keys.addEventListener("pointercancel", pend); keys.addEventListener("lostpointercapture", pend);
+      body.tabIndex = -1;
+      const keyIdx = (e) => { if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("select,input")) return -1; return KEYS.indexOf(e.key.toLowerCase()); };
+      body.addEventListener("keydown", (e) => { const i = keyIdx(e); if (i < 0) return; e.preventDefault(); if (!e.repeat) down(i, "k"); });
+      body.addEventListener("keyup", (e) => { const i = keyIdx(e); if (i >= 0) up(i, "k"); });
+      win.onblur = () => { [...held.keys()].forEach((k) => { const [i, f] = k.split(":"); up(+i, f); }); };
+      // sounds and key names
+      const drawSound = () => body.querySelectorAll("[data-s]").forEach((b) => b.classList.toggle("on", b.dataset.s === sound));
+      body.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { sound = b.dataset.s; NX.setData("piano-sound", sound); drawSound(); body.focus({ preventScroll: true }); }));
+      const lb = $("[data-a=labels]"); lb.checked = labels; body.classList.toggle("nolab", !labels); lb.onchange = () => { labels = lb.checked; NX.setData("piano-labels", labels); body.classList.toggle("nolab", !labels); };
+      // record and play back
+      const pb = $("[data-a=play]"), rb = $("[data-a=rec]");
+      const setTake = () => { pb.disabled = !(take && take.notes && take.notes.length); };
+      rb.onclick = () => {
+        if (rec) { rec.notes.forEach((x) => { if (!x[2]) x[2] = 300; }); take = { notes: rec.notes, len: performance.now() - rec.t0 }; rec = null; NX.setData("piano-take", take); rb.classList.remove("on"); rb.textContent = "Record"; msg.textContent = take.notes.length ? "Recorded " + take.notes.length + " notes. Press Play back to hear it." : "Nothing was played."; setTake(); }
+        else { stopPlay(); rec = { t0: performance.now(), notes: [] }; rb.classList.add("on"); rb.textContent = "Stop recording"; msg.textContent = "Recording. Play something, then press Stop recording."; }
+        body.focus({ preventScroll: true });
+      };
+      const stopPlay = () => { playing.forEach(clearTimeout); playing = []; pb.textContent = "Play back"; keys.querySelectorAll(".pn-k.on").forEach((k) => { if (![...held.keys()].some((x) => x.startsWith(k.dataset.n + ":"))) k.classList.remove("on"); }); };
+      pb.onclick = () => {
+        if (playing.length) { stopPlay(); return; } if (!take) return; pb.textContent = "Stop";
+        take.notes.forEach(([i, at, dur]) => { playing.push(setTimeout(() => down(i, "r"), at)); playing.push(setTimeout(() => up(i, "r"), at + dur)); });
+        playing.push(setTimeout(() => { playing = []; pb.textContent = "Play back"; }, (take.len || 0) + 400));
+        body.focus({ preventScroll: true });
+      };
+      setTake();
+      // learn a song: the next key lights up; play it to go on
+      const hint = () => { keys.querySelectorAll(".pn-k.next").forEach((k) => k.classList.remove("next")); if (!learn) return; const n = NX.pianoSongs[learn.s][1][learn.i]; const k = el(n); if (k) k.classList.add("next"); msg.innerHTML = `<b>${NX.esc(NX.pianoSongs[learn.s][0])}</b> · note ${learn.i + 1} of ${NX.pianoSongs[learn.s][1].length}${learn.miss ? ` · <span class="pn-miss">try the glowing key</span>` : ""}`; };
+      const step = (i) => {
+        const song = NX.pianoSongs[learn.s][1]; if (i !== song[learn.i]) { learn.miss = (learn.miss || 0) + 1; learn.wrong = (learn.wrong || 0) + 1; hint(); return; }
+        learn.i++; learn.miss = 0;
+        if (learn.i >= song.length) { const w = learn.wrong || 0; msg.innerHTML = `<b>You played ${NX.esc(NX.pianoSongs[learn.s][0])}!</b> ${w ? w + " wrong key" + (w === 1 ? "" : "s") + "." : "Every key right."} Pick it again to play once more.`; keys.querySelectorAll(".pn-k.next").forEach((k) => k.classList.remove("next")); const B = NX.data("piano-learned", {}); B[NX.pianoSongs[learn.s][0]] = Math.min(B[NX.pianoSongs[learn.s][0]] == null ? 1e9 : B[NX.pianoSongs[learn.s][0]], w); NX.setData("piano-learned", B); learn = null; $(".pn-song").value = ""; return; }
+        hint();
+      };
+      $(".pn-song").onchange = () => { const v = $(".pn-song").value; learn = v === "" ? null : { s: +v, i: 0, wrong: 0 }; if (!learn) msg.textContent = ""; hint(); body.focus({ preventScroll: true }); };
+      win.onclose = () => { stopPlay(); [...held.values()].forEach((n) => n && n.stop()); held.clear(); };
+      win.piano = { down, up, take: () => take, rec: () => rec, learn: () => learn, sound: () => sound, record: () => rb.click(), playBack: () => pb.click() };
+      drawSound(); msg.textContent = "Play with the mouse, a finger or the keys A to K."; setTimeout(() => body.focus({ preventScroll: true }), 50);
+    } };
+})();

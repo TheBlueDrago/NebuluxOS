@@ -358,6 +358,32 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate((SP) => document.querySelector(SP + ".sp-view [data-a=x]").click(), SP);
   await p.evaluate(() => NX.closeAll()); await wait(300);
 
+  // ---------- Nebulux Piano ----------
+  await p.evaluate(() => NX.open("piano")); await wait(500);
+  const PN = ".win[data-app=piano] ";
+  ok(await p.evaluate((PN) => document.querySelectorAll(PN + ".pn-k.w").length === 14 && document.querySelectorAll(PN + ".pn-k.b").length === 10 && Math.abs(NX.pianoFreq(9) - 440) < 0.01, PN), "Piano has two octaves (14 white and 10 black keys), with A at 440");
+  await p.keyboard.down("a"); await wait(80);
+  ok(await p.evaluate((PN) => document.querySelector(PN + "[data-n='0']").classList.contains("on"), PN), "the A key plays C and lights it up");
+  await p.keyboard.up("a"); await wait(80);
+  ok(await p.evaluate((PN) => !document.querySelector(PN + "[data-n='0']").classList.contains("on"), PN), "and letting go lets go of the key");
+  await p.evaluate((PN) => document.querySelector(PN + "[data-s=organ]").click(), PN);
+  ok(await p.evaluate((PN) => NX.data("piano-sound", "") === "organ" && document.querySelector(PN + "[data-s=organ]").classList.contains("on"), PN), "Organ changes the sound (and it remembers)");
+  await p.evaluate((PN) => document.querySelector(PN + "[data-a=rec]").click(), PN);
+  for (const k of ["a", "d", "g"]) { await p.keyboard.down(k); await wait(120); await p.keyboard.up(k); await wait(60); }
+  await p.evaluate((PN) => document.querySelector(PN + "[data-a=rec]").click(), PN);
+  ok(await p.evaluate((PN) => { const t = NX.wins.get("piano").piano.take(); return t && t.notes.map((x) => x[0]).join() === "0,4,7" && t.notes.every((x) => x[2] >= 60) && !document.querySelector(PN + "[data-a=play]").disabled && /Recorded 3 notes/.test(document.querySelector(PN + ".pn-msg").textContent); }, PN), "Record keeps what you play (C, E, G) and how long");
+  await p.evaluate((PN) => document.querySelector(PN + "[data-a=play]").click(), PN); await wait(60);
+  ok(await p.evaluate((PN) => document.querySelector(PN + "[data-n='0']").classList.contains("on") && document.querySelector(PN + "[data-a=play]").textContent === "Stop", PN), "Play back plays it again on the keys");
+  await wait(900);
+  await p.evaluate((PN) => { const s = document.querySelector(PN + ".pn-song"); s.value = "1"; s.dispatchEvent(new Event("change")); }, PN); await wait(100);
+  ok(await p.evaluate((PN) => document.querySelector(PN + ".pn-k.next").dataset.n === "4" && /Mary Had a Little Lamb/.test(document.querySelector(PN + ".pn-msg").textContent), PN), "Learn a song lights up the first key of Mary Had a Little Lamb");
+  await p.evaluate(() => { const w = NX.wins.get("piano").piano; w.down(0, "t"); w.up(0, "t"); }); await wait(50);
+  ok(await p.evaluate((PN) => /try the glowing key/.test(document.querySelector(PN + ".pn-msg").textContent) && document.querySelector(PN + ".pn-k.next").dataset.n === "4", PN), "a wrong key says to try the glowing one");
+  await p.evaluate(() => { const w = NX.wins.get("piano").piano; NX.pianoSongs[1][1].forEach((n) => { w.down(n, "t"); w.up(n, "t"); }); }); await wait(100);
+  ok(await p.evaluate((PN) => /You played Mary Had a Little Lamb/.test(document.querySelector(PN + ".pn-msg").textContent) && /1 wrong key/.test(document.querySelector(PN + ".pn-msg").textContent) && NX.data("piano-learned", {})["Mary Had a Little Lamb"] === 1 && !document.querySelector(PN + ".pn-k.next"), PN), "playing the whole song says you did it (and how many keys were wrong)");
+  await shot("piano");
+  await p.evaluate(() => NX.closeAll()); await wait(300);
+
   // ---------- the lock screen can show the picture of the day ----------
   await p.evaluate(() => { NX.closeAll(); NX.setPref("lockPic", "potd"); }); await wait(200);
   ok(await p.evaluate(async () => NX.get("lock-wall", 0) === "potd" && (await NX.lockPotdFetch(true)) === true && NX.get("lock-potd", {}).title === "Orion Nebula" && /^data:image/.test(NX.get("lock-potd", {}).url)), "Picture of the day for the lock screen saves today's picture on this computer");
@@ -370,7 +396,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { NX.setPref("lockPic", "match"); NX.closeAll(); return NX.get("lock-wall", 0) !== "potd"; }), "and going back to the background picture works");
 
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all eleven are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all twelve are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
   ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
