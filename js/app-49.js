@@ -896,7 +896,14 @@
   const GENRES = [["top", "Top", 0], ["news", "News", 1489], ["comedy", "Comedy", 1303], ["science", "Science", 1533], ["edu", "Education", 1304], ["kids", "Kids and Family", 1305], ["tech", "Technology", 1318], ["history", "History", 1487], ["sports", "Sports", 1545], ["music", "Music", 1310], ["business", "Business", 1321], ["health", "Health", 1512]];
   const j = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error("Podcasts didn't load."); return r.json(); };
   const big = (u) => String(u || "").replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/, "/300x300bb.$2");
-  NX.podTop = async (genre) => { const d = await j(IT + "us/rss/toppodcasts/limit=30" + (genre ? "/genre=" + genre : "") + "/json"); return ((d.feed && d.feed.entry) || []).map((e) => ({ id: +e.id.attributes["im:id"], name: e["im:name"].label, by: (e["im:artist"] || {}).label || "", img: big(((e["im:image"] || []).slice(-1)[0] || {}).label) })); };
+  // the top charts first; some browsers aren't let in there, so then a search of that kind of show
+  NX.podTop = async (genre) => {
+    try { return await top0(genre); } catch (e) {
+      const G = GENRES.find((g) => g[2] === genre), d = await j(IT + "search?media=podcast&entity=podcast&limit=30&term=" + encodeURIComponent(G && genre ? G[1].replace(" and ", " ") : "podcast") + (genre ? "&genreId=" + genre : ""));
+      return (d.results || []).map((r) => ({ id: r.collectionId, name: r.collectionName, by: r.artistName || "", img: r.artworkUrl600 || r.artworkUrl100 || "" }));
+    }
+  };
+  const top0 = async (genre) => { const d = await j(IT + "us/rss/toppodcasts/limit=30" + (genre ? "/genre=" + genre : "") + "/json"); return ((d.feed && d.feed.entry) || []).map((e) => ({ id: +e.id.attributes["im:id"], name: e["im:name"].label, by: (e["im:artist"] || {}).label || "", img: big(((e["im:image"] || []).slice(-1)[0] || {}).label) })); };
   NX.podSearch = async (q) => { const d = await j(IT + "search?media=podcast&entity=podcast&limit=30&term=" + encodeURIComponent(q)); return (d.results || []).map((r) => ({ id: r.collectionId, name: r.collectionName, by: r.artistName || "", img: r.artworkUrl600 || r.artworkUrl100 || "" })); };
   NX.podEpisodes = async (id) => {
     const d = await j(IT + "lookup?media=podcast&entity=podcastEpisode&limit=60&id=" + encodeURIComponent(id)), R = d.results || [], show = R.find((r) => r.wrapperType === "track" || r.kind === "podcast") || {};
@@ -999,4 +1006,87 @@
     NX.open("podcasts"); setTimeout(() => { const v = NX.wins.get("podcasts"); if (v && v.podcasts) { const i = v.el.querySelector(".pc-find input"); if (i) i.value = r.q; v.podcasts.search(r.q); } }, 60);
   };
   NX.quick49Label = (r) => (r && r.kind === "podcast" ? ['Find podcasts about "' + r.q + '"', "Nebulux Podcasts", "podcasts"] : l0(r));
+})();
+
+// ---------- Nebulux Space: rocket launches with live countdowns, the moon tonight, and NASA's pictures ----------
+(function () {
+  const SYN = 29.530588853, NEW0 = Date.UTC(2000, 0, 6, 18, 14) / 864e5;
+  // the moon worked out on this computer (no internet): how old this moon is, how much is lit, and its name
+  NX.moonPhase = (d) => {
+    const days = (d ? new Date(d) : new Date()).getTime() / 864e5, age = (((days - NEW0) % SYN) + SYN) % SYN, f = age / SYN, lit = (1 - Math.cos(2 * Math.PI * f)) / 2;
+    const N = [[1.85, "New Moon"], [5.54, "Waxing Crescent"], [9.23, "First Quarter"], [12.92, "Waxing Gibbous"], [16.61, "Full Moon"], [20.3, "Waning Gibbous"], [23.99, "Last Quarter"], [27.68, "Waning Crescent"], [99, "New Moon"]];
+    return { age, f, lit, name: N.find(([a]) => age < a)[1], toFull: (((SYN / 2 - age) % SYN) + SYN) % SYN, toNew: SYN - age };
+  };
+  NX.moonSVG = (f, size) => {
+    const r = 45, c = 50, k = Math.cos(2 * Math.PI * f), rx = Math.abs(k) * r, cres = k > 0, wax = f < 0.5;
+    const d = wax ? `M${c} ${c - r}A${r} ${r} 0 0 1 ${c} ${c + r}A${rx.toFixed(2)} ${r} 0 0 ${cres ? 0 : 1} ${c} ${c - r}Z` : `M${c} ${c - r}A${r} ${r} 0 0 0 ${c} ${c + r}A${rx.toFixed(2)} ${r} 0 0 ${cres ? 1 : 0} ${c} ${c - r}Z`;
+    return `<svg class="sp-moon" viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><defs><radialGradient id="spm" cx="40%" cy="38%"><stop offset="0" stop-color="#fdfcf5"/><stop offset="1" stop-color="#cfcab8"/></radialGradient></defs><circle cx="50" cy="50" r="45" fill="#2a2838"/><path d="${d}" fill="url(#spm)"/><g fill="#000" opacity=".08"><circle cx="38" cy="36" r="7"/><circle cx="60" cy="58" r="9"/><circle cx="44" cy="66" r="5"/><circle cx="66" cy="34" r="4"/></g></svg>`;
+  };
+  const LL = "https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=20&mode=list";
+  // the launch list is free but only a few times an hour, so it's kept for 30 minutes
+  NX.spaceLaunches = async (force) => {
+    const C = NX.get("space-launches", null); if (!force && C && Date.now() - C.t < 30 * 60e3 && C.list.length) return C.list;
+    try { const r = await fetch(LL); if (!r.ok) throw 0; const j = await r.json(); const list = (j.results || []).map((x) => ({ id: x.id, name: x.name, mission: x.mission || "", who: x.lsp_name || "", where: x.location || "", pad: x.pad || "", net: x.net, status: (x.status && x.status.abbrev) || "", statusName: (x.status && x.status.name) || "", img: x.image || "", exact: !!(x.net_precision && /MIN|SEC/.test(x.net_precision.abbrev || "")) })); NX.set("space-launches", { t: Date.now(), list }); return list; }
+    catch (e) { if (C && C.list) return C.list; throw e; }
+  };
+  NX.spaceCount = (ms) => { const past = ms < 0; ms = Math.abs(ms); const s = Math.floor(ms / 1000), dd = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60, p = (n) => String(n).padStart(2, "0"); return (past ? "T+ " : "T- ") + (dd ? dd + "d " : "") + p(h) + ":" + p(m) + ":" + p(x); };
+  const PICS = ["Nebula", "Galaxy", "Saturn", "Mars", "Earth", "Moon", "Jupiter", "Astronaut", "Aurora", "Hubble"];
+
+  NX.apps.space = { name: "Nebulux Space", icon: "space", builtIn: true, category: "Education", rating: "4.9", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 480,
+    desc: "Space, live: upcoming rocket launches from around the world with countdowns to the second, the moon tonight and its next full moon, and thousands of pictures from NASA you can make your background.",
+    open(body, win) {
+      body.classList.add("spc");
+      let tab = NX.data("space-tab", "launch"), launches = [], pics = [], picQ = "Nebula";
+      body.innerHTML = `<div class="sp-tabs"><button data-t="launch">Launches</button><button data-t="moon">Moon</button><button data-t="pics">NASA pictures</button></div><div class="sp-body"></div>`;
+      const $ = (s) => body.querySelector(s), box = $(".sp-body");
+      const off = () => (NX.netOK && !NX.netOK() ? NX.netWhy() : "");
+      const fmtDay = (d) => d.toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" });
+      const drawLaunches = () => {
+        if (!launches.length) return;
+        const now = Date.now();
+        box.innerHTML = `<div class="sp-head"><h2>Upcoming launches</h2><button class="wv-b" data-a="reload" title="Refresh" aria-label="Refresh">${NX.icon("reload", 18)}</button></div><div class="sp-list">${launches.filter((l) => new Date(l.net).getTime() > now - 3 * 3600e3).map((l, i) => { const t = new Date(l.net);
+          return `<div class="sp-l${i === 0 ? " next" : ""}" data-l="${NX.esc(l.id)}">${l.img ? `<img src="${NX.esc(l.img)}" alt="" loading="lazy">` : `<span class="sp-noimg">${NX.icon("space", 34)}</span>`}<div class="sp-li"><b>${NX.esc(l.name)}</b><small>${NX.esc([l.who, l.where].filter(Boolean).join(" · "))}</small><small>${fmtDay(t)}, ${l.exact ? NX.fmtTime ? NX.fmtTime(t) : t.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "time not set yet"}</small></div>
+            <div class="sp-lr"><span class="sp-cd" data-net="${t.getTime()}">${NX.spaceCount(t.getTime() - now)}</span><em class="sp-st s-${NX.esc(l.status.toLowerCase())}" title="${NX.esc(l.statusName)}">${NX.esc(l.status === "Go" ? "Go for launch" : l.status === "TBD" ? "Date not final" : l.status === "TBC" ? "To be confirmed" : l.statusName || l.status)}</em>${l.exact && t.getTime() > now + 20 * 60e3 ? `<button class="btn sm" data-rem="${NX.esc(l.id)}">Remind me</button>` : ""}</div></div>`; }).join("") || `<p class="tr-none">No launches coming up.</p>`}</div><p class="sp-src">Launch times from The Space Devs, updated every 30 minutes.</p>`;
+        box.querySelector("[data-a=reload]").onclick = () => loadLaunches(true);
+        box.querySelectorAll("[data-rem]").forEach((b) => (b.onclick = () => { const l = launches.find((x) => x.id === b.dataset.rem); if (!l || !NX.addReminder) return; const at = new Date(new Date(l.net).getTime() - 15 * 60e3); NX.addReminder("Launch: " + l.name, at); b.disabled = true; b.textContent = "Reminder set"; NX.toast("Reminders will tell you 15 minutes before " + l.name + "."); }));
+      };
+      const loadLaunches = async (force) => {
+        const w = off(); if (w && !NX.get("space-launches", null)) { box.innerHTML = `<p class="tr-off">${NX.esc(w)}</p>`; return; }
+        if (!launches.length) box.innerHTML = `<p class="tr-none">Finding launches...</p>`;
+        try { launches = await NX.spaceLaunches(force); if (tab === "launch") drawLaunches(); } catch (e) { if (tab === "launch") box.innerHTML = `<p class="tr-off">Launches didn't load. Check the internet and try again in a few minutes.</p>`; }
+      };
+      const drawMoon = () => {
+        const M = NX.moonPhase(), now = new Date(), add = (n) => new Date(now.getTime() + n * 864e5);
+        const week = [...Array(8)].map((_, i) => { const d = add(i), m = NX.moonPhase(d); return `<div class="sp-wd"><small>${i ? d.toLocaleDateString([], { weekday: "short" }) : "Today"}</small>${NX.moonSVG(m.f, 40)}<small>${Math.round(m.lit * 100)}%</small></div>`; }).join("");
+        box.innerHTML = `<div class="sp-moonbox">${NX.moonSVG(M.f, 220)}<div><h2>${M.name}</h2><p class="sp-lit">${Math.round(M.lit * 100)}% lit</p>
+          <div class="sp-facts"><div><small>Next full moon</small><b>${M.toFull < 0.6 ? "Tonight" : fmtDay(add(M.toFull))}</b></div><div><small>Next new moon</small><b>${M.toNew < 0.6 ? "Tonight" : fmtDay(add(M.toNew))}</b></div><div><small>This moon is</small><b>${Math.floor(M.age)} days old</b></div></div></div></div>
+          <h3>The next week</h3><div class="sp-week">${week}</div><p class="sp-src">Worked out on this computer, so it works without the internet.</p>`;
+      };
+      const drawPics = () => {
+        box.innerHTML = `<div class="sp-head"><form class="rc-find sp-find"><span>${NX.icon("search", 16)}</span><input placeholder="Search NASA's pictures" aria-label="Search NASA's pictures" value="${NX.esc(picQ)}"></form></div><div class="rd-chips rc-chips">${PICS.map((p) => `<button class="tr-chip${p === picQ ? " on" : ""}" data-p="${p}">${p}</button>`).join("")}</div><div class="sp-pics"><p class="tr-none">Finding pictures...</p></div>`;
+        const grid = box.querySelector(".sp-pics");
+        box.querySelector(".sp-find").onsubmit = (e) => { e.preventDefault(); const q = box.querySelector(".sp-find input").value.trim(); if (q) { picQ = q; drawPics(); } };
+        box.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { picQ = b.dataset.p; drawPics(); }));
+        const w = off(); if (w) { grid.innerHTML = `<p class="tr-off">${NX.esc(w)}</p>`; return; }
+        fetch("https://images-api.nasa.gov/search?media_type=image&page_size=40&q=" + encodeURIComponent(picQ)).then((r) => r.json()).then((j) => {
+          pics = ((j.collection && j.collection.items) || []).map((it) => { const d = (it.data || [])[0] || {}, l = (it.links || []).find((x) => x.rel === "preview") || (it.links || [])[0] || {}; return { id: d.nasa_id, title: d.title || "", desc: String(d.description || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim(), date: d.date_created || "", thumb: l.href || "" }; }).filter((p) => p.thumb);
+          grid.innerHTML = pics.length ? `<div class="sp-grid">${pics.map((p, i) => `<button class="sp-pic" data-i="${i}" title="${NX.esc(p.title)}"><img src="${NX.esc(p.thumb)}" alt="${NX.esc(p.title)}" loading="lazy"></button>`).join("")}</div>` : `<p class="tr-none">No pictures found. Try galaxy, Mars or astronaut.</p>`;
+          grid.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => big(+b.dataset.i)));
+        }).catch(() => { grid.innerHTML = `<p class="tr-off">NASA's pictures didn't load. Check the internet and try again.</p>`; });
+      };
+      const big = (i) => {
+        const p = pics[i]; if (!p) return; const src = p.thumb.replace(/~thumb\.jpg$/, "~medium.jpg");
+        const v = document.createElement("div"); v.className = "sp-view";
+        v.innerHTML = `<div class="sp-vc"><img src="${NX.esc(src)}" alt="${NX.esc(p.title)}"><div class="sp-vt"><b>${NX.esc(p.title)}</b><small>${p.date ? new Date(p.date).getFullYear() + " · " : ""}NASA</small><p>${NX.esc(p.desc.slice(0, 700))}</p><div class="hb-fb"><button class="btn" data-a="wall">Make it my background</button><span></span><button class="btn" data-a="x">Close</button></div></div></div>`;
+        body.appendChild(v);
+        const close = () => v.remove(); v.querySelector("[data-a=x]").onclick = close; v.onclick = (e) => { if (e.target === v) close(); };
+        v.querySelector("[data-a=wall]").onclick = async () => { try { const blob = await (await fetch(p.thumb.replace(/~thumb\.jpg$/, "~large.jpg"))).blob(); const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); }); NX.setData("wall-custom", url); NX.setPref("wallpaper", "custom"); NX.toast("That NASA picture is your background."); close(); } catch (e) { NX.toast("That picture couldn't be set as the background."); } };
+      };
+      const show = (t) => { tab = t; NX.setData("space-tab", t); body.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === t)); box.scrollTop = 0; if (t === "launch") { if (launches.length) drawLaunches(); else loadLaunches(); } if (t === "moon") drawMoon(); if (t === "pics") drawPics(); };
+      body.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => show(b.dataset.t)));
+      // the countdowns tick every second
+      const tk = setInterval(() => { if (!body.isConnected) return clearInterval(tk); const now = Date.now(); box.querySelectorAll(".sp-cd").forEach((el) => (el.textContent = NX.spaceCount(+el.dataset.net - now))); }, 1000);
+      win.space = { show, launches: () => launches, pics: () => pics, big, loadLaunches };
+      show(tab);
+    } };
 })();

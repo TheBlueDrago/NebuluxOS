@@ -33,11 +33,16 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
         if (/lookup\.php\?i=(\d+)/.test(u)) return L([meal(u.match(/i=(\d+)/)[1], "Spaghetti Aglio", "Pasta")]);
         if (/random\.php/.test(u)) return L([meal("5", "Surprise Stew", "Beef")]); }
       if (u.includes("itunes.apple.com")) { const img = "data:image/gif;base64,R0lGODlhAQABAAAAACw=", J = (o) => new Response(JSON.stringify(o)), tn = window.__tone || (window.__tone = tone());
+        if (/toppodcasts/.test(u) && window.__failTop) throw new TypeError("Failed to fetch");
         if (/toppodcasts/.test(u)) return J({ feed: { entry: [{ id: { attributes: { "im:id": "11" } }, "im:name": { label: "Star Talk Daily" }, "im:artist": { label: "Nebula Media" }, "im:image": [{ label: img }] }, { id: { attributes: { "im:id": "12" } }, "im:name": { label: "History Hour" }, "im:artist": { label: "Time Folks" }, "im:image": [{ label: img }] }] } });
         if (/search\?media=podcast/.test(u)) return J({ results: [{ collectionId: 13, collectionName: "Science Friday Fun", artistName: "Lab People", artworkUrl600: img }] });
         if (/lookup\?/.test(u)) return J({ results: [{ wrapperType: "track", kind: "podcast", collectionId: 11, collectionName: "Star Talk Daily", artistName: "Nebula Media", artworkUrl600: img, primaryGenreName: "Science" },
           { wrapperType: "podcastEpisode", trackId: 901, trackName: "Why stars twinkle", releaseDate: "2026-12-01T10:00:00Z", trackTimeMillis: 60000, episodeUrl: tn, description: "<p>All about <b>stars</b>.</p>" },
           { wrapperType: "podcastEpisode", trackId: 902, trackName: "Black holes for kids", releaseDate: "2026-11-24T10:00:00Z", trackTimeMillis: 1800000, episodeUrl: tn, description: "A simple look at black holes." }] }); }
+      if (u.includes("ll.thespacedevs.com")) { const t = (h) => new Date(Date.now() + h * 3600e3).toISOString();
+        return new Response(JSON.stringify({ results: [{ id: "L1", name: "Comet 9 | Star Mapper", mission: "Star Mapper", lsp_name: "Nebula Rockets", location: "Cape Test, FL, USA", net: t(2), status: { abbrev: "Go", name: "Go for Launch" }, net_precision: { abbrev: "MIN" }, image: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }, { id: "L2", name: "Orbiter X | Moon Lander", lsp_name: "Moon Co", location: "Test Site", net: t(80), status: { abbrev: "TBD", name: "To Be Determined" }, net_precision: { abbrev: "MON" }, image: "" }] })); }
+      if (u.includes("images-api.nasa.gov")) { const it = (id, n) => ({ data: [{ nasa_id: id, title: n, description: "A <b>bright</b> nebula far away.", date_created: "2019-05-01T00:00:00Z" }], links: [{ rel: "preview", href: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }] });
+        return new Response(JSON.stringify({ collection: { items: /q=galaxy/i.test(u) ? [it("G1", "Spiral Galaxy")] : [it("N1", "Crab Nebula"), it("N2", "Orion Nebula"), it("N3", "Eagle Nebula")] } })); }
       return f0(u, o); };
   });
   await p.setViewport({ width: W, height: H }); await p.goto("file:///C:/NebuluxOS/index.html?fast"); await wait(500);
@@ -322,9 +327,35 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((PC) => /Science Friday Fun/.test(document.querySelector(PC + ".rc-grid").textContent), PC), "search finds podcasts");
   await p.evaluate(() => NX.closeAll()); await wait(300);
 
+  ok(await p.evaluate(async () => { window.__failTop = true; const L = await NX.podTop(1533); window.__failTop = false; return L.length === 1 && L[0].name === "Science Friday Fun" && window.__calls.some((u) => /genreId=1533/.test(u)); }), "when the top charts can't be reached, Podcasts searches that kind of show instead");
   ok(await p.evaluate(() => { const r = NX.parseQuick49("podcast about science"); return r && r.kind === "podcast" && r.q === "science" && NX.quick49Label(r)[1] === "Nebulux Podcasts"; }), "Start understands podcast about science");
   await p.evaluate(() => NX.quick49(NX.parseQuick49("podcast about science"))); await wait(700);
   ok(await p.evaluate((PC) => /Science Friday Fun/.test((document.querySelector(PC + ".rc-grid") || {}).textContent || ""), PC), "and opens Podcasts with the answers");
+  await p.evaluate(() => NX.closeAll()); await wait(300);
+
+  // ---------- Nebulux Space ----------
+  ok(await p.evaluate(() => { const a = NX.moonPhase(new Date(Date.UTC(2024, 0, 11, 12))), b = NX.moonPhase(new Date(Date.UTC(2024, 0, 25, 18))), c = NX.moonPhase(new Date(Date.UTC(2024, 0, 18, 3)));
+    return a.name === "New Moon" && a.lit < 0.02 && b.name === "Full Moon" && b.lit > 0.98 && c.name === "First Quarter" && Math.abs(c.lit - 0.5) < 0.08 && NX.spaceCount(3723000) === "T- 01:02:03" && NX.spaceCount(-90061000) === "T+ 1d 01:01:01"; }), "Space knows the moon (new moon Jan 11 2024, full moon Jan 25) and counts down launches");
+  await p.evaluate(() => { NX.setData("space-tab", "launch"); NX.set("space-launches", null); NX.open("space"); }); await wait(700);
+  const SP = ".win[data-app=space] ";
+  ok(await p.evaluate((SP) => { const L = document.querySelectorAll(SP + ".sp-l"); return L.length === 2 && L[0].classList.contains("next") && /Star Mapper/.test(L[0].textContent) && /^T- 0[12]:/.test(L[0].querySelector(".sp-cd").textContent) && /Go for launch/.test(L[0].textContent) && /time not set yet/.test(L[1].textContent) && /Date not final/.test(L[1].textContent); }, SP), "Launches lists what's coming up with a live countdown and its status");
+  await p.bringToFront(); const cd0 = await p.evaluate((SP) => document.querySelector(SP + ".sp-cd").textContent, SP); await wait(2200);
+  ok(await p.evaluate((SP, cd0) => document.querySelector(SP + ".sp-cd").textContent !== cd0, SP, cd0), "the countdown ticks every second");
+  const t0 = await p.evaluate(() => NX.data("todos", []).length);
+  await p.evaluate((SP) => document.querySelector(SP + "[data-rem]").click(), SP); await wait(200);
+  ok(await p.evaluate((t0) => { const T = NX.data("todos", []); return T.length === t0 + 1 && /Launch: Comet 9/.test(T[T.length - 1].text) && !!T[T.length - 1].due; }, t0), "Remind me puts the launch in Reminders");
+  ok(await p.evaluate(() => { const n = window.__calls.filter((u) => /thespacedevs/.test(u)).length; return NX.spaceLaunches().then(() => window.__calls.filter((u) => /thespacedevs/.test(u)).length === n); }), "and the launch list is kept for a while instead of asking again");
+  await shot("space");
+  await p.evaluate((SP) => document.querySelector(SP + "[data-t=moon]").click(), SP); await wait(200);
+  ok(await p.evaluate((SP) => /Moon|Crescent|Quarter|Gibbous/.test(document.querySelector(SP + ".sp-moonbox h2").textContent) && /% lit/.test(document.querySelector(SP + ".sp-lit").textContent) && document.querySelectorAll(SP + ".sp-wd").length === 8 && document.querySelectorAll(SP + ".sp-moon path").length === 9, SP), "Moon shows tonight's moon, how much is lit, the next full moon and the week ahead");
+  await shot("space-moon");
+  await p.evaluate((SP) => document.querySelector(SP + "[data-t=pics]").click(), SP); await wait(400);
+  ok(await p.evaluate((SP) => document.querySelectorAll(SP + ".sp-pic").length === 3, SP), "NASA pictures shows pictures of nebulas to start");
+  await p.evaluate((SP) => document.querySelector(SP + "[data-p=Galaxy]").click(), SP); await wait(400);
+  ok(await p.evaluate((SP) => document.querySelectorAll(SP + ".sp-pic").length === 1 && document.querySelector(SP + ".tr-chip.on").dataset.p === "Galaxy", SP), "pressing Galaxy shows galaxies");
+  await p.evaluate((SP) => document.querySelector(SP + ".sp-pic").click(), SP); await wait(200);
+  ok(await p.evaluate((SP) => /Spiral Galaxy/.test(document.querySelector(SP + ".sp-view").textContent) && /A bright nebula far away\./.test(document.querySelector(SP + ".sp-view p").textContent), SP), "pressing a picture shows it big with what it is");
+  await p.evaluate((SP) => document.querySelector(SP + ".sp-view [data-a=x]").click(), SP);
   await p.evaluate(() => NX.closeAll()); await wait(300);
 
   // ---------- the lock screen can show the picture of the day ----------
@@ -339,7 +370,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { NX.setPref("lockPic", "match"); NX.closeAll(); return NX.get("lock-wall", 0) !== "potd"; }), "and going back to the background picture works");
 
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all ten are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all eleven are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
   ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
