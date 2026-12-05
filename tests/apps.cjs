@@ -1142,6 +1142,52 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { const h = new Date().getHours(), want = h >= 7 && h < 19 ? "light" : "dark"; return NX.prefs().themeAuto === true && NX.prefs().theme === want && document.documentElement.dataset.theme === want; }), "Auto mode picks light by day and dark at night");
   await p.evaluate(() => [...document.querySelectorAll(".win[data-app=settings] [data-theme=dark]")][0].click()); await wait(300);
   ok(await p.evaluate(() => NX.prefs().themeAuto === false && NX.prefs().theme === "dark"), "and choosing Dark turns Auto off");
+  // Nebulux Maps (4.8.1): the map draws, zooms and moves; search, saved places and directions (made-up answers from the map services)
+  await p.evaluate(() => { NX.closeAll(); window.__f0 = window.fetch; window.fetch = async (u, o) => { u = String(u);
+    if (u.includes("photon.komoot.io")) { const q = decodeURIComponent(u.match(/[?&]q=([^&]*)/)[1]).toLowerCase(); const L = { pizza: [[-87.62, 41.89, "Pizza Place", "Chicago"], [-87.65, 41.92, "Pizza Two", "Chicago"]], "navy pier": [[-87.6051, 41.8917, "Navy Pier", "Chicago"]], "willis tower": [[-87.6359, 41.8789, "Willis Tower", "Chicago"]] }[q] || [];
+      return new Response(JSON.stringify({ features: L.map(([lo, la, n, c]) => ({ geometry: { coordinates: [lo, la] }, properties: { name: n, city: c, country: "United States" } })) })); }
+    if (u.includes("routing.openstreetmap.de")) return new Response(JSON.stringify({ code: "Ok", routes: [{ duration: 600, distance: 3200, geometry: { coordinates: [[-87.6359, 41.8789], [-87.62, 41.885], [-87.6051, 41.8917]] }, legs: [{ steps: [{ maneuver: { type: "depart", modifier: "east", location: [-87.6359, 41.8789] }, name: "W Adams St", distance: 1200 }, { maneuver: { type: "turn", modifier: "left", location: [-87.62, 41.885] }, name: "N Michigan Ave", distance: 2000 }, { maneuver: { type: "arrive", modifier: "right", location: [-87.6051, 41.8917] }, name: "", distance: 0 }] }] }] }));
+    return window.__f0(u, o); };
+    NX.setData("maps-view", { lat: 41.88, lon: -87.63, z: 12 }); NX.setData("maps-fav", []); NX.open("maps"); });
+  await wait(900);
+  ok(await p.evaluate(() => { const m = NX.wins.get("maps").maps; return m.tiles() >= 4 && document.querySelectorAll(".win[data-app=maps] .mp-tile").length === m.tiles() && Math.abs(m.view().lat - 41.88) < 1e-6; }), "Nebulux Maps opens where you left it and draws the map");
+  ok(await p.evaluate(() => { const m = NX.wins.get("maps").maps; m.zoom(1); const a = m.toPx(41.88, -87.63); return m.view().z === 13 && Math.abs(a.x - document.querySelector(".win[data-app=maps] .mp-map").clientWidth / 2) < 2; }), "it zooms in with the middle staying put");
+  const mb = await p.evaluate(() => { const r = document.querySelector(".win[data-app=maps] .mp-map").getBoundingClientRect(); return { x: r.left + r.width * 0.75, y: r.top + r.height * 0.7 }; });
+  const lon0 = await p.evaluate(() => NX.wins.get("maps").maps.view().lon);
+  await p.mouse.move(mb.x, mb.y); await p.mouse.down(); await p.mouse.move(mb.x - 150, mb.y, { steps: 6 }); await p.mouse.up();
+  ok(await p.evaluate((l0) => NX.wins.get("maps").maps.view().lon > l0 + 0.01, lon0), "dragging the map moves it");
+  await p.click(".win[data-app=maps] .mp-find input"); await p.keyboard.type("pizza"); await p.keyboard.press("Enter"); await wait(400);
+  ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=maps] .mp-res .mp-r").length === 2), "searching shows the places found");
+  await p.click(".win[data-app=maps] .mp-res .mp-r"); await wait(300);
+  ok(await p.evaluate(() => { const c = document.querySelector(".win[data-app=maps] .mp-card"); return !c.hidden && /Pizza Place/.test(c.textContent) && !!document.querySelector(".win[data-app=maps] .mp-pin.main"); }), "picking one shows it with a pin");
+  await p.click(".win[data-app=maps] .mp-card [data-c=fav]"); await wait(200);
+  ok(await p.evaluate(() => NX.data("maps-fav", []).length === 1 && /Pizza Place/.test(document.querySelector(".win[data-app=maps] .mp-favs").textContent)), "Save keeps it in Saved places");
+  await p.evaluate(() => NX.wins.get("maps").maps.route("Willis Tower", "Navy Pier", "foot")); await wait(300);
+  ok(await p.evaluate(() => { const w = document.querySelector(".win[data-app=maps]"), s = w.querySelector(".mp-sum").textContent, L = [...w.querySelectorAll(".mp-steps li")].map((x) => x.textContent); return /10 min/.test(s) && /walking/.test(s) && L.length === 3 && /Head east on W Adams St/.test(L[0]) && /Turn left onto N Michigan Ave/.test(L[1]) && /arrived/.test(L[2]) && w.querySelector(".mp-line").getAttribute("points").split(" ").length === 3; }), "directions show the time, each turn, and the route on the map");
+  ok(await p.evaluate(() => { NX.wins.get("maps").maps.search("41.8917, -87.6051"); return /41\.89170/.test(document.querySelector(".win[data-app=maps] .mp-card").textContent); }), "typing coordinates goes right there");
+  await shot("maps");
+  await p.evaluate(() => { window.fetch = window.__f0; NX.closeAll(); }); await wait(200);
+  ok(await p.evaluate(() => { const v = NX.data("maps-view", null); return !!v && v.z >= 13; }), "and Maps remembers the view for next time");
+
+  // Nebulux Backup (4.8.1): back up, change things, restore with Add or Replace
+  await p.evaluate(() => { NX.setData("contacts", [{ id: "c9", first: "Rosa", last: "Park" }]); NX.setPref("bkTest", "one"); });
+  const bkPath = await p.evaluate(() => NX.backupNow(false));
+  ok(await p.evaluate(async (bp) => { const j = NX.backupRead(await NX.fs.read(bp)); return /Backups/.test(bp) && j.data.contacts[0].first === "Rosa" && j.prefs.bkTest === "one" && NX.data("backup-last").path === bp; }, bkPath), "Nebulux Backup saves every app's data and setting to Documents > Backups");
+  await p.evaluate(() => { NX.setData("contacts", []); NX.setPref("bkTest", "two"); NX.setData("bk-other", 5); });
+  ok(await p.evaluate(async (bp) => { NX.backupApply(NX.backupRead(await NX.fs.read(bp)), "merge"); return NX.data("contacts")[0].first === "Rosa" && NX.prefs().bkTest === "one" && NX.data("bk-other") === 5; }, bkPath), "restoring with Add brings things back and keeps the rest");
+  ok(await p.evaluate(async (bp) => { NX.backupApply(NX.backupRead(await NX.fs.read(bp)), "replace"); return NX.data("bk-other", null) === null && NX.data("contacts")[0].first === "Rosa"; }, bkPath), "and Replace puts it back exactly as it was");
+  ok(await p.evaluate(() => { try { NX.backupRead("{\"hello\":1}"); return false; } catch (e) { return /isn't a Nebulux backup/.test(e.message); } }), "a file that isn't a backup is refused");
+  await p.evaluate(() => NX.open("backup")); await wait(800);
+  ok(await p.evaluate(() => { const w = document.querySelector(".win[data-app=backup]"); return /Last backed up/.test(w.textContent) && w.querySelectorAll(".bk-f [data-r]").length >= 1; }), "the Backup app shows the last backup and lists it to restore");
+  await shot("backup");
+  await p.evaluate(() => { NX.closeAll(); NX.setData("contacts", []); }); await wait(200);
+
+  // Read aloud in Nebulux Write and Notes (4.8.1)
+  await p.evaluate(() => NX.open("write")); await wait(600);
+  ok(await p.evaluate(() => { const w = NX.wins.get("write"), b = w.el.querySelector(".wr-bar [data-ra]"); if (!b) return false; let said = ""; const ss = window.speechSynthesis, o = ss.speak; ss.cancel(); ss.speak = (u) => { said = u.text; }; w.el.querySelector(".wr-page").innerHTML = "<p>Hello from Write</p>"; getSelection().removeAllRanges(); b.click(); ss.speak = o; return /Hello from Write/.test(said); }), "Read aloud in Nebulux Write reads the page");
+  await p.evaluate(() => { NX.closeAll(); NX.open("notebook"); }); await wait(600);
+  ok(await p.evaluate(() => !!NX.wins.get("notebook").el.querySelector(".nb-bar [data-ra]")), "and Nebulux Notes has Read aloud too");
+  await p.evaluate(() => NX.closeAll()); await wait(200);
   ok(!errs.length, "no page errors " + errs.join(" | "));
   console.log(failed ? failed + " failed" : "all passed"); process.exitCode = failed ? 1 : 0;
   await c.close(); b.disconnect();

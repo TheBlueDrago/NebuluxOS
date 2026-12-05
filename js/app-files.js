@@ -178,12 +178,12 @@
   };
 
   // a small question box inside a window (no browser pop-ups)
-  NX.ask = (host, { title, text, value, ok, danger, input }) => new Promise((done) => {
+  NX.ask = (host, { title, text, value, ok, danger, input, alt }) => new Promise((done) => {
     const box = document.createElement("div"); box.className = "nx-ask";
-    box.innerHTML = `<form class="nx-ask-card" role="dialog" aria-label="${NX.esc(title)}"><b>${NX.esc(title)}</b>${text ? `<p>${NX.esc(text)}</p>` : ""}${input ? `<input value="${NX.esc(value || "")}" maxlength="200" aria-label="${NX.esc(title)}" spellcheck="false">` : ""}<p class="s-msg"></p><div><button type="button" class="btn" data-x="1">Cancel</button><button class="btn ${danger ? "danger" : "primary"}" type="submit">${NX.esc(ok || "OK")}</button></div></form>`;
+    box.innerHTML = `<form class="nx-ask-card" role="dialog" aria-label="${NX.esc(title)}"><b>${NX.esc(title)}</b>${text ? `<p>${NX.esc(text)}</p>` : ""}${input ? `<input value="${NX.esc(value || "")}" maxlength="200" aria-label="${NX.esc(title)}" spellcheck="false">` : ""}<p class="s-msg"></p><div><button type="button" class="btn" data-x="1">Cancel</button>${alt ? `<button type="button" class="btn" data-alt="1">${NX.esc(alt)}</button>` : ""}<button class="btn ${danger ? "danger" : "primary"}" type="submit">${NX.esc(ok || "OK")}</button></div></form>`;
     host.appendChild(box); const f = box.querySelector("form"), i = box.querySelector("input");
     const end = (v) => { box.remove(); done(v); };
-    box.querySelector("[data-x]").onclick = () => end(null);
+    box.querySelector("[data-x]").onclick = () => end(null); if (alt) box.querySelector("[data-alt]").onclick = () => end("alt");
     box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); end(null); } });
     f.onsubmit = (e) => { e.preventDefault(); if (input && !okName(i.value)) { box.querySelector(".s-msg").textContent = NAME_ERR; return; } end(input ? i.value : true); };
     setTimeout(() => { if (i) { i.focus(); const dot = i.value.lastIndexOf("."); i.setSelectionRange(0, dot > 0 ? dot : i.value.length); } else f.querySelector("[type=submit]").focus(); }, 30);

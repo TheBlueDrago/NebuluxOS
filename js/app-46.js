@@ -640,7 +640,7 @@
         card.innerHTML = `<div class="cts-head"><div class="cts-av" style="background:${colorOf(c)}">${NX.esc(initials(c))}</div><div><h2>${NX.esc(full(c))}</h2>${c.company && (c.first || c.last) ? `<p>${NX.esc(c.company)}</p>` : ""}</div><span class="cts-sp"></span><button class="btn sm" data-a="edit">Edit</button></div>
           <div class="cts-info">${[["phone", "Phone"], ["email", "Email"]].filter(([k]) => c[k]).map(([k, t]) => `<div class="cts-i"><span>${t}</span><b>${NX.esc(c[k])}</b><button class="wv-b" data-copy="${k}" title="Copy" aria-label="Copy ${t.toLowerCase()}">${NX.icon("copy", 14)}</button>${k === "email" ? `<button class="wv-b" data-a="mail" title="Write an email" aria-label="Write an email">${NX.icon("google", 14)}</button>` : ""}</div>`).join("")}
           ${bd ? `<div class="cts-i"><span>Birthday</span><b>${NX.esc(bd)}${a !== "" ? ` <small>(${a})</small>` : ""}</b><button class="wv-b" data-a="cal" title="Show in Calendar" aria-label="Show in Calendar">${NX.icon("calendar", 14)}</button></div>` : ""}
-          ${c.address ? `<div class="cts-i"><span>Address</span><b>${NX.esc(c.address)}</b><button class="wv-b" data-a="map" title="Show on a map" aria-label="Show on a map">${NX.icon("google", 14)}</button></div>` : ""}
+          ${c.address ? `<div class="cts-i"><span>Address</span><b>${NX.esc(c.address)}</b><button class="wv-b" data-a="map" title="Show in Nebulux Maps" aria-label="Show in Nebulux Maps">${NX.icon(NX.apps.maps ? "maps" : "google", 14)}</button></div>` : ""}
           ${c.notes ? `<div class="cts-i wide"><span>Notes</span><p>${NX.esc(c.notes)}</p></div>` : ""}
           ${!c.phone && !c.email && !c.birthday && !c.address && !c.notes ? `<p class="cts-empty">Press Edit to add a phone number, email or birthday.</p>` : ""}</div>`;
       }
@@ -656,7 +656,7 @@
         else if (a === "del" && c) { if (!(await NX.ask(body, { title: "Delete " + full(c) + "?", text: "This contact will be gone from Contacts, and their birthday from Calendar.", ok: "Delete", danger: true }))) return; save(list().filter((x) => x.id !== sel)); sel = null; editing = false; drawList(); drawCard(); document.dispatchEvent(new CustomEvent("nx:events")); }
         else if (a === "cal" && c) NX.open("calendar", { date: new Date().getFullYear() + c.birthday.slice(4) });
         else if (a === "mail" && c && c.email) NX.open("google", { url: "https://mail.google.com/mail/?view=cm&fs=1&to=" + encodeURIComponent(c.email) });
-        else if (a === "map" && c) NX.searchWeb ? NX.searchWeb(c.address + " map") : NX.open("google");
+        else if (a === "map" && c) NX.apps.maps ? NX.openMap(c.address) : NX.searchWeb ? NX.searchWeb(c.address + " map") : NX.open("google");
         else if (a === "import") { // vCard files (.vcf) from a phone, Google or another computer
           const L = await NX.docFiles(/\.vcf$/i); if (!L.length) { NX.toast("Put a .vcf file in Documents, Desktop or Downloads first. Phones and Google Contacts can export one."); return; }
           const r = b.getBoundingClientRect(); NX.menu(r.left, r.top - 8, L.slice(0, 15).map((x) => [x.where !== "Documents" ? x.name + " (" + x.where + ")" : x.name, async () => { try { const n = NX.importVcf(await NX.fs.read(x.path)); drawList(); drawCard(); NX.toast(n ? "Added " + n + (n === 1 ? " contact." : " contacts.") : "Those contacts are already here."); } catch (er) { NX.toast(er.message || "That file couldn't be read."); } }, "contacts"])); }

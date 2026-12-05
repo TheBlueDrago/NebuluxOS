@@ -1,8 +1,11 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.8";
+  NX.version = "4.8.1";
   NX.whatsNew = [
+    ["Nebulux Maps", "A new app with a map of the whole world. Search for places and addresses, get directions by car, on foot or by bike with every turn listed, save the places you go to, and switch to a dark map. Drag, pinch or use the wheel to move around; right-click to drop a pin. In Contacts, an address opens in Maps."],
+    ["Nebulux Backup", "A new app that keeps a copy of everything your apps hold and all your settings in one file in Documents > Backups, every day by itself. Restore it on this PC or another one: Replace puts everything back as it was, Add keeps what is there too. Nebulux Vault goes in still locked."],
+    ["Read aloud in Write and Notes", "Nebulux Write and Nebulux Notes have a Read aloud button: it reads the words you picked, or the whole page."],
     ["Bring your passwords", "Nebulux Vault can import the passwords you export from Chrome, Edge or Firefox (.csv), and skips the ones it already has."],
     ["Start finds people and notes", "Type a name in Start to find someone in Contacts, or a word to find the notes it's in."],
     ["A Notes widget", "Settings > Personalization > Desktop widgets has Notes: your pinned notes from Nebulux Notes, right on the wallpaper."],
@@ -350,6 +353,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "A new start-up look"); // what came before 4.8 (4.7 and older; 4.7.1 was never released, so its apps are new in 4.8) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Bring your passwords"); // what came before 4.8.1 (4.8 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
