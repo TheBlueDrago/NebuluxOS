@@ -101,8 +101,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
 
   // a pop-up from a website opens inside the OS, not over it
   const before = (await b.pages()).length;
-  const gf = p.frames().find((f) => SEARCHED.test(f.url()));
-  await gf.evaluate(() => { window.open("https://example.com/", "_blank"); });
+  // (Google's unusual-traffic page can reload itself mid-step: try again on the fresh frame)
+  for (let k = 0; k < 4; k++) { const gf = p.frames().find((f) => SEARCHED.test(f.url())) || p.frames().find((f) => /google.com/.test(f.url())); try { await gf.evaluate(() => { window.open("https://example.com/", "_blank"); }); break; } catch (e) { await wait(1500); } }
   ok(await until(async () => p.frames().some((f) => /example\.com/.test(f.url())), 15000), "a pop-up from a website opens in the OS window instead of a new tab");
   ok(await until(async () => (await b.pages()).length === before, 5000), "and no extra tab is left over");
   ok(await until(() => p.evaluate(() => /example\.com/.test(document.querySelector(".win[data-app=google] .wv-addr input").value))), "the address bar follows it");
