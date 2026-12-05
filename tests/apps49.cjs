@@ -1,0 +1,164 @@
+// Nebulux OS 4.9 apps, end to end in a browser: Nebulux Translate (finding the language, translating, swap, recent,
+// meanings), Nebulux Radio (genres, search, play, favorites) and Nebulux Journal (writing, moods, streak, search).
+// The online services give made-up answers, so the test never uses the internet. node tests/apps49.cjs [W H] (port 9333, muted)
+const puppeteer = require("C:/nebulux-orbit/node_modules/puppeteer-core"), path = require("path"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +process.argv[3] || 768; let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m); } else console.log("ok  ", m); };
+(async () => {
+  const b = await puppeteer.connect({ browserURL: "http://127.0.0.1:9333", protocolTimeout: 120000 }); const c = await b.createBrowserContext(), p = await c.newPage();
+  const errs = []; p.on("pageerror", (e) => errs.push(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/Failed to load resource/.test(m.text())) errs.push("console: " + m.text()); });
+  await p.evaluateOnNewDocument(() => {
+    // a silent made-up radio stream, and made-up answers from the translation, dictionary and radio services
+    const tone = () => { const sr = 8000, n = sr * 60, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf), s = (o, t) => [...t].forEach((ch, i) => v.setUint8(o + i, ch.charCodeAt(0))); s(0, "RIFF"); v.setUint32(4, 36 + n * 2, true); s(8, "WAVEfmt "); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true); v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); s(36, "data"); v.setUint32(40, n * 2, true); return URL.createObjectURL(new Blob([buf], { type: "audio/wav" })); };
+    window.__calls = [];
+    const f0 = window.fetch; window.fetch = async (u, o) => { u = String(u); window.__calls.push(u);
+      if (u.includes("api.mymemory.translated.net")) { const q = decodeURIComponent(u.match(/[?&]q=([^&]*)/)[1]), lp = decodeURIComponent(u.match(/langpair=([^&]*)/)[1]); const D = { "en|es": { "Good morning, how are you?": "Buenos d&iacute;as, &iquest;c&oacute;mo est&aacute;s?", "hello": "hola" }, "es|en": { "Buenos d\u00edas, \u00bfc\u00f3mo est\u00e1s?": "Good morning, how are you?" }, "fr|es": { "Bonjour, je suis content de vous voir.": "Hola, me alegro de verte." } }; const t = (D[lp] || {})[q];
+        return new Response(JSON.stringify(t ? { responseData: { translatedText: t }, responseStatus: 200 } : { responseData: { translatedText: "[" + lp + "] " + q }, responseStatus: 200 })); }
+      if (u.includes("api.dictionaryapi.dev")) { const w = decodeURIComponent(u.split("/").pop()); if (w !== "happy") return new Response(JSON.stringify({ title: "No Definitions Found" }), { status: 404 });
+        return new Response(JSON.stringify([{ word: "happy", phonetic: "/\u02c8h\u00e6pi/", phonetics: [{ text: "/\u02c8h\u00e6pi/" }], meanings: [{ partOfSpeech: "adjective", definitions: [{ definition: "Feeling or showing pleasure.", example: "a happy smile", synonyms: ["glad"] }], synonyms: ["cheerful", "joyful"] }] }])); }
+      if (u.includes("api.radio-browser.info")) { const st = (n, tags, cc) => ({ stationuuid: "id-" + n.replace(/\W/g, ""), name: n, url_resolved: window.__tone || (window.__tone = tone()), favicon: "", country: cc, tags });
+        let L = [st("Nebula FM", "pop,hits", "United States"), st("Star Jazz", "jazz", "France"), st("Comet Rock", "rock", "Germany"), st("Nebula FM", "pop", "United States")];
+        if (/tag=jazz/.test(u)) L = [st("Star Jazz", "jazz", "France"), st("Blue Note Live", "jazz,blues", "United States")];
+        if (/name=lofi/.test(u)) L = [st("Lofi Orbit", "lofi,chill", "Japan")];
+        return new Response(JSON.stringify(L)); }
+      return f0(u, o); };
+  });
+  await p.setViewport({ width: W, height: H }); await p.goto("file:///C:/NebuluxOS/index.html?fast"); await wait(500);
+  await require("C:/NebuluxOS/tests/setup.cjs")(p, "Ada", "nebula1");
+  const shot = async (n) => { await wait(500); await p.screenshot({ path: path.join(OUT, "apps49-" + n + "-" + W + ".png") }); };
+  const T = ".win[data-app=translate] ";
+
+  // ---------- Nebulux Translate ----------
+  ok(await p.evaluate(() => ["en", "es", "fr", "de", "ru", "uk", "ja", "ko", "zh-CN", "ar", "hi", "el", "he"].every((l, i) => NX.langGuess(["Where is the library, and what time is it?", "\u00bfD\u00f3nde est\u00e1 la biblioteca y qu\u00e9 hora es?", "O\u00f9 est la biblioth\u00e8que et quelle heure est-il?", "Wo ist die Bibliothek und wie sp\u00e4t ist es?", "\u0413\u0434\u0435 \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430?", "\u0414\u0435 \u0431\u0456\u0431\u043b\u0456\u043e\u0442\u0435\u043a\u0430? \u0407\u0457", "\u56f3\u66f8\u9928\u306f\u3069\u3053\u3067\u3059\u304b", "\ub3c4\uc11c\uad00\uc774 \uc5b4\ub514\uc5d0 \uc788\uc5b4\uc694", "\u56fe\u4e66\u9986\u5728\u54ea\u91cc", "\u0623\u064a\u0646 \u0627\u0644\u0645\u0643\u062a\u0628\u0629", "\u092a\u0941\u0938\u094d\u0924\u0915\u093e\u0932\u092f \u0915\u0939\u093e\u0901 \u0939\u0948", "\u03a0\u03bf\u03cd \u03b5\u03af\u03bd\u03b1\u03b9 \u03b7 \u03b2\u03b9\u03b2\u03bb\u03b9\u03bf\u03b8\u03ae\u03ba\u03b7", "\u05d0\u05d9\u05e4\u05d4 \u05d4\u05e1\u05e4\u05e8\u05d9\u05d9\u05d4"][i]) === l)), "Translate finds the language of 13 languages by itself");
+  await p.evaluate(() => { NX.closeAll(); NX.open("translate"); }); await wait(500);
+  ok(await p.evaluate((T) => document.querySelector(T + ".tr-from").value === "auto" && document.querySelector(T + ".tr-to").options.length === 35, T), "Translate opens with Find the language and 35 languages to pick");
+  await p.click(T + ".tr-in"); await p.keyboard.type("Good morning, how are you?"); await wait(500);
+  ok(await p.evaluate((T) => document.querySelector(T + ".tr-out").textContent === "Buenos d\u00edas, \u00bfc\u00f3mo est\u00e1s?" && /English found/.test(document.querySelector(T + ".tr-det").textContent), T), "typing English shows Spanish (and says it found English)");
+  ok(await p.evaluate((T) => { const h = NX.data("tr-hist", []); return h.length === 1 && h[0].from === "en" && /Good morning/.test(document.querySelector(T + ".tr-hl").textContent); }, T), "the translation goes in Recent");
+  await shot("translate");
+  await p.click(T + ".tr-swap"); await wait(400);
+  ok(await p.evaluate((T) => document.querySelector(T + ".tr-from").value === "es" && document.querySelector(T + ".tr-to").value === "en" && document.querySelector(T + ".tr-out").textContent === "Good morning, how are you?", T), "Swap turns it around: Spanish back to English");
+  ok(await p.evaluate(() => { const s = NX.data("tr-langs", {}); return s.from === "es" && s.to === "en"; }), "and Translate remembers the languages for next time");
+  await p.evaluate((T) => { const f = document.querySelector(T + ".tr-from"); f.value = "auto"; f.dispatchEvent(new Event("change")); const t = document.querySelector(T + ".tr-to"); t.value = "es"; t.dispatchEvent(new Event("change")); const i = document.querySelector(T + ".tr-in"); i.value = "Bonjour, je suis content de vous voir."; i.dispatchEvent(new Event("input")); }, T); await wait(500);
+  ok(await p.evaluate((T) => document.querySelector(T + ".tr-out").textContent === "Hola, me alegro de verte." && /French found/.test(document.querySelector(T + ".tr-det").textContent), T), "French typed in goes to Spanish by itself");
+  const long = await p.evaluate(async () => { window.__calls = []; await NX.translate("One. ".repeat(200), "en", "de"); return window.__calls.filter((u) => u.includes("mymemory")).length; });
+  ok(long >= 3, "long text is translated in pieces (" + long + " pieces for 1,000 letters)");
+  await p.click(T + "[data-a=clear]"); await wait(200);
+  ok(await p.evaluate((T) => document.querySelector(T + ".tr-in").value === "" && document.querySelector(T + ".tr-out").textContent === "", T), "Clear empties both sides");
+  // Meanings
+  await p.click(T + ".tr-tab[data-t=df]"); await wait(200); await p.keyboard.type("happy"); await p.keyboard.press("Enter"); await wait(400);
+  ok(await p.evaluate((T) => { const r = document.querySelector(T + ".tr-dres"); return /adjective/.test(r.textContent) && /Feeling or showing pleasure/.test(r.textContent) && r.querySelectorAll(".tr-chip").length === 3; }, T), "Meanings shows what a word means, an example and words that mean the same");
+  await shot("meanings");
+  await p.evaluate((T) => document.querySelector(T + ".tr-chip[data-w=glad]").click(), T); await wait(400);
+  ok(await p.evaluate((T) => /No meaning found for "glad"/.test(document.querySelector(T + ".tr-dres").textContent) && document.querySelector(T + ".tr-find input").value === "glad", T), "pressing a word looks it up (and says so when there's no meaning)");
+
+  // ---------- Nebulux Radio ----------
+  const R = ".win[data-app=radio] ";
+  await p.evaluate(() => { NX.closeAll(); NX.open("radio"); }); await wait(600);
+  ok(await p.evaluate((R) => { const L = document.querySelectorAll(R + ".rd-s"); return L.length === 3 && /Nebula FM/.test(L[0].textContent) && document.querySelector(R + ".tr-chip.on").textContent === "Top"; }, R), "Radio opens on the top stations (and shows each one once)");
+  await p.evaluate((R) => document.querySelector(R + "[data-g='4']").click(), R); await wait(400);
+  ok(await p.evaluate((R) => [...document.querySelectorAll(R + ".rd-s b")].map((x) => x.textContent).join() === "Star Jazz,Blue Note Live" && window.__calls.some((u) => /tag=jazz/.test(u)), R), "Jazz shows jazz stations");
+  await p.click(R + ".rd-find input"); await p.keyboard.type("lofi"); await p.keyboard.press("Enter"); await wait(400);
+  ok(await p.evaluate((R) => document.querySelectorAll(R + ".rd-s").length === 1 && /Lofi Orbit/.test(document.querySelector(R + ".rd-s").textContent) && !document.querySelector(R + ".tr-chip.on"), R), "searching finds a station by name");
+  await p.click(R + ".rd-s"); await wait(900);
+  ok(await p.evaluate((R) => { const w = NX.wins.get("radio").radio; return w.playing() && !document.querySelector(R + ".rd-player").hidden && /Lofi Orbit/.test(document.querySelector(R + ".rd-player b").textContent) && document.querySelector(R + ".rd-s").classList.contains("on"); }, R), "pressing a station plays it, with the player at the bottom");
+  await p.click(R + ".rd-player .rd-fav"); await wait(200);
+  ok(await p.evaluate(() => NX.data("radio-fav", []).length === 1 && NX.data("radio-fav", [])[0].name === "Lofi Orbit"), "the star keeps a station in Favorites");
+  await shot("radio");
+  await p.click(R + ".rd-play"); await wait(300);
+  ok(await p.evaluate(() => !NX.wins.get("radio").radio.playing()), "the big button stops it");
+  await p.evaluate(() => NX.closeAll()); await p.evaluate(() => NX.open("radio")); await wait(500);
+  ok(await p.evaluate((R) => document.querySelector(R + ".tr-chip.on").dataset.g === "fav" && /Lofi Orbit/.test(document.querySelector(R + ".rd-list").textContent), R), "Radio opens on your Favorites once you have some");
+  await p.evaluate(() => NX.closeAll());
+  ok(await p.evaluate(() => NX.radioNow() === null), "closing Radio stops the music");
+
+  // ---------- Nebulux Journal ----------
+  const J = ".win[data-app=journal] ";
+  await p.evaluate(() => { const k = (n) => { const d = new Date(); d.setDate(d.getDate() - n); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); }; NX.setData("journal", { [k(1)]: { text: "Went to the park with my dog.", mood: 3, t: 1 }, [k(2)]: { text: "Rainy day, read a book.", mood: 2, t: 1 } }); NX.open("journal"); }); await wait(500);
+  ok(await p.evaluate((J) => document.querySelector(J + ".jr-stats b").textContent === "2" && document.querySelectorAll(J + ".jr-e").length === 2 && document.querySelectorAll(J + ".jr-d.has").length >= (new Date().getDate() > 2 ? 2 : 0), J), "Journal shows past pages, colored days and a 2-day streak");
+  ok(await p.evaluate((J) => { const h = document.querySelector(J + ".jr-head h2").textContent, d = new Date(); return h.includes(String(d.getDate())) && !document.querySelector(J + ".jr-prompt").hidden && document.querySelector(J + ".jr-prompt span").textContent.length > 5; }, J), "it opens on today, with a prompt to start");
+  await p.click(J + ".jr-text"); await p.keyboard.type("Finished my science project and played chess."); await p.click(J + ".jr-mood[data-mood='4']"); await wait(800);
+  ok(await p.evaluate((J) => { const E = NX.data("journal", {}), d = new Date(), k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); return E[k] && /science project/.test(E[k].text) && E[k].mood === 4 && document.querySelector(J + ".jr-mood.on").textContent === "Great" && /7 words/.test(document.querySelector(J + ".jr-wc").textContent); }, J), "writing saves today's page with how you felt and counts the words");
+  ok(await p.evaluate((J) => /^3/.test(document.querySelector(J + ".jr-stats b").textContent) && NX.journalStreak() === 3, J), "and the streak goes up to 3 days");
+  await shot("journal");
+  await p.click(J + ".jr-q"); await p.keyboard.type("dog"); await wait(200);
+  ok(await p.evaluate((J) => { const L = document.querySelectorAll(J + ".jr-e"); return L.length === 1 && /park/.test(L[0].textContent); }, J), "search finds the page with a word in it");
+  await p.click(J + ".jr-e"); await wait(200);
+  ok(await p.evaluate((J) => document.querySelector(J + ".jr-text").value === "Went to the park with my dog." && document.querySelector(J + ".jr-mood.on").textContent === "Good", J), "pressing a page opens it");
+  ok(await p.evaluate(() => { const b = NX.backupMake(); return !!b.data.journal && !!b.data["radio-fav"] && !!b.data["tr-hist"]; }), "Nebulux Backup keeps the journal, radio favorites and recent translations");
+  // the daily reminder
+  await p.evaluate((J) => { const s = document.querySelector(J + "[data-a=remh]"); s.value = "19"; s.dispatchEvent(new Event("change")); const c = document.querySelector(J + "[data-a=rem]"); c.checked = true; c.dispatchEvent(new Event("change")); }, J); await wait(100);
+  ok(await p.evaluate(() => { const R = NX.data("journal-remind", {}); return R.on === true && R.h === 19; }), "Journal can remind you every day at the hour you pick");
+  ok(await p.evaluate(() => { const d = new Date(); d.setDate(d.getDate() + 1); const at = (h) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 5).getTime(); const early = NX.journalRemindCheck(at(18)), on = NX.journalRemindCheck(at(19)), twice = NX.journalRemindCheck(at(20)); return !early && on && !twice && NX.notes.some((n) => /Time to write in Nebulux Journal/.test(n.text)); }), "the reminder comes once, at that hour, on a day with an empty page");
+  ok(await p.evaluate(() => !NX.journalRemindCheck(new Date().setHours(23, 0, 0, 0))), "and not on a day you already wrote");
+  await p.evaluate(() => NX.closeAll());
+
+  // ---------- Nebulux Study ----------
+  const S = ".win[data-app=study] ";
+  ok(await p.evaluate(() => NX.studyCheck("Adios", "adiós") && NX.studyCheck(" mexico city!", "Mexico City") && NX.studyCheck("brasilia", "Brasília") && NX.studyCheck("canbera", "Canberra") && !NX.studyCheck("cat", "car") && NX.studyCheck("dog", "dog / hound") && !NX.studyCheck("", "x")), "Study checks typed answers fairly: case, accents, spaces and one wrong letter in long words");
+  ok(await p.evaluate(() => { const L = NX.studyParse("cat - gato\ndog\tperro\nbird = pájaro\n\nnothing here\nsun: sol"); return L.length === 4 && L[0][1] === "gato" && L[1][1] === "perro" && L[2][1] === "pájaro" && L[3][0] === "sun"; }), "pasting a list makes a card from each line (dash, tab, equals or colon)");
+  ok(await p.evaluate(() => { const c = { box: 0, due: 0 }, now = new Date(2026, 0, 10, 15).getTime(); NX.studyGrade(c, "good", now); const a = c.box === 1 && new Date(c.due).getDate() === 11; NX.studyGrade(c, "easy", now); const b = c.box === 3 && new Date(c.due).getDate() === 17; NX.studyGrade(c, "again", now); return a && b && c.box === 0 && c.due === now; }), "a card you know waits longer each time, and a missed card comes back now");
+  await p.evaluate(() => { NX.closeAll(); NX.open("study"); }); await wait(500);
+  ok(await p.evaluate((S) => document.querySelectorAll(S + ".sd-deck").length === 2 && /Spanish basics/.test(document.querySelector(S + ".sd-decks").textContent) && /8 to study today/.test(document.querySelector(S + ".sd-deck").textContent), S), "Study starts with two sample decks, 8 cards to study in each");
+  await shot("study");
+  await p.click(S + "[data-s='0']"); await wait(300);
+  ok(await p.evaluate((S) => /hello/.test(document.querySelector(S + ".sd-card").textContent) && document.querySelector(S + ".sd-grade").hidden, S), "Study shows the front of the first card");
+  await p.keyboard.press("Space"); await wait(300);
+  ok(await p.evaluate((S) => /hola/.test(document.querySelector(S + ".sd-card").textContent) && !document.querySelector(S + ".sd-grade").hidden, S), "Space flips it to the answer, with Again, Good and Easy");
+  await shot("study-card");
+  await p.click(S + "[data-g=again]"); await wait(250);
+  ok(await p.evaluate(() => { const s = NX.wins.get("study").study.state(); return s.queue === 7 && s.done === 0; }), "Again puts the card back at the end to see once more");
+  for (let i = 0; i < 8; i++) { await p.evaluate(() => NX.wins.get("study").study.flip()); await p.evaluate(() => NX.wins.get("study").study.grade("good")); }
+  await wait(300);
+  ok(await p.evaluate((S) => /Nice work/.test(document.querySelector(S + ".sd-done").textContent) && /8 cards/.test(document.querySelector(S + ".sd-done").textContent), S), "going through every card ends with how many you studied");
+  await p.click(S + "[data-a=back2]"); await wait(250);
+  ok(await p.evaluate((S) => /all done for today/.test(document.querySelector(S + ".sd-deck").textContent) && NX.data("study", {}).decks[0].cards.every((c) => c.box === 1 && c.due > Date.now()), S), "and the deck is done for today, coming back tomorrow");
+  // Quiz
+  await p.evaluate(() => { const D = NX.wins.get("study").study.data(); D.decks[1].cards = D.decks[1].cards.slice(0, 2); NX.studySave(D); NX.wins.get("study").study.quiz(1); }); await wait(300);
+  const q1 = await p.evaluate((S) => document.querySelector(S + ".sd-face b").textContent, S), A = { France: "paris", Japan: "osaka" };
+  await p.type(S + ".sd-ans input", A[q1]); await p.keyboard.press("Enter"); await wait(200);
+  ok(await p.evaluate((S, q1) => { const r = document.querySelector(S + ".sd-res"); return q1 === "France" ? r.classList.contains("ok") && /Right/.test(r.textContent) : r.classList.contains("no") && /Tokyo/.test(r.textContent); }, S, q1), "Quiz checks the typed answer (and shows the right one when it's wrong)");
+  await p.keyboard.press("Enter"); await wait(200);
+  const q2 = await p.evaluate((S) => document.querySelector(S + ".sd-face b").textContent, S);
+  await p.type(S + ".sd-ans input", A[q2]); await p.keyboard.press("Enter"); await wait(200); await p.keyboard.press("Enter"); await wait(300);
+  ok(await p.evaluate((S) => /1 out of 2 right/.test(document.querySelector(S + ".sd-done").textContent), S), "and ends with the score (1 out of 2)");
+  // a new deck from a pasted list
+  await p.evaluate(() => NX.wins.get("study").study.home()); await wait(200);
+  await p.click(S + "[data-a=new]"); await wait(200); await p.keyboard.type("Science words"); await p.keyboard.press("Enter"); await wait(300);
+  await p.evaluate((S) => { document.querySelector(S + ".sd-paste").open = true; document.querySelector(S + "[data-f=list]").value = "photosynthesis - how plants make food from light\ngravity - the pull between masses\natom - the smallest bit of an element"; document.querySelector(S + "[data-a=paste]").click(); }, S); await wait(300);
+  ok(await p.evaluate((S) => { const d = NX.data("study", {}).decks[0]; return d.name === "Science words" && d.cards.length === 3 && document.querySelectorAll(S + ".sd-c").length === 3; }, S), "New deck plus Paste a whole list makes a deck of 3 cards");
+  await shot("study-edit");
+  await p.evaluate(() => NX.closeAll());
+
+  // ---------- Nebulux Typing ----------
+  const Y = ".win[data-app=typing] ";
+  ok(await p.evaluate(() => { const a = NX.typingScore("the cat", "the cat", 6000), b = NX.typingScore("thx", "the", 60000); return a.wpm === 14 && a.acc === 100 && b.acc === 67 && b.ok === 2; }), "words per minute and accuracy are counted right");
+  await p.evaluate(() => { NX.closeAll(); NX.open("typing"); }); await wait(400);
+  ok(await p.evaluate((Y) => document.querySelectorAll(Y + ".ty-l").length === 9 && /Not tried yet/.test(document.querySelector(Y + ".ty-l").textContent), Y), "Typing lists 9 lessons, from the home row to a one-minute test");
+  await p.click(Y + "[data-l='1']"); await wait(300);
+  const tgt = await p.evaluate(() => NX.wins.get("typing").typing.state().target);
+  ok(await p.evaluate((Y, c) => document.querySelector(Y + ".ty-k.next").dataset.k === c && document.activeElement === document.querySelector(Y + ".ty-in"), Y, tgt[0]), "a lesson lights up the first key on the keyboard and is ready to type");
+  await p.keyboard.type(tgt.slice(0, 5) + "x"); await wait(150);
+  ok(await p.evaluate((Y) => { const s = document.querySelectorAll(Y + ".ty-text span"); return s[0].className === "ok" && s[5].className === "no" && s[6].className === "cur"; }, Y), "letters typed right turn bright, a wrong one turns red");
+  await shot("typing");
+  await p.keyboard.press("Backspace"); await wait(100);
+  await p.keyboard.type(tgt.slice(5)); await wait(300);
+  ok(await p.evaluate((Y) => { const s = NX.wins.get("typing").typing.state(); return s.over && /words per minute/.test(document.querySelector(Y + ".ty-end").textContent) && !!NX.data("typing-best", {}).homew; }, Y), "finishing the text shows words per minute and accuracy, and keeps your best");
+  await p.click(Y + "[data-a=menu2]"); await wait(200);
+  ok(await p.evaluate((Y) => /Best \d+ WPM/.test(document.querySelectorAll(Y + ".ty-l")[1].textContent), Y), "the lesson list shows your best score");
+  await p.evaluate(() => NX.closeAll());
+
+  // ---------- Start and Quick Search ----------
+  ok(await p.evaluate(() => { const P = NX.parseQuick49; const a = P("translate thank you to French"), b = P("good night in japanese"), c = P("define happy"), d = P("what does curious mean?"), e = P("play jazz radio"), f = P("radio BBC");
+    return a.kind === "translate" && a.text === "thank you" && a.to === "fr" && b.to === "ja" && b.text === "good night" && c.word === "happy" && d.word === "curious" && e.kind === "radio" && e.q === "jazz" && f.q === "BBC" && !P("files in documents") && !P("play music") && !P("weather"); }), "Start understands translate ... to French, ... in Japanese, define, what does ... mean and radio");
+  await p.evaluate(() => NX.quick49(NX.parseQuick49("translate hello to Spanish"))); await wait(500);
+  ok(await p.evaluate((T) => { const w = document.querySelector(T); return !!w && w.querySelector(".tr-in").value === "hello" && w.querySelector(".tr-to").value === "es" && w.querySelector(".tr-out").textContent === "hola"; }, T), "and translate hello to Spanish opens Translate with the answer");
+  await p.evaluate(() => NX.quick49(NX.parseQuick49("define happy"))); await wait(500);
+  ok(await p.evaluate((T) => !document.querySelector(T + "[data-p=df]").hidden && /Feeling or showing pleasure/.test(document.querySelector(T + ".tr-dres").textContent), T), "define happy shows its meaning");
+  await p.evaluate(() => NX.closeAll());
+
+  // ---------- they're in Start and the Store ----------
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all five are built in, each with its own icon");
+  ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 5).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing"), "What's new starts with the five new apps");
+  ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
+  console.log(failed ? failed + " FAILED" : "all passed"); await c.close(); b.disconnect(); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

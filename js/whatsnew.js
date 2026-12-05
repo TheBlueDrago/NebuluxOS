@@ -1,8 +1,14 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.8.1";
+  NX.version = "4.9";
   NX.whatsNew = [
+    ["Nebulux Translate","A new app that translates words, sentences and whole pages between 35 languages. It finds the language you typed by itself, swaps both sides with one button, reads either side out loud, keeps your recent translations, and its Meanings tab shows what an English word means, with examples and words that mean the same."],
+    ["Nebulux Radio","A new app with thousands of real radio stations from around the world. Pick Pop, Rock, Hip hop, Jazz, Classical, Lo-fi, Country, Dance, News, Talk or Kids, or search a station by name. Press the star to keep your favorites, and the player at the bottom pauses and sets the volume."],
+    ["Nebulux Journal","A new app to write a page for each day and pick how you felt, from Awful to Great. A calendar colors each day by your mood, prompts help when you don't know what to write, and it counts your pages, your words and your writing streak. Search finds any page."],
+    ["Nebulux Study","A new flashcard app for school. Make decks, or paste a whole list of words at once. Study shows the cards you need today: flip each one and press Again, Good or Easy, and the ones you miss come back sooner. Quiz asks 10 questions and checks the answers you type, even with a wrong accent or one letter off. It comes with Spanish basics and World capitals to try."],
+    ["Nebulux Typing","A new app to learn typing with all ten fingers: nine lessons from the home row to top and bottom rows, numbers, capitals and common words, plus a one-minute test. The keyboard on screen lights up the next key in its finger's color, wrong letters turn red, and it shows your words per minute and accuracy and keeps your best scores."],
+    ["Translate and radio from Start","Type translate thank you to French, good night in Japanese, define curious or radio jazz in Start or Quick Search, and it's done in Nebulux Translate or Nebulux Radio."],
     ["Nebulux Maps", "A new app with a map of the whole world. Search for places and addresses, get directions by car, on foot or by bike with every turn listed, save the places you go to, and switch to a dark map. Drag, pinch or use the wheel to move around; right-click to drop a pin. In Contacts, an address opens in Maps."],
     ["Nebulux Backup", "A new app that keeps a copy of everything your apps hold and all your settings in one file in Documents > Backups, every day by itself. Restore it on this PC or another one: Replace puts everything back as it was, Add keeps what is there too. Nebulux Vault goes in still locked."],
     ["Read aloud in Write and Notes", "Nebulux Write and Nebulux Notes have a Read aloud button: it reads the words you picked, or the whole page."],
@@ -353,6 +359,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Bring your passwords"); // what came before 4.8.1 (4.8 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Bring your passwords"); // what came before 4.9 (4.8 and older; 4.8.1 was never released) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();

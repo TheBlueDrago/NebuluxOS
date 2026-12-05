@@ -1,0 +1,409 @@
+// Nebulux OS 4.9: Nebulux Translate (35 languages, finds the language by itself, word meanings), Nebulux Radio
+// (thousands of real stations from around the world) and Nebulux Journal (a page a day, how you felt, and prompts).
+"use strict";
+
+// ---------- Nebulux Translate ----------
+(function () {
+  const LANGS = [["en", "English"], ["es", "Spanish"], ["fr", "French"], ["de", "German"], ["it", "Italian"], ["pt", "Portuguese"], ["nl", "Dutch"], ["pl", "Polish"], ["ru", "Russian"], ["uk", "Ukrainian"], ["tr", "Turkish"], ["ar", "Arabic"], ["he", "Hebrew"], ["fa", "Persian"], ["hi", "Hindi"], ["bn", "Bengali"], ["ur", "Urdu"], ["zh-CN", "Chinese (Simplified)"], ["zh-TW", "Chinese (Traditional)"], ["ja", "Japanese"], ["ko", "Korean"], ["vi", "Vietnamese"], ["th", "Thai"], ["id", "Indonesian"], ["ms", "Malay"], ["tl", "Filipino"], ["sw", "Swahili"], ["sv", "Swedish"], ["no", "Norwegian"], ["da", "Danish"], ["fi", "Finnish"], ["el", "Greek"], ["cs", "Czech"], ["ro", "Romanian"], ["hu", "Hungarian"]];
+  const NAME = Object.fromEntries(LANGS);
+  // finding the language by itself: the alphabet first, then the most common little words
+  const WORDS = {
+    en: "the and is are you to of in it that this what was for with have not i my we",
+    es: "el la los las que de y es en un una por para con no muy pero como yo esta",
+    fr: "le la les des et est que un une pour pas je vous nous dans avec sur ce qui",
+    de: "der die das und ist nicht ein eine ich du wir mit auf fur zu den sie es",
+    it: "il lo la gli che di e un una per non sono come con questo ciao io mi",
+    pt: "o a os as que de e um uma para com nao voce eu muito obrigado esta isso",
+    nl: "de het een en is niet ik je van dat op te zijn met hoe wat",
+    pl: "i w nie na sie jest to ze co jak tak ale do czy dzien",
+    tr: "ve bir bu da de ne icin ben sen cok var degil nasil merhaba",
+    id: "dan yang di ini itu saya tidak ada dengan untuk apa kamu terima kasih",
+    sv: "och att det som en ar jag du inte pa med hur vad",
+    vi: "la va cua co khong toi ban mot cho nay duoc",
+  };
+  const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  NX.langGuess = (text) => {
+    const s = String(text || "");
+    const by = [[/[぀-ヿ]/, "ja"], [/[가-힯]/, "ko"], [/[一-鿿]/, "zh-CN"], [/[฀-๿]/, "th"], [/[֐-׿]/, "he"], [/[؀-ۿ]/, /[پچژگی]/.test(s) ? "fa" : "ar"], [/[ऀ-ॿ]/, "hi"], [/[ঀ-৿]/, "bn"], [/[Ͱ-Ͽ]/, "el"], [/[Ѐ-ӿ]/, /[іїєґ]/.test(s) ? "uk" : "ru"]];
+    for (const [re, l] of by) if (re.test(s)) return l;
+    if (/[ăơưđẠ-ỹ]/.test(s)) return "vi";
+    const w = fold(s).match(/[a-z]+/g) || []; if (!w.length) return null;
+    let best = null, top = 0;
+    for (const [l, list] of Object.entries(WORDS)) { const set = new Set(list.split(" ")); const n = w.filter((x) => set.has(x)).length; if (n > top) { top = n; best = l; } }
+    if (!best) { if (/[ñ¿¡]/.test(s)) return "es"; if (/[çàèê]/.test(s)) return "fr"; if (/[ßäöü]/.test(s)) return "de"; if (/[ãõ]/.test(s)) return "pt"; return "en"; }
+    return best;
+  };
+  // long text goes in pieces (the free service takes about 500 letters at a time), split at sentences
+  const pieces = (t) => { const out = []; let cur = ""; for (const s of t.split(/(?<=[.!?\n])\s*/)) { if ((cur + " " + s).length > 450) { if (cur) out.push(cur); cur = s; while (cur.length > 450) { out.push(cur.slice(0, 450)); cur = cur.slice(450); } } else cur = cur ? cur + " " + s : s; } if (cur) out.push(cur); return out; };
+  const unesc = (s) => { const d = document.createElement("textarea"); d.innerHTML = s; return d.value; };
+  NX.translate = async (text, from, to) => {
+    const out = [];
+    for (const part of pieces(text)) {
+      const u = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(part) + "&langpair=" + encodeURIComponent(from + "|" + to);
+      const j = await (await fetch(u)).json();
+      if (!j || !j.responseData || (j.responseStatus && +j.responseStatus !== 200)) throw new Error((j && j.responseDetails) || "The translation service didn't answer.");
+      out.push(unesc(j.responseData.translatedText || ""));
+    }
+    return out.join(" ");
+  };
+  NX.define = async (word) => {
+    const r = await fetch("https://api.dictionaryapi.dev/api/v2/entries/en/" + encodeURIComponent(word.trim().toLowerCase()));
+    if (r.status === 404) return null; const j = await r.json(); return Array.isArray(j) && j.length ? j : null;
+  };
+  const speak = (text, lang) => { const SS = window.speechSynthesis; if (!SS || !text) return false; SS.cancel(); const u = new SpeechSynthesisUtterance(text.slice(0, 3000)); u.lang = lang; const v = SS.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())); if (v) u.voice = v; SS.speak(u); return true; };
+
+  NX.apps.translate = { name: "Nebulux Translate", icon: "translate", builtIn: true, category: "Utilities", rating: "4.7", size: "1 MB", w: 940, h: 620, minW: 360, minH: 440,
+    desc: "Translate words, sentences and whole pages between 35 languages. It finds the language you typed by itself, reads both sides out loud, keeps your recent translations, and looks up what English words mean.",
+    open(body, win, opts) {
+      body.classList.add("tr");
+      const st = Object.assign({ from: "auto", to: "es" }, NX.data("tr-langs", {}));
+      const opt = (sel, auto) => (auto ? `<option value="auto"${sel === "auto" ? " selected" : ""}>Find the language</option>` : "") + LANGS.map(([c, n]) => `<option value="${c}"${c === sel ? " selected" : ""}>${n}</option>`).join("");
+      body.innerHTML = `<div class="tr-tabs"><button class="tr-tab on" data-t="tr">${NX.icon("translate", 18)} Translate</button><button class="tr-tab" data-t="df">${NX.icon("notebook", 18)} Meanings</button></div>
+        <section class="tr-main" data-p="tr">
+          <div class="tr-bar"><select class="tr-from" aria-label="Translate from">${opt(st.from, true)}</select><button class="wv-b tr-swap" title="Swap languages" aria-label="Swap languages">${NX.icon("reload", 18)}</button><select class="tr-to" aria-label="Translate to">${opt(st.to)}</select></div>
+          <div class="tr-panes"><div class="tr-pane"><textarea class="tr-in" placeholder="Type or paste words to translate" spellcheck="false" maxlength="5000"></textarea><div class="tr-foot"><span class="tr-det"></span><span class="tr-n">0 / 5000</span><button class="wv-b" data-a="say-in" title="Read out loud" aria-label="Read out loud">${NX.icon("sound", 16)}</button><button class="wv-b" data-a="clear" title="Clear" aria-label="Clear">${NX.icon("close", 16)}</button></div></div>
+            <div class="tr-pane out"><div class="tr-out" aria-live="polite"></div><div class="tr-foot"><span class="tr-state"></span><button class="wv-b" data-a="say-out" title="Read out loud" aria-label="Read out loud">${NX.icon("sound", 16)}</button><button class="wv-b" data-a="copy" title="Copy" aria-label="Copy">${NX.icon("copy", 16)}</button></div></div></div>
+          <div class="tr-hist"><h3>Recent</h3><div class="tr-hl"></div></div>
+        </section>
+        <section class="tr-def" data-p="df" hidden><form class="tr-find"><input placeholder="Look up an English word" aria-label="Word to look up" spellcheck="false"><button class="btn primary">Look up</button></form><div class="tr-dres"></div></section>`;
+      const $ = (s) => body.querySelector(s), inp = $(".tr-in"), out = $(".tr-out"), from = $(".tr-from"), to = $(".tr-to");
+      let timer = 0, seq = 0, lastFrom = "en";
+      const keep = () => NX.setData("tr-langs", { from: from.value, to: to.value });
+      const hist = () => NX.data("tr-hist", []) || [];
+      const drawHist = () => { const L = hist(); $(".tr-hl").innerHTML = L.length ? L.slice(0, 12).map((h, i) => `<button class="tr-h" data-h="${i}"><small>${NX.esc(NAME[h.from] || h.from)} to ${NX.esc(NAME[h.to] || h.to)}</small><b>${NX.esc(h.text.slice(0, 80))}</b><span>${NX.esc(h.out.slice(0, 80))}</span></button>`).join("") : `<p class="tr-none">Your translations show here.</p>`;
+        body.querySelectorAll("[data-h]").forEach((b) => (b.onclick = () => { const h = hist()[+b.dataset.h]; from.value = h.from; to.value = h.to; inp.value = h.text; out.textContent = h.out; lastFrom = h.from; count(); })); };
+      const count = () => { $(".tr-n").textContent = inp.value.length + " / 5000"; };
+      const run = async () => {
+        const text = inp.value.trim(), my = ++seq; count();
+        if (!text) { out.textContent = ""; $(".tr-det").textContent = ""; $(".tr-state").textContent = ""; return; }
+        let f = from.value; if (f === "auto") { f = NX.langGuess(text) || "en"; $(".tr-det").textContent = (NAME[f] || f) + " found"; } else $(".tr-det").textContent = "";
+        lastFrom = f; const t = to.value;
+        if (f.slice(0, 2) === t.slice(0, 2)) { out.textContent = text; $(".tr-state").textContent = "Same language"; return; }
+        if (NX.netOK && !NX.netOK()) { $(".tr-state").textContent = ""; out.innerHTML = `<p class="tr-off">${NX.esc(NX.netWhy())}</p>`; return; }
+        $(".tr-state").textContent = "Translating..."; out.classList.add("busy");
+        try {
+          const r = await NX.translate(text, f, t); if (my !== seq) return;
+          out.textContent = r; $(".tr-state").textContent = "";
+          const L = hist().filter((h) => !(h.text === text && h.to === t)); L.unshift({ text, out: r, from: f, to: t, at: Date.now() }); NX.setData("tr-hist", L.slice(0, 30)); drawHist();
+        } catch (e) { if (my === seq) { out.innerHTML = `<p class="tr-off">That didn't translate. ${NX.esc(e.message || "")} Try again in a moment.</p>`; $(".tr-state").textContent = ""; } }
+        out.classList.remove("busy");
+      };
+      inp.oninput = () => { count(); clearTimeout(timer); timer = setTimeout(run, NX.fast ? 50 : 700); };
+      from.onchange = to.onchange = () => { keep(); run(); };
+      $(".tr-swap").onclick = () => { const f = from.value === "auto" ? lastFrom : from.value, o = out.textContent; from.value = to.value; to.value = f; if (o && !out.querySelector(".tr-off")) inp.value = o; keep(); run(); };
+      body.querySelector("[data-a=clear]").onclick = () => { inp.value = ""; run(); inp.focus(); };
+      body.querySelector("[data-a=copy]").onclick = () => { const t = out.textContent; if (!t) return; (NX.copyText ? NX.copyText(t) : navigator.clipboard.writeText(t)); NX.toast("Copied."); };
+      body.querySelector("[data-a=say-in]").onclick = () => { if (!speak(inp.value, from.value === "auto" ? lastFrom : from.value)) NX.toast("This computer can't read out loud."); };
+      body.querySelector("[data-a=say-out]").onclick = () => { if (!speak(out.textContent, to.value)) NX.toast("This computer can't read out loud."); };
+      // Meanings
+      const tab = (t) => { body.querySelectorAll(".tr-tab").forEach((b) => b.classList.toggle("on", b.dataset.t === t)); body.querySelectorAll("[data-p]").forEach((p) => (p.hidden = p.dataset.p !== t)); if (t === "df") $(".tr-find input").focus(); };
+      body.querySelectorAll(".tr-tab").forEach((b) => (b.onclick = () => tab(b.dataset.t)));
+      const define = async (word) => {
+        const box = $(".tr-dres"); word = (word || "").trim(); if (!word) return;
+        if (NX.netOK && !NX.netOK()) { box.innerHTML = `<p class="tr-off">${NX.esc(NX.netWhy())}</p>`; return; }
+        box.innerHTML = `<p class="tr-none">Looking up "${NX.esc(word)}"...</p>`;
+        try {
+          const j = await NX.define(word);
+          if (!j) { box.innerHTML = `<p class="tr-none">No meaning found for "${NX.esc(word)}". Check the spelling, or try the word without -s or -ing.</p>`; return; }
+          const e = j[0], ph = (e.phonetics || []).find((p) => p.audio) || {}, txt = e.phonetic || (e.phonetics || []).map((p) => p.text).find(Boolean) || "";
+          const syn = new Set(); j.forEach((x) => (x.meanings || []).forEach((m) => { (m.synonyms || []).forEach((s) => syn.add(s)); (m.definitions || []).forEach((d) => (d.synonyms || []).forEach((s) => syn.add(s))); }));
+          box.innerHTML = `<div class="tr-word"><h2>${NX.esc(e.word)}</h2>${txt ? `<span>${NX.esc(txt)}</span>` : ""}<button class="wv-b" data-a="hear" title="Hear it" aria-label="Hear it">${NX.icon("sound", 18)}</button></div>` +
+            j.flatMap((x) => x.meanings || []).slice(0, 6).map((m) => `<div class="tr-m"><h3>${NX.esc(m.partOfSpeech || "")}</h3><ol>${(m.definitions || []).slice(0, 4).map((d) => `<li>${NX.esc(d.definition)}${d.example ? `<i>"${NX.esc(d.example)}"</i>` : ""}</li>`).join("")}</ol></div>`).join("") +
+            (syn.size ? `<div class="tr-syn"><h3>Words that mean the same</h3>${[...syn].slice(0, 14).map((s) => `<button class="tr-chip" data-w="${NX.esc(s)}">${NX.esc(s)}</button>`).join("")}</div>` : "");
+          box.querySelector("[data-a=hear]").onclick = () => { if (ph.audio) { const a = new Audio(ph.audio); a.play().catch(() => speak(e.word, "en")); } else speak(e.word, "en"); };
+          box.querySelectorAll("[data-w]").forEach((b) => (b.onclick = () => { $(".tr-find input").value = b.dataset.w; define(b.dataset.w); }));
+        } catch (er) { box.innerHTML = `<p class="tr-off">The dictionary didn't answer. Try again in a moment.</p>`; }
+      };
+      $(".tr-find").onsubmit = (e) => { e.preventDefault(); define($(".tr-find input").value); };
+      drawHist(); count();
+      win.translate = { run, define, tab, guess: NX.langGuess };
+      win.onclose = () => { if (window.speechSynthesis) speechSynthesis.cancel(); };
+      if (opts && opts.text) { inp.value = opts.text; run(); } else setTimeout(() => inp.focus(), 50);
+    } };
+  NX.openTranslate = (text) => NX.open("translate", { text });
+})();
+
+// ---------- Nebulux Radio: real stations from around the world (the free Radio Browser directory) ----------
+(function () {
+  const API = "https://all.api.radio-browser.info/json/";
+  const GENRES = [["Top", ""], ["Pop", "pop"], ["Rock", "rock"], ["Hip hop", "hip hop"], ["Jazz", "jazz"], ["Classical", "classical"], ["Lo-fi", "lofi"], ["Country", "country"], ["Dance", "dance"], ["News", "news"], ["Talk", "talk"], ["Kids", "kids"]];
+  const clean = (L) => (L || []).filter((s) => s && s.url_resolved && s.name && !/^\s*$/.test(s.name)).filter((s, i, A) => A.findIndex((x) => x.name.trim().toLowerCase() === s.name.trim().toLowerCase()) === i);
+  NX.radioFind = async ({ q, tag, top } = {}) => {
+    const p = "hidebroken=true&limit=40&order=clickcount&reverse=true";
+    const u = top ? API + "stations/topclick/60?hidebroken=true" : API + "stations/search?" + p + (q ? "&name=" + encodeURIComponent(q) : "") + (tag ? "&tag=" + encodeURIComponent(tag) : "");
+    return clean(await (await fetch(u)).json()).slice(0, 40);
+  };
+  let audio = null, now = null; // one station plays at a time, for the whole OS
+  NX.radioNow = () => now;
+  NX.apps.radio = { name: "Nebulux Radio", icon: "radio", builtIn: true, category: "Music", rating: "4.8", size: "1 MB", w: 900, h: 640, minW: 360, minH: 460,
+    desc: "Listen to thousands of real radio stations from around the world: music of every kind, news and talk. Search by name, pick a kind of music, and keep your favorites.",
+    open(body, win) {
+      body.classList.add("rd");
+      body.innerHTML = `<div class="rd-top"><form class="rd-find"><input placeholder="Search stations, like BBC or Jazz FM" aria-label="Search stations" spellcheck="false"></form></div>
+        <div class="rd-chips">${GENRES.map(([n, t], i) => `<button class="tr-chip${i ? "" : " on"}" data-g="${i}">${n}</button>`).join("")}<button class="tr-chip" data-g="fav">${NX.icon("star", 14)} Favorites</button></div>
+        <div class="rd-list" role="list"></div>
+        <div class="rd-player" hidden><div class="rd-art"></div><div class="rd-meta"><b></b><small></small></div><button class="rd-play" aria-label="Pause">${NX.icon("pause", 22)}</button><button class="wv-b rd-fav" title="Favorite" aria-label="Favorite">${NX.icon("star", 18)}</button><input class="rd-vol" type="range" min="0" max="100" aria-label="Volume"></div>`;
+      const $ = (s) => body.querySelector(s), list = $(".rd-list");
+      const favs = () => NX.data("radio-fav", []) || [];
+      const isFav = (s) => favs().some((f) => f.stationuuid === s.stationuuid);
+      let shown = [];
+      const art = (s) => { const letter = NX.esc((s.name.trim()[0] || "R").toUpperCase()); return s.favicon && /^https:/.test(s.favicon) ? `<img src="${NX.esc(s.favicon)}" alt="" loading="lazy" onerror="this.replaceWith(Object.assign(document.createElement('span'),{textContent:'${letter}'}))">` : `<span>${letter}</span>`; };
+      const draw = (L, empty) => { shown = L;
+        list.innerHTML = L.length ? L.map((s, i) => `<div class="rd-s${now && now.stationuuid === s.stationuuid ? " on" : ""}" role="listitem" data-i="${i}" tabindex="0"><div class="rd-art">${art(s)}</div><div class="rd-meta"><b>${NX.esc(s.name.trim())}</b><small>${NX.esc([s.country, (s.tags || "").split(",").slice(0, 3).join(", ")].filter(Boolean).join(" · "))}</small></div><button class="wv-b" data-f="${i}" title="Favorite" aria-label="Favorite">${NX.icon(isFav(s) ? "star" : "starline", 18)}</button></div>`).join("") : `<p class="tr-none">${empty || "No stations found."}</p>`;
+        list.querySelectorAll(".rd-s").forEach((r) => { r.onclick = (e) => { if (e.target.closest("[data-f]")) return; play(shown[+r.dataset.i]); }; r.onkeydown = (e) => { if (e.key === "Enter") play(shown[+r.dataset.i]); }; });
+        list.querySelectorAll("[data-f]").forEach((b) => (b.onclick = () => toggleFav(shown[+b.dataset.f]))); };
+      const toggleFav = (s) => { const L = favs(), i = L.findIndex((f) => f.stationuuid === s.stationuuid); if (i >= 0) L.splice(i, 1); else L.unshift({ stationuuid: s.stationuuid, name: s.name, url_resolved: s.url_resolved, favicon: s.favicon, country: s.country, tags: s.tags }); NX.setData("radio-fav", L.slice(0, 100)); draw(cur === "fav" ? favs() : shown); bar(); };
+      let cur = 0, ask = 0;
+      const load = async (g, q) => {
+        cur = g; body.querySelectorAll("[data-g]").forEach((b) => b.classList.toggle("on", q ? false : String(b.dataset.g) === String(g)));
+        if (g === "fav") return draw(favs(), "Press the star on a station to keep it here.");
+        if (NX.netOK && !NX.netOK()) return (list.innerHTML = `<p class="tr-off">${NX.esc(NX.netWhy())}</p>`);
+        const my = ++ask; list.innerHTML = `<p class="tr-none">Finding stations...</p>`;
+        try { const L = q ? await NX.radioFind({ q }) : g === 0 ? await NX.radioFind({ top: true }) : await NX.radioFind({ tag: GENRES[g][1] }); if (my === ask) draw(L); }
+        catch (e) { if (my === ask) list.innerHTML = `<p class="tr-off">The station list didn't load. Check the internet and try again.</p>`; }
+      };
+      const bar = () => { const p = $(".rd-player"); p.hidden = !now; if (!now) return; p.querySelector(".rd-art").innerHTML = art(now); p.querySelector("b").textContent = now.name.trim(); p.querySelector("small").textContent = audio && audio.dataset.state === "wait" ? "Connecting..." : audio && audio.paused ? "Paused" : "Live"; p.querySelector(".rd-play").innerHTML = NX.icon(audio && !audio.paused ? "pause" : "play", 22); p.querySelector(".rd-play").setAttribute("aria-label", audio && !audio.paused ? "Pause" : "Play"); p.querySelector(".rd-fav").innerHTML = NX.icon(isFav(now) ? "star" : "starline", 18);
+        list.querySelectorAll(".rd-s").forEach((r) => r.classList.toggle("on", shown[+r.dataset.i] && shown[+r.dataset.i].stationuuid === now.stationuuid)); };
+      const play = (s) => {
+        if (!s) return; if (!audio) { audio = new Audio(); audio.preload = "none"; }
+        now = s; audio.dataset.state = "wait"; audio.src = s.url_resolved; audio.volume = (NX.data("radio-vol", 80) || 0) / 100;
+        audio.onplaying = () => { audio.dataset.state = "live"; bar(); }; audio.onpause = bar;
+        audio.onerror = () => { if (now === s) { NX.toast(s.name.trim() + " isn't playing right now. Try another station."); audio.dataset.state = "err"; bar(); } };
+        audio.play().catch(() => {}); bar();
+        if ("mediaSession" in navigator) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: s.name.trim(), artist: "Nebulux Radio" }); navigator.mediaSession.setActionHandler("pause", () => audio.pause()); navigator.mediaSession.setActionHandler("play", () => audio.play()); } catch (e) { /* older browser */ } }
+        NX.setData("radio-last", { stationuuid: s.stationuuid, name: s.name, url_resolved: s.url_resolved, favicon: s.favicon, country: s.country, tags: s.tags });
+      };
+      $(".rd-play").onclick = () => { if (!audio) return; if (audio.paused) { audio.dataset.state = "wait"; audio.src = now.url_resolved; audio.play().catch(() => {}); } else { audio.pause(); audio.removeAttribute("src"); audio.load(); } bar(); };
+      $(".rd-fav").onclick = () => now && toggleFav(now);
+      const vol = $(".rd-vol"); vol.value = NX.data("radio-vol", 80); vol.oninput = () => { if (audio) audio.volume = vol.value / 100; }; vol.onchange = () => NX.setData("radio-vol", +vol.value);
+      body.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => load(b.dataset.g === "fav" ? "fav" : +b.dataset.g)));
+      $(".rd-find").onsubmit = (e) => { e.preventDefault(); const q = $(".rd-find input").value.trim(); q ? load(-1, q) : load(0); };
+      load(favs().length ? "fav" : 0); bar();
+      win.radio = { play: (i) => play(shown[i]), load, shown: () => shown, playing: () => !!(audio && !audio.paused) };
+      win.onclose = () => { if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); } now = null; };
+    } };
+})();
+
+// ---------- Nebulux Journal: a page for each day, how you felt, prompts when you don't know what to write ----------
+(function () {
+  const MOODS = [["Awful", "#ef4444"], ["Bad", "#f97316"], ["Okay", "#eab308"], ["Good", "#22c55e"], ["Great", "#3b82f6"]];
+  const PROMPTS = ["What made you smile today?", "What's one thing you learned today?", "What are you looking forward to this week?", "Who helped you lately, and how?", "What was hard today, and how did you handle it?", "Write about a place you'd love to visit.", "What are three things you're thankful for?", "What would make tomorrow a great day?", "What's something you're proud of?", "Describe today in five words.", "What's on your mind right now?", "What did you do today that you'll remember?"];
+  const key = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const fromKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
+  const all = () => NX.data("journal", {}) || {};
+  NX.journalStreak = (E, today) => { E = E || all(); let d = today ? new Date(today) : new Date(), n = 0; if (!(E[key(d)] && E[key(d)].text)) d.setDate(d.getDate() - 1); while (E[key(d)] && (E[key(d)].text || "").trim()) { n++; d.setDate(d.getDate() - 1); } return n; };
+  // the daily reminder (when it's on): once a day at the hour picked, only if today's page is still empty
+  NX.journalRemindCheck = (now) => { if (!NX.me) return false; const R = NX.data("journal-remind", null); now = now ? new Date(now) : new Date(); if (!R || !R.on || now.getHours() < (R.h || 20)) return false; const k = key(now); if (R.last === k || (all()[k] && (all()[k].text || "").trim())) return false; R.last = k; NX.setData("journal-remind", R); NX.toast("Time to write in Nebulux Journal: how was your day?"); return true; };
+  setInterval(() => NX.journalRemindCheck(), 60000);
+  NX.apps.journal = { name: "Nebulux Journal", icon: "journal", builtIn: true, category: "Productivity", rating: "4.8", size: "1 MB", w: 980, h: 660, minW: 360, minH: 460,
+    desc: "Write a page for each day and pick how you felt. A calendar shows your days in color, prompts help when you don't know what to write, and it keeps your writing streak. Everything stays on this PC.",
+    open(body, win) {
+      body.classList.add("jr");
+      let day = key(new Date()), month = new Date(), saveT = 0, q = "";
+      body.innerHTML = `<aside class="jr-side"><div class="jr-cal"><div class="jr-mh"><button class="wv-b" data-m="-1" aria-label="Last month">${NX.icon("back", 16)}</button><b></b><button class="wv-b" data-m="1" aria-label="Next month">${NX.icon("fwd", 16)}</button></div><div class="jr-grid"></div></div>
+          <div class="jr-stats"></div><label class="jr-rem"><input type="checkbox" data-a="rem"> Remind me at <select data-a="remh" aria-label="Reminder time">${[17, 18, 19, 20, 21, 22].map((h) => `<option value="${h}">${h - 12} PM</option>`).join("")}</select></label><input class="jr-q" placeholder="Search your journal" aria-label="Search your journal"><div class="jr-list"></div></aside>
+        <main class="jr-page"><div class="jr-head"><div><h2></h2><small class="jr-wc"></small></div><button class="btn sm" data-a="today">Today</button></div>
+          <div class="jr-moods" role="radiogroup" aria-label="How did you feel?"><span>How did you feel?</span>${MOODS.map(([n, c], i) => `<button class="jr-mood" role="radio" data-mood="${i}" style="--c:${c}"><i></i>${n}</button>`).join("")}</div>
+          <div class="jr-prompt"><span></span><button class="wv-b" data-a="prompt" title="Another prompt" aria-label="Another prompt">${NX.icon("reload", 16)}</button></div>
+          <textarea class="jr-text" placeholder="Start writing..." aria-label="Journal page"></textarea></main>`;
+      const $ = (s) => body.querySelector(s), ta = $(".jr-text");
+      const nice = (k, long) => fromKey(k).toLocaleDateString([], long ? { weekday: "long", month: "long", day: "numeric", year: "numeric" } : { month: "short", day: "numeric" });
+      const save = () => { const E = all(), e = E[day] || {}; e.text = ta.value; e.t = Date.now(); if (!e.text.trim() && e.mood == null) delete E[day]; else E[day] = e; NX.setData("journal", E); side(); };
+      const words = (t) => (t.trim().match(/\S+/g) || []).length;
+      const pickPrompt = (n) => { const i = ((n == null ? Math.floor(Math.random() * PROMPTS.length) : n) + PROMPTS.length) % PROMPTS.length; $(".jr-prompt span").textContent = PROMPTS[i]; $(".jr-prompt").dataset.i = i; };
+      const show = (k) => {
+        if (saveT) { clearTimeout(saveT); saveT = 0; save(); }
+        day = k; const e = all()[k] || {};
+        $(".jr-head h2").textContent = nice(k, true); ta.value = e.text || ""; $(".jr-wc").textContent = words(ta.value) + " words";
+        body.querySelectorAll(".jr-mood").forEach((b) => { const on = +b.dataset.mood === e.mood; b.classList.toggle("on", on); b.setAttribute("aria-checked", on); });
+        $(".jr-prompt").hidden = !!(e.text || "").trim(); pickPrompt(fromKey(k).getDate()); side();
+      };
+      const side = () => {
+        const E = all(), y = month.getFullYear(), m = month.getMonth(), first = new Date(y, m, 1), lead = (first.getDay() + 6) % 7, days = new Date(y, m + 1, 0).getDate(), today = key(new Date());
+        $(".jr-mh b").textContent = first.toLocaleDateString([], { month: "long", year: "numeric" });
+        let h = ["M", "T", "W", "T", "F", "S", "S"].map((d) => `<span class="jr-dn">${d}</span>`).join("") + "<span></span>".repeat(lead);
+        for (let d = 1; d <= days; d++) { const k = key(new Date(y, m, d)), e = E[k]; h += `<button class="jr-d${k === day ? " sel" : ""}${k === today ? " today" : ""}${e ? " has" : ""}" data-k="${k}"${e && e.mood != null ? ` style="--c:${MOODS[e.mood][1]}"` : ""}${k > today ? " disabled" : ""} aria-label="${nice(k, true)}">${d}</button>`; }
+        $(".jr-grid").innerHTML = h; body.querySelectorAll(".jr-d").forEach((b) => (b.onclick = () => show(b.dataset.k)));
+        const keys = Object.keys(E).filter((k) => (E[k].text || "").trim()).sort().reverse(), streak = NX.journalStreak(E), total = keys.reduce((n, k) => n + words(E[k].text), 0);
+        $(".jr-stats").innerHTML = `<div><b>${streak}</b><small>day streak</small></div><div><b>${keys.length}</b><small>pages</small></div><div><b>${total.toLocaleString()}</b><small>words</small></div>`;
+        const ql = q.toLowerCase(), L = keys.filter((k) => !ql || E[k].text.toLowerCase().includes(ql)).slice(0, 40);
+        $(".jr-list").innerHTML = L.length ? L.map((k) => `<button class="jr-e${k === day ? " sel" : ""}" data-k="${k}"><i${E[k].mood != null ? ` style="background:${MOODS[E[k].mood][1]}"` : ""}></i><b>${nice(k)}</b><span>${NX.esc(E[k].text.trim().slice(0, 70))}</span></button>`).join("") : `<p class="tr-none">${q ? "Nothing found." : "Your pages show here."}</p>`;
+        body.querySelectorAll(".jr-e").forEach((b) => (b.onclick = () => { month = fromKey(b.dataset.k); show(b.dataset.k); }));
+      };
+      ta.oninput = () => { $(".jr-wc").textContent = words(ta.value) + " words"; clearTimeout(saveT); saveT = setTimeout(() => { saveT = 0; save(); }, 600); };
+      body.querySelectorAll(".jr-mood").forEach((b) => (b.onclick = () => { const E = all(), e = E[day] || { text: "" }, v = +b.dataset.mood; e.mood = e.mood === v ? null : v; e.t = Date.now(); if (!(e.text || "").trim() && e.mood == null) delete E[day]; else E[day] = e; NX.setData("journal", E); show(day); }));
+      body.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { month = new Date(month.getFullYear(), month.getMonth() + +b.dataset.m, 1); side(); }));
+      body.querySelector("[data-a=today]").onclick = () => { month = new Date(); show(key(new Date())); ta.focus(); };
+      body.querySelector("[data-a=prompt]").onclick = () => pickPrompt(+$(".jr-prompt").dataset.i + 1);
+      $(".jr-prompt span").onclick = () => { if (!ta.value.trim()) { ta.value = $(".jr-prompt span").textContent + "\n\n"; ta.focus(); ta.oninput(); } };
+      $(".jr-q").oninput = (e) => { q = e.target.value.trim(); side(); };
+      { const R = NX.data("journal-remind", { on: false, h: 20 }) || { on: false, h: 20 }, cb = $("[data-a=rem]"), hs = $("[data-a=remh]"); cb.checked = !!R.on; hs.value = R.h || 20;
+        const keepR = () => NX.setData("journal-remind", { on: cb.checked, h: +hs.value, last: (NX.data("journal-remind", {}) || {}).last }); cb.onchange = () => { keepR(); if (cb.checked) NX.toast("Nebulux Journal will remind you at " + (hs.value - 12) + " PM on days you haven't written."); }; hs.onchange = keepR; }
+      win.onclose = () => { if (saveT) { clearTimeout(saveT); save(); } };
+      win.journal = { show, day: () => day, save };
+      show(day); setTimeout(() => ta.focus(), 50);
+    } };
+})();
+
+// ---------- Start and Quick Search: "translate good night to french", "hello in spanish", "define happy", "radio jazz" ----------
+(function () {
+  NX.parseQuick49 = (q) => {
+    q = String(q || "").trim(); if (!q) return null;
+    const langs = { english: "en", spanish: "es", french: "fr", german: "de", italian: "it", portuguese: "pt", dutch: "nl", polish: "pl", russian: "ru", ukrainian: "uk", turkish: "tr", arabic: "ar", hebrew: "he", persian: "fa", hindi: "hi", bengali: "bn", urdu: "ur", chinese: "zh-CN", japanese: "ja", korean: "ko", vietnamese: "vi", thai: "th", indonesian: "id", malay: "ms", filipino: "tl", tagalog: "tl", swahili: "sw", swedish: "sv", norwegian: "no", danish: "da", finnish: "fi", greek: "el", czech: "cs", romanian: "ro", hungarian: "hu" };
+    let m = /^translate\s+(.+?)\s+(?:to|into)\s+([a-z]+)$/i.exec(q) || /^(?:how do you say\s+)?(.+?)\s+in\s+([a-z]+)\??$/i.exec(q);
+    if (m && langs[m[2].toLowerCase()]) return { kind: "translate", text: m[1].replace(/^["']|["']$/g, ""), to: langs[m[2].toLowerCase()], toName: m[2][0].toUpperCase() + m[2].slice(1).toLowerCase() };
+    m = /^translate\s+(.+)$/i.exec(q); if (m) return { kind: "translate", text: m[1] };
+    m = /^(?:define|meaning of|definition of)\s+([a-z'-]+)$/i.exec(q) || /^what does\s+([a-z'-]+)\s+mean\??$/i.exec(q); if (m) return { kind: "define", word: m[1] };
+    m = /^(?:radio|play)\s+(.+?)(?:\s+radio)?$/i.exec(q); if (m && /^radio\b|\bradio$/i.test(q)) return { kind: "radio", q: m[1].replace(/\s*radio$/i, "") };
+    return null;
+  };
+  NX.quick49 = (r) => {
+    if (r.kind === "translate") { NX.setData("tr-langs", Object.assign({ from: "auto", to: "es" }, NX.data("tr-langs", {}), r.to ? { to: r.to } : {})); const w = NX.wins.get("translate"); if (w) { NX.focus ? NX.focus("translate") : 0; const i = w.el.querySelector(".tr-in"), t = w.el.querySelector(".tr-to"); if (r.to) t.value = r.to; i.value = r.text; w.translate.run(); } else NX.open("translate", { text: r.text }); }
+    else if (r.kind === "define") { const go = () => { const w = NX.wins.get("translate"); if (!w) return; w.translate.tab("df"); w.el.querySelector(".tr-find input").value = r.word; w.translate.define(r.word); }; if (!NX.wins.get("translate")) NX.open("translate"); setTimeout(go, 60); }
+    else if (r.kind === "radio") { if (!NX.wins.get("radio")) NX.open("radio"); setTimeout(() => { const w = NX.wins.get("radio"); if (!w) return; w.el.querySelector(".rd-find input").value = r.q; w.radio.load(-1, r.q); }, 60); }
+  };
+  NX.quick49Label = (r) => r.kind === "translate" ? ["Translate \"" + r.text + "\"" + (r.toName ? " to " + r.toName : ""), "Nebulux Translate", "translate"] : r.kind === "define" ? ["What \"" + r.word + "\" means", "Nebulux Translate", "translate"] : ["Find " + r.q + " stations", "Nebulux Radio", "radio"];
+})();
+
+// ---------- Nebulux Study: flashcards for school. Cards you miss come back sooner; a quiz checks typed answers ----------
+(function () {
+  const DAYS = [0, 1, 3, 7, 16, 35]; // box 0 (new or missed) is today; each box after waits longer
+  const DAY = 864e5, uid = () => Math.random().toString(36).slice(2, 9);
+  const SAMPLE = [{ name: "Spanish basics", cards: [["hello", "hola"], ["thank you", "gracias"], ["please", "por favor"], ["goodbye", "adi\u00f3s"], ["friend", "amigo"], ["water", "agua"], ["book", "libro"], ["school", "escuela"]] },
+    { name: "World capitals", cards: [["France", "Paris"], ["Japan", "Tokyo"], ["Canada", "Ottawa"], ["Australia", "Canberra"], ["Brazil", "Bras\u00edlia"], ["Egypt", "Cairo"], ["India", "New Delhi"], ["Mexico", "Mexico City"]] }];
+  const mk = (q, a) => ({ id: uid(), q, a, box: 0, due: 0 });
+  NX.studyLoad = () => { let D = NX.data("study", null); if (!D) { D = { decks: SAMPLE.map((d) => ({ id: uid(), name: d.name, cards: d.cards.map(([q, a]) => mk(q, a)) })) }; NX.setData("study", D); } return D; };
+  NX.studySave = (D) => NX.setData("study", D);
+  NX.studyParse = (text) => String(text || "").split(/\r?\n/).map((l) => l.trim()).filter(Boolean).map((l) => { const m = l.split(/\t| - | = |: |;|,(?=\s)/); return m.length >= 2 ? [m[0].trim(), m.slice(1).join(" ").trim()] : null; }).filter((x) => x && x[0] && x[1]);
+  // a typed answer counts if it's the same once case, accents, spaces and punctuation are put aside (or off by one letter for longer words)
+  const norm = (s) => String(s).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9\u0400-\u04ff\u0370-\u03ff\u3040-\u30ff\u4e00-\u9fff\uac00-\ud7af ]/g, "").replace(/\s+/g, " ").trim();
+  const near = (a, b) => { if (Math.abs(a.length - b.length) > 1) return false; let i = 0, j = 0, e = 0; while (i < a.length && j < b.length) { if (a[i] === b[j]) { i++; j++; continue; } if (++e > 1) return false; if (a.length > b.length) i++; else if (b.length > a.length) j++; else { i++; j++; } } return e + (a.length - i) + (b.length - j) <= 1; };
+  NX.studyCheck = (typed, answer) => { const t = norm(typed), alts = String(answer).split(/\s*\/\s*|\s*,\s*|\s+or\s+/).map(norm).concat(norm(answer)); return alts.some((a) => a && (t === a || (a.length >= 5 && near(t, a)))); };
+  NX.studyGrade = (card, how, now) => { now = now || Date.now(); card.box = how === "again" ? 0 : Math.min(DAYS.length - 1, card.box + (how === "easy" ? 2 : 1)); card.due = how === "again" ? now : new Date(new Date(now).setHours(4, 0, 0, 0)).getTime() + DAYS[card.box] * DAY; card.seen = (card.seen || 0) + 1; return card; };
+  const dueOf = (d, now) => d.cards.filter((c) => (c.due || 0) <= (now || Date.now()));
+  NX.apps.study = { name: "Nebulux Study", icon: "study", builtIn: true, category: "Education", rating: "4.8", size: "1 MB", w: 900, h: 640, minW: 360, minH: 480,
+    desc: "Flashcards for school. Make decks, or paste a whole list at once. Study shows the cards you need today and brings back the ones you miss sooner; Quiz checks the answers you type. It tracks how many cards you know.",
+    open(body, win) {
+      body.classList.add("sd");
+      let D = NX.studyLoad(), deck = null, mode = "home", queue = [], cur = null, flipped = false, right = 0, done = 0;
+      const save = () => NX.studySave(D), $ = (s) => body.querySelector(s);
+      const known = (d) => d.cards.filter((c) => c.box >= 3).length;
+      const home = () => { mode = "home"; deck = null;
+        body.innerHTML = `<div class="sd-top"><h2>Your decks</h2><button class="btn primary" data-a="new">${NX.icon("plus", 16)} New deck</button></div><div class="sd-decks">${D.decks.map((d, i) => { const due = dueOf(d).length, k = known(d), n = d.cards.length;
+          return `<div class="sd-deck" data-d="${i}"><div class="sd-dh"><b>${NX.esc(d.name)}</b><small>${n} card${n === 1 ? "" : "s"}</small></div><div class="sd-bar"><i style="width:${n ? Math.round((k / n) * 100) : 0}%"></i></div><small class="sd-k">${k} known &middot; ${due ? `<b>${due} to study today</b>` : "all done for today"}</small><div class="sd-acts"><button class="btn sm primary" data-s="${i}"${n ? "" : " disabled"}>Study</button><button class="btn sm" data-q="${i}"${n ? "" : " disabled"}>Quiz</button><button class="btn sm" data-e="${i}">Edit</button></div></div>`; }).join("") || `<p class="tr-none">Make a deck to start.</p>`}</div>`;
+        $("[data-a=new]").onclick = async () => { const n = await NX.ask(body, { title: "New deck", text: "Give it a name, like Science words or Chapter 3.", input: true, value: "", ok: "Make it" }); if (!n || typeof n !== "string" || !n.trim()) return; D.decks.unshift({ id: uid(), name: n.trim().slice(0, 60), cards: [] }); save(); edit(0); };
+        body.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => study(+b.dataset.s)));
+        body.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => quiz(+b.dataset.q)));
+        body.querySelectorAll("[data-e]").forEach((b) => (b.onclick = () => edit(+b.dataset.e)));
+      };
+      const head = (title) => `<div class="sd-top"><button class="wv-b" data-a="back" aria-label="Back to decks">${NX.icon("back", 18)}</button><h2>${NX.esc(title)}</h2></div>`;
+      const wireBack = () => ($("[data-a=back]").onclick = home);
+      const edit = (i) => { mode = "edit"; deck = D.decks[i];
+        body.innerHTML = head(deck.name) + `<div class="sd-add"><input data-f="q" placeholder="Front (the question)" aria-label="Front"><input data-f="a" placeholder="Back (the answer)" aria-label="Back"><button class="btn primary" data-a="add">Add</button></div>
+          <details class="sd-paste"><summary>Paste a whole list</summary><p class="tr-none">One card a line: front, then a dash, tab, equals sign or colon, then the back. Like: <i>cat - gato</i></p><textarea data-f="list" rows="5" placeholder="cat - gato&#10;dog - perro"></textarea><button class="btn" data-a="paste">Add these cards</button></details>
+          <div class="sd-cards">${deck.cards.map((c, j) => `<div class="sd-c"><b>${NX.esc(c.q)}</b><span>${NX.esc(c.a)}</span><small>${c.box >= 3 ? "Known" : c.seen ? "Learning" : "New"}</small><button class="wv-b" data-x="${j}" title="Delete card" aria-label="Delete card">${NX.icon("trash", 16)}</button></div>`).join("") || `<p class="tr-none">No cards yet.</p>`}</div>
+          <div class="sd-foot"><button class="btn sm" data-a="ren">Rename deck</button><button class="btn sm danger" data-a="del">Delete deck</button></div>`;
+        wireBack();
+        const add = () => { const q = $("[data-f=q]").value.trim(), a = $("[data-f=a]").value.trim(); if (!q || !a) { NX.toast("Type the front and the back."); return; } deck.cards.push(mk(q, a)); save(); edit(D.decks.indexOf(deck)); $("[data-f=q]").focus(); };
+        $("[data-a=add]").onclick = add; $("[data-f=a]").onkeydown = (e) => { if (e.key === "Enter") add(); }; $("[data-f=q]").onkeydown = (e) => { if (e.key === "Enter") $("[data-f=a]").focus(); };
+        $("[data-a=paste]").onclick = () => { const L = NX.studyParse($("[data-f=list]").value); if (!L.length) { NX.toast("No cards found. Put a dash between the front and the back."); return; } L.forEach(([q, a]) => deck.cards.push(mk(q, a))); save(); NX.toast("Added " + L.length + " card" + (L.length === 1 ? "" : "s") + "."); edit(D.decks.indexOf(deck)); };
+        body.querySelectorAll("[data-x]").forEach((b) => (b.onclick = () => { deck.cards.splice(+b.dataset.x, 1); save(); edit(D.decks.indexOf(deck)); }));
+        $("[data-a=ren]").onclick = async () => { const n = await NX.ask(body, { title: "Rename deck", input: true, value: deck.name, ok: "Rename" }); if (n && typeof n === "string" && n.trim()) { deck.name = n.trim().slice(0, 60); save(); edit(D.decks.indexOf(deck)); } };
+        $("[data-a=del]").onclick = async () => { if (!(await NX.ask(body, { title: "Delete " + deck.name + "?", text: "Its " + deck.cards.length + " cards will be gone.", ok: "Delete", danger: true }))) return; D.decks.splice(D.decks.indexOf(deck), 1); save(); home(); };
+      };
+      const finish = (title, line) => { body.innerHTML = head(deck.name) + `<div class="sd-done">${NX.icon("study", 64)}<h2>${NX.esc(title)}</h2><p>${NX.esc(line)}</p><div class="sd-acts"><button class="btn primary" data-a="back2">Back to decks</button></div></div>`; wireBack(); $("[data-a=back2]").onclick = home; };
+      const study = (i) => { mode = "study"; deck = D.decks[i]; queue = dueOf(deck).sort((a, b) => a.box - b.box || (a.due || 0) - (b.due || 0)); done = 0;
+        if (!queue.length) return finish("All done for today", "Every card in " + deck.name + " is studied. Come back tomorrow, or press Quiz to test yourself."); next(); };
+      const next = () => {
+        cur = queue.shift(); flipped = false;
+        if (!cur) return finish("Nice work!", "You studied " + done + " card" + (done === 1 ? "" : "s") + ". You know " + known(deck) + " of " + deck.cards.length + " in " + deck.name + ".");
+        body.innerHTML = head(deck.name) + `<div class="sd-prog"><span>${done} done &middot; ${queue.length + 1} left</span></div><button class="sd-card" aria-label="Flip the card"><div class="sd-face"><small>Front</small><b>${NX.esc(cur.q)}</b></div></button><p class="sd-hint">Press the card or Space to see the answer</p><div class="sd-grade" hidden><button class="btn sd-again" data-g="again">Again<small>Missed it</small></button><button class="btn" data-g="good">Good<small>Got it</small></button><button class="btn sd-easy" data-g="easy">Easy<small>Too easy</small></button></div>`;
+        wireBack(); $(".sd-card").onclick = flip; body.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => grade(b.dataset.g))); body.focus({ preventScroll: true });
+      };
+      const flip = () => { if (mode !== "study" || !cur) return; flipped = !flipped; body.focus({ preventScroll: true }); const c = $(".sd-card"); c.classList.toggle("back", flipped); c.querySelector(".sd-face").innerHTML = flipped ? `<small>Back</small><b>${NX.esc(cur.a)}</b><i>${NX.esc(cur.q)}</i>` : `<small>Front</small><b>${NX.esc(cur.q)}</b>`; $(".sd-grade").hidden = !flipped; $(".sd-hint").hidden = flipped; };
+      const grade = (how) => { if (!cur) return; NX.studyGrade(cur, how); if (how === "again") queue.push(cur); else done++; save(); next(); };
+      const quiz = (i) => { mode = "quiz"; deck = D.decks[i]; queue = deck.cards.slice().sort(() => Math.random() - 0.5).slice(0, 10); right = 0; done = 0; ask(); };
+      const ask = () => {
+        cur = queue.shift();
+        if (!cur) return finish(right + " out of " + done + " right", right === done ? "Perfect score!" : "The ones you missed will come back sooner in Study.");
+        body.innerHTML = head(deck.name + " quiz") + `<div class="sd-prog"><span>Question ${done + 1} of ${done + queue.length + 1} &middot; ${right} right</span></div><div class="sd-card quiz"><div class="sd-face"><small>What's the answer?</small><b>${NX.esc(cur.q)}</b></div></div><form class="sd-ans"><input placeholder="Type your answer" aria-label="Your answer" autocomplete="off" spellcheck="false"><button class="btn primary">Check</button></form><p class="sd-res" aria-live="polite"></p>`;
+        wireBack(); const inp = $(".sd-ans input"); setTimeout(() => inp.focus(), 30);
+        $(".sd-ans").onsubmit = (e) => { e.preventDefault(); if ($(".sd-ans").dataset.done) { ask(); return; } const good = NX.studyCheck(inp.value, cur.a); done++; if (good) right++; NX.studyGrade(cur, good ? "good" : "again"); save();
+          const r = $(".sd-res"); r.className = "sd-res " + (good ? "ok" : "no"); r.textContent = good ? "Right! " + (norm(inp.value) === norm(cur.a) ? "" : "The answer is " + cur.a + ".") : "Not quite. The answer is " + cur.a + ".";
+          $(".sd-ans").dataset.done = "1"; $(".sd-ans button").textContent = queue.length ? "Next" : "See score"; inp.readOnly = true; $(".sd-ans button").focus(); };
+      };
+      body.tabIndex = -1; body.onkeydown = (e) => { if (mode !== "study" || e.target.tagName === "INPUT") return; if (e.key === " ") { e.preventDefault(); flip(); } else if (flipped && e.key === "1") grade("again"); else if (flipped && e.key === "2") grade("good"); else if (flipped && e.key === "3") grade("easy"); };
+      win.study = { home, study, quiz, edit, flip, grade, state: () => ({ mode, cur, queue: queue.length, right, done }), data: () => D };
+      home();
+    } };
+})();
+
+// ---------- Nebulux Typing: lessons from the home row up, a one-minute test, words per minute and accuracy ----------
+(function () {
+  const COMMON = "the be to of and a in that have it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us".split(" ");
+  const pick = (L, n, seed) => { let s = seed || Date.now() % 9973; const out = []; for (let i = 0; i < n; i++) { s = (s * 9301 + 49297) % 233280; out.push(L[Math.floor((s / 233280) * L.length)]); } return out.join(" "); };
+  const drill = (keys, n, seed) => { const W = []; let s = seed || 7; for (let i = 0; i < n; i++) { let w = ""; s = (s * 9301 + 49297) % 233280; const len = 2 + (s % 4); for (let j = 0; j < len; j++) { s = (s * 9301 + 49297) % 233280; w += keys[s % keys.length]; } W.push(w); } return W.join(" "); };
+  NX.typingLessons = [
+    { id: "home", name: "Home row", sub: "a s d f j k l ;", text: () => drill("asdfjkl;", 14, 3) },
+    { id: "homew", name: "Home row words", sub: "add, flask, salad", text: () => "a sad lad asks dad; all fall; a flask; a salad; lads ask; add a dash; sad dad" },
+    { id: "top", name: "Top row", sub: "q w e r t y u i o p", text: () => drill("qwertyuiopasdfjkl", 14, 5) },
+    { id: "topw", name: "Top row words", sub: "type, quiet, power", text: () => "we type quite well; your power is pure; try out the quiet road; it is our true goal" },
+    { id: "bot", name: "Bottom row", sub: "z x c v b n m , .", text: () => drill("zxcvbnmasdfjkl", 14, 9) },
+    { id: "num", name: "Numbers", sub: "1 2 3 4 5 6 7 8 9 0", text: () => "12 34 56 78 90 2026 365 100 48 7 19 250 13 64 808" },
+    { id: "caps", name: "Capitals and periods", sub: "Shift and full stops", text: () => "Sam and Ada went to Paris. They saw the Eiffel Tower. It was a great day. Next, Rome." },
+    { id: "words", name: "Common words", sub: "the 100 most used words", text: () => pick(COMMON, 30, 11) },
+    { id: "test", name: "One-minute test", sub: "type as much as you can", test: true, text: () => pick(COMMON, 140) },
+  ];
+  // finger for each key (for the colors on the keyboard)
+  const ROWS = ["1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,."];
+  const COLF = [0, 1, 2, 3, 3, 4, 4, 5, 6, 7], FINGER = (k) => { k = k.toLowerCase(); if (k === " ") return 8; for (const r of ROWS) { const i = r.indexOf(k); if (i >= 0) return COLF[i]; } return -1; };
+  NX.typingScore = (typed, target, ms) => { let ok = 0; for (let i = 0; i < typed.length; i++) if (typed[i] === target[i]) ok++; const min = Math.max(ms, 1000) / 60000; return { wpm: Math.round(ok / 5 / min), acc: typed.length ? Math.round((ok / typed.length) * 100) : 100, ok }; };
+  NX.apps.typing = { name: "Nebulux Typing", icon: "typing", builtIn: true, category: "Education", rating: "4.7", size: "1 MB", w: 980, h: 660, minW: 360, minH: 480,
+    desc: "Learn to type with all ten fingers: lessons from the home row to capitals and numbers, a one-minute test, and a keyboard that lights up the next key. It shows your words per minute and accuracy, and keeps your best scores.",
+    open(body, win) {
+      body.classList.add("ty");
+      let L = null, target = "", typed = "", t0 = 0, errors = 0, timer = 0, over = false;
+      const best = () => NX.data("typing-best", {}) || {};
+      const $ = (s) => body.querySelector(s);
+      const menu = () => { L = null; clearInterval(timer); const B = best();
+        body.innerHTML = `<div class="sd-top"><h2>Typing lessons</h2></div><div class="ty-lessons">${NX.typingLessons.map((l, i) => `<button class="ty-l${l.test ? " test" : ""}" data-l="${i}"><b>${NX.esc(l.name)}</b><small>${NX.esc(l.sub)}</small>${B[l.id] ? `<span>Best ${B[l.id].wpm} WPM &middot; ${B[l.id].acc}%</span>` : `<span class="new">Not tried yet</span>`}</button>`).join("")}</div>`;
+        body.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => start(+b.dataset.l))); };
+      const kb = () => `<div class="ty-kb" aria-hidden="true">${ROWS.map((r, ri) => `<div class="ty-row r${ri}">${[...r].map((k) => `<span class="ty-k f${FINGER(k)}" data-k="${NX.esc(k)}">${NX.esc(k.toUpperCase())}</span>`).join("")}</div>`).join("")}<div class="ty-row"><span class="ty-k f8 space" data-k=" ">space</span></div></div>`;
+      const start = (i) => {
+        L = NX.typingLessons[i]; target = L.text(); typed = ""; t0 = 0; errors = 0; over = false; clearInterval(timer);
+        body.innerHTML = `<div class="sd-top"><button class="wv-b" data-a="back" aria-label="Back to lessons">${NX.icon("back", 18)}</button><h2>${NX.esc(L.name)}</h2><button class="btn sm" data-a="again">Start over</button></div>
+          <div class="ty-stats"><div><b class="ty-wpm">0</b><small>WPM</small></div><div><b class="ty-acc">100%</b><small>accuracy</small></div><div><b class="ty-time">${L.test ? "1:00" : "0:00"}</b><small>${L.test ? "left" : "time"}</small></div></div>
+          <div class="ty-text" tabindex="0" aria-label="Type this text">${[...target].map((c) => `<span>${c === " " ? " " : NX.esc(c)}</span>`).join("")}</div><p class="ty-hint">Start typing. Keep your fingers on the home row: A S D F and J K L ;</p>${kb()}<input class="ty-in" aria-label="Typing" autocomplete="off" autocapitalize="off" spellcheck="false">`;
+        $("[data-a=back]").onclick = menu; $("[data-a=again]").onclick = () => start(i);
+        const inp = $(".ty-in"); const focus = () => inp.focus({ preventScroll: true }); $(".ty-text").onclick = focus; focus();
+        inp.onkeydown = (e) => { if (over) return; if (e.key === "Backspace") { e.preventDefault(); typed = typed.slice(0, -1); paint(); } else if (e.key === "Tab") { e.preventDefault(); } };
+        inp.oninput = () => { const v = inp.value; inp.value = ""; if (over || !v) return; for (const ch of v) key(ch); };
+        paint();
+      };
+      const key = (ch) => {
+        if (!t0) { t0 = Date.now(); timer = setInterval(tick, 250); }
+        if (ch !== target[typed.length]) { errors++; const k = body.querySelector(`.ty-k[data-k="${CSS.escape(ch.toLowerCase())}"]`); if (k) { k.classList.remove("miss"); void k.offsetWidth; k.classList.add("miss"); } }
+        typed += ch; paint(); if (typed.length >= target.length) end();
+      };
+      const tick = () => { if (!L || over) return; const ms = Date.now() - t0; if (L.test && ms >= 60000) return end(); const s = L.test ? Math.max(0, 60 - Math.floor(ms / 1000)) : Math.floor(ms / 1000); $(".ty-time").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); stats(); };
+      const stats = () => { const sc = NX.typingScore(typed, target, t0 ? Date.now() - t0 : 0), acc = typed.length ? Math.round(((typed.length - Math.min(errors, typed.length)) / typed.length) * 100) : 100; $(".ty-wpm").textContent = t0 ? sc.wpm : 0; $(".ty-acc").textContent = acc + "%"; return { wpm: sc.wpm, acc }; };
+      const paint = () => {
+        const S = body.querySelectorAll(".ty-text span");
+        S.forEach((s, i) => { s.className = i < typed.length ? (typed[i] === target[i] ? "ok" : "no") : i === typed.length ? "cur" : ""; });
+        const cur = S[typed.length]; if (cur) { const box = $(".ty-text"), top = cur.offsetTop - box.offsetTop; if (top > box.scrollTop + box.clientHeight - 40 || top < box.scrollTop) box.scrollTop = Math.max(0, top - 30); }
+        body.querySelectorAll(".ty-k.next").forEach((k) => k.classList.remove("next")); const nx = target[typed.length];
+        if (nx) { const k = body.querySelector(`.ty-k[data-k="${CSS.escape(nx.toLowerCase())}"]`); if (k) k.classList.add("next"); }
+        if (t0) stats();
+      };
+      const end = () => {
+        if (over) return; over = true; clearInterval(timer); const ms = Date.now() - t0, sc = stats(), B = best(), was = B[L.id];
+        const better = !was || sc.wpm > was.wpm || (sc.wpm === was.wpm && sc.acc > was.acc); if (better) { B[L.id] = { wpm: sc.wpm, acc: sc.acc, at: Date.now() }; NX.setData("typing-best", B); }
+        const msg = sc.acc < 90 ? "Slow down a little: accuracy first, speed comes by itself." : sc.wpm >= 40 ? "That's fast. Try the next lesson." : "Good. Practice a few minutes every day.";
+        $(".ty-hint").outerHTML = `<div class="ty-end"><b>${sc.wpm} words per minute, ${sc.acc}% accuracy${better && was ? " - a new best!" : ""}</b><span>${NX.esc(msg)} (${Math.round(ms / 1000)} seconds)</span><div class="sd-acts"><button class="btn primary" data-a="again2">Try again</button><button class="btn" data-a="menu2">All lessons</button></div></div>`;
+        const i = NX.typingLessons.indexOf(L); $("[data-a=again2]").onclick = () => start(i); $("[data-a=menu2]").onclick = menu;
+      };
+      win.typing = { start, menu, key, state: () => ({ lesson: L && L.id, typed, target, over, errors }), end };
+      win.onclose = () => clearInterval(timer);
+      menu();
+    } };
+})();
