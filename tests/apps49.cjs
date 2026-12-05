@@ -97,6 +97,9 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await shot("radio");
   await p.click(R + ".rd-play"); await wait(300);
   ok(await p.evaluate(() => !NX.wins.get("radio").radio.playing()), "the big button stops it");
+  await p.click(R + ".rd-play"); await wait(500);
+  ok(await p.evaluate(() => { const w = NX.wins.get("radio"); const b = w.el.querySelector("[data-sleep]"); b.click(); const one = b.dataset.sleep === "15" && /15 min/.test(b.textContent); b.click(); b.click(); b.click(); return one && b.dataset.sleep === "0" && b.textContent === "Sleep"; }), "Radio has a sleep timer (15, 30, 60 minutes, then off)");
+  ok(await p.evaluate(() => new Promise((ok) => { const w = NX.wins.get("radio"); w.sleepTimer.set(0.01); setTimeout(() => ok(!w.radio.playing()), 1200); })), "and when it runs out the music stops");
   await p.evaluate(() => NX.closeAll()); await p.evaluate(() => NX.open("radio")); await wait(500);
   ok(await p.evaluate((R) => document.querySelector(R + ".tr-chip.on").dataset.g === "fav" && /Lofi Orbit/.test(document.querySelector(R + ".rd-list").textContent), R), "Radio opens on your Favorites once you have some");
   await p.evaluate(() => NX.closeAll());
@@ -317,6 +320,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((PC) => NX.data("pod-subs", []).length === 1 && document.querySelector(PC + "[data-a=sub]").textContent === "Following", PC), "Follow keeps the show");
   await p.evaluate((PC) => document.querySelector(PC + ".pc-ep .pc-epp").click(), PC); await wait(1200);
   ok(await p.evaluate((PC) => { const w = NX.wins.get("podcasts").podcasts, a = w.audio(), n = NX.nowPlaying && NX.nowPlaying(); return a && !a.paused && !document.querySelector(PC + ".pc-player").hidden && /Why stars twinkle/.test(document.querySelector(PC + ".pc-pi b").textContent) && n && n.app === "Nebulux Podcasts" && n.name === "Why stars twinkle"; }, PC), "pressing play plays the episode, in the player and under Now playing");
+  ok(await p.evaluate((PC) => !!document.querySelector(PC + ".pc-ctl [data-sleep]"), PC), "Podcasts has the sleep timer too");
   ok(await p.evaluate((PC) => { const w = NX.wins.get("podcasts").podcasts, a = w.audio(); a.currentTime = 10; document.querySelector(PC + "[data-p=fwd]").click(); const f = a.currentTime; document.querySelector(PC + "[data-p=back]").click(); return f >= 39 && f < 42 && a.currentTime >= 24 && a.currentTime < 27; }, PC), "+30 and -15 skip ahead and back");
   await p.evaluate((PC) => document.querySelector(PC + "[data-p=speed]").click(), PC);
   ok(await p.evaluate((PC) => NX.wins.get("podcasts").podcasts.audio().playbackRate === 1.25 && document.querySelector(PC + "[data-p=speed]").textContent === "1.25x" && NX.data("pod-speed", 1) === 1.25, PC), "the speed button goes to 1.25x (and remembers it)");

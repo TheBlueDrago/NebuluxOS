@@ -1380,3 +1380,26 @@
   NX.newBadge = (id) => NX.me && NX.newApps.includes(id) && !(NX.data("seen-new", []) || []).includes(id);
   document.addEventListener("nx:winopen", (e) => { const id = e.detail; if (!NX.me || !NX.newApps.includes(id)) return; const S = NX.data("seen-new", []) || []; if (!S.includes(id)) { S.push(id); NX.setData("seen-new", S); } });
 })();
+
+// ---------- Sleep timer in Radio and Podcasts: stops the sound after 15, 30 or 60 minutes ----------
+(function () {
+  const STEPS = [0, 15, 30, 60];
+  NX.sleepTimerAdd = (win, host, stop) => {
+    if (!host || host.querySelector("[data-sleep]")) return;
+    const b = document.createElement("button"); b.className = "wv-b nx-sleep"; b.dataset.sleep = "0"; b.title = "Sleep timer"; b.setAttribute("aria-label", "Sleep timer: off"); b.textContent = "Sleep";
+    let t = 0, end = 0, tick = 0;
+    const show = () => { const m = end ? Math.max(0, Math.ceil((end - Date.now()) / 60000)) : 0; b.textContent = end ? m + " min" : "Sleep"; b.classList.toggle("on", !!end); b.setAttribute("aria-label", end ? "Sleep timer: stops in " + m + " minutes" : "Sleep timer: off"); };
+    const set = (mins) => { clearTimeout(t); clearInterval(tick); end = 0; b.dataset.sleep = String(mins);
+      if (mins) { end = Date.now() + mins * 60000; t = setTimeout(() => { end = 0; b.dataset.sleep = "0"; clearInterval(tick); show(); stop(); NX.toast("The sleep timer stopped the sound."); }, mins * 60000); tick = setInterval(show, 15000); NX.toast("It will stop in " + mins + " minutes."); }
+      show(); };
+    b.onclick = () => set(STEPS[(STEPS.indexOf(+b.dataset.sleep) + 1) % STEPS.length]);
+    host.appendChild(b);
+    const c0 = win.onclose; win.onclose = () => { clearTimeout(t); clearInterval(tick); if (c0) c0(); };
+    win.sleepTimer = { set, left: () => (end ? end - Date.now() : 0) };
+  };
+  document.addEventListener("nx:winopen", (e) => setTimeout(() => {
+    const w = NX.wins.get(e.detail); if (!w) return;
+    if (e.detail === "radio" && w.radio) NX.sleepTimerAdd(w, w.el.querySelector(".rd-player"), () => { if (w.radio.playing()) w.el.querySelector(".rd-play").click(); });
+    if (e.detail === "podcasts" && w.podcasts) NX.sleepTimerAdd(w, w.el.querySelector(".pc-ctl"), () => { const a = w.podcasts.audio(); if (a && !a.paused) w.podcasts.toggle(); });
+  }, 20));
+})();
