@@ -173,7 +173,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   const Y = ".win[data-app=typing] ";
   ok(await p.evaluate(() => { const a = NX.typingScore("the cat", "the cat", 6000), b = NX.typingScore("thx", "the", 60000); return a.wpm === 14 && a.acc === 100 && b.acc === 67 && b.ok === 2; }), "words per minute and accuracy are counted right");
   await p.evaluate(() => { NX.closeAll(); NX.open("typing"); }); await wait(400);
-  ok(await p.evaluate((Y) => document.querySelectorAll(Y + ".ty-l").length === 9 && /Not tried yet/.test(document.querySelector(Y + ".ty-l").textContent), Y), "Typing lists 9 lessons, from the home row to a one-minute test");
+  ok(await p.evaluate((Y) => document.querySelectorAll(Y + ".ty-l[data-l]").length === 9 && !!document.querySelector(Y + ".ty-l.own") && /Not tried yet/.test(document.querySelector(Y + ".ty-l").textContent), Y), "Typing lists 9 lessons, from the home row to a one-minute test, plus Your own words");
   await p.click(Y + "[data-l='1']"); await wait(300);
   const tgt = await p.evaluate(() => NX.wins.get("typing").typing.state().target);
   ok(await p.evaluate((Y, c) => document.querySelector(Y + ".ty-k.next").dataset.k === c && document.activeElement === document.querySelector(Y + ".ty-in"), Y, tgt[0]), "a lesson lights up the first key on the keyboard and is ready to type");
@@ -185,6 +185,16 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((Y) => { const s = NX.wins.get("typing").typing.state(); return s.over && /words per minute/.test(document.querySelector(Y + ".ty-end").textContent) && !!NX.data("typing-best", {}).homew; }, Y), "finishing the text shows words per minute and accuracy, and keeps your best");
   await p.click(Y + "[data-a=menu2]"); await wait(200);
   ok(await p.evaluate((Y) => /Best \d+ WPM/.test(document.querySelectorAll(Y + ".ty-l")[1].textContent), Y), "the lesson list shows your best score");
+  ok(await p.evaluate(() => NX.typingClean("  \u201cHi\u201d\n\n  it\u2019s   me\u2014ok  ") === '"Hi" it\'s me-ok'), "pasted text gets plain quotes and single spaces");
+  await p.click(Y + "[data-a=own]"); await wait(200);
+  await p.evaluate((Y) => { document.querySelector(Y + ".ty-own textarea").value = "ab"; }, Y); await p.click(Y + "[data-a=ownGo]"); await wait(100);
+  ok(await p.evaluate((Y) => /few more words/.test(document.querySelector(Y + ".ty-own .s-msg").textContent), Y), "too little text asks for more words");
+  await p.evaluate((Y) => { document.querySelector(Y + ".ty-own textarea").value = "My spelling\n words: friend, because"; }, Y); await p.click(Y + "[data-a=ownGo]"); await wait(200);
+  ok(await p.evaluate(() => { const s = NX.wins.get("typing").typing.state(); return s.lesson === "own" && s.target === "My spelling words: friend, because"; }), "Your own words practices the pasted text");
+  { const t2 = await p.evaluate(() => NX.wins.get("typing").typing.state().target); await p.keyboard.type(t2); await wait(300); }
+  ok(await p.evaluate(() => NX.wins.get("typing").typing.state().over && !!NX.data("typing-best", {}).own), "finishing your own words keeps a best score too");
+  await p.click(Y + "[data-a=again2]"); await wait(200);
+  ok(await p.evaluate(() => { const s = NX.wins.get("typing").typing.state(); return s.lesson === "own" && !s.over && s.typed === ""; }), "Again replays your own words");
   await p.evaluate(() => NX.closeAll());
 
   // Study: From Translate

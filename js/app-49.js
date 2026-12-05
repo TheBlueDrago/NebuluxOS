@@ -401,6 +401,8 @@
   const ROWS = ["1234567890", "qwertyuiop", "asdfghjkl;", "zxcvbnm,."];
   const COLF = [0, 1, 2, 3, 3, 4, 4, 5, 6, 7], FINGER = (k) => { k = k.toLowerCase(); if (k === " ") return 8; for (const r of ROWS) { const i = r.indexOf(k); if (i >= 0) return COLF[i]; } return -1; };
   NX.typingScore = (typed, target, ms) => { let ok = 0; for (let i = 0; i < typed.length; i++) if (typed[i] === target[i]) ok++; const min = Math.max(ms, 1000) / 60000; return { wpm: Math.round(ok / 5 / min), acc: typed.length ? Math.round((ok / typed.length) * 100) : 100, ok }; };
+  // pasted text made typeable: curly quotes and dashes become plain ones, spaces and lines become single spaces
+  NX.typingClean = (t) => String(t || "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/…/g, "...").replace(/[^\x20-\x7e\s]/g, "").replace(/\s+/g, " ").trim().slice(0, 600);
   NX.apps.typing = { name: "Nebulux Typing", icon: "typing", builtIn: true, category: "Education", rating: "4.7", size: "1 MB", w: 980, h: 660, minW: 360, minH: 480,
     desc: "Learn to type with all ten fingers: lessons from the home row to capitals and numbers, a one-minute test, and a keyboard that lights up the next key. It shows your words per minute and accuracy, and keeps your best scores.",
     open(body, win) {
@@ -409,11 +411,18 @@
       const best = () => NX.data("typing-best", {}) || {};
       const $ = (s) => body.querySelector(s);
       const menu = () => { L = null; clearInterval(timer); const B = best();
-        body.innerHTML = `<div class="sd-top"><h2>Typing lessons</h2></div><div class="ty-lessons">${NX.typingLessons.map((l, i) => `<button class="ty-l${l.test ? " test" : ""}" data-l="${i}"><b>${NX.esc(l.name)}</b><small>${NX.esc(l.sub)}</small>${B[l.id] ? `<span>Best ${B[l.id].wpm} WPM &middot; ${B[l.id].acc}%</span>` : `<span class="new">Not tried yet</span>`}</button>`).join("")}</div>`;
-        body.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => start(+b.dataset.l))); };
+        body.innerHTML = `<div class="sd-top"><h2>Typing lessons</h2></div><div class="ty-lessons">${NX.typingLessons.map((l, i) => `<button class="ty-l${l.test ? " test" : ""}" data-l="${i}"><b>${NX.esc(l.name)}</b><small>${NX.esc(l.sub)}</small>${B[l.id] ? `<span>Best ${B[l.id].wpm} WPM &middot; ${B[l.id].acc}%</span>` : `<span class="new">Not tried yet</span>`}</button>`).join("")}<button class="ty-l own" data-a="own"><b>Your own words</b><small>Paste any text, like your spelling words or a page from a book, and practice typing it.</small>${B.own ? `<span>Best ${B.own.wpm} WPM &middot; ${B.own.acc}%</span>` : `<span class="new">Not tried yet</span>`}</button></div>`;
+        body.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => start(+b.dataset.l)));
+        $("[data-a=own]").onclick = own; };
+      const own = () => {
+        body.innerHTML = `<div class="sd-top"><h2>Your own words</h2></div><div class="ty-own"><p>Paste or type what you want to practice, like your spelling words or a page from a book. Up to 600 letters.</p><textarea class="s-in" maxlength="2000" spellcheck="false" aria-label="Your own words">${NX.esc(NX.data("typing-own", ""))}</textarea><p class="s-msg"></p><div class="ty-endb"><button class="btn primary" data-a="ownGo">Start</button><button class="btn" data-a="ownBack">Back</button></div></div>`;
+        const ta = $(".ty-own textarea"); ta.focus();
+        $("[data-a=ownBack]").onclick = menu;
+        $("[data-a=ownGo]").onclick = () => { const clean = NX.typingClean(ta.value); if (clean.length < 5) { $(".ty-own .s-msg").textContent = "Type a few more words first."; return; } NX.setData("typing-own", clean); start({ id: "own", name: "Your own words", sub: "", text: () => clean }); };
+      };
       const kb = () => `<div class="ty-kb" aria-hidden="true">${ROWS.map((r, ri) => `<div class="ty-row r${ri}">${[...r].map((k) => `<span class="ty-k f${FINGER(k)}" data-k="${NX.esc(k)}">${NX.esc(k.toUpperCase())}</span>`).join("")}</div>`).join("")}<div class="ty-row"><span class="ty-k f8 space" data-k=" ">space</span></div></div>`;
       const start = (i) => {
-        L = NX.typingLessons[i]; target = L.text(); typed = ""; t0 = 0; errors = 0; over = false; clearInterval(timer);
+        L = typeof i === "object" ? i : NX.typingLessons[i]; target = L.text(); typed = ""; t0 = 0; errors = 0; over = false; clearInterval(timer);
         body.innerHTML = `<div class="sd-top"><button class="wv-b" data-a="back" aria-label="Back to lessons">${NX.icon("back", 18)}</button><h2>${NX.esc(L.name)}</h2><button class="btn sm" data-a="again">Start over</button></div>
           <div class="ty-stats"><div><b class="ty-wpm">0</b><small>WPM</small></div><div><b class="ty-acc">100%</b><small>accuracy</small></div><div><b class="ty-time">${L.test ? "1:00" : "0:00"}</b><small>${L.test ? "left" : "time"}</small></div></div>
           <div class="ty-text" tabindex="0" aria-label="Type this text">${[...target].map((c) => `<span>${c === " " ? " " : NX.esc(c)}</span>`).join("")}</div><p class="ty-hint">Start typing. Keep your fingers on the home row: A S D F and J K L ;</p>${kb()}<input class="ty-in" aria-label="Typing" autocomplete="off" autocapitalize="off" spellcheck="false">`;
@@ -443,7 +452,7 @@
         const better = !was || sc.wpm > was.wpm || (sc.wpm === was.wpm && sc.acc > was.acc); if (better) { B[L.id] = { wpm: sc.wpm, acc: sc.acc, at: Date.now() }; NX.setData("typing-best", B); }
         const msg = sc.acc < 90 ? "Slow down a little: accuracy first, speed comes by itself." : sc.wpm >= 40 ? "That's fast. Try the next lesson." : "Good. Practice a few minutes every day.";
         $(".ty-hint").outerHTML = `<div class="ty-end"><b>${sc.wpm} words per minute, ${sc.acc}% accuracy${better && was ? " - a new best!" : ""}</b><span>${NX.esc(msg)} (${Math.round(ms / 1000)} seconds)</span><div class="sd-acts"><button class="btn primary" data-a="again2">Try again</button><button class="btn" data-a="menu2">All lessons</button></div></div>`;
-        const i = NX.typingLessons.indexOf(L); $("[data-a=again2]").onclick = () => start(i); $("[data-a=menu2]").onclick = menu;
+        const i = NX.typingLessons.indexOf(L), cur = L; $("[data-a=again2]").onclick = () => start(i >= 0 ? i : cur); $("[data-a=menu2]").onclick = menu;
       };
       win.typing = { start, menu, key, state: () => ({ lesson: L && L.id, typed, target, over, errors }), end };
       win.onclose = () => clearInterval(timer);
