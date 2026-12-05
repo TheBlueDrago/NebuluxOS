@@ -950,6 +950,8 @@ NX.noteIcon = (text) => {
   setInterval(() => {
     const L = document.getElementById("lock"); if (!L) return; let el = document.getElementById("lk-pic");
     const lw = NX.get("lock-wall", NX.defaultWall), w = typeof lw === "number" && NX.wallpapers && NX.wallpapers[lw];
+    const pd = lw === "potd" && NX.get("lock-potd", null);
+    if (!L.hidden && !NX.me && pd && pd.url) { if (!el) { el = document.createElement("div"); el.id = "lk-pic"; L.appendChild(el); } const h = `<b>${NX.esc(pd.title || "Picture of the day")}</b><small>Picture of the day${pd.by ? " · " + NX.esc(pd.by) : ""} · Wikimedia Commons</small>`; if (el.innerHTML !== h) el.innerHTML = h; return; }
     if (L.hidden || NX.me || !w) { if (el) el.remove(); return; }
     if (!el) { el = document.createElement("div"); el.id = "lk-pic"; L.appendChild(el); }
     const shown = w.dynamic && NX.wallNow ? NX.wallpapers[NX.wallNow()] || w : w, html = `<b>${NX.esc(shown.name === "Nebulux Horizon" ? "Horizon Sunrise" : shown.name)}</b><small>${w.dynamic ? "Changes with the time of day" : "A Nebulux OS background"}</small>`; if (el.innerHTML !== html) el.innerHTML = html;

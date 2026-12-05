@@ -501,3 +501,34 @@
       draw(); load();
     } };
 })();
+
+// ---------- Lock screen: Picture of the day (Settings > Personalization > Lock screen picture), a new photo every day ----------
+(function () {
+  const today = () => { const d = new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
+  const strip = (h) => { const t = document.createElement("div"); t.innerHTML = String(h || ""); return t.textContent.replace(/\s+/g, " ").trim(); };
+  let busy = false;
+  // fetches today's picture once a day and keeps a smaller copy on this computer, so it shows even before the internet is up
+  NX.lockPotdFetch = async (force) => {
+    if (busy || NX.get("lock-wall", 0) !== "potd") return false;
+    const old = NX.get("lock-potd", null);
+    if (!force && old && old.day === today()) return false;
+    if (NX.netOK && !NX.netOK()) return false;
+    busy = true;
+    try {
+      const feed = await NX.todayFeed(), im = feed && feed.image; if (!im) return false;
+      const src = im.thumbnail ? im.thumbnail.source.replace(/\/\d+px-/, "/1920px-") : (im.image || {}).source;
+      const blob = await (await fetch(src)).blob();
+      let url;
+      try {
+        const bm = await createImageBitmap(blob), k = Math.min(1, 1600 / bm.width), c = document.createElement("canvas");
+        c.width = Math.round(bm.width * k); c.height = Math.round(bm.height * k); c.getContext("2d").drawImage(bm, 0, 0, c.width, c.height);
+        url = c.toDataURL("image/jpeg", 0.82);
+      } catch (e) { url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); }); }
+      NX.set("lock-potd", { url, day: today(), title: strip(im.title).replace(/^File:/, "").replace(/\.[a-z]{3,4}$/i, "").replace(/_/g, " "), by: strip(im.artist && (im.artist.text || im.artist.name)) });
+      document.dispatchEvent(new CustomEvent("nx:prefs", { detail: "lockPic" }));
+      return true;
+    } catch (e) { return false; } finally { busy = false; }
+  };
+  setTimeout(() => NX.lockPotdFetch(), 4000);
+  setInterval(() => NX.lockPotdFetch(), 30 * 60 * 1000);
+})();

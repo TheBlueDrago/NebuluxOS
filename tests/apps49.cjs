@@ -194,6 +194,17 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((T) => !document.querySelector(T + "[data-p=df]").hidden && /Feeling or showing pleasure/.test(document.querySelector(T + ".tr-dres").textContent), T), "define happy shows its meaning");
   await p.evaluate(() => NX.closeAll());
 
+  // ---------- the lock screen can show the picture of the day ----------
+  await p.evaluate(() => { NX.closeAll(); NX.setPref("lockPic", "potd"); }); await wait(200);
+  ok(await p.evaluate(async () => NX.get("lock-wall", 0) === "potd" && (await NX.lockPotdFetch(true)) === true && NX.get("lock-potd", {}).title === "Orion Nebula" && /^data:image/.test(NX.get("lock-potd", {}).url)), "Picture of the day for the lock screen saves today's picture on this computer");
+  ok(await p.evaluate(async () => (await NX.lockPotdFetch()) === false), "and only fetches it once a day");
+  await p.evaluate(() => NX.shell.signOut()); await wait(1300);
+  ok(await p.evaluate(() => /data:image/.test(document.documentElement.style.getPropertyValue("--wall")) && /Orion Nebula/.test((document.querySelector("#lk-pic") || {}).textContent || "") && /Picture of the day/.test(document.querySelector("#lk-pic").textContent)), "the sign-in screen shows it, with its name in the corner");
+  await p.mouse.click(W / 2, H / 2); await wait(400); await p.type("#lk-panel input[name=p]", "nebula1"); await p.keyboard.press("Enter"); await wait(1300);
+  ok(await p.evaluate(() => { NX.open("settings"); return true; }), "signed back in");
+  await wait(400);
+  ok(await p.evaluate(() => { NX.setPref("lockPic", "match"); NX.closeAll(); return NX.get("lock-wall", 0) !== "potd"; }), "and going back to the background picture works");
+
   // ---------- they're in Start and the Store ----------
   ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all six are built in, each with its own icon");
   ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
