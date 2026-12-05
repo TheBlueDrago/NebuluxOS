@@ -434,6 +434,14 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { const w = document.querySelector("#nx-dwidgets [data-dw=countdowns]"); return w && /Mom's birthday/.test(w.textContent) && /Today!/.test(w.textContent) && /then Trip to the beach/.test(w.textContent); }), "the Countdowns widget shows what's next on the desktop");
   await p.evaluate(() => { NX.setPref("deskWidgets", []); NX.deskWidgets(); });
 
+  // ---------- Start > All apps: New ----------
+  await p.evaluate(() => { NX.closeAll(); NX.setData("seen-new", ["piano"]); NX.setPref("allView", "list"); });
+  await p.click("#tb-start"); await wait(300); await p.evaluate(() => document.querySelector("#start [data-allapps]").click()); await wait(300);
+  ok(await p.evaluate(() => { const r = (id) => document.querySelector("#start .sm-allist [data-app=" + id + "]"); return r("trivia") && r("trivia").querySelector(".sm-new") && r("piano") && !r("piano").querySelector(".sm-new") && !r("settings").querySelector(".sm-new"); }), "All apps tags the new apps with New until you open them");
+  await p.keyboard.press("Escape"); await wait(200);
+  await p.evaluate(() => { NX.open("trivia"); NX.closeAll(); }); await wait(300);
+  ok(await p.evaluate(() => (NX.data("seen-new", []) || []).includes("trivia") && !NX.newBadge("trivia")), "opening one takes its New away");
+
   // ---------- the lock screen can show the picture of the day ----------
   await p.evaluate(() => { NX.closeAll(); NX.setPref("lockPic", "potd"); }); await wait(200);
   ok(await p.evaluate(async () => NX.get("lock-wall", 0) === "potd" && (await NX.lockPotdFetch(true)) === true && NX.get("lock-potd", {}).title === "Orion Nebula" && /^data:image/.test(NX.get("lock-potd", {}).url)), "Picture of the day for the lock screen saves today's picture on this computer");

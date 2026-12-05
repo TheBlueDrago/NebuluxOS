@@ -1366,3 +1366,10 @@
     document.addEventListener("click", (e) => { const w = e.target.closest && e.target.closest("#nx-dwidgets [data-dw=countdowns]"); if (w) NX.open("countdowns"); });
   }
 })();
+
+// ---------- Start > All apps tags the apps that are new in this version with "New" until you open them ----------
+(function () {
+  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns"];
+  NX.newBadge = (id) => NX.me && NX.newApps.includes(id) && !(NX.data("seen-new", []) || []).includes(id);
+  document.addEventListener("nx:winopen", (e) => { const id = e.detail; if (!NX.me || !NX.newApps.includes(id)) return; const S = NX.data("seen-new", []) || []; if (!S.includes(id)) { S.push(id); NX.setData("seen-new", S); } });
+})();
