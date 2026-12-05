@@ -959,6 +959,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => NX.wins.get("clips").clips.setRange(250, 750)); await wait(100);
   ok(await p.evaluate(() => /to/.test(NX.wins.get("clips").clips.times()) && /clip 0:01|clip 0:00/.test(NX.wins.get("clips").clips.times())), "the timeline sets where the clip starts and ends");
   await p.evaluate(() => { const v = document.querySelector(".win[data-app=clips] video"); v.muted = true; NX.wins.get("clips").clips.save(); }); await wait(3500);
+  await p.evaluate(() => document.querySelector(".win[data-app=clips] [data-a=frame]").click()); await wait(800);
+  ok(await p.evaluate(async () => { const w = NX.wins.get("clips"); return !!w.lastFrame && (await NX.fs.list(await NX.folder("Pictures"))).entries.some((e) => e.name === w.lastFrame); }), "Save frame saves the picture on screen to Pictures");
   ok(await p.evaluate(async () => { const w = NX.wins.get("clips"); return !!w.lastClip && w.lastClip.size > 0 && (await NX.fs.list(await NX.folder("Videos"))).entries.some((e) => e.name === "Clip of Test video.webm"); }), "Save clip makes a new video in Videos");
   await p.evaluate(() => NX.closeAll());
   // Nebulux Notes: a new note with a checklist, ticking a line off, pinning it, and search
