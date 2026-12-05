@@ -45,6 +45,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
         return new Response(JSON.stringify({ collection: { items: /q=galaxy/i.test(u) ? [it("G1", "Spiral Galaxy")] : [it("N1", "Crab Nebula"), it("N2", "Orion Nebula"), it("N3", "Eagle Nebula")] } })); }
       if (u.includes("opentdb.com")) { if (window.__tvFail) return new Response("{}", { status: 503 }); const e = encodeURIComponent; const q = (n) => ({ type: "multiple", difficulty: "easy", category: e("Science: Nature"), question: e("Question number " + n + " & more?"), correct_answer: e("Right " + n), incorrect_answers: [e("Wrong a"), e("Wrong b"), e("Wrong c")] });
         return new Response(JSON.stringify({ response_code: 0, results: [...Array(9)].map((_, i) => q(i + 1)).concat([{ type: "boolean", difficulty: "hard", category: e("History"), question: e("The Moon is made of cheese."), correct_answer: "False", incorrect_answers: ["True"] }]) })); }
+      if (u.includes("date.nager.at")) { const d = (n) => { const x = new Date(Date.now() + n * 864e5); return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
+        return new Response(JSON.stringify([{ date: d(20), localName: "Star Day", name: "Star Day" }, { date: d(40), localName: "Fete du Ciel", name: "Sky Day" }, { date: d(40), localName: "Fete du Ciel", name: "Sky Day" }])); }
       return f0(u, o); };
   });
   await p.setViewport({ width: W, height: H }); await p.goto("file:///C:/NebuluxOS/index.html?fast"); await wait(500);
@@ -411,6 +413,27 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((TV) => NX.wins.get("trivia").trivia.state().own && NX.wins.get("trivia").trivia.questions().length === 10 && /Nebulux's own questions/.test(document.querySelector(TV + ".tv-cat").textContent), TV), "without the internet it plays Nebulux's own questions");
   await p.evaluate(() => { window.__tvFail = false; NX.closeAll(); }); await wait(300);
 
+  // ---------- Nebulux Countdowns ----------
+  ok(await p.evaluate(() => { const t = new Date(2026, 11, 5, 15); const a = NX.cdDays({ date: "2026-12-25" }, t), b = NX.cdDays({ date: "2010-03-10", yearly: true }, t), c = NX.cdDays({ date: "2026-12-01" }, t), d = NX.cdDays({ date: "2000-12-05", yearly: true }, t), e = NX.cdNext({ date: "2004-02-29", yearly: true }, new Date(2027, 0, 1));
+    return a === 20 && b === 95 && c === -4 && d === 0 && e.getMonth() === 1 && e.getDate() === 28; }), "Countdowns counts days (a birthday comes back every year, Feb 29 falls on Feb 28)");
+  await p.evaluate(() => { NX.setData("countdowns", []); NX.open("countdowns"); }); await wait(400);
+  const CD = ".win[data-app=countdowns] ";
+  ok(await p.evaluate((CD) => !!document.querySelector(CD + ".cdn-empty"), CD), "it starts empty with a hint");
+  await p.evaluate((CD) => document.querySelector(CD + "[data-a=add]").click(), CD); await wait(150);
+  await p.evaluate((CD) => { const x = new Date(Date.now() + 10 * 864e5); document.querySelector(CD + ".cdn-name").value = "Trip to the beach"; document.querySelector(CD + ".cdn-date").value = x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); document.querySelector(CD + "[data-a=ok]").click(); }, CD); await wait(150);
+  ok(await p.evaluate((CD) => { const c = document.querySelector(CD + ".cdn-c.big"); return c && /Trip to the beach/.test(c.textContent) && c.querySelector(".cdn-n").textContent === "10" && /days to go/.test(c.textContent); }, CD), "a new countdown shows the days to go, biggest for the next one");
+  await p.evaluate((CD) => document.querySelector(CD + "[data-a=hol]").click(), CD); await wait(400);
+  ok(await p.evaluate((CD) => document.querySelectorAll(CD + ".cdn-h").length === 2 && /Sky Day/.test(document.querySelector(CD + ".cdn-hols").textContent), CD), "Holidays lists the next public holidays (once each)");
+  await p.evaluate((CD) => document.querySelector(CD + "[data-h='0']").click(), CD); await wait(150);
+  ok(await p.evaluate((CD) => NX.data("countdowns", []).length === 2 && document.querySelector(CD + "[data-h='0']").disabled && document.querySelectorAll(CD + ".cdn-c").length === 2, CD), "Add puts a holiday in your countdowns");
+  ok(await p.evaluate(() => { const L = NX.data("countdowns", []); L.push({ id: "bd", name: "Mom's birthday", date: "1980-" + String(new Date().getMonth() + 1).padStart(2, "0") + "-" + String(new Date().getDate()).padStart(2, "0"), yearly: true, color: "#ec4899" }); NX.setData("countdowns", L); NX.setData("cdn-told", ""); return NX.cdTodayCheck() === true && NX.cdTodayCheck() === false; }), "on the day, it says so once");
+  await p.evaluate(() => NX.wins.get("countdowns").countdowns.draw ? (NX.close("countdowns"), NX.open("countdowns")) : 0); await wait(400);
+  ok(await p.evaluate((CD) => /Today!/.test(document.querySelector(CD + ".cdn-c.big").textContent) && /Mom's birthday/.test(document.querySelector(CD + ".cdn-c.big").textContent), CD), "today's birthday comes first, with Today!");
+  await shot("countdowns");
+  await p.evaluate(() => { NX.setPref("deskWidgets", ["countdowns"]); NX.deskWidgets(); NX.closeAll(); }); await wait(300);
+  ok(await p.evaluate(() => { const w = document.querySelector("#nx-dwidgets [data-dw=countdowns]"); return w && /Mom's birthday/.test(w.textContent) && /Today!/.test(w.textContent) && /then Trip to the beach/.test(w.textContent); }), "the Countdowns widget shows what's next on the desktop");
+  await p.evaluate(() => { NX.setPref("deskWidgets", []); NX.deskWidgets(); });
+
   // ---------- the lock screen can show the picture of the day ----------
   await p.evaluate(() => { NX.closeAll(); NX.setPref("lockPic", "potd"); }); await wait(200);
   ok(await p.evaluate(async () => NX.get("lock-wall", 0) === "potd" && (await NX.lockPotdFetch(true)) === true && NX.get("lock-potd", {}).title === "Orion Nebula" && /^data:image/.test(NX.get("lock-potd", {}).url)), "Picture of the day for the lock screen saves today's picture on this computer");
@@ -423,7 +446,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { NX.setPref("lockPic", "match"); NX.closeAll(); return NX.get("lock-wall", 0) !== "potd"; }), "and going back to the background picture works");
 
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all thirteen are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
   ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));

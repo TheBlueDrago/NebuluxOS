@@ -1276,3 +1276,93 @@
       home();
     } };
 })();
+
+// ---------- Nebulux Countdowns: how many days until birthdays, trips, holidays and the last day of school ----------
+(function () {
+  const pad = (n) => String(n).padStart(2, "0");
+  const key = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const day0 = (d) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const parse = (s) => { const [y, m, d] = String(s).split("-").map(Number); return new Date(y, m - 1, d); };
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const COLORS = ["#6366f1", "#ec4899", "#f59e0b", "#22c55e", "#06b6d4", "#ef4444", "#8b5cf6"];
+  // the next time it happens (a birthday comes back every year; Feb 29 falls on Feb 28 in other years)
+  NX.cdNext = (ev, today) => {
+    const t = day0(today ? new Date(today) : new Date()), d = parse(ev.date);
+    if (!ev.yearly) return d;
+    for (let y = t.getFullYear(); y <= t.getFullYear() + 1; y++) { const dim = new Date(y, d.getMonth() + 1, 0).getDate(), n = new Date(y, d.getMonth(), Math.min(d.getDate(), dim)); if (n >= t) return n; }
+    return d;
+  };
+  NX.cdDays = (ev, today) => Math.round((NX.cdNext(ev, today) - day0(today ? new Date(today) : new Date())) / 864e5);
+  NX.cdLoad = () => NX.data("countdowns", []) || [];
+  const words = (n) => (n === 0 ? "Today!" : n === 1 ? "Tomorrow" : n > 0 ? n.toLocaleString() + " days" : -n === 1 ? "Yesterday" : (-n).toLocaleString() + " days ago");
+  const sorted = (L, t) => L.slice().sort((a, b) => NX.cdDays(a, t) - NX.cdDays(b, t));
+  // on the day, once: "Today: Mom's birthday"
+  NX.cdTodayCheck = (now) => {
+    if (!NX.me) return false; now = now ? new Date(now) : new Date(); const k = key(now); if (NX.data("cdn-told", "") === k) return false;
+    const L = NX.cdLoad().filter((e) => NX.cdDays(e, now) === 0); if (!L.length) return false;
+    NX.setData("cdn-told", k); NX.toast("Today: " + L.map((e) => e.name).join(", ") + "."); return true;
+  };
+  document.addEventListener("nx:signin", () => setTimeout(() => NX.cdTodayCheck(), NX.fast ? 1500 : 8000));
+  setInterval(() => NX.cdTodayCheck(), 10 * 60e3);
+  NX.cdHolidays = async (cc) => { const r = await fetch("https://date.nager.at/api/v3/NextPublicHolidays/" + encodeURIComponent(cc)); if (!r.ok) throw new Error("no"); const j = await r.json(); const seen = new Set(); return (j || []).filter((h) => !seen.has(h.date + h.localName) && seen.add(h.date + h.localName)).map((h) => ({ name: h.localName || h.name, en: h.name, date: h.date })); };
+  const COUNTRIES = [["US", "United States"], ["CA", "Canada"], ["GB", "United Kingdom"], ["AU", "Australia"], ["IN", "India"], ["DE", "Germany"], ["FR", "France"], ["ES", "Spain"], ["IT", "Italy"], ["MX", "Mexico"], ["BR", "Brazil"], ["JP", "Japan"], ["KR", "South Korea"], ["NL", "Netherlands"], ["SE", "Sweden"], ["NZ", "New Zealand"], ["ZA", "South Africa"], ["IE", "Ireland"], ["PL", "Poland"], ["PH", "Philippines"]];
+
+  NX.apps.countdowns = { name: "Nebulux Countdowns", icon: "countdowns", builtIn: true, category: "Productivity", rating: "4.8", size: "1 MB", w: 900, h: 640, minW: 360, minH: 460,
+    desc: "Count the days to birthdays, trips, holidays and the last day of school. Birthdays come back every year, public holidays can be added with one press, and the day itself gets a note.",
+    open(body, win) {
+      body.classList.add("cdn");
+      let L = NX.cdLoad(), editing = null, cc = NX.data("cdn-country", (String(navigator.language || "en-US").split("-")[1] || "US").toUpperCase());
+      if (!COUNTRIES.some((c) => c[0] === cc)) cc = "US";
+      const save = () => { NX.setData("countdowns", L); NX.deskWidgets && NX.deskWidgets(); };
+      body.innerHTML = `<div class="cdn-main"><div class="cdn-top"><h2>Countdowns</h2><button class="btn" data-a="hol">Holidays</button><button class="btn primary" data-a="add">${NX.icon("plus", 16)} New countdown</button></div><div class="cdn-list"></div></div><div class="cdn-side" hidden></div>`;
+      const $ = (s) => body.querySelector(s), list = $(".cdn-list"), side = $(".cdn-side");
+      const draw = () => {
+        const t = new Date(), S = sorted(L, t), up = S.filter((e) => NX.cdDays(e, t) >= 0), past = S.filter((e) => NX.cdDays(e, t) < 0).reverse();
+        if (!L.length) { list.innerHTML = `<div class="cdn-empty">${NX.icon("countdowns", 72)}<b>Nothing to count down to yet</b><p>Add a birthday, a trip or the last day of school, or press Holidays.</p></div>`; return; }
+        const card = (e, big) => { const n = NX.cdDays(e, t), d = NX.cdNext(e, t);
+          return `<button class="cdn-c${big ? " big" : ""}${n === 0 ? " now" : ""}" data-id="${e.id}" style="--c:${e.color}"><span class="cdn-n">${n === 0 ? "Today!" : n < 0 ? Math.abs(n).toLocaleString() : n.toLocaleString()}</span><small class="cdn-u">${n === 0 ? "" : n === 1 ? "day to go" : n === -1 ? "day ago" : n < 0 ? "days ago" : "days to go"}</small><b>${NX.esc(e.name)}</b><small>${d.toLocaleDateString([], { weekday: "short", month: "long", day: "numeric", year: d.getFullYear() !== t.getFullYear() ? "numeric" : undefined })}${e.yearly ? " · every year" : ""}</small></button>`; };
+        list.innerHTML = (up.length ? card(up[0], true) + `<div class="cdn-grid">${up.slice(1).map((e) => card(e)).join("")}</div>` : "") + (past.length ? `<h3>Already happened</h3><div class="cdn-grid past">${past.map((e) => card(e)).join("")}</div>` : "");
+        list.querySelectorAll("[data-id]").forEach((b) => (b.onclick = () => form(L.find((e) => e.id === b.dataset.id))));
+      };
+      const form = (ev) => {
+        editing = ev || null; const e = ev || { name: "", date: key(new Date(Date.now() + 7 * 864e5)), yearly: false, color: COLORS[L.length % COLORS.length] };
+        side.hidden = false;
+        side.innerHTML = `<h3>${ev ? "Change countdown" : "New countdown"}</h3><label class="hb-l">What is it?<input class="s-in cdn-name" maxlength="60" placeholder="Grandma's birthday" value="${NX.esc(e.name)}"></label>
+          <label class="hb-l">Day<input type="date" class="s-in cdn-date" value="${NX.esc(e.date)}"></label><label class="cdn-yr"><input type="checkbox" class="cdn-yearly" ${e.yearly ? "checked" : ""}> Every year (birthdays, anniversaries)</label>
+          <div class="hb-l">Color<div class="hb-cols">${COLORS.map((c) => `<button class="hb-col${c === e.color ? " on" : ""}" data-c="${c}" style="background:${c}" aria-label="Color"></button>`).join("")}</div></div>
+          <div class="hb-fb">${ev ? `<button class="btn danger" data-a="del">Delete</button>` : ""}<span></span><button class="btn" data-a="x">Cancel</button><button class="btn primary" data-a="ok">${ev ? "Save" : "Add"}</button></div>`;
+        const nm = side.querySelector(".cdn-name"); setTimeout(() => nm.focus(), 30);
+        side.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => side.querySelectorAll("[data-c]").forEach((x) => x.classList.toggle("on", x === b))));
+        side.querySelector("[data-a=x]").onclick = () => { side.hidden = true; editing = null; };
+        const ok = () => { const name = nm.value.trim(), date = side.querySelector(".cdn-date").value; if (!name) { nm.focus(); return; } if (!date) { side.querySelector(".cdn-date").focus(); return; }
+          const v = { name, date, yearly: side.querySelector(".cdn-yearly").checked, color: side.querySelector(".hb-col.on") ? side.querySelector(".hb-col.on").dataset.c : COLORS[0] };
+          if (ev) Object.assign(ev, v); else L.push(Object.assign({ id: uid() }, v)); save(); side.hidden = true; editing = null; draw(); };
+        side.querySelector("[data-a=ok]").onclick = ok; nm.onkeydown = (x) => { if (x.key === "Enter") ok(); };
+        const del = side.querySelector("[data-a=del]"); if (del) del.onclick = () => { L = L.filter((x) => x !== ev); save(); side.hidden = true; editing = null; draw(); };
+      };
+      const holidays = async () => {
+        side.hidden = false; editing = null;
+        side.innerHTML = `<h3>Holidays</h3><select class="s-sel cdn-cc" aria-label="Country">${COUNTRIES.map(([k, n]) => `<option value="${k}" ${k === cc ? "selected" : ""}>${n}</option>`).join("")}</select><div class="cdn-hols"><p class="tr-none">Finding holidays...</p></div><div class="hb-fb"><span></span><button class="btn" data-a="x">Done</button></div>`;
+        side.querySelector("[data-a=x]").onclick = () => (side.hidden = true);
+        side.querySelector(".cdn-cc").onchange = () => { cc = side.querySelector(".cdn-cc").value; NX.setData("cdn-country", cc); holidays(); };
+        const box = side.querySelector(".cdn-hols");
+        if (NX.netOK && !NX.netOK()) { box.innerHTML = `<p class="tr-off">${NX.esc(NX.netWhy())}</p>`; return; }
+        try { const H = (await NX.cdHolidays(cc)).slice(0, 15);
+          box.innerHTML = H.map((h, i) => { const have = L.some((e) => e.name === h.name && e.date === h.date); return `<div class="cdn-h"><span><b>${NX.esc(h.name)}</b><small>${parse(h.date).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}${h.en && h.en !== h.name ? " · " + NX.esc(h.en) : ""}</small></span><button class="btn sm" data-h="${i}" ${have ? "disabled" : ""}>${have ? "Added" : "Add"}</button></div>`; }).join("") || `<p class="tr-none">No holidays found.</p>`;
+          box.querySelectorAll("[data-h]").forEach((b) => (b.onclick = () => { const h = H[+b.dataset.h]; L.push({ id: uid(), name: h.name, date: h.date, yearly: false, color: COLORS[L.length % COLORS.length] }); save(); draw(); b.disabled = true; b.textContent = "Added"; }));
+        } catch (e) { box.innerHTML = `<p class="tr-off">Holidays didn't load. Check the internet and try again.</p>`; }
+      };
+      $("[data-a=add]").onclick = () => form(null); $("[data-a=hol]").onclick = holidays;
+      // a new day starts while it's open
+      let dk = key(new Date()); const tk = setInterval(() => { if (!body.isConnected) return clearInterval(tk); if (key(new Date()) !== dk) { dk = key(new Date()); draw(); } }, 30000);
+      win.countdowns = { draw, form, holidays, data: () => L, add: (e) => { L.push(Object.assign({ id: uid(), yearly: false, color: COLORS[L.length % COLORS.length] }, e)); save(); draw(); } };
+      draw();
+    } };
+  // the next one on the desktop (Settings > Personalization > Desktop widgets)
+  if (NX.deskWidgetKinds && NX.dwHTML) {
+    NX.deskWidgetKinds.countdowns = "Countdowns"; const dw0 = NX.dwHTML;
+    NX.dwHTML = (k) => { if (k !== "countdowns") return dw0(k); const t = new Date(), up = sorted(NX.cdLoad(), t).filter((e) => NX.cdDays(e, t) >= 0), e = up[0];
+      return `<section class="dw dw-ev dw-cd" data-dw="countdowns"><h4>Countdowns</h4><div><i style="background:${e ? e.color : "#6366f1"}"></i><span><b>${e ? NX.esc(e.name) : "Nothing coming up"}</b><small>${e ? words(NX.cdDays(e, t)) : "Add one in Nebulux Countdowns."}${up[1] ? " · then " + NX.esc(up[1].name) : ""}</small></span></div></section>`; };
+    document.addEventListener("click", (e) => { const w = e.target.closest && e.target.closest("#nx-dwidgets [data-dw=countdowns]"); if (w) NX.open("countdowns"); });
+  }
+})();
