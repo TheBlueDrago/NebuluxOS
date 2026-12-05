@@ -9,7 +9,7 @@
     ["Highlights in Sheets", "Pick cells in Nebulux Sheets and press Highlight to color numbers greater or less than a value, text that contains a word, or a color scale from low to high. Each sheet keeps its own."],
     ["Bring your calendar and contacts", "Calendar's new Import or export button reads .ics files from Google Calendar, Outlook or your school, and saves your events as one. Contacts has Import for .vcf files from your phone or Google Contacts, and an Email button that starts a Gmail message. Notes can open a note in Nebulux Write."],
     ["Live wallpapers", "Settings > Personalization > Live wallpaper puts drifting stars, nebula clouds or an aurora over your background. It stops while a window fills the screen, so apps stay fast."],
-    ["Apps open more reliably", "Each Store app now keeps its own cache in a roomier place, with a limit, so having several apps open no longer stops the next one from opening its profile."],
+    ["Apps open more reliably", "Each Store app now keeps its own cache in a roomier place, with a limit, so having several apps open no longer stops the next one from opening its profile. And closing one app no longer leaves the next app you open hidden behind the desktop."],
     ["Apps checked on every build", "Every Nebulux OS build now starts on a test computer and opens Spotify, Discord, Twitch, SoundCloud, Poki and Wikipedia one after another, and the build stops if any of them doesn't show its page."],
     ["Nebulux Write", "A new app for documents: titles and headings, bold, italic, underline, fonts, sizes, colors and highlight, bullets and numbers, alignment, links, pictures and tables. It saves by itself, saves to Documents as a web page or a Word file, and prints or makes a PDF. Web pages and Word files you open in File Explorer open in it."],
     ["Nebulux Sheets", "A new spreadsheet app: type numbers and formulas like =SUM(A1:A10), =AVERAGE, =MIN, =MAX, =COUNT, =IF and math with cell names. Bold, italic, fill colors, money and percent formats, copy and paste with other apps, and the sum and average of what you pick. Right-click a row or column to insert, delete or sort, drag a column edge to size it, make a bar, line or pie chart of the cells you pick, and drag the fill handle to continue numbers and copy formulas. Also SUMIF, COUNTIF, VLOOKUP, MEDIAN and IFERROR, and several sheets in one file with tabs along the bottom. It saves by itself and opens and saves CSV files."],
@@ -350,6 +350,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Nebulux Write"); // what came before 4.8 (4.7.1 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "A new start-up look"); // what came before 4.8 (4.7 and older; 4.7.1 was never released, so its apps are new in 4.8) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
