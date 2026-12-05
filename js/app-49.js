@@ -36,13 +36,30 @@
   // long text goes in pieces (the free service takes about 500 letters at a time), split at sentences
   const pieces = (t) => { const out = []; let cur = ""; for (const s of t.split(/(?<=[.!?\n])\s*/)) { if ((cur + " " + s).length > 450) { if (cur) out.push(cur); cur = s; while (cur.length > 450) { out.push(cur.slice(0, 450)); cur = cur.slice(450); } } else cur = cur ? cur + " " + s : s; } if (cur) out.push(cur); return out; };
   const unesc = (s) => { const d = document.createElement("textarea"); d.innerHTML = s; return d.value; };
+  // the free service answers with up to 10 translations people and machines made; the one most of them agree on wins
+  // (its own first answer can be a stray one, like "testvalue" for "hello")
+  const nrm = (t) => fold(unesc(String(t || ""))).replace(/[^\p{L}\p{N} ]+/gu, " ").replace(/\s+/g, " ").trim();
+  const sim = (a, b) => { if (a === b) return 1; const A = new Set(a.split(" ")), B = new Set(b.split(" ")); let n = 0; A.forEach((x) => B.has(x) && n++); return n / (A.size + B.size - n || 1); };
+  NX.translatePick = (src, j) => {
+    const first = unesc((j.responseData && j.responseData.translatedText) || ""), ns = nrm(src);
+    let C = (j.matches || []).filter((m) => m && m.translation && (+m.match >= 0.9 || m["created-by"] === "MT!")).map((m) => ({ t: unesc(m.translation).trim(), n: nrm(m.translation), q: +m.quality || 0, mt: m["created-by"] === "MT!" }));
+    const notSame = C.filter((c) => c.n && c.n !== ns); if (notSame.length) C = notSame;
+    if (C.length < 2) return C.length ? C[0].t : first;
+    let best = null;
+    for (const c of C) { c.s = C.reduce((a, o) => a + (o === c ? 0 : sim(c.n, o.n)), 0) + (c.q > 0 ? 0.2 : 0) + (c.mt ? 0.3 : 0); if (!best || c.s > best.s) best = c; }
+    // the same words can come with better spelling: keep the one that starts and ends like the original
+    const same = C.filter((c) => c.n === best.n), up = /^\p{Lu}/u.test(src.trim()), end = (src.trim().match(/[.?!]$/) || [""])[0];
+    const cap = (t) => /^[\p{Lu}¿¡]/u.test(t) === up, ends = (t) => t.trim().endsWith(end), marks = (t) => (t.match(/[^\x00-\x7f]/g) || []).length;
+    same.sort((a, b) => (cap(b.t) - cap(a.t)) || (ends(b.t) - ends(a.t)) || (marks(b.t) - marks(a.t)) || (b.q - a.q));
+    return same[0].t.replace(/^[-\s]+/, "");
+  };
   NX.translate = async (text, from, to) => {
     const out = [];
     for (const part of pieces(text)) {
-      const u = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(part) + "&langpair=" + encodeURIComponent(from + "|" + to);
+      const u = "https://api.mymemory.translated.net/get?q=" + encodeURIComponent(part) + "&langpair=" + encodeURIComponent(from + "|" + to) + "&mt=1&numres=10";
       const j = await (await fetch(u)).json();
       if (!j || !j.responseData || (j.responseStatus && +j.responseStatus !== 200)) throw new Error((j && j.responseDetails) || "The translation service didn't answer.");
-      out.push(unesc(j.responseData.translatedText || ""));
+      out.push(NX.translatePick(part, j));
     }
     return out.join(" ");
   };
@@ -435,4 +452,52 @@
     bar.appendChild(b);
   };
   document.addEventListener("nx:winopen", (e) => setTimeout(() => { const w = NX.wins.get(e.detail); if (!w) return; if (e.detail === "write") add(w, ".wr-bar", ".wr-page"); if (e.detail === "notebook") add(w, ".nb-bar", ".nb-page"); }, 10));
+})();
+
+// ---------- Nebulux Today: what's happening, from Wikipedia's free daily feed (news, most read, on this day, picture of the day) ----------
+(function () {
+  const pad = (n) => String(n).padStart(2, "0");
+  const ymd = (d) => d.getFullYear() + "/" + pad(d.getMonth() + 1) + "/" + pad(d.getDate());
+  NX.todayFeed = async (d) => {
+    d = d ? new Date(d) : new Date();
+    for (let i = 0; i < 2; i++) { const r = await fetch("https://en.wikipedia.org/api/rest_v1/feed/featured/" + ymd(d)); if (r.ok) return await r.json(); d.setDate(d.getDate() - 1); }
+    throw new Error("Today's page didn't load.");
+  };
+  const strip = (h) => { const t = document.createElement("div"); t.innerHTML = String(h || ""); return t.textContent.replace(/\s+/g, " ").trim(); };
+  const thumb = (p) => (p && p.thumbnail && /^https:/.test(p.thumbnail.source) ? p.thumbnail.source : "");
+  const link = (p) => (p && p.content_urls && p.content_urls.desktop && p.content_urls.desktop.page) || (p && p.title ? "https://en.wikipedia.org/wiki/" + encodeURIComponent(p.title) : "");
+  NX.apps.today = { name: "Nebulux Today", icon: "today", builtIn: true, category: "Education", rating: "4.7", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 460,
+    desc: "What's happening today: news from around the world, the articles everyone is reading, what happened on this day in history, the picture of the day and a featured article. From Wikipedia, free and with no ads.",
+    open(body, win) {
+      body.classList.add("td");
+      const TABS = [["news", "In the news"], ["read", "Most read"], ["otd", "On this day"], ["pic", "Picture of the day"], ["feat", "Featured"]];
+      let tab = NX.data("today-tab", "news"), feed = null;
+      body.innerHTML = `<div class="td-top"><div><h2>${new Date().toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" })}</h2><small>From Wikipedia, the free encyclopedia</small></div><button class="wv-b" data-a="reload" title="Refresh" aria-label="Refresh">${NX.icon("reload", 18)}</button></div>
+        <div class="rd-chips td-tabs">${TABS.map(([k, n]) => `<button class="tr-chip" data-t="${k}">${n}</button>`).join("")}</div><div class="td-body"></div>`;
+      const $ = (s) => body.querySelector(s), box = $(".td-body");
+      const open = (url) => { if (url) NX.open("google", { url }); };
+      const card = (p, extra) => { const im = thumb(p); return `<button class="td-card" data-u="${NX.esc(link(p))}">${im ? `<img src="${NX.esc(im)}" alt="" loading="lazy">` : `<span class="td-noimg">${NX.icon("today", 28)}</span>`}<span><b>${NX.esc(p.titles ? p.titles.normalized : p.title || "")}</b>${extra ? `<i>${NX.esc(extra)}</i>` : ""}<small>${NX.esc(p.description || strip(p.extract).slice(0, 120))}</small></span></button>`; };
+      const draw = () => {
+        body.querySelectorAll("[data-t]").forEach((b) => b.classList.toggle("on", b.dataset.t === tab));
+        if (!feed) return;
+        let h = "";
+        if (tab === "news") h = (feed.news || []).map((n) => { const p = (n.links || [])[0] || {}; const im = (n.links || []).map(thumb).find(Boolean); return `<div class="td-news">${im ? `<img src="${NX.esc(im)}" alt="" loading="lazy">` : ""}<div><p>${NX.esc(strip(n.story))}</p><span class="td-links">${(n.links || []).slice(0, 3).map((l) => `<button class="tr-chip" data-u="${NX.esc(link(l))}">${NX.esc(l.titles ? l.titles.normalized : l.title)}</button>`).join("")}</span></div></div>`; }).join("") || `<p class="tr-none">No news today yet.</p>`;
+        if (tab === "read") h = `<div class="td-grid">${((feed.mostread && feed.mostread.articles) || []).slice(0, 20).map((p, i) => card(p, "#" + (i + 1) + (p.views ? " \u00b7 " + p.views.toLocaleString() + " views" : ""))).join("")}</div>`;
+        if (tab === "otd") h = (feed.onthisday || []).slice(0, 15).map((e) => `<div class="td-otd"><b>${e.year}</b><div><p>${NX.esc(strip(e.text))}</p><span class="td-links">${(e.pages || []).slice(0, 2).map((l) => `<button class="tr-chip" data-u="${NX.esc(link(l))}">${NX.esc(l.titles ? l.titles.normalized : l.title)}</button>`).join("")}</span></div></div>`).join("") || `<p class="tr-none">Nothing for this day.</p>`;
+        if (tab === "pic") { const im = feed.image; h = im ? `<figure class="td-pic"><img src="${NX.esc((im.image || im.thumbnail || {}).source || "")}" alt="${NX.esc(strip(im.description && im.description.text))}"><figcaption><b>${NX.esc(strip(im.title).replace(/^File:/, "").replace(/\.[a-z]{3,4}$/i, ""))}</b><span>${NX.esc(strip(im.description && im.description.text))}</span>${im.artist ? `<small>By ${NX.esc(strip(im.artist.text || im.artist.name))}</small>` : ""}<button class="btn sm" data-a="wall">Make it my background</button></figcaption></figure>` : `<p class="tr-none">No picture today.</p>`; }
+        if (tab === "feat") { const t = feed.tfa; h = t ? `<article class="td-feat">${thumb(t) ? `<img src="${NX.esc((t.originalimage || t.thumbnail).source)}" alt="">` : ""}<h2>${NX.esc(t.titles ? t.titles.normalized : t.title)}</h2><p>${NX.esc(strip(t.extract))}</p><button class="btn primary" data-u="${NX.esc(link(t))}">Read the whole article</button></article>` : `<p class="tr-none">No featured article today.</p>`; }
+        box.innerHTML = h;
+        box.querySelectorAll("[data-u]").forEach((b) => (b.onclick = () => open(b.dataset.u)));
+        const wb = box.querySelector("[data-a=wall]"); if (wb) wb.onclick = async () => { try { const src = (feed.image.image || feed.image.thumbnail).source; const blob = await (await fetch(feed.image.thumbnail ? feed.image.thumbnail.source.replace(/\/\d+px-/, "/1920px-") : src)).blob(); const url = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(blob); }); NX.setData("wall-custom", url); NX.setPref("wallpaper", "custom"); NX.toast("The picture of the day is your background."); } catch (e) { NX.toast("That picture couldn't be set as the background."); } };
+      };
+      const load = async () => {
+        if (NX.netOK && !NX.netOK()) { box.innerHTML = `<p class="tr-off">${NX.esc(NX.netWhy())}</p>`; return; }
+        box.innerHTML = `<p class="tr-none">Loading today's page...</p>`;
+        try { feed = await NX.todayFeed(); draw(); } catch (e) { box.innerHTML = `<p class="tr-off">Today's page didn't load. Check the internet and press Refresh.</p>`; }
+      };
+      body.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { tab = b.dataset.t; NX.setData("today-tab", tab); draw(); box.scrollTop = 0; }));
+      $("[data-a=reload]").onclick = load;
+      win.today = { load, tab: (t) => { tab = t; draw(); }, feed: () => feed };
+      draw(); load();
+    } };
 })();

@@ -15,6 +15,9 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
         return new Response(JSON.stringify(t ? { responseData: { translatedText: t }, responseStatus: 200 } : { responseData: { translatedText: "[" + lp + "] " + q }, responseStatus: 200 })); }
       if (u.includes("api.dictionaryapi.dev")) { const w = decodeURIComponent(u.split("/").pop()); if (w !== "happy") return new Response(JSON.stringify({ title: "No Definitions Found" }), { status: 404 });
         return new Response(JSON.stringify([{ word: "happy", phonetic: "/\u02c8h\u00e6pi/", phonetics: [{ text: "/\u02c8h\u00e6pi/" }], meanings: [{ partOfSpeech: "adjective", definitions: [{ definition: "Feeling or showing pleasure.", example: "a happy smile", synonyms: ["glad"] }], synonyms: ["cheerful", "joyful"] }] }])); }
+      if (u.includes("wikipedia.org/api/rest_v1/feed/featured")) { const pg = (n, d) => ({ title: n.replace(/ /g, "_"), titles: { normalized: n }, description: d, extract: d + " More words.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/" + n.replace(/ /g, "_") } } });
+        return new Response(JSON.stringify({ tfa: pg("Andromeda Galaxy", "A spiral galaxy near the Milky Way"), mostread: { articles: [Object.assign(pg("Saturn", "Sixth planet from the Sun"), { views: 123456 }), pg("Jupiter", "Largest planet")] }, image: { title: "File:Orion Nebula.jpg", thumbnail: { source: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }, image: { source: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }, description: { text: "The Orion Nebula seen from a telescope." }, artist: { text: "NASA" } },
+          news: [{ story: "<b>Scientists</b> launch a new space telescope.", links: [pg("Space telescope", "An observatory in space")] }], onthisday: [{ text: "The first person walks on the Moon.", year: 1969, pages: [pg("Apollo 11", "Spaceflight")] }] })); }
       if (u.includes("api.radio-browser.info")) { const st = (n, tags, cc) => ({ stationuuid: "id-" + n.replace(/\W/g, ""), name: n, url_resolved: window.__tone || (window.__tone = tone()), favicon: "", country: cc, tags });
         let L = [st("Nebula FM", "pop,hits", "United States"), st("Star Jazz", "jazz", "France"), st("Comet Rock", "rock", "Germany"), st("Nebula FM", "pop", "United States")];
         if (/tag=jazz/.test(u)) L = [st("Star Jazz", "jazz", "France"), st("Blue Note Live", "jazz,blues", "United States")];
@@ -29,6 +32,9 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
 
   // ---------- Nebulux Translate ----------
   ok(await p.evaluate(() => ["en", "es", "fr", "de", "ru", "uk", "ja", "ko", "zh-CN", "ar", "hi", "el", "he"].every((l, i) => NX.langGuess(["Where is the library, and what time is it?", "\u00bfD\u00f3nde est\u00e1 la biblioteca y qu\u00e9 hora es?", "O\u00f9 est la biblioth\u00e8que et quelle heure est-il?", "Wo ist die Bibliothek und wie sp\u00e4t ist es?", "\u0413\u0434\u0435 \u0431\u0438\u0431\u043b\u0438\u043e\u0442\u0435\u043a\u0430?", "\u0414\u0435 \u0431\u0456\u0431\u043b\u0456\u043e\u0442\u0435\u043a\u0430? \u0407\u0457", "\u56f3\u66f8\u9928\u306f\u3069\u3053\u3067\u3059\u304b", "\ub3c4\uc11c\uad00\uc774 \uc5b4\ub514\uc5d0 \uc788\uc5b4\uc694", "\u56fe\u4e66\u9986\u5728\u54ea\u91cc", "\u0623\u064a\u0646 \u0627\u0644\u0645\u0643\u062a\u0628\u0629", "\u092a\u0941\u0938\u094d\u0924\u0915\u093e\u0932\u092f \u0915\u0939\u093e\u0901 \u0939\u0948", "\u03a0\u03bf\u03cd \u03b5\u03af\u03bd\u03b1\u03b9 \u03b7 \u03b2\u03b9\u03b2\u03bb\u03b9\u03bf\u03b8\u03ae\u03ba\u03b7", "\u05d0\u05d9\u05e4\u05d4 \u05d4\u05e1\u05e4\u05e8\u05d9\u05d9\u05d4"][i]) === l)), "Translate finds the language of 13 languages by itself");
+  ok(await p.evaluate(() => { const t = (src, M) => NX.translatePick(src, { responseData: { translatedText: M[0][0] }, matches: M.map(([tr, q, m, c]) => ({ translation: tr, quality: q, match: m, "created-by": c || "MateCat" })) });
+    return t("hello", [["testvalue", 74, 1], ["hello", 74, 0.99], ["Murciano", 74, 0.99], ["hola", 0, 0.99], ["hola", 74, 0.99], ["hello", 74, 0.99], ["hola", 74, 0.99], ["hola", 74, 0.99]]) === "hola"
+      && t("Good morning, how are you?", [["Ahora que no estás, que no te puedo ver", 0, 1, "Public_Corpora"], ["Buenos días, ¿cómo está? ", 74, 0.99], ["Buenos días ¿cómo estás?", 74, 0.99], ["Buen día como estás", 74, 0.98], ["Buenos días como estas?", 74, 0.98], ["Buenos días como estas?", 74, 0.97]]) === "Buenos días ¿cómo estás?"; }), "Translate picks the answer most translations agree on, not a stray one (hello is hola)");
   await p.evaluate(() => { NX.closeAll(); NX.open("translate"); }); await wait(500);
   ok(await p.evaluate((T) => document.querySelector(T + ".tr-from").value === "auto" && document.querySelector(T + ".tr-to").options.length === 35, T), "Translate opens with Find the language and 35 languages to pick");
   await p.click(T + ".tr-in"); await p.keyboard.type("Good morning, how are you?"); await wait(500);
@@ -148,6 +154,23 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((Y) => /Best \d+ WPM/.test(document.querySelectorAll(Y + ".ty-l")[1].textContent), Y), "the lesson list shows your best score");
   await p.evaluate(() => NX.closeAll());
 
+  // ---------- Nebulux Today ----------
+  const D2 = ".win[data-app=today] ";
+  await p.evaluate(() => { NX.closeAll(); NX.setData("today-tab", "news"); NX.open("today"); }); await wait(600);
+  ok(await p.evaluate((D2) => /Scientists launch a new space telescope/.test(document.querySelector(D2 + ".td-body").textContent) && document.querySelector(D2 + ".tr-chip.on").dataset.t === "news", D2), "Today opens on the news of the day");
+  await shot("today");
+  await p.evaluate((D2) => document.querySelector(D2 + "[data-t=read]").click(), D2); await wait(200);
+  ok(await p.evaluate((D2) => { const c = document.querySelectorAll(D2 + ".td-card"); return c.length === 2 && /#1 · 123,456 views/.test(c[0].textContent) && /Saturn/.test(c[0].textContent); }, D2), "Most read lists the articles with their views");
+  await p.evaluate((D2) => document.querySelector(D2 + "[data-t=otd]").click(), D2); await wait(200);
+  ok(await p.evaluate((D2) => /1969/.test(document.querySelector(D2 + ".td-otd").textContent) && /walks on the Moon/.test(document.querySelector(D2 + ".td-otd").textContent), D2), "On this day shows what happened, by year");
+  await p.evaluate((D2) => document.querySelector(D2 + "[data-t=pic]").click(), D2); await wait(200);
+  ok(await p.evaluate((D2) => /Orion Nebula/.test(document.querySelector(D2 + ".td-pic figcaption").textContent) && /By NASA/.test(document.querySelector(D2 + ".td-pic").textContent), D2), "Picture of the day shows the picture, what it is and who made it");
+  await p.evaluate((D2) => document.querySelector(D2 + "[data-t=feat]").click(), D2); await wait(200);
+  ok(await p.evaluate((D2) => /Andromeda Galaxy/.test(document.querySelector(D2 + ".td-feat h2").textContent) && NX.data("today-tab", "") === "feat", D2), "Featured shows the article of the day, and Today remembers the tab");
+  await p.evaluate((D2) => document.querySelector(D2 + ".td-feat [data-u]").click(), D2); await wait(500);
+  ok(await p.evaluate(() => !!NX.wins.get("google") || !!document.querySelector(".win[data-app=google]")), "Read the whole article opens it in the browser");
+  await p.evaluate(() => NX.closeAll());
+
   // ---------- Translate from Nebulux Write ----------
   await p.evaluate(() => { NX.closeAll(); NX.open("write"); }); await wait(600);
   ok(await p.evaluate(() => !!document.querySelector(".win[data-app=write] [data-trb]")), "Nebulux Write has a Translate button");
@@ -172,8 +195,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => NX.closeAll());
 
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all five are built in, each with its own icon");
-  ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 5).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing"), "What's new starts with the five new apps");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all six are built in, each with its own icon");
+  ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
   console.log(failed ? failed + " FAILED" : "all passed"); await c.close(); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
