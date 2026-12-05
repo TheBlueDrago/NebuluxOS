@@ -147,7 +147,7 @@
   const clean = (L) => (L || []).filter((s) => s && s.url_resolved && s.name && !/^\s*$/.test(s.name)).filter((s, i, A) => A.findIndex((x) => x.name.trim().toLowerCase() === s.name.trim().toLowerCase()) === i);
   NX.radioFind = async ({ q, tag, top } = {}) => {
     const p = "hidebroken=true&limit=40&order=clickcount&reverse=true";
-    const u = top ? API + "stations/topclick/60?hidebroken=true" : API + "stations/search?" + p + (q ? "&name=" + encodeURIComponent(q) : "") + (tag ? "&tag=" + encodeURIComponent(tag) : "");
+    const u = top ? API + "stations/topclick/60?hidebroken=true" : API + "stations/search?" + p + (q ? "&name=" + encodeURIComponent(q) : "") + (tag ? "&tag=" + encodeURIComponent(tag) + (/s/.test(tag) ? "" : "&tagExact=true") : "");
     return clean(await (await fetch(u)).json()).slice(0, 40);
   };
   let audio = null, now = null; // one station plays at a time, for the whole OS
