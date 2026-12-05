@@ -64,6 +64,11 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.click(T + ".tr-in"); await p.keyboard.type("Good morning, how are you?"); await wait(500);
   ok(await p.evaluate((T) => document.querySelector(T + ".tr-out").textContent === "Buenos d\u00edas, \u00bfc\u00f3mo est\u00e1s?" && /English found/.test(document.querySelector(T + ".tr-det").textContent), T), "typing English shows Spanish (and says it found English)");
   ok(await p.evaluate((T) => { const h = NX.data("tr-hist", []); return h.length === 1 && h[0].from === "en" && /Good morning/.test(document.querySelector(T + ".tr-hl").textContent); }, T), "the translation goes in Recent");
+  await p.evaluate((T) => document.querySelector(T + "[data-a=star]").click(), T); await wait(100);
+  ok(await p.evaluate((T) => { const B = NX.data("tr-book", []); return B.length === 1 && B[0].text === "Good morning, how are you?" && document.querySelector(T + "[data-a=star]").classList.contains("on"); }, T), "the star keeps a translation in the Phrasebook");
+  await p.evaluate((T) => document.querySelector(T + "[data-hv=book]").click(), T); await wait(100);
+  ok(await p.evaluate((T) => document.querySelectorAll(T + "[data-bk]").length === 1 && /Buenos d/.test(document.querySelector(T + ".tr-hl").textContent), T), "and Phrasebook lists it");
+  await p.evaluate((T) => document.querySelector(T + "[data-hv=recent]").click(), T);
   await shot("translate");
   await p.click(T + ".tr-swap"); await wait(400);
   ok(await p.evaluate((T) => document.querySelector(T + ".tr-from").value === "es" && document.querySelector(T + ".tr-to").value === "en" && document.querySelector(T + ".tr-out").textContent === "Good morning, how are you?", T), "Swap turns it around: Spanish back to English");

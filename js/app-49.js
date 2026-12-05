@@ -79,15 +79,23 @@
         <section class="tr-main" data-p="tr">
           <div class="tr-bar"><select class="tr-from" aria-label="Translate from">${opt(st.from, true)}</select><button class="wv-b tr-swap" title="Swap languages" aria-label="Swap languages">${NX.icon("reload", 18)}</button><select class="tr-to" aria-label="Translate to">${opt(st.to)}</select></div>
           <div class="tr-panes"><div class="tr-pane"><textarea class="tr-in" placeholder="Type or paste words to translate" spellcheck="false" maxlength="5000"></textarea><div class="tr-foot"><span class="tr-det"></span><span class="tr-n">0 / 5000</span><button class="wv-b" data-a="say-in" title="Read out loud" aria-label="Read out loud">${NX.icon("sound", 16)}</button><button class="wv-b" data-a="clear" title="Clear" aria-label="Clear">${NX.icon("close", 16)}</button></div></div>
-            <div class="tr-pane out"><div class="tr-out" aria-live="polite"></div><div class="tr-foot"><span class="tr-state"></span><button class="wv-b" data-a="say-out" title="Read out loud" aria-label="Read out loud">${NX.icon("sound", 16)}</button><button class="wv-b" data-a="copy" title="Copy" aria-label="Copy">${NX.icon("copy", 16)}</button></div></div></div>
-          <div class="tr-hist"><h3>Recent</h3><div class="tr-hl"></div></div>
+            <div class="tr-pane out"><div class="tr-out" aria-live="polite"></div><div class="tr-foot"><span class="tr-state"></span><button class="wv-b" data-a="star" title="Keep in your Phrasebook" aria-label="Keep in your Phrasebook">${NX.icon("starline", 16)}</button><button class="wv-b" data-a="say-out" title="Read out loud" aria-label="Read out loud">${NX.icon("sound", 16)}</button><button class="wv-b" data-a="copy" title="Copy" aria-label="Copy">${NX.icon("copy", 16)}</button></div></div></div>
+          <div class="tr-hist"><div class="tr-hv"><button class="on" data-hv="recent">Recent</button><button data-hv="book">Phrasebook</button></div><div class="tr-hl"></div></div>
         </section>
         <section class="tr-def" data-p="df" hidden><form class="tr-find"><input placeholder="Look up an English word" aria-label="Word to look up" spellcheck="false"><button class="btn primary">Look up</button></form><div class="tr-dres"></div></section>`;
       const $ = (s) => body.querySelector(s), inp = $(".tr-in"), out = $(".tr-out"), from = $(".tr-from"), to = $(".tr-to");
       let timer = 0, seq = 0, lastFrom = "en";
       const keep = () => NX.setData("tr-langs", { from: from.value, to: to.value });
       const hist = () => NX.data("tr-hist", []) || [];
-      const drawHist = () => { const L = hist(); $(".tr-hl").innerHTML = L.length ? L.slice(0, 12).map((h, i) => `<button class="tr-h" data-h="${i}"><small>${NX.esc(NAME[h.from] || h.from)} to ${NX.esc(NAME[h.to] || h.to)}</small><b>${NX.esc(h.text.slice(0, 80))}</b><span>${NX.esc(h.out.slice(0, 80))}</span></button>`).join("") : `<p class="tr-none">Your translations show here.</p>`;
+      // the Phrasebook keeps the translations you star, for good
+      let hv = "recent"; const book = () => NX.data("tr-book", []) || [];
+      const curItem = () => { const text = inp.value.trim(), o = out.textContent.trim(); return text && o && !out.querySelector(".tr-off") ? { text, out: o, from: from.value === "auto" ? lastFrom : from.value, to: to.value } : null; };
+      const starred = () => { const c = curItem(); return !!c && book().some((b) => b.text === c.text && b.to === c.to); };
+      const drawStar = () => { const s = $("[data-a=star]"); if (!s) return; const on = starred(); s.innerHTML = NX.icon(on ? "star" : "starline", 16); s.classList.toggle("on", on); s.setAttribute("aria-pressed", on); };
+      body.querySelectorAll("[data-hv]").forEach((b) => (b.onclick = () => { hv = b.dataset.hv; body.querySelectorAll("[data-hv]").forEach((x) => x.classList.toggle("on", x === b)); drawHist(); }));
+      const drawHist = () => { if (hv === "book") { const B = book(); $(".tr-hl").innerHTML = B.length ? B.map((h, i) => `<button class="tr-h" data-bk="${i}"><small>${NX.esc(NAME[h.from] || h.from)} to ${NX.esc(NAME[h.to] || h.to)}</small><b>${NX.esc(h.text.slice(0, 80))}</b><span>${NX.esc(h.out.slice(0, 80))}</span></button>`).join("") : `<p class="tr-none">Press the star on a translation to keep it here.</p>`;
+          body.querySelectorAll("[data-bk]").forEach((b) => (b.onclick = () => { const h = book()[+b.dataset.bk]; from.value = h.from; to.value = h.to; inp.value = h.text; out.textContent = h.out; lastFrom = h.from; count(); drawStar(); })); drawStar(); return; }
+        const L = hist(); $(".tr-hl").innerHTML = L.length ? L.slice(0, 12).map((h, i) => `<button class="tr-h" data-h="${i}"><small>${NX.esc(NAME[h.from] || h.from)} to ${NX.esc(NAME[h.to] || h.to)}</small><b>${NX.esc(h.text.slice(0, 80))}</b><span>${NX.esc(h.out.slice(0, 80))}</span></button>`).join("") : `<p class="tr-none">Your translations show here.</p>`;
         body.querySelectorAll("[data-h]").forEach((b) => (b.onclick = () => { const h = hist()[+b.dataset.h]; from.value = h.from; to.value = h.to; inp.value = h.text; out.textContent = h.out; lastFrom = h.from; count(); })); };
       const count = () => { $(".tr-n").textContent = inp.value.length + " / 5000"; };
       const run = async () => {
@@ -103,12 +111,14 @@
           out.textContent = r; $(".tr-state").textContent = "";
           const L = hist().filter((h) => !(h.text === text && h.to === t)); L.unshift({ text, out: r, from: f, to: t, at: Date.now() }); NX.setData("tr-hist", L.slice(0, 30)); drawHist();
         } catch (e) { if (my === seq) { out.innerHTML = `<p class="tr-off">That didn't translate. ${NX.esc(e.message || "")} Try again in a moment.</p>`; $(".tr-state").textContent = ""; } }
-        out.classList.remove("busy");
+        out.classList.remove("busy"); drawStar();
       };
       inp.oninput = () => { count(); clearTimeout(timer); timer = setTimeout(run, NX.fast ? 50 : 700); };
       from.onchange = to.onchange = () => { keep(); run(); };
       $(".tr-swap").onclick = () => { const f = from.value === "auto" ? lastFrom : from.value, o = out.textContent; from.value = to.value; to.value = f; if (o && !out.querySelector(".tr-off")) inp.value = o; keep(); run(); };
       body.querySelector("[data-a=clear]").onclick = () => { inp.value = ""; run(); inp.focus(); };
+      body.querySelector("[data-a=star]").onclick = () => { const c = curItem(); if (!c) { NX.toast("Translate something first."); return; } let B = book(); if (starred()) B = B.filter((b) => !(b.text === c.text && b.to === c.to)); else { B.unshift(c); NX.toast("Kept in your Phrasebook."); } NX.setData("tr-book", B.slice(0, 200)); drawStar(); if (hv === "book") drawHist(); };
+      inp.addEventListener("input", () => setTimeout(drawStar, 0));
       body.querySelector("[data-a=copy]").onclick = () => { const t = out.textContent; if (!t) return; (NX.copyText ? NX.copyText(t) : navigator.clipboard.writeText(t)); NX.toast("Copied."); };
       body.querySelector("[data-a=say-in]").onclick = () => { if (!speak(inp.value, from.value === "auto" ? lastFrom : from.value)) NX.toast("This computer can't read out loud."); };
       body.querySelector("[data-a=say-out]").onclick = () => { if (!speak(out.textContent, to.value)) NX.toast("This computer can't read out loud."); };
