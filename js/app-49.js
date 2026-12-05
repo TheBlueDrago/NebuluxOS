@@ -532,3 +532,243 @@
   setTimeout(() => NX.lockPotdFetch(), 4000);
   setInterval(() => NX.lockPotdFetch(), 30 * 60 * 1000);
 })();
+
+// ---------- Nebulux Habits: the small things you want to do every day, with streaks ----------
+(function () {
+  const pad = (n) => String(n).padStart(2, "0");
+  const key = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const back = (d, n) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - n); return x; };
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  const COLORS = ["#6366f1", "#22c55e", "#f59e0b", "#ef4444", "#06b6d4", "#d946ef", "#64748b"];
+  const DN = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+  const IDEAS = ["Drink 8 glasses of water", "Read 20 minutes", "Go for a walk", "Practice an instrument", "Stretch", "In bed by 10", "Make my bed", "No phone at dinner"];
+  NX.habitsLoad = () => { const D = NX.data("habits", null); return D && Array.isArray(D.list) ? D : { list: [] }; };
+  NX.habitsSave = (D) => NX.setData("habits", D);
+  const on = (h, d) => !h.days || !h.days.length || h.days.includes(d.getDay());
+  // days in a row, counting only the days the habit is for; today doesn't break it until it's over
+  NX.habitStreak = (h, today) => {
+    today = today ? new Date(today) : new Date(); let n = 0, d = today;
+    if (on(h, d) && !(h.done || {})[key(d)]) d = back(d, 1);
+    for (let i = 0; i < 1000; i++, d = back(d, 1)) { if (!on(h, d)) continue; if ((h.done || {})[key(d)]) n++; else break; }
+    return n;
+  };
+  NX.habitBest = (h) => {
+    const ks = Object.keys(h.done || {}).filter((k) => h.done[k]).sort(); if (!ks.length) return 0;
+    const [y, m, dd] = ks[0].split("-").map(Number); let d = new Date(y, m - 1, dd), best = 0, run = 0; const end = new Date();
+    for (let i = 0; i < 2000 && d <= end; i++, d.setDate(d.getDate() + 1)) { if (!on(h, d)) continue; if (h.done[key(d)]) { run++; best = Math.max(best, run); } else if (key(d) !== key(end)) run = 0; }
+    return best;
+  };
+  NX.habitRate = (h, days, today) => { today = today ? new Date(today) : new Date(); let a = 0, b = 0; for (let i = 0; i < days; i++) { const d = back(today, i); if (!on(h, d)) continue; b++; if ((h.done || {})[key(d)]) a++; } return b ? Math.round((a / b) * 100) : 0; };
+  NX.habitsToday = () => { const D = NX.habitsLoad(), t = new Date(), L = D.list.filter((h) => on(h, t)); return { due: L.length, done: L.filter((h) => (h.done || {})[key(t)]).length }; };
+
+  NX.apps.habits = { name: "Nebulux Habits", icon: "habits", builtIn: true, category: "Productivity", rating: "4.8", size: "1 MB", w: 820, h: 620, minW: 340, minH: 440,
+    desc: "Build good habits one day at a time: check off what you did today, see your streaks and the last weeks at a glance, and pick which days each habit is for.",
+    open(body, win) {
+      body.classList.add("hb");
+      let D = NX.habitsLoad(), sel = null, editing = null;
+      const save = () => { NX.habitsSave(D); NX.deskWidgets && NX.deskWidgets(); };
+      const today = () => new Date();
+      body.innerHTML = `<div class="hb-main"><div class="hb-top"><div><h2></h2><small class="hb-sum"></small></div><div class="hb-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--line)" stroke-width="4"/><circle class="hb-arc" cx="18" cy="18" r="15" fill="none" stroke="#22c55e" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 100" transform="rotate(-90 18 18)"/></svg><b></b></div></div>
+        <div class="hb-list"></div><button class="btn primary hb-addb" data-a="add">New habit</button></div><div class="hb-side" hidden></div>`;
+      const $ = (s) => body.querySelector(s), list = $(".hb-list"), side = $(".hb-side");
+      const toggle = (id, k) => { const h = D.list.find((x) => x.id === id); if (!h) return; h.done = h.done || {}; if (h.done[k]) delete h.done[k]; else h.done[k] = 1; save(); draw(); };
+      const form = (h) => {
+        editing = h || { id: null, name: "", color: COLORS[D.list.length % COLORS.length], days: [] };
+        const days = editing.days && editing.days.length ? editing.days : [0, 1, 2, 3, 4, 5, 6];
+        side.hidden = false;
+        side.innerHTML = `<h3>${h ? "Change habit" : "New habit"}</h3><label class="hb-l">Name<input class="s-in hb-name" maxlength="60" placeholder="Read 20 minutes" value="${NX.esc(editing.name)}"></label>
+          ${h ? "" : `<div class="hb-ideas">${IDEAS.filter((i) => !D.list.some((x) => x.name === i)).slice(0, 6).map((i) => `<button class="tr-chip" data-idea="${NX.esc(i)}">${NX.esc(i)}</button>`).join("")}</div>`}
+          <div class="hb-l">Color<div class="hb-cols">${COLORS.map((c) => `<button class="hb-col${c === editing.color ? " on" : ""}" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join("")}</div></div>
+          <div class="hb-l">Days<div class="hb-days">${DN.map((n, i) => `<button class="hb-dy${days.includes(i) ? " on" : ""}" data-d="${i}">${n}</button>`).join("")}</div></div>
+          <div class="hb-fb">${h ? `<button class="btn danger" data-a="del">Delete</button>` : ""}<span></span><button class="btn" data-a="cancel">Cancel</button><button class="btn primary" data-a="ok">${h ? "Save" : "Add"}</button></div>`;
+        const nm = side.querySelector(".hb-name"); setTimeout(() => nm.focus(), 30);
+        side.querySelectorAll("[data-idea]").forEach((b) => (b.onclick = () => { nm.value = b.dataset.idea; nm.focus(); }));
+        side.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { side.querySelectorAll("[data-c]").forEach((x) => x.classList.toggle("on", x === b)); }));
+        side.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => { b.classList.toggle("on"); if (!side.querySelector(".hb-dy.on")) b.classList.add("on"); }));
+        side.querySelector("[data-a=cancel]").onclick = () => { editing = null; side.hidden = true; draw(); };
+        const ok = () => {
+          const name = nm.value.trim(); if (!name) { nm.focus(); return; }
+          const color = (side.querySelector(".hb-col.on") || {}).dataset ? side.querySelector(".hb-col.on").dataset.c : COLORS[0];
+          let ds = [...side.querySelectorAll(".hb-dy.on")].map((b) => +b.dataset.d); if (ds.length === 7) ds = [];
+          if (h) Object.assign(h, { name, color, days: ds }); else { const n = { id: uid(), name, color, days: ds, done: {}, made: Date.now() }; D.list.push(n); sel = n.id; }
+          save(); editing = null; side.hidden = true; draw();
+        };
+        side.querySelector("[data-a=ok]").onclick = ok; nm.onkeydown = (e) => { if (e.key === "Enter") ok(); };
+        const del = side.querySelector("[data-a=del]");
+        if (del) del.onclick = async () => { if (!(await NX.ask(body, { title: "Delete " + h.name + "?", text: "Its streak and history go too.", ok: "Delete", danger: true }))) return; D.list = D.list.filter((x) => x !== h); sel = null; save(); editing = null; side.hidden = true; draw(); };
+      };
+      const detail = (h) => {
+        side.hidden = false; const t = today(), start = back(t, 7 * 12 - 1 + ((6 - t.getDay()))); let cells = "";
+        for (let i = 0; i < 7 * 12; i++) { const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), k = key(d), fut = d > t; cells += `<i class="${(h.done || {})[k] ? "on" : ""}${fut ? " fut" : ""}${on(h, d) ? "" : " off"}" title="${d.toLocaleDateString([], { month: "short", day: "numeric" })}" style="${(h.done || {})[k] ? "background:" + h.color : ""}"></i>`; }
+        side.innerHTML = `<div class="hb-dh"><h3>${NX.esc(h.name)}</h3><button class="btn sm" data-a="edit">Change</button></div>
+          <div class="hb-stats"><div><b>${NX.habitStreak(h)}</b><small>days in a row</small></div><div><b>${NX.habitBest(h)}</b><small>best streak</small></div><div><b>${NX.habitRate(h, 30)}%</b><small>last 30 days</small></div></div>
+          <div class="hb-l">The last 12 weeks</div><div class="hb-heat">${cells}</div>
+          <small class="hb-for">${h.days && h.days.length ? "For " + h.days.slice().sort().map((i) => DN[i]).join(", ") : "Every day"}</small>`;
+        side.querySelector("[data-a=edit]").onclick = () => form(h);
+      };
+      const draw = () => {
+        const t = today(), tk = key(t), due = D.list.filter((h) => on(h, t)), done = due.filter((h) => (h.done || {})[tk]).length;
+        $("h2").textContent = t.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" });
+        $(".hb-sum").textContent = D.list.length ? (due.length ? done + " of " + due.length + " done today" : "Nothing for today, enjoy the day off") : "Add a habit to start";
+        const pc = due.length ? Math.round((done / due.length) * 100) : 0; $(".hb-arc").setAttribute("stroke-dasharray", (pc * 0.9425).toFixed(1) + " 100"); $(".hb-ring b").textContent = pc + "%";
+        if (!D.list.length) { list.innerHTML = `<div class="hb-empty"><p>Pick one to start, or press New habit.</p><div class="hb-ideas">${IDEAS.slice(0, 6).map((i) => `<button class="tr-chip" data-quick="${NX.esc(i)}">${NX.esc(i)}</button>`).join("")}</div></div>`;
+          list.querySelectorAll("[data-quick]").forEach((b) => (b.onclick = () => { const n = { id: uid(), name: b.dataset.quick, color: COLORS[D.list.length % COLORS.length], days: [], done: {}, made: Date.now() }; D.list.push(n); save(); draw(); }));
+        } else list.innerHTML = D.list.map((h) => {
+          const s = NX.habitStreak(h), td = !!(h.done || {})[tk], strip = [6, 5, 4, 3, 2, 1, 0].map((n) => { const d = back(t, n), k = key(d), o = on(h, d); return `<button class="hb-sd${(h.done || {})[k] ? " on" : ""}${o ? "" : " off"}" data-day="${k}" title="${d.toLocaleDateString([], { weekday: "long", month: "short", day: "numeric" })}" aria-label="${DN[d.getDay()]} ${(h.done || {})[k] ? "done" : "not done"}" style="${(h.done || {})[k] ? "background:" + h.color + ";border-color:" + h.color : ""}"><span>${DN[d.getDay()][0]}</span></button>`; }).join("");
+          return `<div class="hb-row${sel === h.id ? " sel" : ""}${on(h, t) ? "" : " rest"}" data-id="${h.id}"><button class="hb-chk${td ? " on" : ""}" data-a="chk" aria-label="${td ? "Done today" : "Mark done today"}" style="--c:${h.color}">${td ? NX.icon("check", 18) : ""}</button>
+            <button class="hb-nm" data-a="open"><b>${NX.esc(h.name)}</b><small>${on(h, t) ? (s ? s + (s === 1 ? " day" : " days") + " in a row" : "Start your streak today") : "Not for today"}</small></button><div class="hb-strip">${strip}</div></div>`;
+        }).join("");
+        list.querySelectorAll(".hb-row").forEach((r) => {
+          const id = r.dataset.id;
+          r.querySelector("[data-a=chk]").onclick = () => toggle(id, tk);
+          r.querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => toggle(id, b.dataset.day)));
+          r.querySelector("[data-a=open]").onclick = () => { sel = id; draw(); };
+        });
+        if (!editing) { const h = D.list.find((x) => x.id === sel); if (h) detail(h); else side.hidden = true; }
+      };
+      $("[data-a=add]").onclick = () => form(null);
+      win.habits = { draw, add: (name, days) => { const n = { id: uid(), name, color: COLORS[D.list.length % COLORS.length], days: days || [], done: {}, made: Date.now() }; D.list.push(n); save(); draw(); return n.id; }, toggle: (id, k) => toggle(id, k || key(today())), data: () => D, form, open: (id) => { sel = id; draw(); } };
+      draw();
+      // a new day starts while the window is open
+      let day = key(today()); const tick = setInterval(() => { if (!body.isConnected) return clearInterval(tick); if (key(today()) !== day) { day = key(today()); draw(); } }, 30000);
+    } };
+})();
+
+// ---------- Nebulux Money: what comes in, what goes out, and how much is left this month ----------
+(function () {
+  const pad = (n) => String(n).padStart(2, "0");
+  const key = (d) => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+  NX.moneyCats = { out: ["Food", "Shopping", "Transport", "Bills", "Fun", "Health", "School", "Other"], in: ["Pay", "Gift", "Sold", "Other"] };
+  const CC = { Food: "#f59e0b", Shopping: "#d946ef", Transport: "#06b6d4", Bills: "#ef4444", Fun: "#6366f1", Health: "#22c55e", School: "#0ea5e9", Other: "#64748b" };
+  const CURS = ["$", "€", "£", "₹", "¥", "₩", "R$", "C$", "A$"];
+  NX.moneyLoad = () => { const D = NX.data("money", null); return D && Array.isArray(D.tx) ? Object.assign({ budgets: {}, cur: "$" }, D) : { tx: [], budgets: {}, cur: "$" }; };
+  NX.moneySave = (D) => NX.setData("money", D);
+  NX.moneyFmt = (n, cur) => (n < 0 ? "-" : "") + (cur || "$") + Math.abs(n).toLocaleString([], { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  NX.moneyMonth = (D, ym) => {
+    const tx = D.tx.filter((t) => t.day.slice(0, 7) === ym), cats = {}; let a = 0, b = 0;
+    tx.forEach((t) => { if (t.kind === "in") a += t.amt; else { b += t.amt; cats[t.cat] = (cats[t.cat] || 0) + t.amt; } });
+    const r = (x) => Math.round(x * 100) / 100;
+    return { in: r(a), out: r(b), left: r(a - b), cats, tx };
+  };
+  // "12.50 lunch", "spent 8 on bus", "got 20 for a gift": an amount, and maybe what it was for
+  NX.moneyParse = (s) => {
+    s = String(s || "").trim(); const m = s.match(/(\d+(?:[.,]\d{1,2})?)/); if (!m) return null;
+    const amt = +m[1].replace(",", "."); if (!(amt > 0)) return null;
+    const kind = /^(got|earned|received|paid me|income|sold)\b/i.test(s) || /\b(pay ?check|salary|allowance)\b/i.test(s) ? "in" : "out";
+    const note = s.replace(m[0], "").replace(/^(spent|paid|got|earned|received|bought|sold)\s*/i, "").replace(/^\s*(on|for|at)\s+/i, "").replace(/[$€£₹¥]/g, "").trim();
+    const W = { Food: /lunch|dinner|breakfast|food|pizza|coffee|snack|grocer|restaurant|burger|taco|candy|drink/i, Transport: /bus|train|taxi|uber|gas|fuel|subway|metro|parking|ticket/i, Bills: /rent|bill|phone|internet|electric|water|insurance/i, Fun: /movie|game|concert|netflix|music|toy|party/i, Shopping: /shirt|shoes|clothes|book|store|amazon|gift card|shop/i, Health: /medicine|doctor|gym|pharmacy|dentist/i, School: /school|class|course|tuition|notebook|pencil/i };
+    let cat = "Other"; if (kind === "in") cat = /gift|birthday/i.test(note) ? "Gift" : /sold/i.test(s) ? "Sold" : /pay|salary|allowance|work|job/i.test(s) ? "Pay" : "Other"; else for (const k in W) if (W[k].test(note)) { cat = k; break; }
+    return { amt, kind, cat, note: note.slice(0, 80) };
+  };
+  // "Every month" (rent, pay, a phone bill): each month gets its own copy, on the same day, up to this month
+  NX.moneyRepeat = (D, now) => {
+    now = now ? new Date(now) : new Date(); const cur = now.getFullYear() * 12 + now.getMonth(); let n = 0; D.stop = D.stop || {};
+    const last = {}; D.tx.forEach((t) => { if (!t.rep) return; const sid = t.of || t.id; if (!last[sid] || t.day > last[sid].day) last[sid] = t; });
+    for (const sid in last) {
+      if (D.stop[sid]) continue; let t = last[sid];
+      for (let i = 0; i < 36; i++) {
+        const [y, m, d] = t.day.split("-").map(Number); if (y * 12 + m - 1 >= cur) break;
+        const nm = new Date(y, m, 1), dim = new Date(nm.getFullYear(), nm.getMonth() + 1, 0).getDate(), day = Math.min(t.dom || d, dim);
+        const c = Object.assign({}, t, { id: uid(), of: sid, dom: t.dom || d, day: nm.getFullYear() + "-" + pad(nm.getMonth() + 1) + "-" + pad(day) }); D.tx.push(c); t = c; n++;
+      }
+    }
+    return n;
+  };
+  NX.moneyAdd = (t) => { const D = NX.moneyLoad(), n = Object.assign({ id: uid(), day: key(new Date()), cat: "Other", note: "", kind: "out" }, t); n.amt = Math.round(Math.abs(+n.amt) * 100) / 100; D.tx.push(n); NX.moneySave(D); document.dispatchEvent(new CustomEvent("nx:money")); return n; };
+
+  NX.apps.money = { name: "Nebulux Money", icon: "money", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 960, h: 660, minW: 360, minH: 480,
+    desc: "Keep track of your money: write down what you spend and get, see how much is left this month, spending by type, and budgets that warn you before you go over. Save it as a spreadsheet file any time.",
+    open(body, win) {
+      body.classList.add("mn");
+      let D = NX.moneyLoad(), now = new Date(), ym = now.getFullYear() + "-" + pad(now.getMonth() + 1), kind = "out", view = "month";
+      const save = () => NX.moneySave(D), f = (n) => NX.moneyFmt(n, D.cur);
+      body.innerHTML = `<div class="mn-top"><div class="mn-mon"><button class="wv-b" data-a="prev" aria-label="Last month">${NX.icon("back", 16)}</button><h2></h2><button class="wv-b" data-a="next" aria-label="Next month">${NX.icon("fwd", 16)}</button></div>
+          <div class="mn-tb"><select class="s-sel mn-cur" aria-label="Money sign">${CURS.map((c) => `<option ${c === D.cur ? "selected" : ""}>${c}</option>`).join("")}</select><button class="btn sm" data-a="budgets">Budgets</button><button class="btn sm" data-a="csv">Save as spreadsheet</button></div></div>
+        <div class="mn-tiles"><div class="mn-t in"><small>Money in</small><b data-v="in"></b></div><div class="mn-t out"><small>Spent</small><b data-v="out"></b></div><div class="mn-t left"><small>Left</small><b data-v="left"></b></div></div>
+        <form class="mn-add" autocomplete="off"><div class="mn-kind"><button type="button" data-k="out" class="on">Spent</button><button type="button" data-k="in">Got</button></div>
+          <input class="s-in mn-amt" inputmode="decimal" placeholder="0.00" aria-label="Amount"><select class="s-sel mn-cat" aria-label="Type"></select><input class="s-in mn-note" maxlength="80" placeholder="What for (lunch, bus, pay)" aria-label="What for"><input type="date" class="s-in mn-day" aria-label="Day"><label class="mn-rep" title="Adds it again on the same day every month"><input type="checkbox" class="mn-repc"> Every month</label><button class="btn primary" type="submit">Add</button></form>
+        <div class="mn-body"><div class="mn-cats"></div><div class="mn-tx"></div></div>`;
+      const $ = (s) => body.querySelector(s), cat = $(".mn-cat"), amt = $(".mn-amt"), note = $(".mn-note"), day = $(".mn-day");
+      day.value = key(new Date());
+      const cats = () => { cat.innerHTML = NX.moneyCats[kind].map((c) => `<option>${c}</option>`).join(""); };
+      const setKind = (k) => { kind = k; body.querySelectorAll("[data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === k)); cats(); };
+      // typing "lunch" or "bus" picks the type for you (until you pick one yourself)
+      let picked = false; cat.onchange = () => (picked = true);
+      note.oninput = () => { if (picked) return; const p = NX.moneyParse("1 " + note.value); if (p && kind === "out" && p.cat !== "Other") cat.value = p.cat; };
+      const draw = () => {
+        const [y, m] = ym.split("-").map(Number), M = NX.moneyMonth(D, ym);
+        $("h2").textContent = new Date(y, m - 1, 1).toLocaleDateString([], { month: "long", year: "numeric" });
+        $("[data-v=in]").textContent = f(M.in); $("[data-v=out]").textContent = f(M.out); $("[data-v=left]").textContent = f(M.left); $(".mn-t.left").classList.toggle("neg", M.left < 0);
+        const names = [...new Set([...Object.keys(M.cats), ...Object.keys(D.budgets).filter((k) => D.budgets[k] > 0)])].sort((a, b) => (M.cats[b] || 0) - (M.cats[a] || 0));
+        $(".mn-cats").innerHTML = `<h3>Spending by type</h3>` + (names.length ? names.map((c) => { const s = M.cats[c] || 0, lim = D.budgets[c] || 0, max = lim || M.out || 1, pc = Math.min(100, (s / max) * 100), over = lim && s > lim, near = lim && !over && s >= lim * 0.8;
+          return `<div class="mn-c${over ? " over" : near ? " near" : ""}" data-cat="${c}"><div><b>${c}</b><span>${f(s)}${lim ? " of " + f(lim) : ""}</span></div><i><u style="width:${pc.toFixed(1)}%;background:${over ? "#ef4444" : CC[c] || "#64748b"}"></u></i>${over ? `<small>Over budget by ${f(s - lim)}</small>` : near ? `<small>${f(lim - s)} left in this budget</small>` : ""}</div>`; }).join("") : `<p class="mn-none">Nothing spent this month yet.</p>`);
+        const byDay = {}; M.tx.slice().sort((a, b) => (b.day + b.id).localeCompare(a.day + a.id)).forEach((t) => (byDay[t.day] = byDay[t.day] || []).push(t));
+        $(".mn-tx").innerHTML = `<h3>This month</h3>` + (M.tx.length ? Object.keys(byDay).map((k) => { const [yy, mm, dd] = k.split("-").map(Number); return `<div class="mn-day"><small>${new Date(yy, mm - 1, dd).toLocaleDateString([], { weekday: "short", month: "short", day: "numeric" })}</small>${byDay[k].map((t) => `<div class="mn-r ${t.kind}" data-id="${t.id}"><i style="background:${t.kind === "in" ? "#22c55e" : CC[t.cat] || "#64748b"}"></i><span><b>${NX.esc(t.note || t.cat)}</b><small>${t.cat}${t.rep ? " · every month" : ""}</small></span><em>${t.kind === "in" ? "+" : "-"}${f(t.amt)}</em><button class="wv-b" data-del aria-label="Delete">${NX.icon("close", 14)}</button></div>`).join("")}</div>`; }).join("") : `<p class="mn-none">Write down what you spend or get above. It stays on this computer.</p>`);
+        body.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { const id = b.closest("[data-id]").dataset.id, x = D.tx.find((t) => t.id === id); D.tx = D.tx.filter((t) => t.id !== id); if (x && x.rep) { D.stop = D.stop || {}; D.stop[x.of || x.id] = 1; NX.toast("Deleted. " + (x.note || x.cat) + " won't repeat anymore."); } save(); draw(); }));
+      };
+      setKind("out");
+      body.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { setKind(b.dataset.k); picked = false; }));
+      const add = () => {
+        let a = +String(amt.value).replace(/[^\d.,]/g, "").replace(",", ".");
+        if (!(a > 0)) { const p = NX.moneyParse(amt.value); if (p) { a = p.amt; if (!note.value && p.note) note.value = p.note; } }
+        if (!(a > 0)) { amt.focus(); NX.toast("Type how much, like 12.50"); return; }
+        const t = { id: uid(), amt: Math.round(a * 100) / 100, kind, cat: cat.value, note: note.value.trim(), day: day.value || key(new Date()) }; if ($(".mn-repc").checked) { t.rep = true; $(".mn-repc").checked = false; }
+        D.tx.push(t); NX.moneyRepeat(D); save(); ym = t.day.slice(0, 7); amt.value = ""; note.value = ""; picked = false; cats(); draw(); amt.focus();
+        const B = D.budgets[t.cat], M = NX.moneyMonth(D, ym);
+        if (t.kind === "out" && B && (M.cats[t.cat] || 0) > B && (M.cats[t.cat] || 0) - t.amt <= B) NX.toast("You just went over your " + t.cat + " budget.");
+      };
+      $(".mn-add").onsubmit = (e) => { e.preventDefault(); add(); };
+      const step = (n) => { const [y, m] = ym.split("-").map(Number), d = new Date(y, m - 1 + n, 1); ym = d.getFullYear() + "-" + pad(d.getMonth() + 1); draw(); };
+      $("[data-a=prev]").onclick = () => step(-1); $("[data-a=next]").onclick = () => step(1);
+      $(".mn-cur").onchange = () => { D.cur = $(".mn-cur").value; save(); draw(); };
+      const budgets = () => {
+        const host = document.createElement("div"); host.className = "mn-bud";
+        host.innerHTML = `<div class="mn-bc"><h3>Monthly budgets</h3><p>How much you want to spend on each type in a month. Leave it empty for no budget.</p>${NX.moneyCats.out.map((c) => `<label><span><i style="background:${CC[c]}"></i>${c}</span><input class="s-in" inputmode="decimal" data-b="${c}" placeholder="No budget" value="${D.budgets[c] || ""}"></label>`).join("")}<div class="hb-fb"><span></span><button class="btn" data-a="x">Cancel</button><button class="btn primary" data-a="ok">Save</button></div></div>`;
+        body.appendChild(host);
+        host.querySelector("[data-a=x]").onclick = () => host.remove();
+        host.querySelector("[data-a=ok]").onclick = () => { const b = {}; host.querySelectorAll("[data-b]").forEach((i) => { const v = +String(i.value).replace(/[^\d.]/g, ""); if (v > 0) b[i.dataset.b] = Math.round(v * 100) / 100; }); D.budgets = b; save(); host.remove(); draw(); };
+        host.onclick = (e) => { if (e.target === host) host.remove(); };
+        const first = host.querySelector("input"); if (first) setTimeout(() => first.focus(), 30);
+      };
+      $("[data-a=budgets]").onclick = budgets;
+      const csv = async () => {
+        const M = NX.moneyMonth(D, ym), q = (s) => '"' + String(s).replace(/"/g, '""') + '"';
+        const rows = [["Day", "Type", "What for", "In", "Out"]].concat(M.tx.slice().sort((a, b) => a.day.localeCompare(b.day)).map((t) => [t.day, t.cat, t.note, t.kind === "in" ? t.amt.toFixed(2) : "", t.kind === "out" ? t.amt.toFixed(2) : ""]));
+        rows.push([], ["Total", "", "", M.in.toFixed(2), M.out.toFixed(2)], ["Left", "", "", M.left.toFixed(2), ""]);
+        const text = rows.map((r) => r.map(q).join(",")).join("\r\n");
+        try { const dir = await NX.folder("Documents"), path = NX.fs.join ? NX.fs.join(dir, "Money " + ym + ".csv") : dir.replace(/\/$/, "") + "/Money " + ym + ".csv"; await NX.fs.write(path, text); NX.filesChanged && NX.filesChanged(); NX.toast("Saved Money " + ym + ".csv in Documents. Open it in Nebulux Sheets."); return path; }
+        catch (e) { NX.toast("The file couldn't be saved."); return null; }
+      };
+      $("[data-a=csv]").onclick = csv;
+      const onMoney = () => { if (!body.isConnected) return document.removeEventListener("nx:money", onMoney); D = NX.moneyLoad(); draw(); };
+      document.addEventListener("nx:money", onMoney);
+      win.money = { draw, add: (t) => { D.tx.push(Object.assign({ id: uid(), day: key(new Date()), cat: "Other", note: "", kind: "out" }, t)); save(); draw(); }, month: (s) => { ym = s; draw(); }, data: () => D, csv, budgets };
+      if (NX.moneyRepeat(D)) save();
+      draw(); setTimeout(() => amt.focus(), 50);
+    } };
+})();
+
+// ---------- Habits and Money on the desktop (Settings > Personalization > Desktop widgets) and from Start ----------
+(function () {
+  if (NX.deskWidgetKinds && NX.dwHTML) {
+    NX.deskWidgetKinds.habits = "Habits"; NX.deskWidgetKinds.money = "Money";
+    const dw0 = NX.dwHTML;
+    NX.dwHTML = (k) => {
+      if (k === "habits") { const t = NX.habitsToday(), all = NX.habitsLoad().list.length;
+        return `<section class="dw dw-ev dw-habits" data-dw="habits"><h4>Habits</h4><div><i style="background:${t.due && t.done === t.due ? "#22c55e" : "#6366f1"}"></i><span><b>${!all ? "No habits yet" : t.due ? t.done + " of " + t.due + " done today" : "A day off"}</b><small>${!all ? "Start one in Nebulux Habits." : t.due && t.done === t.due ? "All done. Nice work." : "Keep your streaks going"}</small></span></div></section>`; }
+      if (k === "money") { const D = NX.moneyLoad(), d = new Date(), M = NX.moneyMonth(D, d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0"));
+        return `<section class="dw dw-ev dw-money" data-dw="money"><h4>Money</h4><div><i style="background:${M.left < 0 ? "#ef4444" : "#22c55e"}"></i><span><b>${NX.moneyFmt(M.left, D.cur)} left</b><small>${NX.moneyFmt(M.out, D.cur)} spent this month</small></span></div></section>`; }
+      return dw0(k);
+    };
+    document.addEventListener("click", (e) => { const w = e.target.closest && e.target.closest("#nx-dwidgets [data-dw=habits], #nx-dwidgets [data-dw=money]"); if (w) NX.open(w.dataset.dw); });
+    document.addEventListener("nx:money", () => NX.deskWidgets && NX.deskWidgets());
+  }
+  // Start: "spent 12 on lunch" writes it down in Nebulux Money (without opening it)
+  if (NX.parseQuick49) {
+    const p0 = NX.parseQuick49, q0 = NX.quick49, l0 = NX.quick49Label;
+    NX.parseQuick49 = (q) => { const s = String(q || "").trim(); if (/^(spent|paid|got paid|earned)\s+[$€£₹¥]?\d/i.test(s)) { const m = NX.moneyParse(s.replace(/^got paid/i, "got")); if (m) return Object.assign({ kind: "money" }, { m }); } return p0(q); };
+    NX.quick49 = (r) => { if (r && r.kind === "money") { const t = NX.moneyAdd({ amt: r.m.amt, kind: r.m.kind, cat: r.m.cat, note: r.m.note }); NX.toast((t.kind === "in" ? "Got " : "Spent ") + NX.moneyFmt(t.amt, NX.moneyLoad().cur) + (t.note ? " (" + t.note + ")" : "") + " is in Nebulux Money."); return t; } return q0(r); };
+    NX.quick49Label = (r) => (r && r.kind === "money" ? ["Write down " + (r.m.kind === "in" ? "got " : "spent ") + NX.moneyFmt(r.m.amt, NX.moneyLoad().cur) + (r.m.note ? " for " + r.m.note : ""), "Nebulux Money, " + r.m.cat, "money"] : l0(r));
+  }
+})();

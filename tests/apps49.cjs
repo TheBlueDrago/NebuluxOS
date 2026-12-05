@@ -194,6 +194,55 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((T) => !document.querySelector(T + "[data-p=df]").hidden && /Feeling or showing pleasure/.test(document.querySelector(T + ".tr-dres").textContent), T), "define happy shows its meaning");
   await p.evaluate(() => NX.closeAll());
 
+  // ---------- Nebulux Habits ----------
+  ok(await p.evaluate(() => { const k = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"), t = new Date(2026, 5, 10, 12), b = (n) => { const x = new Date(t); x.setDate(x.getDate() - n); return k(x); };
+    const h = { days: [], done: { [b(1)]: 1, [b(2)]: 1, [b(3)]: 1, [b(5)]: 1 } }, a = NX.habitStreak(h, t); h.done[b(0)] = 1; const c = NX.habitStreak(h, t);
+    const wk = { days: [1, 3, 5], done: {} }; for (let i = 0; i < 14; i++) { const x = new Date(t); x.setDate(x.getDate() - i); if ([1, 3, 5].includes(x.getDay())) wk.done[k(x)] = 1; }
+    return a === 3 && c === 4 && NX.habitStreak(wk, t) >= 6 && NX.habitRate({ days: [], done: { [b(0)]: 1 } }, 10, t) === 10; }), "Habits counts days in a row (today doesn't break it, and days a habit isn't for are skipped)");
+  await p.evaluate(() => NX.open("habits")); await wait(500);
+  const HB = ".win[data-app=habits] ";
+  ok(await p.evaluate((HB) => document.querySelectorAll(HB + ".hb-empty [data-quick]").length === 6 && /Add a habit/.test(document.querySelector(HB + ".hb-sum").textContent), HB), "Habits starts with ideas to pick from");
+  await p.evaluate((HB) => document.querySelector(HB + ".hb-empty [data-quick]").click(), HB); await wait(200);
+  await p.evaluate((HB) => document.querySelector(HB + "[data-a=add]").click(), HB); await wait(200);
+  await p.evaluate((HB) => { document.querySelector(HB + ".hb-name").value = "Practice piano"; document.querySelector(HB + "[data-d='0']").click(); document.querySelector(HB + "[data-d='6']").click(); document.querySelector(HB + "[data-a=ok]").click(); }, HB); await wait(300);
+  ok(await p.evaluate((HB) => { const L = NX.data("habits", {}).list; return L.length === 2 && L[0].name === "Drink 8 glasses of water" && L[1].name === "Practice piano" && L[1].days.join() === "1,2,3,4,5" && document.querySelectorAll(HB + ".hb-row").length === 2; }, HB), "a habit can be just for some days (Practice piano, weekdays)");
+  await p.evaluate((HB) => document.querySelector(HB + ".hb-row [data-a=chk]").click(), HB); await wait(200);
+  ok(await p.evaluate((HB) => { const r = document.querySelector(HB + ".hb-row"); return r.querySelector(".hb-chk.on") && /1 day in a row/.test(r.textContent) && /1 of [12] done today/.test(document.querySelector(HB + ".hb-sum").textContent); }, HB), "checking it off counts today and starts the streak");
+  await p.evaluate((HB) => { const s = document.querySelectorAll(HB + ".hb-row")[0].querySelectorAll(".hb-sd"); s[5].click(); }, HB); await wait(200);
+  ok(await p.evaluate((HB) => /2 days in a row/.test(document.querySelector(HB + ".hb-row").textContent), HB), "pressing yesterday in the week strip fills it in, and the streak goes to 2");
+  await p.evaluate((HB) => document.querySelector(HB + ".hb-row [data-a=open]").click(), HB); await wait(200);
+  ok(await p.evaluate((HB) => { const s = document.querySelector(HB + ".hb-side"); return !s.hidden && s.querySelectorAll(".hb-heat i").length === 84 && s.querySelectorAll(".hb-heat i.on").length === 2 && /^2daysinarow2beststreak/.test(s.querySelector(".hb-stats").textContent.replace(/\s+/g, "")); }, HB), "pressing a habit shows its streak, best streak and the last 12 weeks");
+  await shot("habits");
+  await p.evaluate(() => NX.closeAll());
+
+  // ---------- Nebulux Money ----------
+  ok(await p.evaluate(() => { const a = NX.moneyParse("spent 12.50 on lunch"), b = NX.moneyParse("got 20 for my birthday"), c = NX.moneyParse("8 bus ticket"), d = NX.moneyParse("lunch");
+    return a.amt === 12.5 && a.kind === "out" && a.cat === "Food" && a.note === "lunch" && b.kind === "in" && b.cat === "Gift" && c.cat === "Transport" && d === null; }), "Money understands spent 12.50 on lunch, got 20 for my birthday and 8 bus ticket");
+  await p.evaluate(() => NX.open("money")); await wait(500);
+  const MN = ".win[data-app=money] ";
+  const addTx = async (k, a, n) => { await p.evaluate((MN, k, a, n) => { document.querySelector(MN + "[data-k=" + k + "]").click(); const f = document.querySelector(MN + ".mn-add"); f.querySelector(".mn-amt").value = a; const nt = f.querySelector(".mn-note"); nt.value = n; nt.dispatchEvent(new Event("input")); f.requestSubmit(); }, MN, k, a, n); await wait(150); };
+  await addTx("in", "100", "Allowance"); await addTx("out", "12.50", "lunch"); await addTx("out", "3", "bus");
+  ok(await p.evaluate((MN) => { const v = (k) => document.querySelector(MN + "[data-v=" + k + "]").textContent; return v("in") === "$100.00" && v("out") === "$15.50" && v("left") === "$84.50" && NX.data("money", {}).tx.length === 3; }, MN), "adding money in and spending shows in, spent and what's left");
+  ok(await p.evaluate((MN) => { const c = [...document.querySelectorAll(MN + ".mn-c")].map((x) => x.dataset.cat); return c.join() === "Food,Transport"; }, MN), "typing lunch and bus picks Food and Transport by itself, biggest first");
+  await p.evaluate((MN) => document.querySelector(MN + "[data-a=budgets]").click(), MN); await wait(200);
+  await p.evaluate((MN) => { document.querySelector(MN + "[data-b=Food]").value = "10"; document.querySelector(MN + ".mn-bud [data-a=ok]").click(); }, MN); await wait(200);
+  ok(await p.evaluate((MN) => { const c = document.querySelector(MN + ".mn-c.over"); return NX.data("money", {}).budgets.Food === 10 && c && c.dataset.cat === "Food" && /Over budget by \$2\.50/.test(c.textContent); }, MN), "a budget warns when you go over it");
+  await p.evaluate((MN) => document.querySelectorAll(MN + ".mn-r [data-del]")[0].click(), MN); await wait(150);
+  ok(await p.evaluate(() => NX.data("money", {}).tx.length === 2), "the x deletes one");
+  const csv = await p.evaluate(() => NX.wins.get("money").money.csv());
+  ok(!!csv && await p.evaluate(async (path) => { const t = await NX.fs.read(path); return /"Day","Type","What for","In","Out"/.test(typeof t === "string" ? t : t.text || ""); }, csv), "Save as spreadsheet makes a .csv in Documents");
+  await p.evaluate((MN) => document.querySelector(MN + "[data-a=prev]").click(), MN); await wait(150);
+  ok(await p.evaluate((MN) => document.querySelector(MN + "[data-v=out]").textContent === "$0.00", MN), "last month starts empty");
+  ok(await p.evaluate(() => { const D = { tx: [{ id: "a", rep: true, day: "2026-01-31", amt: 500, kind: "out", cat: "Bills", note: "Rent" }] }, n = NX.moneyRepeat(D, new Date(2026, 3, 10)); const days = D.tx.map((t) => t.day).join();
+    const again = NX.moneyRepeat(D, new Date(2026, 3, 20)); D.stop = { a: 1 }; const stopped = NX.moneyRepeat(D, new Date(2026, 6, 1));
+    return n === 3 && days === "2026-01-31,2026-02-28,2026-03-31,2026-04-30" && again === 0 && stopped === 0; }), "Every month adds it again on the same day each month (the 31st falls on the last day), and stops when deleted");
+  await shot("money");
+  await p.evaluate(() => NX.closeAll());
+  ok(await p.evaluate(() => { const r = NX.parseQuick49("spent 4 on coffee"); if (!r || r.kind !== "money" || !/Write down spent \$4\.00 for coffee/.test(NX.quick49Label(r)[0])) return false; NX.quick49(r); const T = NX.data("money", {}).tx; return T.length === 3 && T[2].cat === "Food" && T[2].amt === 4; }), "typing spent 4 on coffee in Start writes it down in Money");
+  await p.evaluate(() => { NX.setPref("deskWidgets", ["habits", "money"]); NX.deskWidgets(); }); await wait(300);
+  ok(await p.evaluate(() => { const h = document.querySelector("#nx-dwidgets [data-dw=habits]"), m = document.querySelector("#nx-dwidgets [data-dw=money]"); return !!h && /done today|A day off/.test(h.textContent) && !!m && /left/.test(m.textContent) && /spent this month/.test(m.textContent); }), "Habits and Money widgets on the desktop");
+  await p.evaluate(() => { NX.setPref("deskWidgets", []); NX.deskWidgets(); });
+
   // ---------- the lock screen can show the picture of the day ----------
   await p.evaluate(() => { NX.closeAll(); NX.setPref("lockPic", "potd"); }); await wait(200);
   ok(await p.evaluate(async () => NX.get("lock-wall", 0) === "potd" && (await NX.lockPotdFetch(true)) === true && NX.get("lock-potd", {}).title === "Orion Nebula" && /^data:image/.test(NX.get("lock-potd", {}).url)), "Picture of the day for the lock screen saves today's picture on this computer");
@@ -206,7 +255,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { NX.setPref("lockPic", "match"); NX.closeAll(); return NX.get("lock-wall", 0) !== "potd"; }), "and going back to the background picture works");
 
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all six are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all eight are built in, each with its own icon");
   ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
   console.log(failed ? failed + " FAILED" : "all passed"); await c.close(); b.disconnect(); process.exit(failed ? 1 : 0);
