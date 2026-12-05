@@ -1195,3 +1195,84 @@
       drawSound(); msg.textContent = "Play with the mouse, a finger or the keys A to K."; setTimeout(() => body.focus({ preventScroll: true }), 50);
     } };
 })();
+
+// ---------- Nebulux Trivia: ten questions, a timer, points and streaks (questions from the free Open Trivia Database) ----------
+(function () {
+  const CATS = [[0, "Anything"], [9, "General"], [17, "Science"], [22, "Geography"], [23, "History"], [27, "Animals"], [21, "Sports"], [11, "Movies"], [12, "Music"], [15, "Video games"], [18, "Computers"], [20, "Myths"], [25, "Art"]];
+  const TIME = 20;
+  // a few questions of our own, for when there's no internet
+  const OWN = [["What planet is known as the Red Planet?", "Mars", ["Venus", "Jupiter", "Mercury"]], ["How many legs does a spider have?", "8", ["6", "10", "12"]], ["What is the largest ocean on Earth?", "Pacific", ["Atlantic", "Indian", "Arctic"]],
+    ["What gas do plants take in from the air?", "Carbon dioxide", ["Oxygen", "Nitrogen", "Helium"]], ["How many continents are there?", "7", ["5", "6", "8"]], ["What is frozen water called?", "Ice", ["Steam", "Fog", "Dew"]],
+    ["Which is the longest river in Africa?", "Nile", ["Congo", "Niger", "Zambezi"]], ["What is 9 times 7?", "63", ["56", "72", "64"]], ["Which animal is the fastest on land?", "Cheetah", ["Lion", "Horse", "Gazelle"]],
+    ["What star is at the center of our solar system?", "The Sun", ["Polaris", "Sirius", "Vega"]], ["How many sides does a hexagon have?", "6", ["5", "7", "8"]], ["What do bees make?", "Honey", ["Milk", "Silk", "Wax paper"]],
+    ["Which is the smallest planet in our solar system?", "Mercury", ["Mars", "Pluto", "Venus"]], ["What is the capital of Japan?", "Tokyo", ["Kyoto", "Osaka", "Seoul"]], ["How many minutes are in an hour?", "60", ["100", "30", "90"]]];
+  const dec = (s) => { try { return decodeURIComponent(s); } catch (e) { return s; } };
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  NX.triviaFetch = async (cat, diff) => {
+    const r = await fetch("https://opentdb.com/api.php?amount=10&encode=url3986" + (cat ? "&category=" + cat : "") + (diff && diff !== "any" ? "&difficulty=" + diff : ""));
+    if (!r.ok) throw new Error("no"); const j = await r.json(); if (j.response_code !== 0 || !j.results || !j.results.length) throw new Error("no");
+    return j.results.map((q) => { const right = dec(q.correct_answer), opts = q.type === "boolean" ? ["True", "False"] : shuffle([right, ...q.incorrect_answers.map(dec)]); return { q: dec(q.question), right, opts, cat: dec(q.category), diff: q.difficulty }; });
+  };
+  NX.triviaOwn = () => shuffle(OWN).slice(0, 10).map(([q, right, wrong]) => ({ q, right, opts: shuffle([right, ...wrong]), cat: "Nebulux questions", diff: "easy" }));
+  NX.triviaPoints = (left, streak) => 100 + Math.round(Math.max(0, left) * 5) + Math.min(streak, 5) * 20; // faster answers and streaks earn more
+
+  NX.apps.trivia = { name: "Nebulux Trivia", icon: "trivia", builtIn: true, category: "Games", rating: "4.7", size: "1 MB", w: 760, h: 620, minW: 360, minH: 480,
+    desc: "Ten trivia questions at a time about science, history, animals, movies, sports and more. Answer fast for more points, keep a streak going and beat your best score. Easy, medium or hard.",
+    open(body, win) {
+      body.classList.add("tv");
+      let cat = NX.data("trivia-cat", 0), diff = NX.data("trivia-diff", "any"), Q = [], i = 0, score = 0, right = 0, streak = 0, bestStreak = 0, left = TIME, timer = 0, answered = false, own = false;
+      const $ = (s) => body.querySelector(s);
+      const bestKey = () => cat + ":" + diff;
+      const home = () => {
+        clearInterval(timer); const B = NX.data("trivia-best", {});
+        body.innerHTML = `<div class="tv-home"><div class="tv-logo">${NX.icon("trivia", 64)}</div><h2>Nebulux Trivia</h2><p>Ten questions. Answer fast for more points.</p>
+          <div class="tv-l">Category</div><div class="rd-chips tv-cats">${CATS.map(([id, n]) => `<button class="tr-chip${id === cat ? " on" : ""}" data-c="${id}">${n}</button>`).join("")}</div>
+          <div class="tv-l">How hard</div><div class="tv-diff">${[["any", "Any"], ["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]].map(([k, n]) => `<button class="${k === diff ? "on" : ""}" data-d="${k}">${n}</button>`).join("")}</div>
+          <button class="btn primary tv-go" data-a="go">Play</button><small class="tv-best">${B[bestKey()] ? "Your best here: " + B[bestKey()].toLocaleString() + " points" : "No best score here yet"}</small></div>`;
+        body.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { cat = +b.dataset.c; NX.setData("trivia-cat", cat); home(); }));
+        body.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => { diff = b.dataset.d; NX.setData("trivia-diff", diff); home(); }));
+        $("[data-a=go]").onclick = start;
+      };
+      const start = async () => {
+        body.innerHTML = `<div class="tv-home"><p class="tr-none">Getting questions...</p></div>`;
+        own = false;
+        if (NX.netOK && !NX.netOK()) { Q = NX.triviaOwn(); own = true; }
+        else { try { Q = await NX.triviaFetch(cat, diff); } catch (e) { Q = NX.triviaOwn(); own = true; } }
+        i = 0; score = 0; right = 0; streak = 0; bestStreak = 0; ask();
+      };
+      const ask = () => {
+        const q = Q[i]; answered = false; left = TIME;
+        body.innerHTML = `<div class="tv-play"><div class="tv-bar"><span>Question ${i + 1} of ${Q.length}</span><span class="tv-sc">${score.toLocaleString()} points</span>${streak >= 2 ? `<span class="tv-st">${streak} in a row</span>` : ""}</div>
+          <div class="tv-time"><i></i></div><small class="tv-cat">${NX.esc(q.cat)}${q.diff ? " · " + q.diff : ""}${own && i === 0 ? " · no internet, so these are Nebulux's own questions" : ""}</small><h2 class="tv-q">${NX.esc(q.q)}</h2>
+          <div class="tv-opts${q.opts.length === 2 ? " two" : ""}">${q.opts.map((o, k) => `<button class="tv-o" data-o="${k}"><span>${k + 1}</span>${NX.esc(o)}</button>`).join("")}</div><div class="tv-after"></div></div>`;
+        body.querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => pick(+b.dataset.o)));
+        const bar = $(".tv-time i"); bar.style.width = "100%";
+        clearInterval(timer); const t0 = Date.now();
+        timer = setInterval(() => { if (!body.isConnected) return clearInterval(timer); left = TIME - (Date.now() - t0) / 1000; bar.style.width = Math.max(0, (left / TIME) * 100) + "%"; bar.classList.toggle("low", left < 5); if (left <= 0) pick(-1); }, 100);
+        body.focus({ preventScroll: true });
+      };
+      const pick = (k) => {
+        if (answered) return; answered = true; clearInterval(timer);
+        const q = Q[i], ok = k >= 0 && q.opts[k] === q.right;
+        body.querySelectorAll("[data-o]").forEach((b, n) => { b.disabled = true; if (q.opts[n] === q.right) b.classList.add("right"); else if (n === k) b.classList.add("wrong"); });
+        let pts = 0; if (ok) { streak++; bestStreak = Math.max(bestStreak, streak); right++; pts = NX.triviaPoints(left, streak - 1); score += pts; } else streak = 0;
+        $(".tv-sc").textContent = score.toLocaleString() + " points";
+        $(".tv-after").innerHTML = `<p class="${ok ? "tv-good" : "tv-bad"}">${ok ? "Right! +" + pts + " points" : k < 0 ? "Time's up. It was " + NX.esc(q.right) + "." : "Not quite. It was " + NX.esc(q.right) + "."}</p><button class="btn primary" data-a="next">${i === Q.length - 1 ? "See your score" : "Next question"}</button>`;
+        $("[data-a=next]").onclick = next; $("[data-a=next]").focus({ preventScroll: true });
+      };
+      const next = () => { if (i < Q.length - 1) { i++; ask(); } else end(); };
+      const end = () => {
+        clearInterval(timer); const B = NX.data("trivia-best", {}), old = B[bestKey()] || 0, isBest = !own && score > old; if (isBest) { B[bestKey()] = score; NX.setData("trivia-best", B); }
+        const S = NX.data("trivia-stats", { games: 0, right: 0, asked: 0 }); S.games++; S.right += right; S.asked += Q.length; NX.setData("trivia-stats", S);
+        body.innerHTML = `<div class="tv-home tv-end"><h2>${right >= 9 ? "Amazing!" : right >= 7 ? "Great job!" : right >= 4 ? "Nice try!" : "Keep practicing!"}</h2><div class="tv-big">${score.toLocaleString()}<small>points</small></div>
+          <p>${right} of ${Q.length} right${bestStreak >= 2 ? " · best streak " + bestStreak : ""}</p>${isBest ? `<p class="tv-good">A new best score!</p>` : old ? `<p class="tv-best">Your best here: ${old.toLocaleString()}</p>` : ""}
+          <div class="tv-endb"><button class="btn primary" data-a="again">Play again</button><button class="btn" data-a="home">Change category</button></div><small class="tv-best">${S.games} game${S.games === 1 ? "" : "s"} played, ${Math.round((S.right / Math.max(1, S.asked)) * 100)}% right overall</small></div>`;
+        $("[data-a=again]").onclick = start; $("[data-a=home]").onclick = home;
+      };
+      body.tabIndex = -1;
+      body.addEventListener("keydown", (e) => { if (!Q.length || !body.querySelector(".tv-opts")) return; const n = +e.key; if (!answered && n >= 1 && n <= Q[i].opts.length) { e.preventDefault(); pick(n - 1); } else if (answered && (e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); next(); } });
+      win.onclose = () => clearInterval(timer);
+      win.trivia = { start, pick, next, home, state: () => ({ i, score, right, streak, n: Q.length, own, q: Q[i] }), questions: () => Q };
+      home();
+    } };
+})();

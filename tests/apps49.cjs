@@ -43,6 +43,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
         return new Response(JSON.stringify({ results: [{ id: "L1", name: "Comet 9 | Star Mapper", mission: "Star Mapper", lsp_name: "Nebula Rockets", location: "Cape Test, FL, USA", net: t(2), status: { abbrev: "Go", name: "Go for Launch" }, net_precision: { abbrev: "MIN" }, image: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }, { id: "L2", name: "Orbiter X | Moon Lander", lsp_name: "Moon Co", location: "Test Site", net: t(80), status: { abbrev: "TBD", name: "To Be Determined" }, net_precision: { abbrev: "MON" }, image: "" }] })); }
       if (u.includes("images-api.nasa.gov")) { const it = (id, n) => ({ data: [{ nasa_id: id, title: n, description: "A <b>bright</b> nebula far away.", date_created: "2019-05-01T00:00:00Z" }], links: [{ rel: "preview", href: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }] });
         return new Response(JSON.stringify({ collection: { items: /q=galaxy/i.test(u) ? [it("G1", "Spiral Galaxy")] : [it("N1", "Crab Nebula"), it("N2", "Orion Nebula"), it("N3", "Eagle Nebula")] } })); }
+      if (u.includes("opentdb.com")) { if (window.__tvFail) return new Response("{}", { status: 503 }); const e = encodeURIComponent; const q = (n) => ({ type: "multiple", difficulty: "easy", category: e("Science: Nature"), question: e("Question number " + n + " & more?"), correct_answer: e("Right " + n), incorrect_answers: [e("Wrong a"), e("Wrong b"), e("Wrong c")] });
+        return new Response(JSON.stringify({ response_code: 0, results: [...Array(9)].map((_, i) => q(i + 1)).concat([{ type: "boolean", difficulty: "hard", category: e("History"), question: e("The Moon is made of cheese."), correct_answer: "False", incorrect_answers: ["True"] }]) })); }
       return f0(u, o); };
   });
   await p.setViewport({ width: W, height: H }); await p.goto("file:///C:/NebuluxOS/index.html?fast"); await wait(500);
@@ -384,6 +386,31 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await shot("piano");
   await p.evaluate(() => NX.closeAll()); await wait(300);
 
+  // ---------- Nebulux Trivia ----------
+  await p.evaluate(() => NX.open("trivia")); await wait(400);
+  const TV = ".win[data-app=trivia] ";
+  await p.evaluate((TV) => { document.querySelector(TV + "[data-c='17']").click(); }, TV); await wait(50);
+  await p.evaluate((TV) => { document.querySelector(TV + "[data-d=easy]").click(); }, TV); await wait(50);
+  ok(await p.evaluate((TV) => NX.data("trivia-cat", 0) === 17 && NX.data("trivia-diff", "") === "easy" && document.querySelector(TV + "[data-c='17']").classList.contains("on"), TV), "Trivia lets you pick a category and how hard");
+  await p.evaluate((TV) => document.querySelector(TV + "[data-a=go]").click(), TV); await wait(400);
+  ok(await p.evaluate((TV) => /Question number 1 & more\?/.test(document.querySelector(TV + ".tv-q").textContent) && document.querySelectorAll(TV + ".tv-o").length === 4 && window.__calls.some((u) => /category=17&difficulty=easy/.test(u)), TV), "Play asks ten questions from that category, with four answers each");
+  await p.evaluate((TV) => { const w = NX.wins.get("trivia").trivia, q = w.state().q; w.pick(q.opts.indexOf(q.right)); }, TV); await wait(100);
+  ok(await p.evaluate((TV) => { const s = NX.wins.get("trivia").trivia.state(); return s.right === 1 && s.score >= 150 && /Right! \+/.test(document.querySelector(TV + ".tv-after").textContent) && document.querySelector(TV + ".tv-o.right"); }, TV), "a right answer earns points, more for answering fast");
+  await p.evaluate((TV) => document.querySelector(TV + "[data-a=next]").click(), TV); await wait(100);
+  await p.evaluate((TV) => { const w = NX.wins.get("trivia").trivia, q = w.state().q; w.pick(q.opts.findIndex((o) => o !== q.right)); }, TV); await wait(100);
+  ok(await p.evaluate((TV) => /Not quite\. It was Right 2\./.test(document.querySelector(TV + ".tv-after").textContent) && document.querySelector(TV + ".tv-o.wrong") && document.querySelector(TV + ".tv-o.right") && NX.wins.get("trivia").trivia.state().streak === 0, TV), "a wrong answer shows the right one and ends the streak");
+  await p.evaluate((TV) => document.querySelector(TV + "[data-a=next]").click(), TV); await wait(100);
+  await p.keyboard.press("1"); await wait(100);
+  ok(await p.evaluate(() => { const s = NX.wins.get("trivia").trivia.state(); return document.querySelectorAll(".win[data-app=trivia] .tv-o:disabled").length === 4; }), "the number keys answer too");
+  await p.evaluate(() => { const w = NX.wins.get("trivia").trivia; for (let k = 0; k < 7; k++) { w.next(); const q = w.state().q; w.pick(q.opts.indexOf(q.right)); } }); await wait(100);
+  ok(await p.evaluate((TV) => { const s = NX.wins.get("trivia").trivia.state(); return s.i === 9 && document.querySelectorAll(TV + ".tv-o").length === 2 && /True/.test(document.querySelector(TV + ".tv-opts").textContent); }, TV), "true or false questions have two answers");
+  await p.evaluate(() => NX.wins.get("trivia").trivia.next()); await wait(100);
+  ok(await p.evaluate((TV) => /of 10 right/.test(document.querySelector(TV + ".tv-end").textContent) && /A new best score/.test(document.querySelector(TV + ".tv-end").textContent) && NX.data("trivia-best", {})["17:easy"] > 0 && NX.data("trivia-stats", {}).games === 1, TV), "the end shows the score, and a new best is kept");
+  await shot("trivia");
+  await p.evaluate(() => { window.__tvFail = true; }); await p.evaluate((TV) => document.querySelector(TV + "[data-a=again]").click(), TV); await wait(400);
+  ok(await p.evaluate((TV) => NX.wins.get("trivia").trivia.state().own && NX.wins.get("trivia").trivia.questions().length === 10 && /Nebulux's own questions/.test(document.querySelector(TV + ".tv-cat").textContent), TV), "without the internet it plays Nebulux's own questions");
+  await p.evaluate(() => { window.__tvFail = false; NX.closeAll(); }); await wait(300);
+
   // ---------- the lock screen can show the picture of the day ----------
   await p.evaluate(() => { NX.closeAll(); NX.setPref("lockPic", "potd"); }); await wait(200);
   ok(await p.evaluate(async () => NX.get("lock-wall", 0) === "potd" && (await NX.lockPotdFetch(true)) === true && NX.get("lock-potd", {}).title === "Orion Nebula" && /^data:image/.test(NX.get("lock-potd", {}).url)), "Picture of the day for the lock screen saves today's picture on this computer");
@@ -396,7 +423,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { NX.setPref("lockPic", "match"); NX.closeAll(); return NX.get("lock-wall", 0) !== "potd"; }), "and going back to the background picture works");
 
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all twelve are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all thirteen are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
   ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
