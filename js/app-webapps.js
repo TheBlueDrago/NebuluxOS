@@ -53,7 +53,7 @@
     ["notion", "Notion", "https://www.notion.so/", "Productivity", "#f5f5f5,#cfcfcf", "N", "#111", "Notion", "4.6", "Notes, docs, tasks and wikis in one place."],
     ["trello", "Trello", "https://trello.com/", "Productivity", "#0c66e4,#09326c", "Tr", "#fff", "Atlassian", "4.5", "Boards and cards to organize anything."],
     ["gmaps", "Google Maps", "https://www.google.com/maps", "Utilities", "#34a853,#4285f4,#fbbc04", "Map", "#fff", "Google", "4.6", "Maps, directions, places and traffic."],
-    ["translate", "Google Translate", "https://translate.google.com/", "Utilities", "#4285f4,#1a53b5", "Aa", "#fff", "Google", "4.6", "Translate words, sentences and pages between 100+ languages."],
+    ["gtranslate", "Google Translate", "https://translate.google.com/", "Utilities", "#4285f4,#1a53b5", "Aa", "#fff", "Google", "4.6", "Translate words, sentences and pages between 100+ languages."],
     ["gphotos", "Google Photos", "https://photos.google.com/", "Utilities", "#fbbc04,#ea4335,#4285f4", "Ph", "#fff", "Google", "4.6", "Your photo library, backed up and searchable."],
     ["speedtest", "Speedtest", "https://www.speedtest.net/", "Utilities", "#141526,#3a3d5c", "ST", "#00d4ff", "Ookla", "4.6", "Test how fast your internet is."],
     // Creativity

@@ -561,6 +561,16 @@
   NX.habitRate = (h, days, today) => { today = today ? new Date(today) : new Date(); let a = 0, b = 0; for (let i = 0; i < days; i++) { const d = back(today, i); if (!on(h, d)) continue; b++; if ((h.done || {})[key(d)]) a++; } return b ? Math.round((a / b) * 100) : 0; };
   NX.habitsToday = () => { const D = NX.habitsLoad(), t = new Date(), L = D.list.filter((h) => on(h, t)); return { due: L.length, done: L.filter((h) => (h.done || {})[key(t)]).length }; };
 
+  // an evening nudge when some of today's habits aren't done yet (Habits > Remind me)
+  NX.habitsRemindCheck = (now) => {
+    if (!NX.me) return false; const R = NX.data("habits-remind", null); now = now ? new Date(now) : new Date();
+    if (!R || !R.on || now.getHours() < (R.h || 20)) return false; const k = key(now); if (R.last === k) return false;
+    const D = NX.habitsLoad(), left = D.list.filter((h) => on(h, now) && !(h.done || {})[k]); if (!left.length) return false;
+    R.last = k; NX.setData("habits-remind", R);
+    NX.toast(left.length === 1 ? "One habit left for today: " + left[0].name + "." : left.length + " habits left for today, like " + left[0].name + ". Keep your streaks going.");
+    return true;
+  };
+  setInterval(() => NX.habitsRemindCheck(), 60000);
   NX.apps.habits = { name: "Nebulux Habits", icon: "habits", builtIn: true, category: "Productivity", rating: "4.8", size: "1 MB", w: 820, h: 620, minW: 340, minH: 440,
     desc: "Build good habits one day at a time: check off what you did today, see your streaks and the last weeks at a glance, and pick which days each habit is for.",
     open(body, win) {
@@ -569,7 +579,7 @@
       const save = () => { NX.habitsSave(D); NX.deskWidgets && NX.deskWidgets(); };
       const today = () => new Date();
       body.innerHTML = `<div class="hb-main"><div class="hb-top"><div><h2></h2><small class="hb-sum"></small></div><div class="hb-ring"><svg viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="var(--line)" stroke-width="4"/><circle class="hb-arc" cx="18" cy="18" r="15" fill="none" stroke="#22c55e" stroke-width="4" stroke-linecap="round" stroke-dasharray="0 100" transform="rotate(-90 18 18)"/></svg><b></b></div></div>
-        <div class="hb-list"></div><button class="btn primary hb-addb" data-a="add">New habit</button></div><div class="hb-side" hidden></div>`;
+        <div class="hb-list"></div><div class="hb-foot"><button class="btn primary hb-addb" data-a="add">New habit</button><label class="jr-rem hb-rem"><input type="checkbox" data-a="rem"> Remind me at <select data-a="remh" aria-label="Reminder time">${[17, 18, 19, 20, 21, 22].map((h) => `<option value="${h}">${h - 12} PM</option>`).join("")}</select> if some aren't done</label></div></div><div class="hb-side" hidden></div>`;
       const $ = (s) => body.querySelector(s), list = $(".hb-list"), side = $(".hb-side");
       const toggle = (id, k) => { const h = D.list.find((x) => x.id === id); if (!h) return; h.done = h.done || {}; if (h.done[k]) delete h.done[k]; else h.done[k] = 1; save(); draw(); };
       const form = (h) => {
@@ -627,6 +637,8 @@
         if (!editing) { const h = D.list.find((x) => x.id === sel); if (h) detail(h); else side.hidden = true; }
       };
       $("[data-a=add]").onclick = () => form(null);
+      { const R = NX.data("habits-remind", null) || { on: false, h: 20 }, cb = $("[data-a=rem]"), hs = $("[data-a=remh]"); cb.checked = !!R.on; hs.value = R.h || 20;
+        const keep = () => NX.setData("habits-remind", { on: cb.checked, h: +hs.value, last: (NX.data("habits-remind", null) || {}).last }); cb.onchange = () => { keep(); if (cb.checked) NX.toast("Nebulux Habits will remind you at " + (hs.value - 12) + " PM if some habits aren't done."); }; hs.onchange = keep; }
       win.habits = { draw, add: (name, days) => { const n = { id: uid(), name, color: COLORS[D.list.length % COLORS.length], days: days || [], done: {}, made: Date.now() }; D.list.push(n); save(); draw(); return n.id; }, toggle: (id, k) => toggle(id, k || key(today())), data: () => D, form, open: (id) => { sel = id; draw(); } };
       draw();
       // a new day starts while the window is open
@@ -771,4 +783,195 @@
     NX.quick49 = (r) => { if (r && r.kind === "money") { const t = NX.moneyAdd({ amt: r.m.amt, kind: r.m.kind, cat: r.m.cat, note: r.m.note }); NX.toast((t.kind === "in" ? "Got " : "Spent ") + NX.moneyFmt(t.amt, NX.moneyLoad().cur) + (t.note ? " (" + t.note + ")" : "") + " is in Nebulux Money."); return t; } return q0(r); };
     NX.quick49Label = (r) => (r && r.kind === "money" ? ["Write down " + (r.m.kind === "in" ? "got " : "spent ") + NX.moneyFmt(r.m.amt, NX.moneyLoad().cur) + (r.m.note ? " for " + r.m.note : ""), "Nebulux Money, " + r.m.cat, "money"] : l0(r));
   }
+})();
+
+// ---------- Nebulux Recipes: thousands of free recipes from TheMealDB, with a step-by-step cook mode ----------
+(function () {
+  const API = "https://www.themealdb.com/api/json/v1/1/";
+  const get = async (q) => { const r = await fetch(API + q); if (!r.ok) throw new Error("Recipes didn't load."); return (await r.json()).meals || []; };
+  // one recipe in a simple shape: ingredients as [amount, name], steps as a list
+  NX.recipeShape = (m) => {
+    const ing = []; for (let i = 1; i <= 20; i++) { const n = (m["strIngredient" + i] || "").trim(); if (n) ing.push([(m["strMeasure" + i] || "").trim(), n]); }
+    let text = String(m.strInstructions || "").replace(/\r/g, "");
+    let steps = text.split(/\n+/).map((s) => s.replace(/^\s*(step\s*\d+[:.)]?|\d+[.)])\s*/i, "").trim()).filter((s) => s && !/^step\s*\d+$/i.test(s) && s.length > 2);
+    if (steps.length < 2) steps = text.split(/(?<=[.!?])\s+(?=[A-Z])/).map((s) => s.trim()).filter(Boolean);
+    return { id: m.idMeal, name: m.strMeal, cat: m.strCategory || "", area: m.strArea || "", img: m.strMealThumb || "", video: m.strYoutube || "", source: m.strSource || "", tags: (m.strTags || "").split(",").map((t) => t.trim()).filter(Boolean), ing, steps };
+  };
+  NX.recipeSearch = async (q) => { q = String(q || "").trim(); if (!q) return []; let L = await get("search.php?s=" + encodeURIComponent(q)); if (!L.length) L = await get("filter.php?i=" + encodeURIComponent(q.replace(/\s+/g, "_"))); return L; };
+  const CATS = ["Chicken", "Beef", "Pasta", "Seafood", "Vegetarian", "Dessert", "Breakfast", "Side", "Starter", "Vegan", "Pork", "Lamb", "Miscellaneous", "Goat"];
+
+  NX.apps.recipes = { name: "Nebulux Recipes", icon: "recipes", builtIn: true, category: "Lifestyle", rating: "4.8", size: "1 MB", w: 1000, h: 700, minW: 360, minH: 480,
+    desc: "Find something to cook: search thousands of recipes by name or by what's in your kitchen, check off ingredients, follow a big step-by-step cook mode, keep your favorites and send what you need to buy to Reminders. Free, from TheMealDB.",
+    open(body, win, opts) {
+      body.classList.add("rc");
+      let list = [], head = "", chip = NX.data("recipes-chip", "Chicken"), cur = null, step = 0;
+      body.innerHTML = `<div class="rc-top"><form class="rc-find"><span>${NX.icon("search", 16)}</span><input placeholder="Search recipes, or an ingredient like chicken or rice" aria-label="Search recipes"></form><button class="btn sm" data-a="random">Surprise me</button></div>
+        <div class="rd-chips rc-chips"><button class="tr-chip" data-c="fav">Favorites</button>${CATS.map((c) => `<button class="tr-chip" data-c="${c}">${c}</button>`).join("")}</div>
+        <div class="rc-body"></div>`;
+      const $ = (s) => body.querySelector(s), box = $(".rc-body"), inp = $(".rc-find input");
+      const favs = () => NX.data("recipes-fav", []);
+      const isFav = (id) => favs().some((f) => f.id === id);
+      const off = () => (NX.netOK && !NX.netOK() ? NX.netWhy() : "");
+      const grid = () => {
+        body.querySelectorAll("[data-c]").forEach((b) => b.classList.toggle("on", b.dataset.c === chip));
+        box.innerHTML = `<h3 class="rc-h">${NX.esc(head)}</h3>` + (list.length ? `<div class="rc-grid">${list.map((m) => `<button class="rc-card" data-id="${m.idMeal || m.id}"><img src="${NX.esc((m.strMealThumb || m.img || "") + ((m.strMealThumb || m.img) && !/^data:/.test(m.strMealThumb || m.img) ? "/preview" : ""))}" alt="" loading="lazy"><b>${NX.esc(m.strMeal || m.name)}</b></button>`).join("")}</div>`
+          : `<p class="tr-none">${chip === "fav" ? "No favorites yet. Press the star on a recipe to keep it here." : "No recipes found. Try another word, like soup, rice or cake."}</p>`);
+        box.querySelectorAll(".rc-card").forEach((b) => (b.onclick = () => show(b.dataset.id)));
+        box.scrollTop = 0;
+      };
+      const load = async (what, label, fn) => {
+        const w = off(); if (w && what !== "fav") { box.innerHTML = `<p class="tr-off">${NX.esc(w)}</p>`; return; }
+        box.innerHTML = `<p class="tr-none">Finding recipes...</p>`;
+        try { list = await fn(); head = label; grid(); } catch (e) { box.innerHTML = `<p class="tr-off">Recipes didn't load. Check the internet and try again.</p>`; }
+      };
+      const category = (c) => { chip = c; NX.setData("recipes-chip", c); if (c === "fav") { list = favs(); head = "Your favorites"; grid(); return; } load(c, c + " recipes", () => get("filter.php?c=" + encodeURIComponent(c))); };
+      const search = (q) => { chip = null; load("s", 'Recipes for "' + q + '"', () => NX.recipeSearch(q)); };
+      const show = async (id, meal) => {
+        const w = off(); if (w && !meal) { NX.toast(w); return; }
+        let m; try { m = meal || (await get("lookup.php?i=" + encodeURIComponent(id)))[0]; if (!m) throw 0; cur = NX.recipeShape(m); }
+        catch (e) { NX.toast("That recipe didn't load."); return; }
+        const R = NX.data("recipes-recent", []).filter((x) => x.id !== cur.id); R.unshift({ id: cur.id, name: cur.name, img: cur.img }); NX.setData("recipes-recent", R.slice(0, 12));
+        const have = NX.data("recipes-have:" + cur.id, []);
+        box.innerHTML = `<article class="rc-rec"><button class="btn sm rc-back" data-a="back">${NX.icon("back", 14)} Back</button>
+          <div class="rc-hero"><img src="${NX.esc(cur.img)}" alt=""><div><h2>${NX.esc(cur.name)}</h2><p class="rc-meta">${[cur.cat, cur.area].filter(Boolean).map(NX.esc).join(" · ")}${cur.tags.length ? " · " + cur.tags.slice(0, 3).map(NX.esc).join(", ") : ""}</p>
+            <div class="rc-acts"><button class="btn primary" data-a="cook">Start cooking</button><button class="btn" data-a="fav" aria-pressed="${isFav(cur.id)}">${NX.icon(isFav(cur.id) ? "star" : "starline", 16)} ${isFav(cur.id) ? "Saved" : "Save"}</button><button class="btn" data-a="shop">Add to Reminders</button>${cur.video ? `<button class="btn" data-a="video">Watch how</button>` : ""}</div></div></div>
+          <div class="rc-cols"><section><h3>Ingredients <small>${cur.ing.length}</small></h3><ul class="rc-ing">${cur.ing.map(([a, n], i) => `<li><label><input type="checkbox" data-i="${i}" ${have.includes(i) ? "checked" : ""}><span><b>${NX.esc(n)}</b>${a ? ` <small>${NX.esc(a)}</small>` : ""}</span></label></li>`).join("")}</ul></section>
+          <section><h3>Steps <small>${cur.steps.length}</small></h3><ol class="rc-steps">${cur.steps.map((s) => `<li>${NX.esc(s)}</li>`).join("")}</ol>${cur.source ? `<button class="btn sm" data-a="src">Where it's from</button>` : ""}</section></div></article>`;
+        box.scrollTop = 0;
+        box.querySelector("[data-a=back]").onclick = () => grid();
+        box.querySelectorAll("[data-i]").forEach((c) => (c.onchange = () => NX.setData("recipes-have:" + cur.id, [...box.querySelectorAll("[data-i]:checked")].map((x) => +x.dataset.i))));
+        box.querySelector("[data-a=fav]").onclick = () => { let F = favs(); if (isFav(cur.id)) F = F.filter((f) => f.id !== cur.id); else F.unshift({ id: cur.id, name: cur.name, img: cur.img }); NX.setData("recipes-fav", F); if (chip === "fav") list = F; show(cur.id, m0()); };
+        box.querySelector("[data-a=shop]").onclick = () => { const need = cur.ing.filter((x, i) => !box.querySelector(`[data-i="${i}"]`).checked); if (!need.length) { NX.toast("You have everything already."); return; } if (!NX.addReminder) return; need.forEach(([a, n]) => NX.addReminder("Buy " + n + (a ? " (" + a + ")" : ""))); NX.toast(need.length + " thing" + (need.length === 1 ? "" : "s") + " to buy " + (need.length === 1 ? "is" : "are") + " in Reminders. Check off what you have first to skip them."); };
+        const vb = box.querySelector("[data-a=video]"); if (vb) vb.onclick = () => NX.open("google", { url: cur.video });
+        const sb = box.querySelector("[data-a=src]"); if (sb) sb.onclick = () => NX.open("google", { url: cur.source });
+        box.querySelector("[data-a=cook]").onclick = () => cook(0);
+        last = m;
+      };
+      let last = null; const m0 = () => last;
+      // cook mode: one big step at a time, with the arrow keys, and it can read each step out loud
+      const cook = (i) => {
+        step = Math.max(0, Math.min(cur.steps.length - 1, i));
+        let cm = body.querySelector(".rc-cook"); if (!cm) { cm = document.createElement("div"); cm.className = "rc-cook"; cm.tabIndex = -1; body.appendChild(cm); }
+        cm.innerHTML = `<div class="rc-ch"><b>${NX.esc(cur.name)}</b><span>Step ${step + 1} of ${cur.steps.length}</span><button class="wv-b" data-a="say" title="Read this step out loud" aria-label="Read out loud">${NX.icon("volume", 18)}</button><button class="wv-b" data-a="x" title="Close cook mode" aria-label="Close">${NX.icon("close", 16)}</button></div>
+          <div class="rc-bar"><i style="width:${(((step + 1) / cur.steps.length) * 100).toFixed(1)}%"></i></div><p class="rc-step">${NX.esc(cur.steps[step])}</p>
+          <div class="rc-nav"><button class="btn" data-a="prev" ${step ? "" : "disabled"}>Back</button><button class="btn primary" data-a="next">${step === cur.steps.length - 1 ? "Done" : "Next step"}</button></div>`;
+        const close = () => { try { speechSynthesis.cancel(); } catch (e) {} cm.remove(); };
+        cm.querySelector("[data-a=x]").onclick = close;
+        cm.querySelector("[data-a=prev]").onclick = () => cook(step - 1);
+        cm.querySelector("[data-a=next]").onclick = () => { if (step === cur.steps.length - 1) { close(); NX.toast("Enjoy your " + cur.name + "!"); } else cook(step + 1); };
+        cm.querySelector("[data-a=say]").onclick = (e) => NX.readAloud && NX.readAloud(cm.querySelector(".rc-step"), e.currentTarget);
+        cm.onkeydown = (e) => { if (e.key === "ArrowRight" || e.key === " ") { e.preventDefault(); if (step < cur.steps.length - 1) cook(step + 1); } else if (e.key === "ArrowLeft") { e.preventDefault(); cook(step - 1); } else if (e.key === "Escape") close(); };
+        cm.focus({ preventScroll: true });
+      };
+      $(".rc-find").onsubmit = (e) => { e.preventDefault(); const q = inp.value.trim(); if (q) search(q); };
+      body.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => category(b.dataset.c)));
+      $("[data-a=random]").onclick = async () => { const w = off(); if (w) { NX.toast(w); return; } try { const m = (await get("random.php"))[0]; if (m) show(m.idMeal, m); } catch (e) { NX.toast("Recipes didn't load."); } };
+      win.recipes = { search, category, show, cook, cur: () => cur, step: () => step, list: () => list };
+      if (opts && opts.q) { inp.value = opts.q; search(opts.q); } else if (chip === "fav" && favs().length) category("fav"); else category(chip && chip !== "fav" ? chip : "Chicken");
+    } };
+  NX.openRecipes = (q) => { const w = NX.wins.get("recipes"); if (w && w.recipes) { NX.focus && NX.focus("recipes"); if (q) { const i = w.el.querySelector(".rc-find input"); if (i) i.value = q; w.recipes.search(q); } return; } NX.open("recipes", q ? { q } : undefined); };
+  // Start: "recipe for pancakes", "recipes with chicken", "what can I cook with rice"
+  if (NX.parseQuick49) {
+    const p0 = NX.parseQuick49, q0 = NX.quick49, l0 = NX.quick49Label;
+    NX.parseQuick49 = (q) => { const m = String(q || "").trim().match(/^(?:recipes?|how to (?:make|cook)|what can i (?:make|cook) with)\s+(?:for|with|of)?\s*(.{2,40}?)\??$/i); if (m && m[1].trim()) return { kind: "recipe", q: m[1].trim() }; return p0(q); };
+    NX.quick49 = (r) => (r && r.kind === "recipe" ? NX.openRecipes(r.q) : q0(r));
+    NX.quick49Label = (r) => (r && r.kind === "recipe" ? ['Find recipes for "' + r.q + '"', "Nebulux Recipes", "recipes"] : l0(r));
+  }
+})();
+
+// ---------- Nebulux Podcasts: search and follow free podcasts (Apple's free podcast directory), with a player that remembers where you stopped ----------
+(function () {
+  const IT = "https://itunes.apple.com/";
+  const GENRES = [["top", "Top", 0], ["news", "News", 1489], ["comedy", "Comedy", 1303], ["science", "Science", 1533], ["edu", "Education", 1304], ["kids", "Kids and Family", 1305], ["tech", "Technology", 1318], ["history", "History", 1487], ["sports", "Sports", 1545], ["music", "Music", 1310], ["business", "Business", 1321], ["health", "Health", 1512]];
+  const j = async (u) => { const r = await fetch(u); if (!r.ok) throw new Error("Podcasts didn't load."); return r.json(); };
+  const big = (u) => String(u || "").replace(/\/\d+x\d+(bb)?\.(jpg|png|webp)$/, "/300x300bb.$2");
+  NX.podTop = async (genre) => { const d = await j(IT + "us/rss/toppodcasts/limit=30" + (genre ? "/genre=" + genre : "") + "/json"); return ((d.feed && d.feed.entry) || []).map((e) => ({ id: +e.id.attributes["im:id"], name: e["im:name"].label, by: (e["im:artist"] || {}).label || "", img: big(((e["im:image"] || []).slice(-1)[0] || {}).label) })); };
+  NX.podSearch = async (q) => { const d = await j(IT + "search?media=podcast&entity=podcast&limit=30&term=" + encodeURIComponent(q)); return (d.results || []).map((r) => ({ id: r.collectionId, name: r.collectionName, by: r.artistName || "", img: r.artworkUrl600 || r.artworkUrl100 || "" })); };
+  NX.podEpisodes = async (id) => {
+    const d = await j(IT + "lookup?media=podcast&entity=podcastEpisode&limit=60&id=" + encodeURIComponent(id)), R = d.results || [], show = R.find((r) => r.wrapperType === "track" || r.kind === "podcast") || {};
+    return { show: { id: show.collectionId || +id, name: show.collectionName || "", by: show.artistName || "", img: show.artworkUrl600 || show.artworkUrl100 || "", genre: show.primaryGenreName || "" },
+      eps: R.filter((r) => r.wrapperType === "podcastEpisode" && r.episodeUrl).map((r) => ({ id: String(r.trackId), title: r.trackName || "", date: r.releaseDate || "", ms: r.trackTimeMillis || 0, url: r.episodeUrl, desc: String(r.description || r.shortDescription || "").replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").replace(/\s+([.,!?;:])/g, "$1").trim().slice(0, 600) })) };
+  };
+  const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
+  const len = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + " hr " + (m % 60 ? (m % 60) + " min" : "") : m + " min"; };
+
+  NX.apps.podcasts = { name: "Nebulux Podcasts", icon: "podcasts", builtIn: true, category: "Music", rating: "4.7", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 480,
+    desc: "Listen to free podcasts: the top shows, news, comedy, science and more. Follow the ones you like, and the player remembers where you stopped, with skip back 15, skip ahead 30 and faster speeds.",
+    open(body, win) {
+      body.classList.add("pod");
+      let tab = NX.data("pod-subs", []).length ? "lib" : "top", list = [], show = null, eps = [], now = null, audio = null;
+      body.innerHTML = `<div class="pc-top"><form class="rc-find pc-find"><span>${NX.icon("search", 16)}</span><input placeholder="Search podcasts" aria-label="Search podcasts"></form></div>
+        <div class="rd-chips rc-chips pc-chips"><button class="tr-chip" data-g="lib">Following</button>${GENRES.map(([k, n]) => `<button class="tr-chip" data-g="${k}">${n}</button>`).join("")}</div>
+        <div class="pc-body"></div>
+        <div class="pc-player" hidden><img alt=""><div class="pc-pi"><b></b><small></small><div class="pc-seek"><span class="pc-t0">0:00</span><input type="range" min="0" max="1000" value="0" aria-label="Where in the episode"><span class="pc-t1">0:00</span></div></div>
+          <div class="pc-ctl"><button class="wv-b" data-p="back" title="Back 15 seconds" aria-label="Back 15 seconds">-15</button><button class="pc-play" data-p="play" aria-label="Play">${NX.icon("play", 22)}</button><button class="wv-b" data-p="fwd" title="Ahead 30 seconds" aria-label="Ahead 30 seconds">+30</button><button class="wv-b pc-sp" data-p="speed" title="Speed" aria-label="Speed">1x</button></div></div>`;
+      const $ = (s) => body.querySelector(s), box = $(".pc-body"), inp = $(".pc-find input"), bar = $(".pc-player"), seek = $(".pc-seek input");
+      const subs = () => NX.data("pod-subs", []), isSub = (id) => subs().some((s) => s.id === +id);
+      const pos = () => NX.data("pod-pos", {}), played = () => NX.data("pod-done", {});
+      const off = () => (NX.netOK && !NX.netOK() ? NX.netWhy() : "");
+      const grid = (head) => {
+        body.querySelectorAll("[data-g]").forEach((b) => b.classList.toggle("on", b.dataset.g === tab));
+        box.innerHTML = `<h3 class="rc-h">${NX.esc(head)}</h3>` + (list.length ? `<div class="rc-grid pc-grid">${list.map((s) => `<button class="rc-card" data-id="${s.id}"><img src="${NX.esc(s.img)}" alt="" loading="lazy"><b>${NX.esc(s.name)}</b><small>${NX.esc(s.by)}</small></button>`).join("")}</div>`
+          : `<p class="tr-none">${tab === "lib" ? "You aren't following any podcasts yet. Find one you like and press Follow." : "No podcasts found. Try another word."}</p>`);
+        box.querySelectorAll(".rc-card").forEach((b) => (b.onclick = () => openShow(b.dataset.id)));
+        box.scrollTop = 0;
+      };
+      const load = async (head, fn) => { const w = off(); if (w) { box.innerHTML = `<p class="tr-off">${NX.esc(w)}</p>`; return; } box.innerHTML = `<p class="tr-none">Finding podcasts...</p>`; try { list = await fn(); grid(head); } catch (e) { box.innerHTML = `<p class="tr-off">Podcasts didn't load. Check the internet and try again.</p>`; } };
+      const genre = (k) => { tab = k; NX.setData("pod-tab", k); if (k === "lib") { list = subs(); grid("Following"); return; } const g = GENRES.find((x) => x[0] === k) || GENRES[0]; load(g[0] === "top" ? "Top podcasts" : "Top in " + g[1], () => NX.podTop(g[2])); };
+      const search = (q) => { tab = null; load('Podcasts for "' + q + '"', () => NX.podSearch(q)); };
+      const epRow = (e) => { const p = pos()[e.id], d = played()[e.id], left = p && e.ms ? Math.max(0, e.ms / 1000 - p) : 0;
+        return `<div class="pc-ep${now && now.id === e.id ? " on" : ""}${d ? " done" : ""}" data-e="${e.id}"><button class="pc-epp" aria-label="Play ${NX.esc(e.title)}">${NX.icon(now && now.id === e.id && audio && !audio.paused ? "pause" : "play", 18)}</button><div><small>${e.date ? new Date(e.date).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }) : ""}</small><b>${NX.esc(e.title)}</b><p>${NX.esc(e.desc)}</p><small class="pc-len">${d ? "Played" : left ? fmt(left) + " left" : e.ms ? len(e.ms) : ""}</small></div></div>`; };
+      const drawShow = () => {
+        box.innerHTML = `<button class="btn sm rc-back" data-a="back">${NX.icon("back", 14)} Back</button><div class="pc-show"><img src="${NX.esc(show.img)}" alt=""><div><h2>${NX.esc(show.name)}</h2><p class="rc-meta">${NX.esc([show.by, show.genre].filter(Boolean).join(" · "))}</p><button class="btn ${isSub(show.id) ? "" : "primary"}" data-a="sub">${isSub(show.id) ? "Following" : "Follow"}</button></div></div>
+          <div class="pc-eps">${eps.length ? eps.map(epRow).join("") : `<p class="tr-none">No episodes to play.</p>`}</div>`;
+        box.querySelector("[data-a=back]").onclick = () => (tab === "lib" ? genre("lib") : grid(box.dataset.head || "Podcasts"));
+        box.querySelector("[data-a=sub]").onclick = () => { let S = subs(); if (isSub(show.id)) S = S.filter((s) => s.id !== +show.id); else S.unshift({ id: +show.id, name: show.name, by: show.by, img: show.img }); NX.setData("pod-subs", S); drawShow(); };
+        box.querySelectorAll("[data-e]").forEach((r) => (r.querySelector(".pc-epp").onclick = () => { const e = eps.find((x) => x.id === r.dataset.e); if (now && now.id === e.id) toggle(); else play(e); }));
+      };
+      const openShow = async (id) => {
+        const w = off(); if (w) { NX.toast(w); return; }
+        box.dataset.head = (box.querySelector(".rc-h") || {}).textContent || "";
+        box.innerHTML = `<p class="tr-none">Loading episodes...</p>`;
+        try { const r = await NX.podEpisodes(id); show = r.show; if (!show.img) { const l = list.find((s) => s.id === +id); if (l) Object.assign(show, { name: show.name || l.name, img: l.img, by: show.by || l.by }); } eps = r.eps; drawShow(); box.scrollTop = 0; }
+        catch (e) { box.innerHTML = `<p class="tr-off">That podcast didn't load. Check the internet and try again.</p>`; }
+      };
+      // the player
+      let saveT = 0;
+      const keepPos = () => { if (!now || !audio) return; const P = pos(); P[now.id] = Math.floor(audio.currentTime); const k = Object.keys(P); if (k.length > 200) delete P[k[0]]; NX.setData("pod-pos", P); };
+      const drawBar = () => {
+        if (!now) { bar.hidden = true; return; } bar.hidden = false;
+        bar.querySelector("img").src = now.img || ""; bar.querySelector("b").textContent = now.title; bar.querySelector("small").textContent = now.show;
+        $(".pc-play").innerHTML = NX.icon(audio && !audio.paused ? "pause" : "play", 22); $(".pc-play").setAttribute("aria-label", audio && !audio.paused ? "Pause" : "Play");
+        box.querySelectorAll("[data-e]").forEach((r) => { const on = r.dataset.e === now.id; r.classList.toggle("on", on); r.querySelector(".pc-epp").innerHTML = NX.icon(on && audio && !audio.paused ? "pause" : "play", 18); });
+      };
+      const tick = () => { if (!audio || !now) return; const d = audio.duration || now.ms / 1000 || 0; $(".pc-t0").textContent = fmt(audio.currentTime); $(".pc-t1").textContent = d ? "-" + fmt(d - audio.currentTime) : ""; if (d && !seek.matches(":active")) seek.value = Math.round((audio.currentTime / d) * 1000); if (Date.now() - saveT > 5000) { saveT = Date.now(); keepPos(); } };
+      const play = (e, sh) => {
+        sh = sh || show; $("[data-p=play]").onclick = toggle;
+        keepPos();
+        if (!audio) { audio = new Audio(); audio.preload = "auto"; audio.ontimeupdate = tick; audio.onplay = audio.onpause = () => { drawBar(); if (audio.paused) keepPos(); };
+          audio.onended = () => { const D = played(); D[now.id] = 1; NX.setData("pod-done", D); const P = pos(); delete P[now.id]; NX.setData("pod-pos", P); drawBar(); if (show) drawShow(); };
+          audio.onerror = () => { if (now) NX.toast("That episode can't play right now."); }; }
+        now = { id: e.id, title: e.title, show: sh ? sh.name : "", img: sh ? sh.img : "", ms: e.ms };
+        audio.src = e.url; audio.playbackRate = +NX.data("pod-speed", 1) || 1;
+        const at = pos()[e.id]; if (at) audio.addEventListener("loadedmetadata", () => { try { audio.currentTime = at; } catch (x) {} }, { once: true });
+        audio.play().catch(() => {}); NX.setData("pod-last", { e, show: sh ? { id: sh.id, name: sh.name, img: sh.img, by: sh.by } : null });
+        if ("mediaSession" in navigator) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: now.title, artist: now.show, artwork: now.img ? [{ src: now.img, sizes: "300x300" }] : [] }); navigator.mediaSession.setActionHandler("pause", () => audio.pause()); navigator.mediaSession.setActionHandler("play", () => audio.play()); navigator.mediaSession.setActionHandler("seekbackward", () => skip(-15)); navigator.mediaSession.setActionHandler("seekforward", () => skip(30)); } catch (x) { /* older browser */ } }
+        if (!NX.nowPlaying || !NX.nowPlaying.pod) { const prev = NX.nowPlaying; const np = () => (now && audio ? { name: now.title, app: "Nebulux Podcasts", icon: "podcasts", playing: !audio.paused, toggle: () => toggle(), next: () => skip(30) } : prev ? prev() : null); np.pod = true; np.prev = prev; NX.nowPlaying = np; }
+        drawBar();
+      };
+      const toggle = () => { if (!audio || !now) return; if (audio.paused) audio.play().catch(() => {}); else audio.pause(); };
+      const skip = (s) => { if (!audio) return; audio.currentTime = Math.max(0, Math.min((audio.duration || 1e9) - 1, audio.currentTime + s)); tick(); };
+      $("[data-p=play]").onclick = toggle; $("[data-p=back]").onclick = () => skip(-15); $("[data-p=fwd]").onclick = () => skip(30);
+      const SP = [1, 1.25, 1.5, 1.75, 2, 0.75], sb = $("[data-p=speed]"); sb.textContent = (+NX.data("pod-speed", 1) || 1) + "x";
+      sb.onclick = () => { const c = +NX.data("pod-speed", 1) || 1, n = SP[(SP.indexOf(c) + 1) % SP.length]; NX.setData("pod-speed", n); sb.textContent = n + "x"; if (audio) audio.playbackRate = n; };
+      seek.oninput = () => { if (!audio) return; const d = audio.duration || 0; if (d) { audio.currentTime = (seek.value / 1000) * d; tick(); } };
+      body.addEventListener("keydown", (e) => { if (e.target.closest("input,textarea")) return; if (e.key === " " && now) { e.preventDefault(); toggle(); } else if (e.key === "ArrowLeft" && now) skip(-15); else if (e.key === "ArrowRight" && now) skip(30); });
+      $(".pc-find").onsubmit = (e) => { e.preventDefault(); const q = inp.value.trim(); if (q) search(q); };
+      body.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => genre(b.dataset.g)));
+      win.onclose = () => { keepPos(); if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); } now = null; if (NX.nowPlaying && NX.nowPlaying.pod) NX.nowPlaying = NX.nowPlaying.prev; };
+      win.podcasts = { search, genre, openShow, play: (i) => play(eps[i || 0]), toggle, skip, audio: () => audio, now: () => now, eps: () => eps, show: () => show, keepPos };
+      // what you were listening to last time waits in the player (press play to go on)
+      const L = NX.data("pod-last", null); if (L && L.e && L.show) { now = { id: L.e.id, title: L.e.title, show: L.show.name, img: L.show.img, ms: L.e.ms }; const st = () => { now = null; play(L.e, L.show); }; drawBar(); $("[data-p=play]").onclick = () => { $("[data-p=play]").onclick = toggle; st(); }; const P = pos()[L.e.id]; if (P) { $(".pc-t0").textContent = fmt(P); if (L.e.ms) { $(".pc-t1").textContent = "-" + fmt(L.e.ms / 1000 - P); seek.value = Math.round((P / (L.e.ms / 1000)) * 1000); } } }
+      genre(tab === "lib" ? "lib" : NX.data("pod-tab", "top") === "lib" ? "top" : NX.data("pod-tab", "top"));
+    } };
 })();

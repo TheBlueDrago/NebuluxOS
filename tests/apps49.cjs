@@ -23,6 +23,21 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
         if (/tag=jazz/.test(u)) L = [st("Star Jazz", "jazz", "France"), st("Blue Note Live", "jazz,blues", "United States")];
         if (/name=lofi/.test(u)) L = [st("Lofi Orbit", "lofi,chill", "Japan")];
         return new Response(JSON.stringify(L)); }
+      if (u.includes("themealdb.com")) { const img = "data:image/gif;base64,R0lGODlhAQABAAAAACw=", meal = (id, n, c) => { const m = { idMeal: id, strMeal: n, strCategory: c, strArea: "Italian", strMealThumb: img, strTags: "Pasta,Quick", strYoutube: "https://www.youtube.com/watch?v=abc", strSource: "", strInstructions: "STEP 1\r\nBoil the water and add salt.\r\n\r\nSTEP 2\r\nCook the spaghetti for 10 minutes.\r\n\r\nSTEP 3\r\nMix with the sauce and serve." }; [["200g", "Spaghetti"], ["2 cloves", "Garlic"], ["1 tbs", "Olive Oil"]].forEach(([a, b], i) => { m["strMeasure" + (i + 1)] = a; m["strIngredient" + (i + 1)] = b; }); m.strIngredient4 = ""; return m; };
+        const L = (a) => new Response(JSON.stringify({ meals: a }));
+        if (/filter\.php\?c=/.test(u)) return L([{ idMeal: "1", strMeal: "Spaghetti Aglio", strMealThumb: img }, { idMeal: "2", strMeal: "Chicken Pasta", strMealThumb: img }]);
+        if (/search\.php\?s=pancake/.test(u)) return L([meal("3", "Pancakes", "Dessert")]);
+        if (/search\.php\?s=/.test(u)) return L(null);
+        if (/filter\.php\?i=rice/.test(u)) return L([{ idMeal: "4", strMeal: "Fried Rice", strMealThumb: img }]);
+        if (/filter\.php\?i=/.test(u)) return L(null);
+        if (/lookup\.php\?i=(\d+)/.test(u)) return L([meal(u.match(/i=(\d+)/)[1], "Spaghetti Aglio", "Pasta")]);
+        if (/random\.php/.test(u)) return L([meal("5", "Surprise Stew", "Beef")]); }
+      if (u.includes("itunes.apple.com")) { const img = "data:image/gif;base64,R0lGODlhAQABAAAAACw=", J = (o) => new Response(JSON.stringify(o)), tn = window.__tone || (window.__tone = tone());
+        if (/toppodcasts/.test(u)) return J({ feed: { entry: [{ id: { attributes: { "im:id": "11" } }, "im:name": { label: "Star Talk Daily" }, "im:artist": { label: "Nebula Media" }, "im:image": [{ label: img }] }, { id: { attributes: { "im:id": "12" } }, "im:name": { label: "History Hour" }, "im:artist": { label: "Time Folks" }, "im:image": [{ label: img }] }] } });
+        if (/search\?media=podcast/.test(u)) return J({ results: [{ collectionId: 13, collectionName: "Science Friday Fun", artistName: "Lab People", artworkUrl600: img }] });
+        if (/lookup\?/.test(u)) return J({ results: [{ wrapperType: "track", kind: "podcast", collectionId: 11, collectionName: "Star Talk Daily", artistName: "Nebula Media", artworkUrl600: img, primaryGenreName: "Science" },
+          { wrapperType: "podcastEpisode", trackId: 901, trackName: "Why stars twinkle", releaseDate: "2026-12-01T10:00:00Z", trackTimeMillis: 60000, episodeUrl: tn, description: "<p>All about <b>stars</b>.</p>" },
+          { wrapperType: "podcastEpisode", trackId: 902, trackName: "Black holes for kids", releaseDate: "2026-11-24T10:00:00Z", trackTimeMillis: 1800000, episodeUrl: tn, description: "A simple look at black holes." }] }); }
       return f0(u, o); };
   });
   await p.setViewport({ width: W, height: H }); await p.goto("file:///C:/NebuluxOS/index.html?fast"); await wait(500);
@@ -212,6 +227,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((HB) => /2 days in a row/.test(document.querySelector(HB + ".hb-row").textContent), HB), "pressing yesterday in the week strip fills it in, and the streak goes to 2");
   await p.evaluate((HB) => document.querySelector(HB + ".hb-row [data-a=open]").click(), HB); await wait(200);
   ok(await p.evaluate((HB) => { const s = document.querySelector(HB + ".hb-side"); return !s.hidden && s.querySelectorAll(".hb-heat i").length === 84 && s.querySelectorAll(".hb-heat i.on").length === 2 && /^2daysinarow2beststreak/.test(s.querySelector(".hb-stats").textContent.replace(/\s+/g, "")); }, HB), "pressing a habit shows its streak, best streak and the last 12 weeks");
+  await p.evaluate((HB) => { const cb = document.querySelector(HB + "[data-a=rem]"); document.querySelector(HB + "[data-a=remh]").value = "19"; cb.checked = true; cb.dispatchEvent(new Event("change")); }, HB);
+  ok(await p.evaluate(() => { const R = NX.data("habits-remind", {}); const d = new Date(); d.setDate(d.getDate() + 1); const at = (h) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), h, 5).getTime(); return R.on === true && R.h === 19 && !NX.habitsRemindCheck(at(18)) && NX.habitsRemindCheck(at(19)) && !NX.habitsRemindCheck(at(20)); }), "Habits can remind you in the evening when some aren't done (once a day)");
   await shot("habits");
   await p.evaluate(() => NX.closeAll());
 
@@ -243,6 +260,61 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { const h = document.querySelector("#nx-dwidgets [data-dw=habits]"), m = document.querySelector("#nx-dwidgets [data-dw=money]"); return !!h && /done today|A day off/.test(h.textContent) && !!m && /left/.test(m.textContent) && /spent this month/.test(m.textContent); }), "Habits and Money widgets on the desktop");
   await p.evaluate(() => { NX.setPref("deskWidgets", []); NX.deskWidgets(); });
 
+  // ---------- Nebulux Recipes ----------
+  await p.evaluate(() => { NX.setData("recipes-chip", "Pasta"); NX.open("recipes"); }); await wait(600);
+  const RC = ".win[data-app=recipes] ";
+  ok(await p.evaluate((RC) => document.querySelectorAll(RC + ".rc-card").length === 2 && document.querySelector(RC + ".tr-chip.on").dataset.c === "Pasta" && /Pasta recipes/.test(document.querySelector(RC + ".rc-h").textContent), RC), "Recipes opens on the last kind you looked at (Pasta)");
+  await p.evaluate((RC) => document.querySelector(RC + ".rc-card").click(), RC); await wait(400);
+  ok(await p.evaluate((RC) => { const c = NX.wins.get("recipes").recipes.cur(); return c && c.steps.length === 3 && c.steps[0] === "Boil the water and add salt." && c.ing.length === 3 && document.querySelectorAll(RC + ".rc-ing li").length === 3 && document.querySelectorAll(RC + ".rc-steps li").length === 3 && /Italian/.test(document.querySelector(RC + ".rc-meta").textContent); }, RC), "a recipe shows its ingredients and numbered steps (STEP 1 lines are cleaned up)");
+  await p.evaluate((RC) => { const c = document.querySelector(RC + "[data-i='0']"); c.checked = true; c.dispatchEvent(new Event("change")); }, RC);
+  const r0 = await p.evaluate(() => NX.data("todos", []).length);
+  await p.evaluate((RC) => document.querySelector(RC + "[data-a=shop]").click(), RC); await wait(200);
+  ok(await p.evaluate((r0) => { const T = NX.data("todos", []); return T.length === r0 + 2 && T.some((t) => t.text === "Buy Garlic (2 cloves)") && !T.some((t) => /Spaghetti/.test(t.text)) && NX.data("recipes-have:1", []).join() === "0"; }, r0), "Add to Reminders adds only what you didn't check off");
+  await p.evaluate((RC) => document.querySelector(RC + "[data-a=fav]").click(), RC); await wait(300);
+  ok(await p.evaluate((RC) => NX.data("recipes-fav", []).length === 1 && document.querySelector(RC + "[data-a=fav]").getAttribute("aria-pressed") === "true", RC), "the star saves it to Favorites");
+  await p.evaluate((RC) => document.querySelector(RC + "[data-a=cook]").click(), RC); await wait(200);
+  ok(await p.evaluate((RC) => /Step 1 of 3/.test(document.querySelector(RC + ".rc-ch span").textContent) && /Boil the water/.test(document.querySelector(RC + ".rc-step").textContent), RC), "Start cooking shows one big step at a time");
+  await p.keyboard.press("ArrowRight"); await wait(100);
+  ok(await p.evaluate((RC) => /Step 2 of 3/.test(document.querySelector(RC + ".rc-ch span").textContent), RC), "the right arrow goes to the next step");
+  await shot("recipes-cook");
+  await p.evaluate((RC) => { document.querySelector(RC + "[data-a=next]").click(); }, RC); await wait(100);
+  await p.evaluate((RC) => { document.querySelector(RC + "[data-a=next]").click(); }, RC); await wait(100);
+  ok(await p.evaluate((RC) => !document.querySelector(RC + ".rc-cook"), RC), "Done on the last step closes cook mode");
+  await p.evaluate((RC) => { document.querySelector(RC + ".rc-find input").value = "rice"; document.querySelector(RC + ".rc-find").requestSubmit(); }, RC); await wait(400);
+  ok(await p.evaluate((RC) => /Fried Rice/.test(document.querySelector(RC + ".rc-grid").textContent) && window.__calls.some((u) => /filter\.php\?i=rice/.test(u)), RC), "searching an ingredient finds recipes with it");
+  await p.evaluate((RC) => document.querySelector(RC + "[data-c=fav]").click(), RC); await wait(200);
+  ok(await p.evaluate((RC) => document.querySelectorAll(RC + ".rc-card").length === 1 && /Spaghetti Aglio/.test(document.querySelector(RC + ".rc-card").textContent), RC), "Favorites lists the saved recipe");
+  await shot("recipes");
+  await p.evaluate(() => NX.closeAll());
+  ok(await p.evaluate(() => { const a = NX.parseQuick49("recipe for pancakes"), b = NX.parseQuick49("what can I cook with rice?"); return a.kind === "recipe" && a.q === "pancakes" && b.q === "rice" && NX.quick49Label(a)[2] === "recipes"; }), "Start understands recipe for pancakes and what can I cook with rice");
+  await p.evaluate(() => NX.quick49(NX.parseQuick49("recipe for pancakes"))); await wait(600);
+  ok(await p.evaluate((RC) => /Pancakes/.test((document.querySelector(RC + ".rc-grid") || {}).textContent || ""), RC), "and it opens Recipes with the answers");
+  await p.evaluate(() => NX.closeAll());
+
+  // ---------- Nebulux Podcasts ----------
+  await p.evaluate(() => NX.open("podcasts")); await wait(600);
+  const PC = ".win[data-app=podcasts] ";
+  ok(await p.evaluate((PC) => document.querySelectorAll(PC + ".rc-card").length === 2 && /Top podcasts/.test(document.querySelector(PC + ".rc-h").textContent) && document.querySelector(PC + ".pc-player").hidden, PC), "Podcasts opens on the top shows");
+  await p.evaluate((PC) => document.querySelector(PC + ".rc-card").click(), PC); await wait(400);
+  ok(await p.evaluate((PC) => document.querySelectorAll(PC + ".pc-ep").length === 2 && /Star Talk Daily/.test(document.querySelector(PC + ".pc-show h2").textContent) && /All about stars\./.test(document.querySelector(PC + ".pc-ep p").textContent) && /1 min/.test(document.querySelector(PC + ".pc-ep .pc-len").textContent), PC), "a show lists its episodes, with dates, words and how long");
+  await p.evaluate((PC) => document.querySelector(PC + "[data-a=sub]").click(), PC); await wait(200);
+  ok(await p.evaluate((PC) => NX.data("pod-subs", []).length === 1 && document.querySelector(PC + "[data-a=sub]").textContent === "Following", PC), "Follow keeps the show");
+  await p.evaluate((PC) => document.querySelector(PC + ".pc-ep .pc-epp").click(), PC); await wait(1200);
+  ok(await p.evaluate((PC) => { const w = NX.wins.get("podcasts").podcasts, a = w.audio(), n = NX.nowPlaying && NX.nowPlaying(); return a && !a.paused && !document.querySelector(PC + ".pc-player").hidden && /Why stars twinkle/.test(document.querySelector(PC + ".pc-pi b").textContent) && n && n.app === "Nebulux Podcasts" && n.name === "Why stars twinkle"; }, PC), "pressing play plays the episode, in the player and under Now playing");
+  ok(await p.evaluate((PC) => { const w = NX.wins.get("podcasts").podcasts, a = w.audio(); a.currentTime = 10; document.querySelector(PC + "[data-p=fwd]").click(); const f = a.currentTime; document.querySelector(PC + "[data-p=back]").click(); return f >= 39 && f < 42 && a.currentTime >= 24 && a.currentTime < 27; }, PC), "+30 and -15 skip ahead and back");
+  await p.evaluate((PC) => document.querySelector(PC + "[data-p=speed]").click(), PC);
+  ok(await p.evaluate((PC) => NX.wins.get("podcasts").podcasts.audio().playbackRate === 1.25 && document.querySelector(PC + "[data-p=speed]").textContent === "1.25x" && NX.data("pod-speed", 1) === 1.25, PC), "the speed button goes to 1.25x (and remembers it)");
+  await p.evaluate((PC) => document.querySelector(PC + "[data-p=play]").click(), PC); await wait(200);
+  ok(await p.evaluate(() => NX.wins.get("podcasts").podcasts.audio().paused && NX.data("pod-pos", {})["901"] >= 20), "pausing remembers where you stopped");
+  await shot("podcasts");
+  await p.evaluate(() => NX.close("podcasts")); await wait(500);
+  ok(await p.evaluate(() => !(NX.nowPlaying && NX.nowPlaying())), "closing Podcasts stops it");
+  await p.evaluate(() => NX.open("podcasts")); await wait(600);
+  ok(await p.evaluate((PC) => document.querySelector(PC + ".tr-chip.on").dataset.g === "lib" && /Star Talk Daily/.test(document.querySelector(PC + ".rc-grid").textContent) && !document.querySelector(PC + ".pc-player").hidden && /Why stars twinkle/.test(document.querySelector(PC + ".pc-pi b").textContent) && /^0:2/.test(document.querySelector(PC + ".pc-t0").textContent), PC), "next time it opens on Following, with the episode waiting where you stopped");
+  await p.evaluate((PC) => { document.querySelector(PC + ".pc-find input").value = "science"; document.querySelector(PC + ".pc-find").requestSubmit(); }, PC); await wait(400);
+  ok(await p.evaluate((PC) => /Science Friday Fun/.test(document.querySelector(PC + ".rc-grid").textContent), PC), "search finds podcasts");
+  await p.evaluate(() => NX.closeAll()); await wait(300);
+
   // ---------- the lock screen can show the picture of the day ----------
   await p.evaluate(() => { NX.closeAll(); NX.setPref("lockPic", "potd"); }); await wait(200);
   ok(await p.evaluate(async () => NX.get("lock-wall", 0) === "potd" && (await NX.lockPotdFetch(true)) === true && NX.get("lock-potd", {}).title === "Orion Nebula" && /^data:image/.test(NX.get("lock-potd", {}).url)), "Picture of the day for the lock screen saves today's picture on this computer");
@@ -255,7 +327,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => { NX.setPref("lockPic", "match"); NX.closeAll(); return NX.get("lock-wall", 0) !== "potd"; }), "and going back to the background picture works");
 
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all eight are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all ten are built in, each with its own icon");
+  ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
   ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
   console.log(failed ? failed + " FAILED" : "all passed"); await c.close(); b.disconnect(); process.exit(failed ? 1 : 0);
