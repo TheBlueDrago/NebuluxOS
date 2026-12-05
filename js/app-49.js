@@ -828,6 +828,7 @@
   };
   NX.recipeSearch = async (q) => { q = String(q || "").trim(); if (!q) return []; let L = await get("search.php?s=" + encodeURIComponent(q)); if (!L.length) L = await get("filter.php?i=" + encodeURIComponent(q.replace(/\s+/g, "_"))); return L; };
   const CATS = ["Chicken", "Beef", "Pasta", "Seafood", "Vegetarian", "Dessert", "Breakfast", "Side", "Starter", "Vegan", "Pork", "Lamb", "Miscellaneous", "Goat"];
+  const DAYS7 = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
   NX.apps.recipes = { name: "Nebulux Recipes", icon: "recipes", builtIn: true, category: "Lifestyle", rating: "4.8", size: "1 MB", w: 1000, h: 700, minW: 360, minH: 480,
     desc: "Find something to cook: search thousands of recipes by name or by what's in your kitchen, check off ingredients, follow a big step-by-step cook mode, keep your favorites and send what you need to buy to Reminders. Free, from TheMealDB.",
@@ -835,7 +836,7 @@
       body.classList.add("rc");
       let list = [], head = "", chip = NX.data("recipes-chip", "Chicken"), cur = null, step = 0;
       body.innerHTML = `<div class="rc-top"><form class="rc-find"><span>${NX.icon("search", 16)}</span><input placeholder="Search recipes, or an ingredient like chicken or rice" aria-label="Search recipes"></form><button class="btn sm" data-a="random">Surprise me</button></div>
-        <div class="rd-chips rc-chips"><button class="tr-chip" data-c="fav">Favorites</button>${CATS.map((c) => `<button class="tr-chip" data-c="${c}">${c}</button>`).join("")}</div>
+        <div class="rd-chips rc-chips"><button class="tr-chip" data-c="week">This week</button><button class="tr-chip" data-c="fav">Favorites</button>${CATS.map((c) => `<button class="tr-chip" data-c="${c}">${c}</button>`).join("")}</div>
         <div class="rc-body"></div>`;
       const $ = (s) => body.querySelector(s), box = $(".rc-body"), inp = $(".rc-find input");
       const favs = () => NX.data("recipes-fav", []);
@@ -853,7 +854,18 @@
         box.innerHTML = `<p class="tr-none">Finding recipes...</p>`;
         try { list = await fn(); head = label; grid(); } catch (e) { box.innerHTML = `<p class="tr-off">Recipes didn't load. Check the internet and try again.</p>`; }
       };
-      const category = (c) => { chip = c; NX.setData("recipes-chip", c); if (c === "fav") { list = favs(); head = "Your favorites"; grid(); return; } load(c, c + " recipes", () => get("filter.php?c=" + encodeURIComponent(c))); };
+      // This week: a recipe for each day, and one shopping list for all of them
+      const plan = () => NX.data("recipes-plan", {}) || {};
+      const week = () => {
+        chip = "week"; NX.setData("recipes-chip", "week"); body.querySelectorAll("[data-c]").forEach((b) => b.classList.toggle("on", b.dataset.c === "week")); const P = plan(), n = DAYS7.filter((d) => P[d]).length;
+        box.innerHTML = `<div class="rc-wh"><h3 class="rc-h">This week</h3>${n ? `<button class="btn sm" data-a="wshop">Shopping list for the week</button><button class="btn sm" data-a="wclear">Clear the week</button>` : ""}</div>
+          <div class="rc-week">${DAYS7.map((d) => `<div class="rc-day"><b>${d}</b>${P[d] ? `<button class="rc-dm" data-id="${NX.esc(P[d].id)}"><img src="${NX.esc(P[d].img)}" alt=""><span>${NX.esc(P[d].name)}</span></button><button class="wv-b rc-dx" data-dx="${d}" aria-label="Take ${NX.esc(P[d].name)} off ${d}">${NX.icon("close", 12)}</button>` : `<small>Nothing planned. Open a recipe and pick Plan it for ${d}.</small>`}</div>`).join("")}</div>`;
+        box.querySelectorAll(".rc-dm").forEach((b) => (b.onclick = () => show(b.dataset.id)));
+        box.querySelectorAll("[data-dx]").forEach((b) => (b.onclick = () => { const Q = plan(); delete Q[b.dataset.dx]; NX.setData("recipes-plan", Q); week(); }));
+        const ws = box.querySelector("[data-a=wshop]"); if (ws) ws.onclick = () => { const all = new Map(); DAYS7.forEach((d) => (plan()[d] ? plan()[d].ing : []).forEach(([a, nm]) => { const k = nm.toLowerCase(); const e = all.get(k); if (e) { if (a && !e.a.includes(a)) e.a.push(a); } else all.set(k, { n: nm, a: a ? [a] : [] }); })); if (!NX.addReminder) return; all.forEach((e) => NX.addReminder("Buy " + e.n + (e.a.length ? " (" + e.a.join(" + ") + ")" : ""))); NX.toast(all.size + " things to buy for the week are in Reminders."); };
+        const wc = box.querySelector("[data-a=wclear]"); if (wc) wc.onclick = () => { NX.setData("recipes-plan", {}); week(); };
+      };
+      const category = (c) => { if (c === "week") return week(); chip = c; NX.setData("recipes-chip", c); if (c === "fav") { list = favs(); head = "Your favorites"; grid(); return; } load(c, c + " recipes", () => get("filter.php?c=" + encodeURIComponent(c))); };
       const search = (q) => { chip = null; load("s", 'Recipes for "' + q + '"', () => NX.recipeSearch(q)); };
       const show = async (id, meal) => {
         const w = off(); if (w && !meal) { NX.toast(w); return; }
@@ -863,17 +875,18 @@
         const have = NX.data("recipes-have:" + cur.id, []);
         box.innerHTML = `<article class="rc-rec"><button class="btn sm rc-back" data-a="back">${NX.icon("back", 14)} Back</button>
           <div class="rc-hero"><img src="${NX.esc(cur.img)}" alt=""><div><h2>${NX.esc(cur.name)}</h2><p class="rc-meta">${[cur.cat, cur.area].filter(Boolean).map(NX.esc).join(" · ")}${cur.tags.length ? " · " + cur.tags.slice(0, 3).map(NX.esc).join(", ") : ""}</p>
-            <div class="rc-acts"><button class="btn primary" data-a="cook">Start cooking</button><button class="btn" data-a="fav" aria-pressed="${isFav(cur.id)}">${NX.icon(isFav(cur.id) ? "star" : "starline", 16)} ${isFav(cur.id) ? "Saved" : "Save"}</button><button class="btn" data-a="shop">Add to Reminders</button>${cur.video ? `<button class="btn" data-a="video">Watch how</button>` : ""}</div></div></div>
+            <div class="rc-acts"><button class="btn primary" data-a="cook">Start cooking</button><button class="btn" data-a="fav" aria-pressed="${isFav(cur.id)}">${NX.icon(isFav(cur.id) ? "star" : "starline", 16)} ${isFav(cur.id) ? "Saved" : "Save"}</button><button class="btn" data-a="shop">Add to Reminders</button><select class="s-sel rc-plan" aria-label="Plan it for a day"><option value="">Plan it for...</option>${DAYS7.map((d) => `<option value="${d}">${d}</option>`).join("")}</select>${cur.video ? `<button class="btn" data-a="video">Watch how</button>` : ""}</div></div></div>
           <div class="rc-cols"><section><h3>Ingredients <small>${cur.ing.length}</small></h3><ul class="rc-ing">${cur.ing.map(([a, n], i) => `<li><label><input type="checkbox" data-i="${i}" ${have.includes(i) ? "checked" : ""}><span><b>${NX.esc(n)}</b>${a ? ` <small>${NX.esc(a)}</small>` : ""}</span></label></li>`).join("")}</ul></section>
           <section><h3>Steps <small>${cur.steps.length}</small></h3><ol class="rc-steps">${cur.steps.map((s) => `<li>${NX.esc(s)}</li>`).join("")}</ol>${cur.source ? `<button class="btn sm" data-a="src">Where it's from</button>` : ""}</section></div></article>`;
         box.scrollTop = 0;
-        box.querySelector("[data-a=back]").onclick = () => grid();
+        box.querySelector("[data-a=back]").onclick = () => (chip === "week" ? week() : grid());
         box.querySelectorAll("[data-i]").forEach((c) => (c.onchange = () => NX.setData("recipes-have:" + cur.id, [...box.querySelectorAll("[data-i]:checked")].map((x) => +x.dataset.i))));
         box.querySelector("[data-a=fav]").onclick = () => { let F = favs(); if (isFav(cur.id)) F = F.filter((f) => f.id !== cur.id); else F.unshift({ id: cur.id, name: cur.name, img: cur.img }); NX.setData("recipes-fav", F); if (chip === "fav") list = F; show(cur.id, m0()); };
         box.querySelector("[data-a=shop]").onclick = () => { const need = cur.ing.filter((x, i) => !box.querySelector(`[data-i="${i}"]`).checked); if (!need.length) { NX.toast("You have everything already."); return; } if (!NX.addReminder) return; need.forEach(([a, n]) => NX.addReminder("Buy " + n + (a ? " (" + a + ")" : ""))); NX.toast(need.length + " thing" + (need.length === 1 ? "" : "s") + " to buy " + (need.length === 1 ? "is" : "are") + " in Reminders. Check off what you have first to skip them."); };
         const vb = box.querySelector("[data-a=video]"); if (vb) vb.onclick = () => NX.open("google", { url: cur.video });
         const sb = box.querySelector("[data-a=src]"); if (sb) sb.onclick = () => NX.open("google", { url: cur.source });
         box.querySelector("[data-a=cook]").onclick = () => cook(0);
+        const pl = box.querySelector(".rc-plan"); pl.onchange = () => { if (!pl.value) return; const P = plan(); P[pl.value] = { id: cur.id, name: cur.name, img: cur.img, ing: cur.ing }; NX.setData("recipes-plan", P); NX.toast(cur.name + " is planned for " + pl.value + "."); pl.value = ""; };
         last = m;
       };
       let last = null; const m0 = () => last;

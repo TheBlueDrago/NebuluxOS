@@ -312,6 +312,17 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate((RC) => document.querySelector(RC + "[data-c=fav]").click(), RC); await wait(200);
   ok(await p.evaluate((RC) => document.querySelectorAll(RC + ".rc-card").length === 1 && /Spaghetti Aglio/.test(document.querySelector(RC + ".rc-card").textContent), RC), "Favorites lists the saved recipe");
   await shot("recipes");
+  await p.evaluate((RC) => document.querySelector(RC + ".rc-card").click(), RC); await wait(400);
+  await p.evaluate((RC) => { const s = document.querySelector(RC + ".rc-plan"); s.value = "Monday"; s.dispatchEvent(new Event("change")); }, RC); await wait(100);
+  ok(await p.evaluate(() => { const P = NX.data("recipes-plan", {}); return P.Monday && P.Monday.name === "Spaghetti Aglio" && P.Monday.ing.length === 3; }), "Plan it puts a recipe on a day of the week");
+  await p.evaluate((RC) => document.querySelector(RC + "[data-c=week]").click(), RC); await wait(200);
+  ok(await p.evaluate((RC) => document.querySelectorAll(RC + ".rc-day").length === 7 && /Spaghetti Aglio/.test(document.querySelector(RC + ".rc-day").textContent) && !!document.querySelector(RC + "[data-a=wshop]"), RC), "This week shows the seven days with what's planned");
+  const w0 = await p.evaluate(() => NX.data("todos", []).length);
+  await p.evaluate((RC) => document.querySelector(RC + "[data-a=wshop]").click(), RC); await wait(150);
+  ok(await p.evaluate((w0) => { const T = NX.data("todos", []); return T.length === w0 + 3 && T.some((t) => t.text === "Buy Olive Oil (1 tbs)"); }, w0), "Shopping list for the week puts every ingredient in Reminders once");
+  await p.evaluate((RC) => document.querySelector(RC + "[data-dx=Monday]").click(), RC); await wait(100);
+  ok(await p.evaluate(() => !NX.data("recipes-plan", {}).Monday), "the x takes a day's recipe off");
+  await shot("recipes-week");
   await p.evaluate(() => NX.closeAll());
   ok(await p.evaluate(() => { const a = NX.parseQuick49("recipe for pancakes"), b = NX.parseQuick49("what can I cook with rice?"); return a.kind === "recipe" && a.q === "pancakes" && b.q === "rice" && NX.quick49Label(a)[2] === "recipes"; }), "Start understands recipe for pancakes and what can I cook with rice");
   await p.evaluate(() => NX.quick49(NX.parseQuick49("recipe for pancakes"))); await wait(600);
