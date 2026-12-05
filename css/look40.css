@@ -1713,3 +1713,4 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .pc-ctl{display:flex;align-items:center;gap:6px;flex:none}.pc-ctl .wv-b{width:40px;height:40px;border-radius:20px;font:inherit;font-size:12px;font-weight:600}
 .pc-play{width:48px;height:48px;border-radius:50%;border:0;background:var(--accent,#3b82f6);color:#fff;display:grid;place-items:center;cursor:pointer}
 @media (max-width:640px){.pc-top{padding:10px 12px 6px}.pc-chips{padding:0 12px 6px}.pc-body{padding:4px 12px 12px}.pc-show{flex-direction:column;align-items:flex-start}.pc-show img{width:140px;height:140px}.pc-player{flex-wrap:wrap;padding:8px 12px;gap:8px}.pc-pi{flex-basis:calc(100% - 60px)}.pc-ctl{width:100%;justify-content:center}}
+.sd-top{flex-wrap:wrap}.sd-top h2{flex:1;min-width:120px}

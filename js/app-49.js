@@ -299,6 +299,16 @@
   NX.studyCheck = (typed, answer) => { const t = norm(typed), alts = String(answer).split(/\s*\/\s*|\s*,\s*|\s+or\s+/).map(norm).concat(norm(answer)); return alts.some((a) => a && (t === a || (a.length >= 5 && near(t, a)))); };
   NX.studyGrade = (card, how, now) => { now = now || Date.now(); card.box = how === "again" ? 0 : Math.min(DAYS.length - 1, card.box + (how === "easy" ? 2 : 1)); card.due = how === "again" ? now : new Date(new Date(now).setHours(4, 0, 0, 0)).getTime() + DAYS[card.box] * DAY; card.seen = (card.seen || 0) + 1; return card; };
   const dueOf = (d, now) => d.cards.filter((c) => (c.due || 0) <= (now || Date.now()));
+  // your recent short translations become a deck to learn ("From Translate"); running it again adds only the new ones
+  NX.studyFromTranslate = () => {
+    const H = (NX.data("tr-hist", []) || []).filter((h) => h && h.text && h.out && h.text.length <= 80 && h.out.length <= 80);
+    if (!H.length) return null;
+    const D = NX.studyLoad(); let d = D.decks.find((x) => x.name === "From Translate");
+    if (!d) { d = { id: uid(), name: "From Translate", cards: [] }; D.decks.unshift(d); }
+    const has = new Set(d.cards.map((c) => c.q.toLowerCase())); let n = 0;
+    H.slice().reverse().forEach((h) => { if (has.has(h.text.toLowerCase())) return; d.cards.push(mk(h.text, h.out)); has.add(h.text.toLowerCase()); n++; });
+    NX.studySave(D); return { deck: d, added: n };
+  };
   NX.apps.study = { name: "Nebulux Study", icon: "study", builtIn: true, category: "Education", rating: "4.8", size: "1 MB", w: 900, h: 640, minW: 360, minH: 480,
     desc: "Flashcards for school. Make decks, or paste a whole list at once. Study shows the cards you need today and brings back the ones you miss sooner; Quiz checks the answers you type. It tracks how many cards you know.",
     open(body, win) {
@@ -307,9 +317,10 @@
       const save = () => NX.studySave(D), $ = (s) => body.querySelector(s);
       const known = (d) => d.cards.filter((c) => c.box >= 3).length;
       const home = () => { mode = "home"; deck = null;
-        body.innerHTML = `<div class="sd-top"><h2>Your decks</h2><button class="btn primary" data-a="new">${NX.icon("plus", 16)} New deck</button></div><div class="sd-decks">${D.decks.map((d, i) => { const due = dueOf(d).length, k = known(d), n = d.cards.length;
+        body.innerHTML = `<div class="sd-top"><h2>Your decks</h2>${(NX.data("tr-hist", []) || []).length ? `<button class="btn" data-a="fromtr" title="Make cards from your recent translations">${NX.icon("translate", 16)} From Translate</button>` : ""}<button class="btn primary" data-a="new">${NX.icon("plus", 16)} New deck</button></div><div class="sd-decks">${D.decks.map((d, i) => { const due = dueOf(d).length, k = known(d), n = d.cards.length;
           return `<div class="sd-deck" data-d="${i}"><div class="sd-dh"><b>${NX.esc(d.name)}</b><small>${n} card${n === 1 ? "" : "s"}</small></div><div class="sd-bar"><i style="width:${n ? Math.round((k / n) * 100) : 0}%"></i></div><small class="sd-k">${k} known &middot; ${due ? `<b>${due} to study today</b>` : "all done for today"}</small><div class="sd-acts"><button class="btn sm primary" data-s="${i}"${n ? "" : " disabled"}>Study</button><button class="btn sm" data-q="${i}"${n ? "" : " disabled"}>Quiz</button><button class="btn sm" data-e="${i}">Edit</button></div></div>`; }).join("") || `<p class="tr-none">Make a deck to start.</p>`}</div>`;
         $("[data-a=new]").onclick = async () => { const n = await NX.ask(body, { title: "New deck", text: "Give it a name, like Science words or Chapter 3.", input: true, value: "", ok: "Make it" }); if (!n || typeof n !== "string" || !n.trim()) return; D.decks.unshift({ id: uid(), name: n.trim().slice(0, 60), cards: [] }); save(); edit(0); };
+        const ft = $("[data-a=fromtr]"); if (ft) ft.onclick = () => { const r = NX.studyFromTranslate(); if (!r) { NX.toast("Translate some words first."); return; } D = NX.studyLoad(); NX.toast(r.added ? r.added + " new card" + (r.added === 1 ? "" : "s") + " from your translations." : "Your translations are already in the deck."); home(); };
         body.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => study(+b.dataset.s)));
         body.querySelectorAll("[data-q]").forEach((b) => (b.onclick = () => quiz(+b.dataset.q)));
         body.querySelectorAll("[data-e]").forEach((b) => (b.onclick = () => edit(+b.dataset.e)));
@@ -974,4 +985,18 @@
       const L = NX.data("pod-last", null); if (L && L.e && L.show) { now = { id: L.e.id, title: L.e.title, show: L.show.name, img: L.show.img, ms: L.e.ms }; const st = () => { now = null; play(L.e, L.show); }; drawBar(); $("[data-p=play]").onclick = () => { $("[data-p=play]").onclick = toggle; st(); }; const P = pos()[L.e.id]; if (P) { $(".pc-t0").textContent = fmt(P); if (L.e.ms) { $(".pc-t1").textContent = "-" + fmt(L.e.ms / 1000 - P); seek.value = Math.round((P / (L.e.ms / 1000)) * 1000); } } }
       genre(tab === "lib" ? "lib" : NX.data("pod-tab", "top") === "lib" ? "top" : NX.data("pod-tab", "top"));
     } };
+})();
+
+// ---------- Start: "podcast about space", "podcasts history" opens Nebulux Podcasts with the answers ----------
+(function () {
+  if (!NX.parseQuick49) return;
+  const p0 = NX.parseQuick49, q0 = NX.quick49, l0 = NX.quick49Label;
+  NX.parseQuick49 = (q) => { const m = String(q || "").trim().match(/^podcasts?\s+(?:about|on|for)?\s*(.{2,40})$/i); if (m && m[1].trim()) return { kind: "podcast", q: m[1].trim() }; return p0(q); };
+  NX.quick49 = (r) => {
+    if (!r || r.kind !== "podcast") return q0(r);
+    const w = NX.wins.get("podcasts");
+    if (w && w.podcasts) { NX.focus && NX.focus("podcasts"); const i = w.el.querySelector(".pc-find input"); if (i) i.value = r.q; w.podcasts.search(r.q); return; }
+    NX.open("podcasts"); setTimeout(() => { const v = NX.wins.get("podcasts"); if (v && v.podcasts) { const i = v.el.querySelector(".pc-find input"); if (i) i.value = r.q; v.podcasts.search(r.q); } }, 60);
+  };
+  NX.quick49Label = (r) => (r && r.kind === "podcast" ? ['Find podcasts about "' + r.q + '"', "Nebulux Podcasts", "podcasts"] : l0(r));
 })();

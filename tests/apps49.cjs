@@ -169,6 +169,13 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((Y) => /Best \d+ WPM/.test(document.querySelectorAll(Y + ".ty-l")[1].textContent), Y), "the lesson list shows your best score");
   await p.evaluate(() => NX.closeAll());
 
+  // Study: From Translate
+  await p.evaluate(() => { NX.closeAll(); NX.open("study"); }); await wait(500);
+  await p.evaluate(() => document.querySelector(".win[data-app=study] [data-a=fromtr]").click()); await wait(200);
+  ok(await p.evaluate(() => { const d = NX.data("study", {}).decks.find((x) => x.name === "From Translate"); return d && d.cards.length >= 2 && d.cards.some((c) => c.q === "Good morning, how are you?" && /Buenos/.test(c.a)) && /From Translate/.test(document.querySelector(".win[data-app=study] .sd-decks").textContent); }), "Study can make a deck from your recent translations");
+  ok(await p.evaluate(() => { const r = NX.studyFromTranslate(); return r.added === 0; }), "and doing it again doesn't add the same cards twice");
+  await p.evaluate(() => { const D = NX.data("study", {}); D.decks = D.decks.filter((x) => x.name !== "From Translate"); NX.setData("study", D); NX.closeAll(); }); await wait(300);
+
   // ---------- Nebulux Today ----------
   const D2 = ".win[data-app=today] ";
   await p.evaluate(() => { NX.closeAll(); NX.setData("today-tab", "news"); NX.open("today"); }); await wait(600);
@@ -313,6 +320,11 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((PC) => document.querySelector(PC + ".tr-chip.on").dataset.g === "lib" && /Star Talk Daily/.test(document.querySelector(PC + ".rc-grid").textContent) && !document.querySelector(PC + ".pc-player").hidden && /Why stars twinkle/.test(document.querySelector(PC + ".pc-pi b").textContent) && /^0:2/.test(document.querySelector(PC + ".pc-t0").textContent), PC), "next time it opens on Following, with the episode waiting where you stopped");
   await p.evaluate((PC) => { document.querySelector(PC + ".pc-find input").value = "science"; document.querySelector(PC + ".pc-find").requestSubmit(); }, PC); await wait(400);
   ok(await p.evaluate((PC) => /Science Friday Fun/.test(document.querySelector(PC + ".rc-grid").textContent), PC), "search finds podcasts");
+  await p.evaluate(() => NX.closeAll()); await wait(300);
+
+  ok(await p.evaluate(() => { const r = NX.parseQuick49("podcast about science"); return r && r.kind === "podcast" && r.q === "science" && NX.quick49Label(r)[1] === "Nebulux Podcasts"; }), "Start understands podcast about science");
+  await p.evaluate(() => NX.quick49(NX.parseQuick49("podcast about science"))); await wait(700);
+  ok(await p.evaluate((PC) => /Science Friday Fun/.test((document.querySelector(PC + ".rc-grid") || {}).textContent || ""), PC), "and opens Podcasts with the answers");
   await p.evaluate(() => NX.closeAll()); await wait(300);
 
   // ---------- the lock screen can show the picture of the day ----------
