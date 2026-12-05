@@ -44,7 +44,7 @@
   document.addEventListener("nx:winopen", (e) => NX.api("POST", "/diag", { open: e.detail }).catch(() => {}));
   // the boot test's app check (Ctrl + Alt + Shift + F12): Store apps open one after another, each named in the test log
   NX.appSweep = async (ids) => { ids = ids || ["spotify", "discord", "twitch", "soundcloud", "poki", "wikipedia"]; let prev = null;
-    for (const id of ids) { if (!NX.apps[id]) continue; if (prev && NX.nativeClose) { NX.nativeClose(prev); await new Promise((r) => setTimeout(r, 1500)); } await NX.api("POST", "/diag", { sweep: id }).catch(() => {}); NX.open(id); prev = id; await new Promise((r) => setTimeout(r, 20000)); }
+    for (const id of ids) { if (!NX.apps[id]) continue; if (prev && NX.nativeClose) { await NX.nativeClose(prev); await new Promise((r) => setTimeout(r, 1500)); } await NX.api("POST", "/diag", { sweep: id }).catch(() => {}); NX.open(id); prev = id; await new Promise((r) => setTimeout(r, 20000)); }
     if (prev && NX.nativeClose) NX.nativeClose(prev); await NX.api("POST", "/diag", { sweep: "done" }).catch(() => {}); };
   document.addEventListener("nx:key", (e) => { if (e.detail === "appsweep" && !NX.appSweep.on) { NX.appSweep.on = true; NX.appSweep().finally(() => { NX.appSweep.on = false; }); } });
   // ---------- real apps (Flathub) ----------

@@ -494,6 +494,8 @@ module.exports = function more({ api, run, FAKE }) {
       for (const n of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) { try { fs.unlinkSync(path.join(dir, n)); } catch (e) { /* not there */ } }
     } catch (e) { /* the engine copes on its own */ }
   };
+  // counts app windows brought forward: a close that finishes after another app has opened must not cover that app
+  let appShownGen = 0;
   api["POST /webapp/open"] = async (b) => {
     const t0 = Date.now();
     const url = String(b.url || ""); if (!okId(b.id) || !/^https:\/\/[^\s]{1,2000}$/i.test(url)) throw new Error("That app doesn't look right.");
@@ -526,8 +528,8 @@ module.exports = function more({ api, run, FAKE }) {
     // the new window turn up seconds later and take the keyboard from whatever came next
     const before = new Set(mine.map((x) => x.id));
     // Google (a full browser window) opens a link as a new tab in the window it already has: just bring that window forward
-    if (b.bar && before.size) { await new Promise((ok) => setTimeout(ok, 500)); const w = mineOf(await windows(), wm); if (w.length) await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (Date.now() - t0) + "\n", () => {}); return { ok: true, engine: "chromium", shown: true }; }
-    let shown = 0; for (let k = 0; k < 75; k++) { await new Promise((ok) => setTimeout(ok, 200)); const w = mineOf(await windows(), wm).filter((x) => !before.has(x.id)); if (w.length) { shown = Date.now() - t0; await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); break; } }
+    if (b.bar && before.size) { await new Promise((ok) => setTimeout(ok, 500)); const w = mineOf(await windows(), wm); if (w.length) { appShownGen++; await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (Date.now() - t0) + "\n", () => {}); return { ok: true, engine: "chromium", shown: true }; }
+    let shown = 0; for (let k = 0; k < 75; k++) { await new Promise((ok) => setTimeout(ok, 200)); const w = mineOf(await windows(), wm).filter((x) => !before.has(x.id)); if (w.length) { shown = Date.now() - t0; appShownGen++; await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); break; } }
     fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (shown || -1) + "\n", () => {});
     return { ok: true, engine: drm ? "chrome" : "chromium" };
   };
@@ -631,8 +633,9 @@ module.exports = function more({ api, run, FAKE }) {
   api["POST /native/close"] = async (b) => {
     if (!okWm(b.wm)) throw new Error("That app name doesn't look right.");
     if (FAKE) { fakeRunning.delete(b.wm); return { ok: true }; }
-    for (const x of mineOf(await windows(), b.wm)) await run("wmctrl", ["-i", "-c", x.id], 4000);
-    await shellFocus(); return { ok: true };
+    const gen = appShownGen; for (const x of mineOf(await windows(), b.wm)) await run("wmctrl", ["-i", "-c", x.id], 4000);
+    // another app opened while this one was closing: leave that app in front (raising the OS screen hid it)
+    if (gen === appShownGen) await shellFocus(); return { ok: true };
   };
   api["POST /webapp/reload"] = async (b) => {
     if (!okWm(b.wm) || !/^nebuluxapp-/.test(String(b.wm))) throw new Error("That app name doesn't look right.");
