@@ -171,6 +171,7 @@
         audio.onerror = () => { if (now === s) { NX.toast(s.name.trim() + " isn't playing right now. Try another station."); audio.dataset.state = "err"; bar(); } };
         audio.play().catch(() => {}); bar();
         if ("mediaSession" in navigator) { try { navigator.mediaSession.metadata = new MediaMetadata({ title: s.name.trim(), artist: "Nebulux Radio" }); navigator.mediaSession.setActionHandler("pause", () => audio.pause()); navigator.mediaSession.setActionHandler("play", () => audio.play()); } catch (e) { /* older browser */ } }
+        if (!NX.nowPlaying || !NX.nowPlaying.radio) { const prev = NX.nowPlaying; const np = () => (now && audio && audio.dataset.state !== "err" ? { name: now.name.trim(), app: "Nebulux Radio", icon: "radio", playing: !audio.paused, toggle: () => body.querySelector(".rd-play").click(), next: () => { const i = shown.findIndex((x) => x.stationuuid === now.stationuuid); if (shown.length) play(shown[(i + 1) % shown.length]); } } : prev ? prev() : null); np.radio = true; np.prev = prev; NX.nowPlaying = np; }
         NX.setData("radio-last", { stationuuid: s.stationuuid, name: s.name, url_resolved: s.url_resolved, favicon: s.favicon, country: s.country, tags: s.tags });
       };
       $(".rd-play").onclick = () => { if (!audio) return; if (audio.paused) { audio.dataset.state = "wait"; audio.src = now.url_resolved; audio.play().catch(() => {}); } else { audio.pause(); audio.removeAttribute("src"); audio.load(); } bar(); };
@@ -180,7 +181,7 @@
       $(".rd-find").onsubmit = (e) => { e.preventDefault(); const q = $(".rd-find input").value.trim(); q ? load(-1, q) : load(0); };
       load(favs().length ? "fav" : 0); bar();
       win.radio = { play: (i) => play(shown[i]), load, shown: () => shown, playing: () => !!(audio && !audio.paused) };
-      win.onclose = () => { if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); } now = null; };
+      win.onclose = () => { if (audio) { audio.pause(); audio.removeAttribute("src"); audio.load(); } now = null; if (NX.nowPlaying && NX.nowPlaying.radio) NX.nowPlaying = NX.nowPlaying.prev; };
     } };
 })();
 
@@ -406,4 +407,32 @@
       win.onclose = () => clearInterval(timer);
       menu();
     } };
+})();
+
+// ---------- desktop widgets (Settings > Personalization > Desktop widgets): Study and Journal ----------
+(function () {
+  if (!NX.deskWidgetKinds || !NX.dwHTML) return;
+  NX.deskWidgetKinds.study = "Study"; NX.deskWidgetKinds.journal = "Journal";
+  const dw0 = NX.dwHTML;
+  NX.dwHTML = (k) => {
+    if (k === "study") { const D = NX.data("study", null), now = Date.now(), L = D && D.decks ? D.decks.map((d) => ({ name: d.name, due: d.cards.filter((c) => (c.due || 0) <= now).length, n: d.cards.length })).filter((d) => d.n) : [];
+      const due = L.reduce((a, d) => a + d.due, 0);
+      return `<section class="dw dw-ev dw-study" data-dw="study"><h4>Study</h4>${L.length ? `<div><span><b>${due ? due + " card" + (due === 1 ? "" : "s") + " to study today" : "All caught up"}</b><small>${NX.esc(L.filter((d) => d.due).slice(0, 2).map((d) => d.name + " (" + d.due + ")").join(", ") || "Come back tomorrow")}</small></span></div>` : `<div><span><b>No decks yet</b><small>Make flashcards in Nebulux Study.</small></span></div>`}</section>`; }
+    if (k === "journal") { const s = NX.journalStreak ? NX.journalStreak() : 0, E = NX.data("journal", {}) || {}, d = new Date(), key = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"), done = !!(E[key] && (E[key].text || "").trim());
+      return `<section class="dw dw-ev dw-journal" data-dw="journal"><h4>Journal</h4><div><i style="background:${done ? "#22c55e" : "#db2777"}"></i><span><b>${done ? "Today's page is written" : "Write today's page"}</b><small>${s ? s + "-day streak" : "Start a streak today"}</small></span></div></section>`; }
+    return dw0(k);
+  };
+  document.addEventListener("click", (e) => { const w = e.target.closest && e.target.closest("#nx-dwidgets [data-dw=study], #nx-dwidgets [data-dw=journal]"); if (w) NX.open(w.dataset.dw); });
+})();
+
+// ---------- a Translate button in Nebulux Write and Notes (next to Read aloud): the picked words, or the whole page ----------
+(function () {
+  const add = (win, barSel, pageSel) => {
+    const bar = win.el.querySelector(barSel), page = win.el.querySelector(pageSel); if (!bar || !page || bar.querySelector("[data-trb]")) return;
+    const b = document.createElement("button"); b.className = "wr-b"; b.dataset.trb = "1"; b.title = "Translate"; b.setAttribute("aria-label", "Translate"); b.innerHTML = NX.icon("translate", 16);
+    b.onmousedown = (e) => e.preventDefault(); // keep the words picked
+    b.onclick = () => { const sel = window.getSelection(), s = String(sel || ""), text = (s && page.contains(sel.anchorNode) ? s : page.innerText || "").trim().slice(0, 5000); if (!text) { NX.toast("There's nothing to translate yet."); return; } NX.quick49({ kind: "translate", text }); };
+    bar.appendChild(b);
+  };
+  document.addEventListener("nx:winopen", (e) => setTimeout(() => { const w = NX.wins.get(e.detail); if (!w) return; if (e.detail === "write") add(w, ".wr-bar", ".wr-page"); if (e.detail === "notebook") add(w, ".nb-bar", ".nb-page"); }, 10));
 })();

@@ -61,6 +61,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((R) => document.querySelectorAll(R + ".rd-s").length === 1 && /Lofi Orbit/.test(document.querySelector(R + ".rd-s").textContent) && !document.querySelector(R + ".tr-chip.on"), R), "searching finds a station by name");
   await p.click(R + ".rd-s"); await wait(900);
   ok(await p.evaluate((R) => { const w = NX.wins.get("radio").radio; return w.playing() && !document.querySelector(R + ".rd-player").hidden && /Lofi Orbit/.test(document.querySelector(R + ".rd-player b").textContent) && document.querySelector(R + ".rd-s").classList.contains("on"); }, R), "pressing a station plays it, with the player at the bottom");
+  ok(await p.evaluate(() => { const n = NX.nowPlaying && NX.nowPlaying(); return !!n && n.app === "Nebulux Radio" && n.name === "Lofi Orbit" && n.playing; }), "Quick settings and the lock screen show the station under Now playing");
   await p.click(R + ".rd-player .rd-fav"); await wait(200);
   ok(await p.evaluate(() => NX.data("radio-fav", []).length === 1 && NX.data("radio-fav", [])[0].name === "Lofi Orbit"), "the star keeps a station in Favorites");
   await shot("radio");
@@ -69,7 +70,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => NX.closeAll()); await p.evaluate(() => NX.open("radio")); await wait(500);
   ok(await p.evaluate((R) => document.querySelector(R + ".tr-chip.on").dataset.g === "fav" && /Lofi Orbit/.test(document.querySelector(R + ".rd-list").textContent), R), "Radio opens on your Favorites once you have some");
   await p.evaluate(() => NX.closeAll());
-  ok(await p.evaluate(() => NX.radioNow() === null), "closing Radio stops the music");
+  ok(await p.evaluate(() => NX.radioNow() === null && !(NX.nowPlaying && NX.nowPlaying())), "closing Radio stops the music (and Now playing goes away)");
 
   // ---------- Nebulux Journal ----------
   const J = ".win[data-app=journal] ";
@@ -146,6 +147,20 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.click(Y + "[data-a=menu2]"); await wait(200);
   ok(await p.evaluate((Y) => /Best \d+ WPM/.test(document.querySelectorAll(Y + ".ty-l")[1].textContent), Y), "the lesson list shows your best score");
   await p.evaluate(() => NX.closeAll());
+
+  // ---------- Translate from Nebulux Write ----------
+  await p.evaluate(() => { NX.closeAll(); NX.open("write"); }); await wait(600);
+  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=write] [data-trb]")), "Nebulux Write has a Translate button");
+  await p.evaluate(() => { const pg = document.querySelector(".win[data-app=write] .wr-page"); pg.innerHTML = "<p>hello</p>"; const r = document.createRange(); r.selectNodeContents(pg.querySelector("p")); const s = getSelection(); s.removeAllRanges(); s.addRange(r); document.querySelector(".win[data-app=write] [data-trb]").click(); }); await wait(600);
+  ok(await p.evaluate((T) => { const w = document.querySelector(T); return !!w && w.querySelector(".tr-in").value === "hello"; }, T), "and it sends the picked words to Translate");
+  await p.evaluate(() => NX.closeAll());
+
+  // ---------- desktop widgets ----------
+  await p.evaluate(() => { NX.setPref("deskWidgets", ["study", "journal"]); NX.deskWidgets(); }); await wait(200);
+  ok(await p.evaluate(() => { const s = document.querySelector("#nx-dwidgets [data-dw=study]"), j = document.querySelector("#nx-dwidgets [data-dw=journal]"); return !!s && /to study today|All caught up/.test(s.textContent) && !!j && /Today's page is written/.test(j.textContent) && /3-day streak/.test(j.textContent); }), "Study and Journal widgets show cards to study and the writing streak on the desktop");
+  await p.evaluate(() => document.querySelector("#nx-dwidgets [data-dw=journal]").click()); await wait(400);
+  ok(await p.evaluate(() => !!NX.wins.get("journal")), "pressing the Journal widget opens Journal");
+  await p.evaluate(() => { NX.closeAll(); NX.setPref("deskWidgets", []); NX.deskWidgets(); });
 
   // ---------- Start and Quick Search ----------
   ok(await p.evaluate(() => { const P = NX.parseQuick49; const a = P("translate thank you to French"), b = P("good night in japanese"), c = P("define happy"), d = P("what does curious mean?"), e = P("play jazz radio"), f = P("radio BBC");
