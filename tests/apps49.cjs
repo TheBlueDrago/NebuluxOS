@@ -385,6 +385,10 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((PN) => /try the glowing key/.test(document.querySelector(PN + ".pn-msg").textContent) && document.querySelector(PN + ".pn-k.next").dataset.n === "4", PN), "a wrong key says to try the glowing one");
   await p.evaluate(() => { const w = NX.wins.get("piano").piano; NX.pianoSongs[1][1].forEach((n) => { w.down(n, "t"); w.up(n, "t"); }); }); await wait(100);
   ok(await p.evaluate((PN) => /You played Mary Had a Little Lamb/.test(document.querySelector(PN + ".pn-msg").textContent) && /1 wrong key/.test(document.querySelector(PN + ".pn-msg").textContent) && NX.data("piano-learned", {})["Mary Had a Little Lamb"] === 1 && !document.querySelector(PN + ".pn-k.next"), PN), "playing the whole song says you did it (and how many keys were wrong)");
+  await p.evaluate((PN) => { const b = document.querySelector(PN + ".pn-bpm"); b.value = "200"; b.dispatchEvent(new Event("change")); document.querySelector(PN + "[data-a=met]").click(); }, PN); await wait(800);
+  ok(await p.evaluate((PN) => { const m = NX.wins.get("piano").piano.metronome(); return m.on && m.beat >= 2 && NX.data("piano-bpm", 0) === 200 && document.querySelector(PN + "[data-a=met]").textContent === "Stop"; }, PN), "the metronome clicks at the speed you pick (200 beats a minute)");
+  await p.evaluate((PN) => document.querySelector(PN + "[data-a=met]").click(), PN);
+  ok(await p.evaluate(() => !NX.wins.get("piano").piano.metronome().on), "and Stop stops it");
   await shot("piano");
   await p.evaluate(() => NX.closeAll()); await wait(300);
 

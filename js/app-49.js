@@ -1131,7 +1131,7 @@
       let sound = NX.data("piano-sound", "piano"), labels = NX.data("piano-labels", true), rec = null, take = NX.data("piano-take", null), learn = null, playing = [];
       const held = new Map();
       body.innerHTML = `<div class="pn-top"><div class="pn-sounds">${Object.entries(SOUNDS).map(([k, n]) => `<button class="tr-chip" data-s="${k}">${n}</button>`).join("")}</div>
-          <div class="pn-acts"><button class="btn sm pn-rec" data-a="rec">Record</button><button class="btn sm" data-a="play" disabled>Play back</button><select class="s-sel pn-song" aria-label="Learn a song"><option value="">Learn a song...</option>${NX.pianoSongs.map((s, i) => `<option value="${i}">${NX.esc(s[0])}</option>`).join("")}</select><label class="pn-lab"><input type="checkbox" data-a="labels"> Key names</label></div></div>
+          <div class="pn-acts"><button class="btn sm pn-rec" data-a="rec">Record</button><button class="btn sm" data-a="play" disabled>Play back</button><select class="s-sel pn-song" aria-label="Learn a song"><option value="">Learn a song...</option>${NX.pianoSongs.map((s, i) => `<option value="${i}">${NX.esc(s[0])}</option>`).join("")}</select><label class="pn-lab"><input type="checkbox" data-a="labels"> Key names</label><span class="pn-met"><button class="btn sm" data-a="met" title="Metronome">Metronome</button><input type="number" class="pn-bpm" min="40" max="220" step="1" aria-label="Beats per minute"><small>bpm</small></span></div></div>
         <div class="pn-msg"></div><div class="pn-wrap"><div class="pn-keys"></div></div>`;
       const $ = (s) => body.querySelector(s), keys = $(".pn-keys"), msg = $(".pn-msg");
       // 24 keys from C4; white keys in a row, black keys sit on top
@@ -1190,8 +1190,15 @@
         hint();
       };
       $(".pn-song").onchange = () => { const v = $(".pn-song").value; learn = v === "" ? null : { s: +v, i: 0, wrong: 0 }; if (!learn) msg.textContent = ""; hint(); body.focus({ preventScroll: true }); };
-      win.onclose = () => { stopPlay(); [...held.values()].forEach((n) => n && n.stop()); held.clear(); };
-      win.piano = { down, up, take: () => take, rec: () => rec, learn: () => learn, sound: () => sound, record: () => rb.click(), playBack: () => pb.click() };
+      // the metronome: a click on every beat, a higher one on the first of each four
+      let met = 0, beat = 0; const mb = $("[data-a=met]"), bpmIn = $(".pn-bpm"); bpmIn.value = NX.data("piano-bpm", 100);
+      const click = (hi) => { const C = ac(); if (!C) return; const t = C.currentTime, o = C.createOscillator(), g = C.createGain(); o.frequency.value = hi ? 1600 : 1000; g.gain.setValueAtTime(0.4, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.06); o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.07); mb.classList.toggle("tick", beat % 2 === 0); };
+      const metStop = () => { clearInterval(met); met = 0; mb.classList.remove("on", "tick"); mb.textContent = "Metronome"; };
+      const metStart = () => { metStop(); const b = Math.max(40, Math.min(220, Math.round(+bpmIn.value || 100))); bpmIn.value = b; NX.setData("piano-bpm", b); beat = 0; const go = () => { click(beat % 4 === 0); beat++; }; go(); met = setInterval(go, 60000 / b); mb.classList.add("on"); mb.textContent = "Stop"; };
+      mb.onclick = () => { if (met) metStop(); else metStart(); body.focus({ preventScroll: true }); };
+      bpmIn.onchange = () => { if (met) metStart(); else { const b = Math.max(40, Math.min(220, Math.round(+bpmIn.value || 100))); bpmIn.value = b; NX.setData("piano-bpm", b); } };
+      win.onclose = () => { stopPlay(); metStop(); [...held.values()].forEach((n) => n && n.stop()); held.clear(); };
+      win.piano = { down, up, take: () => take, rec: () => rec, learn: () => learn, sound: () => sound, record: () => rb.click(), playBack: () => pb.click(), metronome: () => ({ on: !!met, beat }) };
       drawSound(); msg.textContent = "Play with the mouse, a finger or the keys A to K."; setTimeout(() => body.focus({ preventScroll: true }), 50);
     } };
 })();
