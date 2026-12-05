@@ -209,6 +209,9 @@
   const key = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
   const fromKey = (k) => { const [y, m, d] = k.split("-").map(Number); return new Date(y, m - 1, d); };
   const all = () => NX.data("journal", {}) || {};
+  // every page, oldest first, in one text file in Documents ("My journal.txt")
+  NX.journalText = (E) => { E = E || all(); return Object.keys(E).sort().filter((k) => (E[k].text || "").trim() || E[k].mood != null).map((k) => fromKey(k).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + (E[k].mood != null && MOODS[E[k].mood] ? " - " + MOODS[E[k].mood][0] : "") + "\r\n" + String(E[k].text || "").trim().replace(/\r?\n/g, "\r\n")).join("\r\n\r\n") ; };
+  NX.journalExport = async () => { const t = NX.journalText(); if (!t) return null; try { const dir = await NX.folder("Documents"), path = NX.fs.join ? NX.fs.join(dir, "My journal.txt") : dir.replace(/\/$/, "") + "/My journal.txt"; await NX.fs.write(path, "My journal\r\n\r\n" + t + "\r\n"); NX.filesChanged && NX.filesChanged(); return path; } catch (e) { return null; } };
   NX.journalStreak = (E, today) => { E = E || all(); let d = today ? new Date(today) : new Date(), n = 0; if (!(E[key(d)] && E[key(d)].text)) d.setDate(d.getDate() - 1); while (E[key(d)] && (E[key(d)].text || "").trim()) { n++; d.setDate(d.getDate() - 1); } return n; };
   // the daily reminder (when it's on): once a day at the hour picked, only if today's page is still empty
   NX.journalRemindCheck = (now) => { if (!NX.me) return false; const R = NX.data("journal-remind", null); now = now ? new Date(now) : new Date(); if (!R || !R.on || now.getHours() < (R.h || 20)) return false; const k = key(now); if (R.last === k || (all()[k] && (all()[k].text || "").trim())) return false; R.last = k; NX.setData("journal-remind", R); NX.toast("Time to write in Nebulux Journal: how was your day?"); return true; };
@@ -220,11 +223,12 @@
       let day = key(new Date()), month = new Date(), saveT = 0, q = "";
       body.innerHTML = `<aside class="jr-side"><div class="jr-cal"><div class="jr-mh"><button class="wv-b" data-m="-1" aria-label="Last month">${NX.icon("back", 16)}</button><b></b><button class="wv-b" data-m="1" aria-label="Next month">${NX.icon("fwd", 16)}</button></div><div class="jr-grid"></div></div>
           <div class="jr-stats"></div><label class="jr-rem"><input type="checkbox" data-a="rem"> Remind me at <select data-a="remh" aria-label="Reminder time">${[17, 18, 19, 20, 21, 22].map((h) => `<option value="${h}">${h - 12} PM</option>`).join("")}</select></label><input class="jr-q" placeholder="Search your journal" aria-label="Search your journal"><div class="jr-list"></div></aside>
-        <main class="jr-page"><div class="jr-head"><div><h2></h2><small class="jr-wc"></small></div><button class="btn sm" data-a="today">Today</button></div>
+        <main class="jr-page"><div class="jr-head"><div><h2></h2><small class="jr-wc"></small></div><button class="btn sm" data-a="export" title="Save every page as a text file in Documents">Save as file</button><button class="btn sm" data-a="today">Today</button></div>
           <div class="jr-moods" role="radiogroup" aria-label="How did you feel?"><span>How did you feel?</span>${MOODS.map(([n, c], i) => `<button class="jr-mood" role="radio" data-mood="${i}" style="--c:${c}"><i></i>${n}</button>`).join("")}</div>
           <div class="jr-prompt"><span></span><button class="wv-b" data-a="prompt" title="Another prompt" aria-label="Another prompt">${NX.icon("reload", 16)}</button></div>
           <textarea class="jr-text" placeholder="Start writing..." aria-label="Journal page"></textarea></main>`;
       const $ = (s) => body.querySelector(s), ta = $(".jr-text");
+      $("[data-a=export]").onclick = async () => { clearTimeout(saveT); save(); const p = await NX.journalExport(); NX.toast(p ? "Saved " + p.split("/").pop() + " in Documents." : "There are no pages to save yet."); };
       const nice = (k, long) => fromKey(k).toLocaleDateString([], long ? { weekday: "long", month: "long", day: "numeric", year: "numeric" } : { month: "short", day: "numeric" });
       const save = () => { const E = all(), e = E[day] || {}; e.text = ta.value; e.t = Date.now(); if (!e.text.trim() && e.mood == null) delete E[day]; else E[day] = e; NX.setData("journal", E); side(); };
       const words = (t) => (t.trim().match(/\S+/g) || []).length;

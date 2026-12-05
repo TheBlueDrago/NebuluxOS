@@ -118,6 +118,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((J) => { const L = document.querySelectorAll(J + ".jr-e"); return L.length === 1 && /park/.test(L[0].textContent); }, J), "search finds the page with a word in it");
   await p.click(J + ".jr-e"); await wait(200);
   ok(await p.evaluate((J) => document.querySelector(J + ".jr-text").value === "Went to the park with my dog." && document.querySelector(J + ".jr-mood.on").textContent === "Good", J), "pressing a page opens it");
+  ok(await p.evaluate(async () => { const path = await NX.journalExport(); if (!path) return false; const t = await NX.fs.read(path); return /^My journal/.test(t) && /park with my dog/.test(t) && / - Good/.test(t); }), "Save as file puts every journal page in My journal.txt in Documents");
   ok(await p.evaluate(() => { const b = NX.backupMake(); return !!b.data.journal && !!b.data["radio-fav"] && !!b.data["tr-hist"]; }), "Nebulux Backup keeps the journal, radio favorites and recent translations");
   // the daily reminder
   await p.evaluate((J) => { const s = document.querySelector(J + "[data-a=remh]"); s.value = "19"; s.dispatchEvent(new Event("change")); const c = document.querySelector(J + "[data-a=rem]"); c.checked = true; c.dispatchEvent(new Event("change")); }, J); await wait(100);
