@@ -7,14 +7,14 @@ const R = (a, b, all) => { if (!s.includes(a)) throw new Error("not found: " + a
 // pictures
 R('"web-download", "logo-big", "wall"];', '"web-download", "logo-big", "wall", "vault", "write", "translate"];');
 // versions
-R('"New: Nebulux OS 3.2.2"', '"New: Nebulux OS 4.9"', true);
-R('"Nebulux OS 3.2.2  ·  Runs from a USB stick"', '"Nebulux OS 4.9  ·  Runs from a USB stick"', true);
+R('"New: Nebulux OS 3.2.2"', '"New: Nebulux OS 4.8.1"', true);
+R('"Nebulux OS 3.2.2  ·  Runs from a USB stick"', '"Nebulux OS 4.8.1  ·  Runs from a USB stick"', true);
 
 // ---- portrait opening: no words flashing by; one line that stays ----
 const openStart = s.lastIndexOf("function sOpen(l, d, t) {"), openEnd = s.indexOf("function sDesktop(l, d, t) {", openStart);
 s = s.slice(0, openStart) + `function sOpen(l, d, t) {
   bg(t, 1);
-  const pa = ease(l / .5); if (pa > 0) { x.save(); x.globalAlpha = pa; x.font = F(700, 28); const s1 = "New: Nebulux OS 4.9", w1 = x.measureText(s1).width, w = w1 + 150; rr(W / 2 - w / 2, 470, w, 56, 28); x.fillStyle = "rgba(255,255,255,.07)"; x.fill(); x.strokeStyle = "rgba(255,255,255,.14)"; x.lineWidth = 1.5; x.stroke(); rr(W / 2 + w / 2 - 104, 478, 88, 40, 20); x.fillStyle = "#22c55e"; x.fill(); text("FREE", W / 2 + w / 2 - 60, 499, F(900, 22), "#04210f"); text(s1, W / 2 - w / 2 + 28, 499, F(700, 28), "#e9e4ff", "left"); x.restore(); }
+  const pa = ease(l / .5); if (pa > 0) { x.save(); x.globalAlpha = pa; x.font = F(700, 28); const s1 = "New: Nebulux OS 4.8.1", w1 = x.measureText(s1).width, w = w1 + 150; rr(W / 2 - w / 2, 470, w, 56, 28); x.fillStyle = "rgba(255,255,255,.07)"; x.fill(); x.strokeStyle = "rgba(255,255,255,.14)"; x.lineWidth = 1.5; x.stroke(); rr(W / 2 + w / 2 - 104, 478, 88, 40, 20); x.fillStyle = "#22c55e"; x.fill(); text("FREE", W / 2 + w / 2 - 60, 499, F(900, 22), "#04210f"); text(s1, W / 2 - w / 2 + 28, 499, F(700, 28), "#e9e4ff", "left"); x.restore(); }
   const m = ease(l / .8), wh = Math.round(150 + 105 * ease((l - .3) / .8));
   text("Meet", W / 2, 650 + (1 - m) * 30, F(900, 150), \`rgb(\${wh},\${wh},\${wh})\`, "center", m);
   text("Nebulux OS.", W / 2, 810 + (1 - m) * 30, F(900, 150), \`rgb(\${wh},\${wh},\${wh})\`, "center", m);
@@ -34,7 +34,7 @@ R('headline([{ s: "Why people" }, { s: "switch.", g: true }], l - .05, 430, 84);
 // ---- features: newer ones, and longer on each ----
 R(/const HIGHLIGHTS = \[[\s\S]*?\n\];/.exec(s)[0], `const HIGHLIGHTS = [
   ["write", "Built in", "Write, Sheets and Slides", "Reports, budgets and slides for school or work. Save as Word or PDF.", [.19, .21, .73, .75], .46, .45, 1.3],
-  ["translate", "New in 4.9", "Nebulux Translate", "35 languages. It finds the language by itself and reads it out loud.", [.15, .22, .78, .47], .47, .34, 1.45],
+  ["translate", "New in 4.8.1", "Nebulux Translate", "35 languages. It finds the language by itself and reads it out loud.", [.15, .22, .78, .47], .47, .34, 1.45],
   ["store", "The Nebulux Store", "Your apps, ready to go", "Netflix, Spotify, Discord, Steam and more, each in its own window.", [.165, .145, .79, .665], .48, .42, 1.25],
   ["desks", "Get organized", "Virtual desktops", "One for school, one for games. Drag windows between them.", [.27, .77, .73, .93], .5, .8, 1.5],
 ];`);

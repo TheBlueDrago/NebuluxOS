@@ -110,7 +110,7 @@ function sOpen(l, d, t) {
   if (b < Q) {
     bg(t, 1);
     // "new" pill at the top, like the website
-    const pa = ease(l / .4); if (pa > 0) { x.save(); x.globalAlpha = pa; x.font = F(700, 24); const s1 = "New: Nebulux OS 4.9", w1 = x.measureText(s1).width, w = w1 + 150; rr(W / 2 - w / 2, 156, w, 52, 26); x.fillStyle = "rgba(255,255,255,.07)"; x.fill(); x.strokeStyle = "rgba(255,255,255,.14)"; x.lineWidth = 1.5; x.stroke(); rr(W / 2 + w / 2 - 104, 164, 88, 36, 18); x.fillStyle = "#22c55e"; x.fill(); text("FREE", W / 2 + w / 2 - 60, 183, F(900, 20), "#04210f"); text(s1, W / 2 - w / 2 + 28, 183, F(700, 24), "#e9e4ff", "left"); x.restore(); }
+    const pa = ease(l / .4); if (pa > 0) { x.save(); x.globalAlpha = pa; x.font = F(700, 24); const s1 = "New: Nebulux OS 4.8.1", w1 = x.measureText(s1).width, w = w1 + 150; rr(W / 2 - w / 2, 156, w, 52, 26); x.fillStyle = "rgba(255,255,255,.07)"; x.fill(); x.strokeStyle = "rgba(255,255,255,.14)"; x.lineWidth = 1.5; x.stroke(); rr(W / 2 + w / 2 - 104, 164, 88, 36, 18); x.fillStyle = "#22c55e"; x.fill(); text("FREE", W / 2 + w / 2 - 60, 183, F(900, 20), "#04210f"); text(s1, W / 2 - w / 2 + 28, 183, F(700, 24), "#e9e4ff", "left"); x.restore(); }
     // "Meet Nebulux OS." brightens from gray to white, the way the other ads' heroes do
     const m = ease(l / .5), wh = Math.round(150 + 105 * ease((l - .2) / .6));
     text("Meet Nebulux OS.", W / 2, 350 + (1 - m) * 30, F(900, 150), `rgb(${wh},${wh},${wh})`, "center", m);
@@ -185,7 +185,7 @@ function sKeys(l, d, t) {
 // [picture, kicker, title, line, spotlight (x0, y0, x1, y1 as fractions of the picture), zoom center, zoom]
 const HIGHLIGHTS = [
   ["write", "Built in", "Write, Sheets and Slides", "Reports, budgets and slides for school or work. Save as Word or PDF.", [.19, .21, .73, .75], .46, .45, 1.3],
-  ["translate", "New in 4.9", "Nebulux Translate", "35 languages. It finds the language by itself and reads it out loud.", [.15, .22, .78, .47], .47, .34, 1.45],
+  ["translate", "New in 4.8.1", "Nebulux Translate", "35 languages. It finds the language by itself and reads it out loud.", [.15, .22, .78, .47], .47, .34, 1.45],
   ["store", "The Nebulux Store", "Your apps, ready to go", "Netflix, Spotify, Discord, Steam and more, each in its own window.", [.165, .145, .79, .665], .48, .42, 1.25],
   ["desks", "Get organized", "Virtual desktops", "One for school, one for games. Drag windows between them.", [.27, .77, .73, .93], .5, .8, 1.5],
 ];
@@ -313,7 +313,7 @@ function splash(l, d, t) {
 // ---- portrait scenes ----
 function sOpen(l, d, t) {
   bg(t, 1);
-  const pa = ease(l / .5); if (pa > 0) { x.save(); x.globalAlpha = pa; x.font = F(700, 28); const s1 = "New: Nebulux OS 4.9", w1 = x.measureText(s1).width, w = w1 + 150; rr(W / 2 - w / 2, 470, w, 56, 28); x.fillStyle = "rgba(255,255,255,.07)"; x.fill(); x.strokeStyle = "rgba(255,255,255,.14)"; x.lineWidth = 1.5; x.stroke(); rr(W / 2 + w / 2 - 104, 478, 88, 40, 20); x.fillStyle = "#22c55e"; x.fill(); text("FREE", W / 2 + w / 2 - 60, 499, F(900, 22), "#04210f"); text(s1, W / 2 - w / 2 + 28, 499, F(700, 28), "#e9e4ff", "left"); x.restore(); }
+  const pa = ease(l / .5); if (pa > 0) { x.save(); x.globalAlpha = pa; x.font = F(700, 28); const s1 = "New: Nebulux OS 4.8.1", w1 = x.measureText(s1).width, w = w1 + 150; rr(W / 2 - w / 2, 470, w, 56, 28); x.fillStyle = "rgba(255,255,255,.07)"; x.fill(); x.strokeStyle = "rgba(255,255,255,.14)"; x.lineWidth = 1.5; x.stroke(); rr(W / 2 + w / 2 - 104, 478, 88, 40, 20); x.fillStyle = "#22c55e"; x.fill(); text("FREE", W / 2 + w / 2 - 60, 499, F(900, 22), "#04210f"); text(s1, W / 2 - w / 2 + 28, 499, F(700, 28), "#e9e4ff", "left"); x.restore(); }
   const m = ease(l / .8), wh = Math.round(150 + 105 * ease((l - .3) / .8));
   text("Meet", W / 2, 650 + (1 - m) * 30, F(900, 150), `rgb(${wh},${wh},${wh})`, "center", m);
   text("Nebulux OS.", W / 2, 810 + (1 - m) * 30, F(900, 150), `rgb(${wh},${wh},${wh})`, "center", m);
@@ -482,7 +482,7 @@ function splash(l, d, t) {
   text("On a USB stick.", W / 2, 930 + (1 - e(1)) * 26, F(900, 92), grad(W / 2 - 380, W / 2 + 380), "center", e(1));
   const ga = e(2); if (ga > 0) { x.save(); x.globalAlpha = ga; x.translate(0, (1 - ga) * 18); x.font = F(800, 36); const s1 = "Free download, no account needed", w = x.measureText(s1).width + 90; rr(W / 2 - w / 2, 1030, w, 76, 38); x.fillStyle = "#22c55e"; x.shadowColor = "rgba(34,197,94,.75)"; x.shadowBlur = 36; x.fill(); x.shadowColor = "transparent"; text(s1, W / 2, 1069, F(800, 36), "#fff"); x.restore(); }
   const pa = e(3); if (pa > 0) { x.save(); x.globalAlpha = pa; x.translate(0, (1 - pa) * 20); x.font = F(800, 34); const s0 = "nebuluxos.thebluedragonstriker.workers.dev", w = Math.min(1040, x.measureText(s0).width + 70); rr(W / 2 - w / 2, 1140, w, 84, 42); x.fillStyle = "#fff"; x.shadowColor = "rgba(192,132,252,.7)"; x.shadowBlur = 40; x.fill(); x.shadowColor = "transparent"; text(s0, W / 2, 1183, F(800, 34), "#1d1040"); x.restore(); }
-  text("Nebulux OS 4.9  ·  Runs from a USB stick", W / 2, 1290, F(600, 30), "#b9b0dc", "center", e(4));
+  text("Nebulux OS 4.8.1  ·  Runs from a USB stick", W / 2, 1290, F(600, 30), "#b9b0dc", "center", e(4));
   text("Or try it in your browser first", W / 2, 1336, F(600, 30), "#b9b0dc", "center", e(4));
   text("© 2026 Nebulux LLC", W / 2, 1610, F(500, 24), "#7d76a3", "center", e(5));
   const sw = (l - (d - 2.6)) / 1.6; if (sw > 0 && sw < 1) { x.save(); x.globalCompositeOperation = "lighter"; const sx = -400 + sw * (W + 800), g = x.createLinearGradient(-260, 0, 260, 0); g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(.5, "rgba(220,200,255,.16)"); g.addColorStop(1, "rgba(255,255,255,0)"); x.fillStyle = g; x.translate(sx, H / 2); x.rotate(-.35); x.fillRect(-260, -H, 520, H * 2); x.restore(); }
