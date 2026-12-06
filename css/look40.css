@@ -1808,3 +1808,5 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .ty-own{display:flex;flex-direction:column;gap:10px;padding:4px 2px}.ty-own p{margin:0;color:var(--sub)}.ty-own textarea{min-height:160px;resize:vertical;width:100%;box-sizing:border-box;padding:12px;border-radius:12px;font:inherit;line-height:1.5}.ty-own .s-msg{color:#f87171;min-height:1em}.ty-own .ty-endb{display:flex;gap:8px;flex-wrap:wrap}
 .ty-l.own{border-style:dashed}
 .ty-own textarea{border:1px solid var(--line);background:var(--card);color:var(--txt);outline:0}.ty-own textarea:focus{border-color:var(--accent,#3b82f6)}
+.mn-c[data-cat]{cursor:pointer;padding:6px 8px;margin:0 -8px 6px;border-radius:10px}.mn-c[data-cat]:hover{background:color-mix(in srgb,var(--txt) 6%,transparent)}.mn-c.on{background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.mn-only{display:flex;align-items:center;justify-content:space-between;gap:8px}

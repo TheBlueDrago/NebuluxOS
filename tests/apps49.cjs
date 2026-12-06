@@ -278,6 +278,10 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((MN) => { const b = document.querySelectorAll(MN + ".mn-mb"); return b.length === 6 && b[5].classList.contains("on") && parseFloat(b[5].querySelector("i.in").style.height) === 100; }, MN), "Money shows the last six months side by side");
   await shot("money-chart");
   ok(await p.evaluate((MN) => { const c = [...document.querySelectorAll(MN + ".mn-c")].map((x) => x.dataset.cat); return c.join() === "Food,Transport"; }, MN), "typing lunch and bus picks Food and Transport by itself, biggest first");
+  await p.evaluate((MN) => document.querySelector(MN + ".mn-c[data-cat=Transport]").click(), MN); await wait(150);
+  ok(await p.evaluate((MN) => { const r = document.querySelectorAll(MN + ".mn-tx .mn-r"); return r.length === 1 && /bus/.test(r[0].textContent) && /Transport this month/.test(document.querySelector(MN + ".mn-only").textContent) && document.querySelector(MN + ".mn-c[data-cat=Transport]").classList.contains("on"); }, MN), "clicking a spending type shows only those entries");
+  await p.evaluate((MN) => document.querySelector(MN + "[data-a=all]").click(), MN); await wait(150);
+  ok(await p.evaluate((MN) => document.querySelectorAll(MN + ".mn-tx .mn-r").length === 3 && !document.querySelector(MN + ".mn-only"), MN), "Show all brings every entry back");
   await p.evaluate((MN) => document.querySelector(MN + "[data-a=budgets]").click(), MN); await wait(200);
   await p.evaluate((MN) => { document.querySelector(MN + "[data-b=Food]").value = "10"; document.querySelector(MN + ".mn-bud [data-a=ok]").click(); }, MN); await wait(200);
   ok(await p.evaluate((MN) => { const c = document.querySelector(MN + ".mn-c.over"); return NX.data("money", {}).budgets.Food === 10 && c && c.dataset.cat === "Food" && /Over budget by \$2\.50/.test(c.textContent); }, MN), "a budget warns when you go over it");
