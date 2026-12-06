@@ -1,7 +1,7 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.9";
+  NX.version = "4.8.1";
   NX.whatsNew = [
     ["Nebulux Translate","A new app that translates words, sentences and whole pages between 35 languages. It finds the language you typed by itself, swaps both sides with one button, reads either side out loud, keeps your recent translations, and its Meanings tab shows what an English word means, with examples and words that mean the same. Nebulux Write and Notes have a Translate button for the words you pick. Star a translation to keep it in your Phrasebook."],
     ["Nebulux Radio","A new app with thousands of real radio stations from around the world. Pick Pop, Rock, Hip hop, Jazz, Classical, Lo-fi, Country, Dance, News, Talk or Kids, or search a station by name. Press the star to keep your favorites, and the player at the bottom pauses and sets the volume. The station also shows under Now playing in quick settings and on the lock screen. A sleep timer stops it after 15, 30 or 60 minutes."],
@@ -21,6 +21,7 @@
     ["Nebulux Word Hunt","A word search game. Pick a theme like Animals, Space or Food, or type your own words, like this week's spelling list. Drag across a word or press its first and last letter. Easy, medium or hard, with best times."],
     ["Nebulux Atlas","Every country in the world with its flag, capital and continent. Read about each one from Wikipedia, see it on the map, and play the flag quiz or the capital quiz for one continent or the whole world."],
     ["Nebulux Pairs","A memory game. Turn over two cards at a time and find all the matching pairs in as few moves as you can. Small, medium or big, on your own or with two players taking turns."],
+    ["Nebulux Four in a Row","Drop your discs and get four in a line, across, down or diagonal. Play the computer on easy, medium or hard, or a friend on the same PC."],
     ["Study, Journal, Habits, Money and Countdowns widgets","Settings > Personalization > Desktop widgets has Study (how many flashcards to study today), Journal (whether today's page is written, and your streak), Habits (how many are done today), Money (what is left this month) and Countdowns (what is coming next). Press one to open the app. Journal can also remind you at the hour you pick on days you haven't written."],
     ["Picture of the day on the lock screen","Settings > Personalization > Lock screen picture has Picture of the day: the sign-in screen shows a new photo from Wikimedia Commons every day, with its name in the corner. It keeps a copy, so it shows even before the internet is up."],
     ["Translate, radio, money, recipes and podcasts from Start","All apps in Start tags the new apps with New until you open them. Type translate thank you to French, good night in Japanese, define curious, radio jazz, spent 4 on coffee, recipe for pancakes or podcast about space in Start or Quick Search, and it's done in the right app."],
@@ -374,6 +375,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Bring your passwords"); // what came before 4.9 (4.8 and older; 4.8.1 was never released) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Bring your passwords"); // what came before 4.8.1 (4.8 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();

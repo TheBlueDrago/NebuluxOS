@@ -1,4 +1,4 @@
-// Nebulux OS 4.9: Nebulux Translate (35 languages, finds the language by itself, word meanings), Nebulux Radio
+// Nebulux OS 4.8.1: Nebulux Translate (35 languages, finds the language by itself, word meanings), Nebulux Radio
 // (thousands of real stations from around the world) and Nebulux Journal (a page a day, how you felt, and prompts).
 "use strict";
 
@@ -1785,9 +1785,86 @@
     } };
 })();
 
+// ---------- Nebulux Four in a Row: drop discs, get four in a line; play the computer (easy, medium, hard) or a friend ----------
+(function () {
+  const C = 7, Rr = 6;
+  const empty = () => [...Array(Rr)].map(() => Array(C).fill(0));
+  NX.fourDrop = (B, col, p) => { for (let r = Rr - 1; r >= 0; r--) if (!B[r][col]) { B[r][col] = p; return r; } return -1; };
+  // the four cells in a line through (r, c) for player p, or null
+  NX.fourWin = (B, r, c) => { const p = B[r][c]; if (!p) return null; for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) { const L = [[r, c]];
+    for (const s of [1, -1]) { let i = r + dr * s, j = c + dc * s; while (i >= 0 && i < Rr && j >= 0 && j < C && B[i][j] === p) { L.push([i, j]); i += dr * s; j += dc * s; } }
+    if (L.length >= 4) return L; } return null; };
+  const full = (B) => B[0].every((x) => x);
+  // how good a board is for p: lines of four that p could still make, more for more discs in them
+  const score = (B, p) => { const o = 3 - p; let s = 0; for (let r = 0; r < Rr; r++) for (let c = 0; c < C; c++) for (const [dr, dc] of [[0, 1], [1, 0], [1, 1], [1, -1]]) {
+    const er = r + dr * 3, ec = c + dc * 3; if (er < 0 || er >= Rr || ec < 0 || ec >= C) continue; let m = 0, t = 0; for (let k = 0; k < 4; k++) { const v = B[r + dr * k][c + dc * k]; if (v === p) m++; else if (v === o) t++; }
+    if (!t) s += [0, 1, 4, 16, 1000][m]; if (!m) s -= [0, 1, 5, 20, 1000][t]; }
+    for (let r = 0; r < Rr; r++) { if (B[r][3] === p) s += 3; else if (B[r][3] === o) s -= 3; } return s; };
+  const ORDER = [3, 2, 4, 1, 5, 0, 6];
+  const minimax = (B, depth, a, b, me, turn) => {
+    if (depth === 0 || full(B)) return [score(B, me), -1];
+    let best = turn === me ? -Infinity : Infinity, bc = -1;
+    for (const c of ORDER) { if (B[0][c]) continue; const r = NX.fourDrop(B, c, turn);
+      let v; if (NX.fourWin(B, r, c)) v = (turn === me ? 1 : -1) * (100000 + depth); else v = minimax(B, depth - 1, a, b, me, 3 - turn)[0];
+      B[r][c] = 0;
+      if (turn === me) { if (v > best) { best = v; bc = c; } a = Math.max(a, v); } else { if (v < best) { best = v; bc = c; } b = Math.min(b, v); }
+      if (b <= a) break; }
+    return [best, bc]; };
+  // the computer's move: easy is mostly random, medium looks 2 moves ahead, hard looks 6 ahead
+  NX.fourAI = (B, me, level) => { const open = ORDER.filter((c) => !B[0][c]); if (!open.length) return -1; const W = B.map((r) => r.slice());
+    if (level === "easy" && Math.random() < .6) { for (const c of open) { const r = NX.fourDrop(W, c, me); const w = NX.fourWin(W, r, c); W[r][c] = 0; if (w) return c; } return open[Math.floor(Math.random() * open.length)]; }
+    const m = minimax(W, level === "hard" ? 6 : level === "medium" ? 3 : 2, -Infinity, Infinity, me, me)[1]; return m >= 0 ? m : open[0]; };
+
+  NX.apps.four = { name: "Nebulux Four in a Row", icon: "four", builtIn: true, category: "Games", rating: "4.6", size: "1 MB", w: 760, h: 700, minW: 360, minH: 520,
+    desc: "Drop your discs and get four in a row: across, down or diagonal. Play the computer on easy, medium or hard, or a friend on the same PC.",
+    open(body, win) {
+      body.classList.add("fiar");
+      let mode = NX.data("four-mode", "ai"), level = NX.data("four-level", "medium"), B = empty(), turn = 1, over = false, busy = false, last = null;
+      const $ = (s) => body.querySelector(s), names = () => (mode === "ai" ? ["You", "Nebulux"] : ["Player 1", "Player 2"]);
+      const home = () => {
+        const S = NX.data("four-stats", {}); const st = S[level] || { w: 0, l: 0, d: 0 };
+        body.innerHTML = `<div class="tv-home"><div class="tv-logo">${NX.icon("four", 64)}</div><h2>Four in a Row</h2><p>Get four of your discs in a line before the other player does.</p>
+          <div class="tv-l">Play</div><div class="tv-diff"><button class="${mode === "ai" ? "on" : ""}" data-m="ai">Against the computer</button><button class="${mode === "two" ? "on" : ""}" data-m="two">Two players</button></div>
+          ${mode === "ai" ? `<div class="tv-l">How hard</div><div class="tv-diff">${[["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]].map(([k, n]) => `<button class="${k === level ? "on" : ""}" data-l="${k}">${n}</button>`).join("")}</div>` : ""}
+          <button class="btn primary tv-go" data-a="go">Play</button><small class="tv-best">${mode === "ai" ? `Against ${level}: ${st.w} won, ${st.l} lost, ${st.d} tied` : "Take turns on the same computer."}</small></div>`;
+        body.querySelectorAll("[data-m]").forEach((b) => (b.onclick = () => { mode = b.dataset.m; NX.setData("four-mode", mode); home(); }));
+        body.querySelectorAll("[data-l]").forEach((b) => (b.onclick = () => { level = b.dataset.l; NX.setData("four-level", level); home(); }));
+        $("[data-a=go]").onclick = play;
+      };
+      const play = () => {
+        B = empty(); turn = 1; over = false; busy = false; last = null;
+        body.innerHTML = `<div class="f4-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b class="f4-who"></b></div>
+          <div class="f4-board" role="grid" aria-label="Board">${[...Array(C)].map((_, c) => `<button class="f4-col" data-c="${c}" aria-label="Column ${c + 1}">${[...Array(Rr)].map((_, r) => `<i data-r="${r}"></i>`).join("")}</button>`).join("")}</div>
+          <p class="wh-tip">Press a column to drop a disc, or use the keys 1 to 7.</p></div>`;
+        $("[data-a=home]").onclick = home; body.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => human(+b.dataset.c))); draw();
+      };
+      const draw = () => {
+        body.querySelectorAll(".f4-col").forEach((col, c) => col.querySelectorAll("i").forEach((cell, r) => { cell.className = B[r][c] ? "f4p" + B[r][c] : ""; if (last && last[0] === r && last[1] === c) cell.classList.add("f4d"); }));
+        const n = names(); if (!over) { $(".f4-who").textContent = (mode === "ai" && turn === 2 ? "Nebulux is thinking..." : n[turn - 1] + (n[turn - 1] === "You" ? "r turn" : "'s turn")); $(".f4-who").className = "f4-who t" + turn; }
+      };
+      const move = (c) => { if (over || B[0][c]) return false; const r = NX.fourDrop(B, c, turn); last = [r, c]; const w = NX.fourWin(B, r, c); draw();
+        if (w) { end(turn, w); return true; } if (full(B)) { end(0); return true; } turn = 3 - turn; draw(); return true; };
+      const human = (c) => { if (busy || over || (mode === "ai" && turn === 2)) return; if (!move(c)) return;
+        if (mode === "ai" && !over) { busy = true; draw(); setTimeout(() => { if (!body.isConnected) return; busy = false; move(NX.fourAI(B, 2, level)); }, win.fourFast ? 5 : 450); } };
+      const end = (p, line) => {
+        over = true; const n = names();
+        if (line) line.forEach(([r, c]) => body.querySelector(`.f4-col[data-c="${c}"] i[data-r="${r}"]`).classList.add("f4w"));
+        if (mode === "ai") { const S = NX.data("four-stats", {}), st = S[level] || { w: 0, l: 0, d: 0 }; if (p === 1) st.w++; else if (p === 2) st.l++; else st.d++; S[level] = st; NX.setData("four-stats", S); }
+        const msg = !p ? "It's a tie!" : mode === "ai" ? (p === 1 ? "You win!" : "Nebulux wins this time.") : n[p - 1] + " wins!";
+        $(".f4-who").textContent = msg; $(".f4-who").className = "f4-who t" + p;
+        const tip = $(".wh-tip"); tip.innerHTML = `<span class="tv-endb" style="justify-content:center"><button class="btn primary" data-a="again">Play again</button><button class="btn" data-a="home2">Change</button></span>`;
+        tip.querySelector("[data-a=again]").onclick = play; tip.querySelector("[data-a=home2]").onclick = home;
+      };
+      body.tabIndex = -1;
+      body.addEventListener("keydown", (e) => { const n = +e.key; if ($(".f4-board") && n >= 1 && n <= 7) { e.preventDefault(); human(n - 1); } });
+      win.four = { play, home, human, board: () => B.map((r) => r.slice()), state: () => ({ turn, over, mode, level }) };
+      home();
+    } };
+})();
+
 // ---------- Start > All apps tags the apps that are new in this version with "New" until you open them ----------
 (function () {
-  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs"];
+  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four"];
   NX.newBadge = (id) => NX.me && NX.newApps.includes(id) && !(NX.data("seen-new", []) || []).includes(id);
   document.addEventListener("nx:winopen", (e) => { const id = e.detail; if (!NX.me || !NX.newApps.includes(id)) return; const S = NX.data("seen-new", []) || []; if (!S.includes(id)) { S.push(id); NX.setData("seen-new", S); } });
 })();

@@ -1,4 +1,4 @@
-// Nebulux OS 4.9 apps, end to end in a browser: Nebulux Translate (finding the language, translating, swap, recent,
+// Nebulux OS 4.8.1 apps, end to end in a browser: Nebulux Translate (finding the language, translating, swap, recent,
 // meanings), Nebulux Radio (genres, search, play, favorites) and Nebulux Journal (writing, moods, streak, search).
 // The online services give made-up answers, so the test never uses the internet. node tests/apps49.cjs [W H] (port 9333, muted)
 const puppeteer = require("C:/nebulux-orbit/node_modules/puppeteer-core"), path = require("path"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -604,10 +604,29 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((PR) => /Player 2 wins!/.test(document.querySelector(PR + ".wh-done h2").textContent) && /6 to 0|0 to 6/.test(document.querySelector(PR + ".wh-done .tv-big").textContent), PR), "the player who finds more pairs wins");
   await p.evaluate(() => { NX.setData("pairs-two", false); NX.closeAll(); });
 
+  // ---------- Nebulux Four in a Row ----------
+  ok(await p.evaluate(() => { const B = [...Array(6)].map(() => Array(7).fill(0)); [0, 1, 2].forEach((c) => NX.fourDrop(B, c, 1)); const r = NX.fourDrop(B, 3, 1); const w = NX.fourWin(B, r, 3);
+    const D = [...Array(6)].map(() => Array(7).fill(0)); [[0, 1], [1, 2], [1, 1], [2, 2], [2, 2], [2, 1], [3, 2], [3, 2], [3, 2], [3, 1]].forEach(([c, p]) => NX.fourDrop(D, c, p)); const dr = D.findIndex((row) => row[3] === 1);
+    return w && w.length === 4 && NX.fourWin(D, dr, 3) && NX.fourWin(D, dr, 3).length === 4; }), "Four in a Row finds four across and four on a diagonal");
+  ok(await p.evaluate(() => { const B = [...Array(6)].map(() => Array(7).fill(0)); [0, 1, 2].forEach((c) => NX.fourDrop(B, c, 1)); const block = NX.fourAI(B, 2, "medium");
+    const W = [...Array(6)].map(() => Array(7).fill(0)); [4, 5, 6].forEach((c) => NX.fourDrop(W, c, 2)); [0, 0].forEach((c) => NX.fourDrop(W, c, 1)); const win = NX.fourAI(W, 2, "hard"); return block === 3 && win === 3; }), "the computer blocks your three in a row and takes its own win");
+  await p.evaluate(() => { NX.closeAll(); NX.setData("four-mode", "ai"); NX.setData("four-level", "easy"); NX.open("four"); }); await wait(400);
+  const F4 = ".win[data-app=four] ";
+  await p.click(F4 + "[data-a=go]"); await wait(300); await p.evaluate(() => (NX.wins.get("four").fourFast = true));
+  ok(await p.evaluate((F4) => document.querySelectorAll(F4 + ".f4-col").length === 7 && document.querySelectorAll(F4 + ".f4-col i").length === 42 && /Your turn/.test(document.querySelector(F4 + ".f4-who").textContent), F4), "the board has 7 columns of 6");
+  await p.click(F4 + ".f4-col[data-c='3']"); await wait(200);
+  ok(await p.evaluate((F4) => { const B = NX.wins.get("four").four.board(); return B[5][3] === 1 && B.flat().filter((x) => x === 2).length === 1 && document.querySelectorAll(F4 + "i.f4p1").length === 1 && document.querySelectorAll(F4 + "i.f4p2").length === 1; }, F4), "your disc drops to the bottom and the computer answers");
+  await shot("four");
+  await p.click(F4 + "[data-a=home]"); await wait(150); await p.click(F4 + "[data-m=two]"); await wait(100); await p.click(F4 + "[data-a=go]"); await wait(200);
+  for (const c of [0, 1, 0, 1, 0, 1, 0]) { await p.click(F4 + `.f4-col[data-c='${c}']`); await wait(40); }
+  ok(await p.evaluate((F4) => NX.wins.get("four").four.state().over && /Player 1 wins!/.test(document.querySelector(F4 + ".f4-who").textContent) && document.querySelectorAll(F4 + "i.f4w").length === 4, F4), "with two players, four down wins and lights up the line");
+  await shot("four-win");
+  await p.evaluate(() => { NX.setData("four-mode", "ai"); NX.closeAll(); });
+
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
-  ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
+  ok(await p.evaluate(() => NX.version === "4.8.1" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
   console.log(failed ? failed + " FAILED" : "all passed"); await c.close(); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
