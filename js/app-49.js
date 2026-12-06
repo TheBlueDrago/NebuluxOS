@@ -1450,6 +1450,24 @@
     if (j.type === "disambiguation") throw new Error("no");
     return { text: j.extract || "", img: j.thumbnail && j.thumbnail.source, url: j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page };
   };
+  // the mass of a chemical formula like H2O, Ca(OH)2 or CuSO4·5H2O: each element's count and the total, in grams per mole
+  NX.elementFormula = (f) => {
+    const src = String(f || "").replace(/\s+/g, "").replace(/[₀-₉]/g, (d) => String(d.charCodeAt(0) - 0x2080));
+    if (!src || src.length > 60) return null;
+    const bySym = {}; NX.elements.forEach((e) => (bySym[e.sym] = e));
+    const parse = (str) => { const stack = [{}]; let i = 0;
+      const num = () => { let n = ""; while (i < str.length && /\d/.test(str[i])) n += str[i++]; return n ? +n : 1; };
+      const add = (into, from, k) => { for (const x in from) into[x] = (into[x] || 0) + from[x] * k; };
+      while (i < str.length) { const ch = str[i];
+        if (ch === "(" || ch === "[") { stack.push({}); i++; }
+        else if (ch === ")" || ch === "]") { i++; const k = num(), top = stack.pop(); if (!stack.length) return null; add(stack[stack.length - 1], top, k); }
+        else if (/[A-Z]/.test(ch)) { let sym = ch; i++; if (i < str.length && /[a-z]/.test(str[i])) sym += str[i++]; if (!bySym[sym]) return null; const k = num(); stack[stack.length - 1][sym] = (stack[stack.length - 1][sym] || 0) + k; }
+        else return null; }
+      return stack.length === 1 ? stack[0] : null; };
+    const total = {}; for (const part of src.split(/[·.*]/)) { if (!part) return null; const m = part.match(/^(\d*)(.*)$/), k = m[1] ? +m[1] : 1, c = parse(m[2]); if (!c || !Object.keys(c).length) return null; for (const x in c) total[x] = (total[x] || 0) + c[x] * k; }
+    const parts = Object.keys(total).map((sym) => ({ sym, name: bySym[sym].name, n: total[sym], mass: Math.round(total[sym] * bySym[sym].mass * 1000) / 1000 }));
+    return { parts, mass: Math.round(parts.reduce((a, p) => a + p.n * bySym[p.sym].mass, 0) * 1000) / 1000 };
+  };
   const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   // quiz questions use the first 54 elements (the ones school asks about), in three kinds
   NX.elementQuiz = (n) => shuffle(NX.elements.slice(0, 54)).slice(0, n || 10).map((e, k) => {
@@ -1461,11 +1479,11 @@
 
   NX.apps.elements = { name: "Nebulux Elements", icon: "elements", builtIn: true, category: "Education", rating: "4.8", size: "1 MB", w: 1080, h: 680, minW: 360, minH: 460,
     desc: "The periodic table of the elements. Press any element to see its number, mass, what kind it is and whether it's a solid, liquid or gas, with facts from Wikipedia. Search by name or symbol, and test yourself with a quiz.",
-    open(body, win) {
+    open(body, win, opts) {
       body.classList.add("ptb");
       let sel = null, hi = null, Q = [], qi = 0, qright = 0, answered = false;
       const $ = (s) => body.querySelector(s);
-      body.innerHTML = `<div class="ptb-top"><form class="rc-find ptb-find"><span>${NX.icon("search", 16)}</span><input placeholder="Find an element, like Gold, Fe or 26" aria-label="Find an element" spellcheck="false"></form><button class="btn sm" data-a="quiz">Quiz</button></div>
+      body.innerHTML = `<div class="ptb-top"><form class="rc-find ptb-find"><span>${NX.icon("search", 16)}</span><input placeholder="Find an element, like Gold, Fe or 26" aria-label="Find an element" spellcheck="false"></form><button class="btn sm" data-a="formula">Formula mass</button><button class="btn sm" data-a="quiz">Quiz</button></div>
         <div class="ptb-main"><div class="ptb-wrap"><div class="ptb-grid" role="grid" aria-label="Periodic table"></div><div class="ptb-keys"></div></div><aside class="ptb-side" hidden></aside></div>`;
       const grid = $(".ptb-grid"), side = $(".ptb-side");
       grid.innerHTML = NX.elements.map((e) => `<button class="ptb-e k-${e.kind}" data-z="${e.z}" style="grid-row:${e.row};grid-column:${e.col};--k:${KINDS[e.kind][1]}" title="${e.name}" aria-label="${e.z} ${e.name}"><small>${e.z}</small><b>${e.sym}</b><span>${e.name}</span></button>`).join("") +
@@ -1516,8 +1534,21 @@
         host.querySelector("[data-a=qagain]").onclick = () => { host.remove(); quiz(); }; host.querySelector("[data-a=qx]").onclick = () => host.remove();
       };
       $("[data-a=quiz]").onclick = quiz;
+      // formula mass: type a formula, see what's in it and how much a mole of it weighs
+      const formula = (val) => {
+        sel = null; mark(); side.hidden = false;
+        side.innerHTML = `<button class="wv-b ptb-x" data-a="x" aria-label="Close">${NX.icon("close", 14)}</button><h2>Formula mass</h2><p class="ptb-fh">Type a chemical formula, like H2O, NaCl, C6H12O6 or Ca(OH)2.</p>
+          <input class="s-in ptb-fin" spellcheck="false" placeholder="H2O" aria-label="Chemical formula" value="${NX.esc(val || NX.data("elements-formula", "H2O"))}"><div class="ptb-fout"></div>`;
+        const inp = side.querySelector(".ptb-fin"), out = side.querySelector(".ptb-fout");
+        const calc = () => { const v = inp.value.trim(), r = NX.elementFormula(v); NX.setData("elements-formula", v);
+          out.innerHTML = !v ? "" : !r ? `<p class="tr-none">That doesn't look like a formula. Use symbols with capital letters, like NaCl.</p>` : `<div class="ptb-fbig">${r.mass}<small>grams per mole</small></div><table class="ptb-ft">${r.parts.map((p) => `<tr><td><b>${p.sym}</b> ${p.name}</td><td>${p.n} x</td><td>${p.mass}</td></tr>`).join("")}</table>`; };
+        inp.oninput = calc; calc(); inp.focus();
+        side.querySelector("[data-a=x]").onclick = () => { side.hidden = true; };
+      };
+      $("[data-a=formula]").onclick = () => formula();
       body.addEventListener("keydown", (ev) => { const host = $(".ptb-quiz"); if (!host || answered) return; const n = +ev.key; if (n >= 1 && n <= 4 && Q[qi]) { ev.preventDefault(); pick(n - 1); } });
-      win.elements = { show: (z) => show(NX.elements[z - 1]), highlight: (k) => { hi = k; mark(); }, quiz, pick, state: () => ({ sel: sel && sel.z, hi, qi, qright, q: Q[qi] }) };
+      if (opts && opts.z) show(NX.elements[opts.z - 1]);
+      win.elements = { formula, show: (z) => show(NX.elements[z - 1]), highlight: (k) => { hi = k; mark(); }, quiz, pick, state: () => ({ sel: sel && sel.z, hi, qi, qright, q: Q[qi] }) };
     } };
 })();
 
@@ -1531,7 +1562,9 @@
     Colors: "RED BLUE GREEN YELLOW PURPLE ORANGE PINK BROWN BLACK WHITE GRAY SILVER GOLD VIOLET CORAL TEAL",
     School: "PENCIL ERASER RULER BOOK DESK TEACHER LUNCH RECESS SCIENCE MATH HISTORY MUSIC LIBRARY HOMEWORK PAPER",
     Weather: "RAIN SNOW CLOUD STORM THUNDER WIND SUNNY FOGGY RAINBOW FROST HAIL BREEZE TORNADO DRIZZLE",
-    Ocean: "WAVE CORAL REEF SHELL SQUID CRAB TIDE ANCHOR ISLAND SEAWEED PEARL OCTOPUS JELLYFISH LOBSTER"
+    Ocean: "WAVE CORAL REEF SHELL SQUID CRAB TIDE ANCHOR ISLAND SEAWEED PEARL OCTOPUS JELLYFISH LOBSTER",
+    Countries: "FRANCE JAPAN CANADA BRAZIL EGYPT INDIA MEXICO KENYA PERU CHILE SPAIN ITALY GREECE NORWAY CHINA GHANA",
+    Elements: "HYDROGEN OXYGEN CARBON NITROGEN IRON GOLD SILVER COPPER HELIUM NEON SODIUM ZINC CALCIUM SULFUR"
   };
   const SIZES = { easy: { n: 8, words: 6, dirs: [[0, 1], [1, 0]] }, medium: { n: 11, words: 9, dirs: [[0, 1], [1, 0], [1, 1], [-1, 1]] }, hard: { n: 14, words: 12, dirs: [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]] } };
   const LETTERS = "ABCDEFGHIJKLMNOPRSTUWY";
@@ -1656,7 +1689,7 @@
 
   NX.apps.atlas = { name: "Nebulux Atlas", icon: "atlas", builtIn: true, category: "Education", rating: "4.8", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 480,
     desc: "Every country in the world with its flag, capital and continent. Read about each one from Wikipedia, see it on the map, and test yourself with flag and capital quizzes.",
-    open(body, win) {
+    open(body, win, opts) {
       body.classList.add("atl");
       let cont = NX.data("atlas-cont", "all"), q = "", sel = null, Q = [], qi = 0, qright = 0, answered = false, qkind = "flag";
       const $ = (s) => body.querySelector(s), off = () => NX.netOK && !NX.netOK();
@@ -1713,7 +1746,7 @@
       $("[data-a=qflag]").onclick = () => quiz("flag"); $("[data-a=qcap]").onclick = () => quiz("capital");
       body.addEventListener("keydown", (e) => { if (!$(".ptb-quiz") || answered || e.target.closest("input")) return; const n = +e.key; if (n >= 1 && n <= 4 && Q[qi]) { e.preventDefault(); pick(n - 1); } });
       win.atlas = { show: (code) => show(NX.countries.find((c) => c.code === code)), quiz, pick, state: () => ({ sel: sel && sel.code, cont, qi, qright, q: Q[qi], n: list.querySelectorAll("[data-k]").length }) };
-      draw();
+      draw(); if (opts && opts.code) { const c = NX.countries.find((x) => x.code === opts.code); if (c) show(c); }
     } };
 })();
 
@@ -1860,6 +1893,26 @@
       win.four = { play, home, human, board: () => B.map((r) => r.slice()), state: () => ({ turn, over, mode, level }) };
       home();
     } };
+})();
+
+// ---------- Start answers: "capital of Japan", "what is the capital of peru", "flag of Kenya", "element Fe", "gold element", "what is element 26" ----------
+(function () {
+  if (!NX.parseQuick49) return;
+  const p0 = NX.parseQuick49, q0 = NX.quick49, l0 = NX.quick49Label;
+  NX.parseQuick49 = (q) => {
+    const s = String(q || "").trim().replace(/\?+$/, "");
+    let m = s.match(/^(?:what(?:'s| is)\s+)?(?:the\s+)?capital(?:\s+city)?\s+of\s+(.{2,40})$/i) || s.match(/^(.{2,40}?)(?:'s|s')?\s+capital$/i);
+    if (m && NX.countryFind) { const c = NX.countryFind(m[1].replace(/^the\s+/i, "")); if (c) return { kind: "capital", c }; }
+    m = s.match(/^(?:show (?:me )?)?(?:the\s+)?flag\s+of\s+(.{2,40})$/i);
+    if (m && NX.countryFind) { const c = NX.countryFind(m[1].replace(/^the\s+/i, "")); if (c) return { kind: "flag", c }; }
+    m = s.match(/^(?:what(?:'s| is)\s+)?(?:the\s+)?(?:chemical\s+)?element\s+(?:number\s+)?([a-z]{1,20}|\d{1,3})$/i) || s.match(/^(?:what(?:'s| is)\s+)?(?:the\s+)?(?:symbol|atomic number)\s+(?:of|for)\s+([a-z]{2,20})$/i) || s.match(/^([a-z]{3,20})\s+element$/i);
+    if (m && NX.elementFind) { const e = NX.elementFind(m[1]); if (e && (/\d/.test(m[1]) || e.sym.toLowerCase() === m[1].toLowerCase() || e.name.toLowerCase().startsWith(m[1].toLowerCase()))) return { kind: "element", e }; }
+    return p0(q);
+  };
+  NX.quick49 = (r) => r && r.kind === "element" ? NX.open("elements", { z: r.e.z }) : r && (r.kind === "capital" || r.kind === "flag") ? NX.open("atlas", { code: r.c.code }) : q0(r);
+  NX.quick49Label = (r) => r && r.kind === "capital" ? ["The capital of " + r.c.name + " is " + r.c.capital, "Nebulux Atlas, " + r.c.contName, "atlas", "Answer"]
+    : r && r.kind === "flag" ? ["The flag of " + r.c.name, "Open it in Nebulux Atlas", "atlas", "Answer"]
+    : r && r.kind === "element" ? [r.e.name + " (" + r.e.sym + ") is element " + r.e.z, NX.elementKinds[r.e.kind][0] + ", atomic mass " + r.e.mass + ". Opens Nebulux Elements", "elements", "Answer"] : l0(r);
 })();
 
 // ---------- Start > All apps tags the apps that are new in this version with "New" until you open them ----------

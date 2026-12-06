@@ -519,6 +519,13 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate((PT) => document.querySelector(PT + ".ptb-quiz [data-a=qx]").click(), PT);
   await p.evaluate(() => NX.closeAll());
 
+  ok(await p.evaluate(() => { const a = NX.elementFormula("H2O"), b = NX.elementFormula("Ca(OH)2"), c = NX.elementFormula("CuSO4·5H2O"); return a.mass === 18.015 && b.mass === 74.092 && c.parts.find((x) => x.sym === "O").n === 9 && NX.elementFormula("Xy") === null && NX.elementFormula("H2O)") === null; }), "formula mass works out H2O, Ca(OH)2 and CuSO4·5H2O");
+  await p.evaluate(() => { NX.closeAll(); NX.open("elements"); }); await wait(400);
+  await p.evaluate(() => document.querySelector(".win[data-app=elements] [data-a=formula]").click()); await wait(200);
+  await p.evaluate(() => { const i = document.querySelector(".win[data-app=elements] .ptb-fin"); i.value = "C6H12O6"; i.dispatchEvent(new Event("input")); }); await wait(150);
+  ok(await p.evaluate(() => /180\.156/.test(document.querySelector(".win[data-app=elements] .ptb-fbig").textContent) && document.querySelectorAll(".win[data-app=elements] .ptb-ft tr").length === 3), "typing glucose shows 180.156 grams per mole and each element");
+  await shot("elements-formula");
+  await p.evaluate(() => NX.closeAll());
   // ---------- Nebulux Word Hunt ----------
   ok(await p.evaluate(() => { for (const sz of ["easy", "medium", "hard"]) { const P = NX.huntMake("TIGER LION ZEBRA HORSE RABBIT MONKEY PANDA KOALA EAGLE SHARK WHALE OTTER CAMEL GIRAFFE".split(" "), sz); const want = { easy: 6, medium: 9, hard: 12 }[sz];
     if (P.words.length !== want || P.grid.length !== P.n || P.grid.some((r) => r.some((c) => !/^[A-Z]$/.test(c)))) return false;
@@ -527,7 +534,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => NX.huntLine([0, 0], [3, 3]).length === 4 && NX.huntLine([2, 5], [2, 1]).length === 5 && NX.huntLine([0, 0], [1, 3]) === null && NX.huntClean("cat, Dog;  fish  ox cat").join() === "CAT,DOG,FISH"), "lines go straight or diagonal, and your own words are cleaned up");
   await p.evaluate(() => { NX.closeAll(); NX.setData("hunt-theme", "Space"); NX.setData("hunt-size", "easy"); NX.open("wordhunt"); }); await wait(400);
   const WH = ".win[data-app=wordhunt] ";
-  ok(await p.evaluate((WH) => document.querySelector(WH + ".tr-chip.on").dataset.t === "Space" && document.querySelectorAll(WH + "[data-t]").length === 9, WH), "Word Hunt opens on your last theme with eight themes plus your own words");
+  ok(await p.evaluate((WH) => document.querySelector(WH + ".tr-chip.on").dataset.t === "Space" && document.querySelectorAll(WH + "[data-t]").length === 11, WH), "Word Hunt opens on your last theme with ten themes plus your own words");
   await p.click(WH + "[data-a=go]"); await wait(300);
   ok(await p.evaluate((WH) => document.querySelectorAll(WH + ".wh-c").length === 64 && document.querySelectorAll(WH + ".wh-words span").length === 6 && /0 of 6 found/.test(document.querySelector(WH + ".wh-count").textContent), WH), "an easy puzzle is 8 by 8 with 6 words to find");
   await shot("wordhunt");
@@ -622,6 +629,15 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((F4) => NX.wins.get("four").four.state().over && /Player 1 wins!/.test(document.querySelector(F4 + ".f4-who").textContent) && document.querySelectorAll(F4 + "i.f4w").length === 4, F4), "with two players, four down wins and lights up the line");
   await shot("four-win");
   await p.evaluate(() => { NX.setData("four-mode", "ai"); NX.closeAll(); });
+
+  // ---------- Start answers ----------
+  ok(await p.evaluate(() => { const a = NX.parseQuick49("what is the capital of japan?"), b = NX.parseQuick49("France's capital"), c = NX.parseQuick49("element fe"), d = NX.parseQuick49("gold element"), e = NX.parseQuick49("element 6"), f = NX.parseQuick49("flag of kenya");
+    return a.kind === "capital" && a.c.capital === "Tokyo" && b.c.capital === "Paris" && c.e.name === "Iron" && d.e.sym === "Au" && e.e.name === "Carbon" && f.kind === "flag" && f.c.code === "KE" && /Tokyo/.test(NX.quick49Label(a)[0]) && NX.quick49Label(a)[3] === "Answer" && NX.parseQuick49("element of surprise") === null && NX.parseQuick49("define happy").kind === "define"; }), "Start answers the capital of a country, a flag, and an element by name, symbol or number");
+  await p.evaluate(() => { NX.closeAll(); NX.quick49(NX.parseQuick49("capital of peru")); }); await wait(600);
+  ok(await p.evaluate(() => NX.wins.get("atlas") && NX.wins.get("atlas").atlas.state().sel === "PE"), "pressing the answer opens Atlas on that country");
+  await p.evaluate(() => { NX.closeAll(); NX.quick49(NX.parseQuick49("element 79")); }); await wait(600);
+  ok(await p.evaluate(() => NX.wins.get("elements") && NX.wins.get("elements").elements.state().sel === 79), "and an element answer opens Elements on it");
+  await p.evaluate(() => NX.closeAll());
 
   // ---------- they're in Start and the Store ----------
   ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
