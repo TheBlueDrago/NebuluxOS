@@ -534,7 +534,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => NX.huntLine([0, 0], [3, 3]).length === 4 && NX.huntLine([2, 5], [2, 1]).length === 5 && NX.huntLine([0, 0], [1, 3]) === null && NX.huntClean("cat, Dog;  fish  ox cat").join() === "CAT,DOG,FISH"), "lines go straight or diagonal, and your own words are cleaned up");
   await p.evaluate(() => { NX.closeAll(); NX.setData("hunt-theme", "Space"); NX.setData("hunt-size", "easy"); NX.open("wordhunt"); }); await wait(400);
   const WH = ".win[data-app=wordhunt] ";
-  ok(await p.evaluate((WH) => document.querySelector(WH + ".tr-chip.on").dataset.t === "Space" && document.querySelectorAll(WH + "[data-t]").length === 11, WH), "Word Hunt opens on your last theme with ten themes plus your own words");
+  ok(await p.evaluate((WH) => document.querySelector(WH + ".tr-chip.on").dataset.t === "Space" && document.querySelectorAll(WH + "[data-t]").length === 15, WH), "Word Hunt opens on your last theme with fourteen themes plus your own words");
   await p.click(WH + "[data-a=go]"); await wait(300);
   ok(await p.evaluate((WH) => document.querySelectorAll(WH + ".wh-c").length === 64 && document.querySelectorAll(WH + ".wh-words span").length === 6 && /0 of 6 found/.test(document.querySelector(WH + ".wh-count").textContent), WH), "an easy puzzle is 8 by 8 with 6 words to find");
   await shot("wordhunt");
@@ -663,7 +663,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
     return NX.guessShow("ICE CREAM", new Set(["C", "E"])) === "_CE C_E__" && NX.guessClean(" ice-cream 2 ") === "ICECREAM" && NX.guessClean("big  cat") === "BIG CAT"; }), "Guess the Word picks words from the theme, shows found letters, and cleans a typed word");
   await p.evaluate(() => { NX.closeAll(); NX.setData("guess-stats", { won: 0, lost: 0, streak: 0, best: 0 }); NX.open("guess"); }); await wait(400);
   const GW = ".win[data-app=guess] ";
-  ok(await p.evaluate((GW) => document.querySelectorAll(GW + "[data-t]").length === 11 && !!document.querySelector(GW + "[data-a=two]"), GW), "Guess the Word has Any plus ten themes, and two players");
+  ok(await p.evaluate((GW) => document.querySelectorAll(GW + "[data-t]").length === 15 && !!document.querySelector(GW + "[data-a=two]"), GW), "Guess the Word has Any plus fourteen themes, and two players");
   await p.evaluate(() => NX.wins.get("guess").guess.play("PLANET", "Space")); await wait(200);
   ok(await p.evaluate((GW) => document.querySelectorAll(GW + ".gtw-word span").length === 6 && document.querySelectorAll(GW + ".gtw-keys [data-k]").length === 26 && document.querySelectorAll(GW + ".gtw-fuel i.on").length === 7, GW), "a word shows a blank per letter, 26 keys, and a full tank");
   await p.click(GW + ".gtw-keys [data-k=E]"); await p.click(GW + ".gtw-keys [data-k=Z]"); await wait(80);
