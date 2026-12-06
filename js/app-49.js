@@ -1521,9 +1521,110 @@
     } };
 })();
 
+// ---------- Nebulux Word Hunt: find the hidden words in a grid of letters; themes, three sizes, best times, and your own word lists ----------
+(function () {
+  const THEMES = {
+    Animals: "TIGER LION ZEBRA HORSE RABBIT MONKEY PANDA KOALA EAGLE SHARK WHALE OTTER CAMEL GIRAFFE PARROT TURTLE DOLPHIN SNAKE",
+    Space: "PLANET COMET ORBIT ROCKET GALAXY NEBULA METEOR SATURN MARS VENUS MOON STAR JUPITER ASTEROID GRAVITY ECLIPSE",
+    Food: "PIZZA PASTA APPLE BANANA BREAD CHEESE SALAD TACO MANGO HONEY COOKIE GRAPE LEMON CARROT NOODLE BURGER",
+    Sports: "SOCCER TENNIS HOCKEY GOLF RUGBY BOXING SKIING SURFING CRICKET BASEBALL CYCLING ROWING KARATE DIVING",
+    Colors: "RED BLUE GREEN YELLOW PURPLE ORANGE PINK BROWN BLACK WHITE GRAY SILVER GOLD VIOLET CORAL TEAL",
+    School: "PENCIL ERASER RULER BOOK DESK TEACHER LUNCH RECESS SCIENCE MATH HISTORY MUSIC LIBRARY HOMEWORK PAPER",
+    Weather: "RAIN SNOW CLOUD STORM THUNDER WIND SUNNY FOGGY RAINBOW FROST HAIL BREEZE TORNADO DRIZZLE",
+    Ocean: "WAVE CORAL REEF SHELL SQUID CRAB TIDE ANCHOR ISLAND SEAWEED PEARL OCTOPUS JELLYFISH LOBSTER"
+  };
+  const SIZES = { easy: { n: 8, words: 6, dirs: [[0, 1], [1, 0]] }, medium: { n: 11, words: 9, dirs: [[0, 1], [1, 0], [1, 1], [-1, 1]] }, hard: { n: 14, words: 12, dirs: [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]] } };
+  const LETTERS = "ABCDEFGHIJKLMNOPRSTUWY";
+  const shuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  NX.huntClean = (t) => [...new Set(String(t || "").toUpperCase().split(/[^A-Z]+/).filter((w) => w.length >= 3 && w.length <= 12))];
+  // build a puzzle: place each word in a random free direction, fill the rest with random letters
+  NX.huntMake = (words, size, rnd) => {
+    const S = SIZES[size] || SIZES.easy, n = S.n, r = rnd || Math.random, G = [...Array(n)].map(() => Array(n).fill("")), placed = [];
+    const list = shuffle(words.filter((w) => w.length <= n), r);
+    for (const w of list) {
+      if (placed.length >= S.words) break;
+      let ok = false;
+      for (let t = 0; t < 200 && !ok; t++) {
+        const [dr, dc] = S.dirs[Math.floor(r() * S.dirs.length)], r0 = Math.floor(r() * n), c0 = Math.floor(r() * n), r1 = r0 + dr * (w.length - 1), c1 = c0 + dc * (w.length - 1);
+        if (r1 < 0 || r1 >= n || c1 < 0 || c1 >= n) continue;
+        if ([...w].every((ch, k) => { const x = G[r0 + dr * k][c0 + dc * k]; return !x || x === ch; })) { [...w].forEach((ch, k) => (G[r0 + dr * k][c0 + dc * k] = ch)); placed.push({ w, r0, c0, dr, dc }); ok = true; }
+      }
+    }
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) if (!G[i][j]) G[i][j] = LETTERS[Math.floor(r() * LETTERS.length)];
+    return { n, grid: G, words: placed.sort((a, b) => a.w.localeCompare(b.w)) };
+  };
+  // the cells from one cell to another, if they make a straight line (across, down or diagonal)
+  NX.huntLine = (a, b) => { const dr = Math.sign(b[0] - a[0]), dc = Math.sign(b[1] - a[1]), lr = Math.abs(b[0] - a[0]), lc = Math.abs(b[1] - a[1]); if (lr && lc && lr !== lc) return null; const len = Math.max(lr, lc) + 1; return [...Array(len)].map((_, k) => [a[0] + dr * k, a[1] + dc * k]); };
+  const fmt = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+
+  NX.apps.wordhunt = { name: "Nebulux Word Hunt", icon: "wordhunt", builtIn: true, category: "Games", rating: "4.7", size: "1 MB", w: 900, h: 660, minW: 360, minH: 500,
+    desc: "Find the hidden words in a grid of letters. Pick a theme like Animals, Space or Food, or type your own words, like this week's spelling list. Easy, medium or hard, with words that go across, down, diagonal and backwards.",
+    open(body, win) {
+      body.classList.add("wh");
+      let theme = NX.data("hunt-theme", "Animals"), size = NX.data("hunt-size", "easy"), P = null, found = new Set(), start = null, t0 = 0, timer = 0, secs = 0, over = false, own = null;
+      const $ = (s) => body.querySelector(s);
+      const home = () => {
+        clearInterval(timer); const B = NX.data("hunt-best", {});
+        body.innerHTML = `<div class="tv-home wh-home"><div class="tv-logo">${NX.icon("wordhunt", 64)}</div><h2>Nebulux Word Hunt</h2><p>Find every hidden word as fast as you can.</p>
+          <div class="tv-l">Theme</div><div class="rd-chips">${Object.keys(THEMES).map((k) => `<button class="tr-chip${k === theme ? " on" : ""}" data-t="${k}">${k}</button>`).join("")}<button class="tr-chip${theme === "own" ? " on" : ""}" data-t="own">Your own words</button></div>
+          ${theme === "own" ? `<textarea class="s-in wh-own" maxlength="600" spellcheck="false" placeholder="Type or paste your words, like your spelling list" aria-label="Your own words">${NX.esc(NX.data("hunt-own", ""))}</textarea>` : ""}
+          <div class="tv-l">How hard</div><div class="tv-diff">${[["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]].map(([k, n]) => `<button class="${k === size ? "on" : ""}" data-s="${k}">${n}</button>`).join("")}</div>
+          <button class="btn primary tv-go" data-a="go">Play</button><small class="tv-best">${B[theme + ":" + size] ? "Your best time here: " + fmt(B[theme + ":" + size]) : "No best time here yet"}</small></div>`;
+        const keepOwn = () => { const ta = $(".wh-own"); if (ta) NX.setData("hunt-own", ta.value); };
+        body.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { keepOwn(); theme = b.dataset.t; NX.setData("hunt-theme", theme); home(); if (theme === "own") $(".wh-own").focus(); }));
+        body.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { keepOwn(); size = b.dataset.s; NX.setData("hunt-size", size); home(); }));
+        $("[data-a=go]").onclick = () => { keepOwn(); play(); };
+      };
+      const play = () => {
+        let words = theme === "own" ? NX.huntClean(NX.data("hunt-own", "")) : THEMES[theme].split(" ");
+        if (theme === "own" && words.length < 3) { NX.toast("Type at least 3 words, each 3 letters or more."); return; }
+        P = NX.huntMake(words, size); found = new Set(); over = false; start = null; secs = 0; t0 = Date.now();
+        body.innerHTML = `<div class="wh-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b>${theme === "own" ? "Your own words" : theme}</b><span class="wh-count"></span><span class="wh-time">0:00</span></div>
+          <div class="wh-main"><div class="wh-grid" style="--n:${P.n}" role="grid" aria-label="Letters">${P.grid.map((row, i) => row.map((ch, j) => `<span class="wh-c" data-r="${i}" data-c="${j}">${ch}</span>`).join("")).join("")}</div>
+          <div class="wh-words">${P.words.map((x) => `<span data-w="${x.w}">${x.w}</span>`).join("")}</div></div><p class="wh-tip">Drag across a word, or press its first and last letter.</p></div>`;
+        count(); clearInterval(timer);
+        timer = setInterval(() => { if (!body.isConnected) return clearInterval(timer); if (over) return; secs = Math.floor((Date.now() - t0) / 1000); const t = $(".wh-time"); if (t) t.textContent = fmt(secs); }, 500);
+        $("[data-a=home]").onclick = home;
+        const grid = $(".wh-grid"); let drag = null, moved = false;
+        const cellAt = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); const c = el && el.closest && el.closest(".wh-c"); return c && grid.contains(c) ? [+c.dataset.r, +c.dataset.c] : null; };
+        grid.onpointerdown = (e) => { const c = cellAt(e); if (!c || over) return; e.preventDefault(); drag = c; moved = false; paint(start ? NX.huntLine(start, c) : [c]); };
+        grid.onpointermove = (e) => { if (!drag) return; const c = cellAt(e); if (!c) return; if (c[0] !== drag[0] || c[1] !== drag[1]) moved = true; const L = NX.huntLine(drag, c); paint(L || [drag]); };
+        const up = (e) => { if (!drag) return; const c = cellAt(e) || drag, a = drag; drag = null;
+          if (moved) { start = null; tryLine(NX.huntLine(a, c)); return; }
+          // pressing: first press marks the start, second press marks the end
+          if (!start) { start = a; paint([a]); } else { const L = NX.huntLine(start, a); start = null; if (!tryLine(L)) paint([]); } };
+        grid.onpointerup = up; grid.onpointerleave = (e) => { if (drag && moved) up(e); };
+      };
+      const paint = (cells) => { body.querySelectorAll(".wh-c.sel").forEach((c) => c.classList.remove("sel")); (cells || []).forEach(([r, c]) => { const el = body.querySelector(`.wh-c[data-r="${r}"][data-c="${c}"]`); if (el) el.classList.add("sel"); }); };
+      const count = () => { $(".wh-count").textContent = found.size + " of " + P.words.length + " found"; };
+      // a line counts if it spells a word that's still hidden, either way round
+      const tryLine = (L) => {
+        if (!L || L.length < 2) { paint([]); return false; }
+        const s = L.map(([r, c]) => P.grid[r][c]).join(""), rev = [...s].reverse().join(""), x = P.words.find((w) => !found.has(w.w) && (w.w === s || w.w === rev) && L.length === w.w.length);
+        paint([]); if (!x) return false;
+        mark(x); return true;
+      };
+      const mark = (x) => {
+        found.add(x.w); const hue = (found.size * 47) % 360;
+        for (let k = 0; k < x.w.length; k++) { const el = body.querySelector(`.wh-c[data-r="${x.r0 + x.dr * k}"][data-c="${x.c0 + x.dc * k}"]`); el.classList.add("got"); el.style.setProperty("--h", hue); }
+        body.querySelector(`.wh-words [data-w="${x.w}"]`).classList.add("got"); count();
+        if (found.size === P.words.length) win_();
+      };
+      const win_ = () => {
+        over = true; clearInterval(timer); secs = Math.max(1, Math.round((Date.now() - t0) / 1000)); const B = NX.data("hunt-best", {}), k = theme + ":" + size, old = B[k], isBest = !old || secs < old; if (isBest) { B[k] = secs; NX.setData("hunt-best", B); }
+        const box = document.createElement("div"); box.className = "wh-done";
+        box.innerHTML = `<div class="ptb-qc ptb-qend"><h2>You found them all!</h2><div class="tv-big">${fmt(secs)}<small>your time</small></div>${isBest ? `<p class="tv-good">${old ? "A new best time!" : "Your first time here."}</p>` : `<p class="tv-best">Your best: ${fmt(old)}</p>`}<div class="tv-endb"><button class="btn primary" data-a="again">New puzzle</button><button class="btn" data-a="home2">Change theme</button></div></div>`;
+        body.appendChild(box); box.querySelector("[data-a=again]").onclick = play; box.querySelector("[data-a=home2]").onclick = home;
+      };
+      win.onclose = () => clearInterval(timer);
+      win.wordhunt = { play, home, puzzle: () => P, found: () => [...found], solve: (w) => { const x = P.words.find((y) => y.w === w); if (x && !found.has(w)) mark(x); }, tryLine, state: () => ({ theme, size, over, secs, found: found.size, n: P && P.words.length }) };
+      home();
+    } };
+})();
+
 // ---------- Start > All apps tags the apps that are new in this version with "New" until you open them ----------
 (function () {
-  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements"];
+  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt"];
   NX.newBadge = (id) => NX.me && NX.newApps.includes(id) && !(NX.data("seen-new", []) || []).includes(id);
   document.addEventListener("nx:winopen", (e) => { const id = e.detail; if (!NX.me || !NX.newApps.includes(id)) return; const S = NX.data("seen-new", []) || []; if (!S.includes(id)) { S.push(id); NX.setData("seen-new", S); } });
 })();

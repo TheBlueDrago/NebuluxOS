@@ -519,8 +519,40 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate((PT) => document.querySelector(PT + ".ptb-quiz [data-a=qx]").click(), PT);
   await p.evaluate(() => NX.closeAll());
 
+  // ---------- Nebulux Word Hunt ----------
+  ok(await p.evaluate(() => { for (const sz of ["easy", "medium", "hard"]) { const P = NX.huntMake("TIGER LION ZEBRA HORSE RABBIT MONKEY PANDA KOALA EAGLE SHARK WHALE OTTER CAMEL GIRAFFE".split(" "), sz); const want = { easy: 6, medium: 9, hard: 12 }[sz];
+    if (P.words.length !== want || P.grid.length !== P.n || P.grid.some((r) => r.some((c) => !/^[A-Z]$/.test(c)))) return false;
+    if (!P.words.every((x) => [...x.w].every((ch, k) => P.grid[x.r0 + x.dr * k][x.c0 + x.dc * k] === ch))) return false;
+    if (sz === "easy" && P.words.some((x) => x.dr < 0 || x.dc < 0 || (x.dr && x.dc))) return false; } return true; }), "Word Hunt hides every word in the grid; easy only goes across and down");
+  ok(await p.evaluate(() => NX.huntLine([0, 0], [3, 3]).length === 4 && NX.huntLine([2, 5], [2, 1]).length === 5 && NX.huntLine([0, 0], [1, 3]) === null && NX.huntClean("cat, Dog;  fish  ox cat").join() === "CAT,DOG,FISH"), "lines go straight or diagonal, and your own words are cleaned up");
+  await p.evaluate(() => { NX.closeAll(); NX.setData("hunt-theme", "Space"); NX.setData("hunt-size", "easy"); NX.open("wordhunt"); }); await wait(400);
+  const WH = ".win[data-app=wordhunt] ";
+  ok(await p.evaluate((WH) => document.querySelector(WH + ".tr-chip.on").dataset.t === "Space" && document.querySelectorAll(WH + "[data-t]").length === 9, WH), "Word Hunt opens on your last theme with eight themes plus your own words");
+  await p.click(WH + "[data-a=go]"); await wait(300);
+  ok(await p.evaluate((WH) => document.querySelectorAll(WH + ".wh-c").length === 64 && document.querySelectorAll(WH + ".wh-words span").length === 6 && /0 of 6 found/.test(document.querySelector(WH + ".wh-count").textContent), WH), "an easy puzzle is 8 by 8 with 6 words to find");
+  await shot("wordhunt");
+  { const x = await p.evaluate(() => NX.wins.get("wordhunt").wordhunt.puzzle().words[0]);
+    const pt = async (r, c) => { const b = await p.$eval(WH + `.wh-c[data-r="${r}"][data-c="${c}"]`, (el) => { const q = el.getBoundingClientRect(); return [q.x + q.width / 2, q.y + q.height / 2]; }); return b; };
+    const a = await pt(x.r0, x.c0), b = await pt(x.r0 + x.dr * (x.w.length - 1), x.c0 + x.dc * (x.w.length - 1));
+    await p.mouse.move(a[0], a[1]); await p.mouse.down(); await p.mouse.move((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, { steps: 3 }); await p.mouse.move(b[0], b[1], { steps: 3 }); await p.mouse.up(); await wait(200);
+    ok(await p.evaluate((WH, w) => document.querySelector(WH + `.wh-words [data-w="${w}"]`).classList.contains("got") && /1 of 6 found/.test(document.querySelector(WH + ".wh-count").textContent), WH, x.w), "dragging across a word finds it");
+    const y = await p.evaluate(() => NX.wins.get("wordhunt").wordhunt.puzzle().words[1]);
+    const c = await pt(y.r0 + y.dr * (y.w.length - 1), y.c0 + y.dc * (y.w.length - 1)), d = await pt(y.r0, y.c0);
+    await p.mouse.click(c[0], c[1]); await wait(100); await p.mouse.click(d[0], d[1]); await wait(200);
+    ok(await p.evaluate(() => NX.wins.get("wordhunt").wordhunt.found().length === 2), "pressing the last letter and then the first finds a word too (either way round)");
+    await p.mouse.click(a[0], a[1]); await wait(80); await p.mouse.click(b[0], b[1]); await wait(150);
+    ok(await p.evaluate(() => NX.wins.get("wordhunt").wordhunt.found().length === 2), "a word you already found doesn't count twice"); }
+  await p.evaluate(() => { const W = NX.wins.get("wordhunt").wordhunt; W.puzzle().words.forEach((x) => W.solve(x.w)); }); await wait(300);
+  ok(await p.evaluate((WH) => !!document.querySelector(WH + ".wh-done") && /found them all/.test(document.querySelector(WH + ".wh-done").textContent) && NX.data("hunt-best", {})["Space:easy"] >= 1, WH), "finding every word shows your time and keeps your best");
+  await shot("wordhunt-done");
+  await p.click(WH + "[data-a=home2]"); await wait(200);
+  await p.click(WH + "[data-t=own]"); await wait(200);
+  await p.evaluate((WH) => { document.querySelector(WH + ".wh-own").value = "friend because people would"; }, WH); await p.click(WH + "[data-a=go]"); await wait(300);
+  ok(await p.evaluate(() => { const P = NX.wins.get("wordhunt").wordhunt.puzzle(); return P.words.map((x) => x.w).sort().join() === "BECAUSE,FRIEND,PEOPLE,WOULD" && NX.data("hunt-own", "") === "friend because people would"; }), "Your own words makes a puzzle from your list");
+  await p.evaluate(() => NX.closeAll());
+
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
   ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
