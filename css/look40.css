@@ -1868,3 +1868,4 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .atl-qflag{display:flex;justify-content:center;margin-top:12px}.atl-qflag img,.atl-qflag .atl-nof{width:min(240px,70%);aspect-ratio:3/2;object-fit:cover;border-radius:10px;box-shadow:0 0 0 1px var(--line)}
 @media (max-width:640px){.atl-main{flex-direction:column}.atl-side{width:auto;max-height:55%}.atl-list{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
 .ptb-qc{background:#16141f}[data-theme=light] .ptb-qc{background:#fff}
+.atl-flag{margin-right:30px}
