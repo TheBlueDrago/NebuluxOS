@@ -109,7 +109,8 @@
         try {
           const r = await NX.translate(text, f, t); if (my !== seq) return;
           out.textContent = r; $(".tr-state").textContent = "";
-          const L = hist().filter((h) => !(h.text === text && h.to === t)); L.unshift({ text, out: r, from: f, to: t, at: Date.now() }); NX.setData("tr-hist", L.slice(0, 30)); drawHist();
+          // a half-typed sentence from a moment ago is replaced by the finished one, so Recent keeps whole translations
+          const L = hist().filter((h) => !(h.to === t && (h.text === text || (Date.now() - (h.at || 0) < 15000 && (text.startsWith(h.text) || h.text.startsWith(text)))))); L.unshift({ text, out: r, from: f, to: t, at: Date.now() }); NX.setData("tr-hist", L.slice(0, 30)); drawHist();
         } catch (e) { if (my === seq) { out.innerHTML = `<p class="tr-off">That didn't translate. ${NX.esc(e.message || "")} Try again in a moment.</p>`; $(".tr-state").textContent = ""; } }
         out.classList.remove("busy"); drawStar();
       };
