@@ -1948,3 +1948,6 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .gtw-keys [data-k].ok{background:#16a34a;color:#fff;border-color:transparent}.gtw-keys [data-k].no{opacity:.35}
 .gtw-keys [data-k]:disabled{cursor:default}
 @media (max-width:520px){.gtw-main{gap:14px}.gtw-word span{width:26px;height:38px;font-size:22px}.gtw-word{gap:5px}.gtw-rocket svg{width:44px;height:88px}.gtw-keys [data-k]{height:44px;font-size:15px}.gtw-keys>div{gap:4px}}
+.gtw-today{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:min(420px,100%);padding:12px 16px;margin:6px 0 4px;border-radius:16px;border:1px solid color-mix(in srgb,#f97316 45%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,#f97316 20%,var(--card)),color-mix(in srgb,#facc15 10%,var(--card)));color:var(--txt);font:inherit;text-align:left;cursor:pointer}
+.gtw-today b{font-size:16px}.gtw-today span{font-size:13px;color:var(--sub)}
+.gtw-today:hover{border-color:#f97316}.gtw-today.done{cursor:default;opacity:.8;background:var(--card);border-color:var(--line)}

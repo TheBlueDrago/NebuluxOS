@@ -702,6 +702,16 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { const g = NX.wins.get("guess").guess; "BIGCAT".split("").forEach((c) => g.press(c)); }); await wait(150);
   ok(await p.evaluate(() => NX.data("guess-stats").won === 1 && NX.wins.get("guess").guess.state().over), "a two-player game does not change your own score");
   await shot("guess-two");
+  ok(await p.evaluate(() => { const a = NX.guessDay(new Date(2026, 11, 6)), b = NX.guessDay(new Date(2026, 11, 6)), days = new Set([...Array(20)].map((_, i) => NX.guessDay(new Date(2026, 0, i + 1)).word));
+    return a.word === b.word && a.theme === b.theme && NX.huntThemes[a.theme].split(" ").includes(a.word) && days.size >= 12; }), "Today's word is the same all day and changes from day to day");
+  await p.evaluate(() => { NX.closeAll(); NX.setData("guess-daily", {}); NX.open("guess"); }); await wait(400);
+  await p.click(GW + "[data-a=today]"); await wait(200);
+  ok(await p.evaluate((GW) => { const s = NX.wins.get("guess").guess.state(), d = NX.guessDay(); return s.daily && s.word === d.word && /Today's word/.test(document.querySelector(GW + ".gtw-th").textContent); }, GW), "Today's word plays the word of the day");
+  await p.evaluate(() => { const g = NX.wins.get("guess").guess; [...new Set(g.state().word.replace(/ /g, ""))].forEach((c) => g.press(c)); }); await wait(150);
+  ok(await p.evaluate((GW) => { const T = NX.data("guess-daily"); return T.won && T.word === NX.guessDay().word && /Play more words/.test(document.querySelector(GW + "[data-a=again]").textContent); }, GW), "solving it is saved for today");
+  await p.click(GW + "[data-a=home2]"); await wait(150);
+  ok(await p.evaluate((GW) => { const b = document.querySelector(GW + "[data-a=today]"); return b.disabled && /Solved today/.test(b.textContent); }, GW), "and the home screen says it's done until tomorrow");
+  await shot("guess-home");
 
   // ---------- Start answers ----------
   ok(await p.evaluate(() => { const a = NX.parseQuick49("what is the capital of japan?"), b = NX.parseQuick49("France's capital"), c = NX.parseQuick49("element fe"), d = NX.parseQuick49("gold element"), e = NX.parseQuick49("element 6"), f = NX.parseQuick49("flag of kenya");

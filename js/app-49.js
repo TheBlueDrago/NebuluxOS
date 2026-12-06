@@ -2034,24 +2034,31 @@
     return { word: L[Math.floor(r() * L.length)], theme: th }; };
   // what the player sees: letters they found, and _ for the rest
   NX.guessShow = (word, got) => [...word].map((c) => (/[A-Z]/.test(c) && !got.has(c) ? "_" : c)).join("");
+  // today's word: the same for everyone on the same day
+  NX.guessDay = (d) => { d = d || new Date(); let t = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+    const r = () => { t = (t + 0x6d2b79f5) | 0; let x = Math.imul(t ^ (t >>> 15), 1 | t); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x; return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+    r(); r(); return NX.guessPick("Any", r); };
+  const dayKey = (d) => { d = d || new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
   NX.guessClean = (t) => String(t || "").toUpperCase().replace(/[^A-Z ]/g, "").replace(/\s+/g, " ").trim().slice(0, 20);
 
   NX.apps.guess = { name: "Nebulux Guess the Word", icon: "guess", builtIn: true, category: "Games", rating: "4.6", size: "1 MB", w: 780, h: 660, minW: 360, minH: 520,
     desc: "Guess the hidden word one letter at a time before the rocket runs out of fuel. Ten themes, a hint when you are stuck, win streaks, and a two-player mode where a friend picks the word.",
     open(body, win, opts) {
       body.classList.add("gtw"); body.tabIndex = -1;
-      let theme = NX.data("guess-theme", "Any"), word = "", wTheme = "", got = new Set(), bad = new Set(), fuel = FUEL, over = false, two = false, hints = 0;
+      let theme = NX.data("guess-theme", "Any"), word = "", wTheme = "", got = new Set(), bad = new Set(), fuel = FUEL, over = false, two = false, hints = 0, daily = false;
       const $ = (s) => body.querySelector(s);
       const stats = () => NX.data("guess-stats", { won: 0, lost: 0, streak: 0, best: 0 });
       const home = () => {
-        const S = stats();
+        const S = stats(), T = NX.data("guess-daily", {}), done = T.day === dayKey();
         body.innerHTML = `<div class="tv-home"><div class="tv-logo">${NX.icon("guess", 64)}</div><h2>Guess the Word</h2><p>Find the word before the rocket runs out of fuel.</p>
+          <button class="gtw-today${done ? " done" : ""}" data-a="today"${done ? " disabled" : ""}><b>Today's word</b><span>${done ? (T.won ? "Solved today: " + T.word + ". Come back tomorrow for a new one." : "Today's word was " + T.word + ". Come back tomorrow.") : "One word a day, the same for everyone."}</span></button>
           <div class="tv-l">Theme</div><div class="rd-chips">${["Any", ...Object.keys(NX.huntThemes || {})].map((k) => `<button class="tr-chip${k === theme ? " on" : ""}" data-t="${k}">${k}</button>`).join("")}</div>
           <button class="btn primary tv-go" data-a="go">Play</button><button class="btn gtw-twob" data-a="two">Two players: a friend picks the word</button>
           <small class="tv-best">${S.won + S.lost ? `${S.won} won, ${S.lost} lost. Win streak: ${S.streak}, best ${S.best}` : "No games yet"}</small></div>`;
         body.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { theme = b.dataset.t; NX.setData("guess-theme", theme); home(); }));
         $("[data-a=go]").onclick = () => { const p = NX.guessPick(theme); play(p.word, p.theme, false); };
         $("[data-a=two]").onclick = pickTwo;
+        if (!done) $("[data-a=today]").onclick = () => { const p = NX.guessDay(); play(p.word, p.theme, false, true); };
       };
       const pickTwo = () => {
         body.innerHTML = `<div class="tv-home"><div class="tv-logo">${NX.icon("guess", 64)}</div><h2>Pick a secret word</h2><p>Player 1 types a word while Player 2 looks away.</p>
@@ -2060,8 +2067,8 @@
         $("[data-a=back]").onclick = home; $(".gtw-sw").focus();
         $(".gtw-secret").onsubmit = (e) => { e.preventDefault(); const w = NX.guessClean($(".gtw-sw").value); if (w.replace(/ /g, "").length < 2) { $(".gtw-err").textContent = "Type a word with at least 2 letters."; return; } play(w, $(".gtw-sh").value.trim() || "A friend's word", true); };
       };
-      const play = (w, th, isTwo) => {
-        word = w; wTheme = th; two = !!isTwo; got = new Set(); bad = new Set(); fuel = FUEL; over = false; hints = 0;
+      const play = (w, th, isTwo, isDaily) => {
+        word = w; wTheme = th; two = !!isTwo; daily = !!isDaily; got = new Set(); bad = new Set(); fuel = FUEL; over = false; hints = 0;
         body.innerHTML = `<div class="gtw-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b class="gtw-th"></b><span class="wh-count gtw-left"></span>${two ? "" : `<button class="btn gtw-hint" data-a="hint">Hint</button>`}</div>
           <div class="gtw-main"><div class="gtw-rocket" aria-hidden="true"><svg viewBox="0 0 60 120" width="60" height="120"><path d="M30 6c12 12 16 30 14 58H16C14 36 18 18 30 6z" fill="#e5e7eb"/><circle cx="30" cy="40" r="7" fill="#60a5fa" stroke="#1e3a8a" stroke-width="2"/><path d="M16 64l-9 14 10-2zM44 64l9 14-10-2z" fill="#f43f5e"/><rect x="22" y="64" width="16" height="8" rx="2" fill="#94a3b8"/><path class="gtw-flame" d="M24 74c0 10 6 18 6 18s6-8 6-18z" fill="#f59e0b"/></svg>
           <div class="gtw-fuel">${[...Array(FUEL)].map(() => "<i></i>").join("")}</div></div>
@@ -2072,7 +2079,7 @@
         draw(); body.focus({ preventScroll: true });
       };
       const draw = () => {
-        $(".gtw-th").textContent = two ? "Hint: " + wTheme : wTheme;
+        $(".gtw-th").textContent = two ? "Hint: " + wTheme : daily ? "Today's word: " + wTheme : wTheme;
         $(".gtw-word").innerHTML = [...word].map((c) => (c === " " ? `<span class="gtw-gap"></span>` : `<span class="${got.has(c) || over ? "on" : ""}${over && !got.has(c) ? " miss" : ""}">${got.has(c) || over ? c : ""}</span>`)).join("");
         $(".gtw-left").textContent = fuel + " fuel left";
         body.querySelectorAll(".gtw-fuel i").forEach((x, i) => (x.className = i < fuel ? (fuel <= 2 ? "low" : "on") : ""));
@@ -2091,14 +2098,15 @@
         got.add(left[Math.floor(Math.random() * left.length)]); fuel--; hints++; $(".gtw-msg").textContent = "A letter for one fuel."; if (solved()) return end(true); draw(); };
       const end = (won) => {
         over = true; draw(); const S = stats();
+        if (daily) NX.setData("guess-daily", { day: dayKey(), won, word });
         if (!two) { if (won) { S.won++; S.streak++; S.best = Math.max(S.best, S.streak); } else { S.lost++; S.streak = 0; } NX.setData("guess-stats", S); }
         $(".gtw-rocket").classList.add(won ? "go" : "out");
         $(".gtw-msg").innerHTML = (won ? `<b class="tv-good">${bad.size === 0 && !hints ? "Perfect, no misses!" : "You got it! Liftoff!"}</b>` : `<b class="tv-bad">Out of fuel. The word was ${word}.</b>`) + (!two && won && S.streak >= 2 ? ` <span class="tv-best">Win streak: ${S.streak}</span>` : "");
-        const k = $(".gtw-keys"); k.innerHTML = `<div class="tv-endb" style="justify-content:center"><button class="btn primary" data-a="again">${two ? "New secret word" : "Next word"}</button><button class="btn" data-a="home2">Change</button></div>`;
+        const k = $(".gtw-keys"); k.innerHTML = `<div class="tv-endb" style="justify-content:center"><button class="btn primary" data-a="again">${two ? "New secret word" : daily ? "Play more words" : "Next word"}</button><button class="btn" data-a="home2">Change</button></div>`;
         k.onclick = null; k.querySelector("[data-a=again]").onclick = () => { if (two) pickTwo(); else { const p = NX.guessPick(theme); play(p.word, p.theme, false); } }; k.querySelector("[data-a=home2]").onclick = home;
       };
       body.addEventListener("keydown", (e) => { if (!$(".gtw-play") || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input")) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); press(e.key); } else if (e.key === "Enter" && over) { e.preventDefault(); $("[data-a=again]").click(); } });
-      win.guess = { home, play, press, hint, pickTwo, state: () => ({ word, theme: wTheme, fuel, over, two, got: [...got], bad: [...bad], show: NX.guessShow(word, got) }) };
+      win.guess = { home, play, press, hint, pickTwo, state: () => ({ word, theme: wTheme, fuel, over, two, daily, got: [...got], bad: [...bad], show: NX.guessShow(word, got) }) };
       if (opts && opts.theme && (NX.huntThemes[opts.theme] || opts.theme === "Any")) { theme = opts.theme; NX.setData("guess-theme", theme); const p = NX.guessPick(theme); play(p.word, p.theme, false); } else home();
     } };
 })();
