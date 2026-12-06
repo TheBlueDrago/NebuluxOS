@@ -646,6 +646,13 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { const M = NX.wins.get("math").math; for (let k = 0; k < 18; k++) M.answer(M.q().ans); }); await wait(200);
   ok(await p.evaluate((MT) => !!document.querySelector(MT + ".wh-done") && /19/.test(document.querySelector(MT + ".wh-done .tv-big").textContent) && /Practice these/.test(document.querySelector(MT + ".wh-done").textContent) && NX.data("math-best", {})["mul:easy:twenty:3"].right === 19, MT), "after 20 questions it shows the score, what to practice, and keeps your best");
   await shot("math-done");
+  { const missedQ = await p.evaluate(() => document.querySelector(".win[data-app=math] .mth-miss span").textContent);
+    await p.click(MT + "[data-a=drill]"); await wait(200);
+    ok(await p.evaluate((MT, mq) => { const M = NX.wins.get("math").math, q = M.q(); return q.text + " = " + q.ans === mq && M.state().drill === 0 && /Practice: 1 to go/.test(document.querySelector(MT + ".mth-count").textContent); }, MT, missedQ), "Practice these asks just the question you missed");
+    await p.evaluate(() => { const M = NX.wins.get("math").math; M.answer(-1); }); await wait(80);
+    ok(await p.evaluate(() => { const M = NX.wins.get("math").math; return !M.state().over && M.state().drill === 0 && M.q() && M.state().n === 1; }), "missing it again brings it back");
+    await p.evaluate(() => { const M = NX.wins.get("math").math; M.answer(M.q().ans); }); await wait(150);
+    ok(await p.evaluate((MT) => /All fixed/.test(document.querySelector(MT + ".wh-done").textContent) && /in 2 tries/.test(document.querySelector(MT + ".wh-done").textContent) && NX.data("math-best", {})["mul:easy:twenty:3"].right === 19, MT), "getting it right ends practice, without touching your best score"); }
   await p.click(MT + "[data-a=home2]"); await wait(150); await p.click(MT + "[data-o=add]"); await wait(100); await p.click(MT + "[data-m=minute]"); await wait(100); await p.click(MT + "[data-a=go]"); await wait(300);
   await p.evaluate(() => { const M = NX.wins.get("math").math; for (let k = 0; k < 5; k++) M.answer(M.q().ans); M.end(); }); await wait(200);
   ok(await p.evaluate((MT) => /right in one minute/.test(document.querySelector(MT + ".wh-done").textContent) && NX.data("math-best", {})["add:easy:minute"] === 5, MT), "the one-minute challenge counts how many you get right");

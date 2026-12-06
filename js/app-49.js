@@ -1937,7 +1937,7 @@
     open(body, win, opts) {
       body.classList.add("mth");
       let op = NX.data("math-op", "add"), level = NX.data("math-level", "easy"), mode = NX.data("math-mode", "twenty"), table = NX.data("math-table", 0);
-      let Q = null, n = 0, right = 0, streak = 0, best = 0, t0 = 0, timer = 0, over = false, missed = [];
+      let Q = null, n = 0, right = 0, streak = 0, best = 0, t0 = 0, timer = 0, over = false, missed = [], drill = null;
       const $ = (s) => body.querySelector(s), key = () => op + ":" + level + ":" + mode + (op === "mul" || op === "div" ? ":" + table : "");
       const home = () => {
         clearInterval(timer); const B = NX.data("math-best", {}), b = B[key()];
@@ -1953,7 +1953,9 @@
         body.querySelectorAll("[data-m]").forEach((x) => (x.onclick = () => { mode = x.dataset.m; NX.setData("math-mode", mode); home(); }));
         $("[data-a=go]").onclick = start;
       };
-      const start = () => {
+      // start a round; with a list, it is a practice round of just those questions, and a miss comes back at the end until it is right
+      const start = (list) => {
+        drill = Array.isArray(list) && list.length ? list.slice() : null;
         n = 0; right = 0; streak = 0; best = 0; over = false; missed = []; t0 = Date.now();
         body.innerHTML = `<div class="mth-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b class="mth-count"></b><span class="wh-count mth-streak"></span><span class="wh-time mth-time"></span></div>
           <div class="mth-card"><div class="mth-q"></div><form class="mth-f" autocomplete="off"><input class="mth-in" inputmode="numeric" aria-label="Your answer" maxlength="6"><button class="btn primary" type="submit">Check</button></form><p class="mth-fb"></p></div>
@@ -1964,15 +1966,16 @@
         clearInterval(timer); timer = setInterval(tick, 200); next(); tick();
       };
       const tick = () => { if (!body.isConnected) return clearInterval(timer); if (over) return; const s = (Date.now() - t0) / 1000, el = $(".mth-time"); if (!el) return;
-        if (mode === "minute") { const left = Math.max(0, 60 - s); el.textContent = Math.ceil(left) + "s"; el.classList.toggle("low", left < 10); if (left <= 0) end(); } else el.textContent = Math.floor(s) + "s"; };
-      const next = () => { Q = NX.mathQ(op, level, table); $(".mth-q").textContent = Q.text + " = ?"; const i = $(".mth-in"); i.value = ""; i.focus({ preventScroll: true });
-        $(".mth-count").textContent = mode === "minute" ? right + " right" : "Question " + (n + 1) + " of 20"; $(".mth-streak").textContent = streak >= 3 ? streak + " in a row" : ""; };
+        if (mode === "minute" && !drill) { const left = Math.max(0, 60 - s); el.textContent = Math.ceil(left) + "s"; el.classList.toggle("low", left < 10); if (left <= 0) end(); } else el.textContent = Math.floor(s) + "s"; };
+      const next = () => { Q = drill ? drill.shift() : NX.mathQ(op, level, table); $(".mth-q").textContent = Q.text + " = ?"; const i = $(".mth-in"); i.value = ""; i.focus({ preventScroll: true });
+        $(".mth-count").textContent = drill ? "Practice: " + (drill.length + 1) + " to go" : mode === "minute" ? right + " right" : "Question " + (n + 1) + " of 20"; $(".mth-streak").textContent = streak >= 3 ? streak + " in a row" : ""; };
       const check = () => {
         if (over || !Q) return; const i = $(".mth-in"), v = i.value.trim(); if (!v) return; const ok = +v === Q.ans, fb = $(".mth-fb");
         n++; if (ok) { right++; streak++; best = Math.max(best, streak); fb.textContent = streak >= 5 && streak % 5 === 0 ? streak + " in a row!" : "Right!"; fb.className = "mth-fb tv-good"; }
-        else { streak = 0; missed.push(Q.text + " = " + Q.ans); fb.textContent = Q.text + " = " + Q.ans; fb.className = "mth-fb tv-bad"; }
+        else { streak = 0; if (!missed.some((x) => x.text === Q.text)) missed.push(Q); if (drill) drill.push(Q); fb.textContent = Q.text + " = " + Q.ans; fb.className = "mth-fb tv-bad"; }
         $(".mth-card").classList.remove("good", "bad"); void $(".mth-card").offsetWidth; $(".mth-card").classList.add(ok ? "good" : "bad");
-        if (mode === "twenty" && n >= 20) return end(); next();
+        if (drill) { if (!drill.length) return endDrill(); } else if (mode === "twenty" && n >= 20) return end();
+        next();
       };
       const end = () => {
         over = true; clearInterval(timer); const secs = Math.round((Date.now() - t0) / 1000), B = NX.data("math-best", {}), k = key(), old = B[k];
@@ -1981,13 +1984,19 @@
         const box = document.createElement("div"); box.className = "wh-done";
         box.innerHTML = `<div class="ptb-qc ptb-qend"><h2>${mode === "minute" ? (right >= 25 ? "Lightning fast!" : right >= 12 ? "Great job!" : "Nice work!") : right >= 19 ? "Amazing!" : right >= 15 ? "Great job!" : "Keep practicing!"}</h2>
           <div class="tv-big">${right}<small>${mode === "minute" ? "right in one minute" : "of 20 right in " + secs + " seconds"}</small></div>${best >= 3 ? `<p class="tv-best">Best streak: ${best} in a row</p>` : ""}${isBest && right ? `<p class="tv-good">${old ? "A new best!" : "Your first score here."}</p>` : ""}
-          ${missed.length ? `<div class="mth-miss"><b>Practice these:</b> ${missed.slice(0, 8).map((x) => `<span>${x}</span>`).join("")}</div>` : ""}<div class="tv-endb"><button class="btn primary" data-a="again">Go again</button><button class="btn" data-a="home2">Change</button></div></div>`;
+          ${missed.length ? `<div class="mth-miss"><b>Practice these:</b> ${missed.slice(0, 8).map((x) => `<span>${x.text} = ${x.ans}</span>`).join("")}</div>` : ""}<div class="tv-endb">${missed.length ? `<button class="btn primary" data-a="drill">Practice these</button>` : ""}<button class="btn${missed.length ? "" : " primary"}" data-a="again">Go again</button><button class="btn" data-a="home2">Change</button></div></div>`;
+        body.appendChild(box); box.querySelector("[data-a=again]").onclick = () => { box.remove(); start(); }; box.querySelector("[data-a=home2]").onclick = home;
+        const d = box.querySelector("[data-a=drill]"); if (d) { const list = missed.slice(); d.onclick = () => { box.remove(); start(list); }; }
+      };
+      const endDrill = () => {
+        over = true; clearInterval(timer); const box = document.createElement("div"); box.className = "wh-done";
+        box.innerHTML = `<div class="ptb-qc ptb-qend"><h2>All fixed!</h2><div class="tv-big">${right}<small>${right === 1 ? "question" : "questions"} right, in ${n} ${n === 1 ? "try" : "tries"}</small></div><p class="tv-best">${n === right ? "Every one right the first time." : "The misses came back until you got them."}</p><div class="tv-endb"><button class="btn primary" data-a="again">Go again</button><button class="btn" data-a="home2">Change</button></div></div>`;
         body.appendChild(box); box.querySelector("[data-a=again]").onclick = () => { box.remove(); start(); }; box.querySelector("[data-a=home2]").onclick = home;
       };
       body.addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".mth-play") && !over) home(); });
       win.onclose = () => clearInterval(timer);
       if (opts && opts.op) { op = opts.op; table = opts.table || 0; NX.setData("math-op", op); NX.setData("math-table", table); }
-      win.math = { start, home, check, end, q: () => Q, answer: (v) => { $(".mth-in").value = String(v); check(); }, state: () => ({ n, right, streak, best, over, op, level, mode, table }) };
+      win.math = { start, home, check, end, q: () => Q, answer: (v) => { $(".mth-in").value = String(v); check(); }, state: () => ({ n, right, streak, best, over, op, level, mode, table, drill: drill ? drill.length : -1, missed: missed.length }) };
       if (opts && opts.op) start(); else home();
     } };
 })();
