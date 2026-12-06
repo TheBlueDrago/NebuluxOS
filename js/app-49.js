@@ -1915,9 +1915,84 @@
     : r && r.kind === "element" ? [r.e.name + " (" + r.e.sym + ") is element " + r.e.z, NX.elementKinds[r.e.kind][0] + ", atomic mass " + r.e.mass + ". Opens Nebulux Elements", "elements", "Answer"] : l0(r);
 })();
 
+// ---------- Nebulux Math: practice adding, taking away, times tables and dividing; 20 questions or a one-minute challenge ----------
+(function () {
+  const OPS = [["add", "Adding", "+"], ["sub", "Taking away", "−"], ["mul", "Times tables", "×"], ["div", "Dividing", "÷"], ["mix", "Mixed", "?"]];
+  const LV = { easy: [1, 10], medium: [2, 20], hard: [5, 100] };
+  const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+  // one question: the two numbers, the sign and the answer (taking away never goes below zero, dividing always comes out even)
+  NX.mathQ = (op, level, table) => {
+    if (op === "mix") op = ["add", "sub", "mul", "div"][rnd(0, 3)];
+    const [lo, hi] = LV[level] || LV.easy, tmax = level === "easy" ? 5 : level === "medium" ? 10 : 12;
+    let a, b, ans, sign;
+    if (op === "add") { a = rnd(lo, hi); b = rnd(lo, hi); ans = a + b; sign = "+"; }
+    else if (op === "sub") { a = rnd(lo, hi); b = rnd(lo, hi); if (b > a) [a, b] = [b, a]; ans = a - b; sign = "−"; }
+    else if (op === "mul") { a = table || rnd(1, tmax); b = rnd(1, level === "hard" ? 12 : 10); if (!table && Math.random() < .5) [a, b] = [b, a]; ans = a * b; sign = "×"; }
+    else { b = table || rnd(1, tmax); ans = rnd(1, level === "hard" ? 12 : 10); a = b * ans; sign = "÷"; }
+    return { a, b, sign, ans, text: a + " " + sign + " " + b };
+  };
+  NX.apps.math = { name: "Nebulux Math", icon: "math", builtIn: true, category: "Education", rating: "4.7", size: "1 MB", w: 720, h: 640, minW: 360, minH: 500,
+    desc: "Practice math for school: adding, taking away, times tables and dividing. Easy, medium or hard, 20 questions or a one-minute challenge, with streaks and your best scores.",
+    open(body, win) {
+      body.classList.add("mth");
+      let op = NX.data("math-op", "add"), level = NX.data("math-level", "easy"), mode = NX.data("math-mode", "twenty"), table = NX.data("math-table", 0);
+      let Q = null, n = 0, right = 0, streak = 0, best = 0, t0 = 0, timer = 0, over = false, missed = [];
+      const $ = (s) => body.querySelector(s), key = () => op + ":" + level + ":" + mode + (op === "mul" || op === "div" ? ":" + table : "");
+      const home = () => {
+        clearInterval(timer); const B = NX.data("math-best", {}), b = B[key()];
+        body.innerHTML = `<div class="tv-home"><div class="tv-logo">${NX.icon("math", 64)}</div><h2>Nebulux Math</h2><p>Practice makes it fast.</p>
+          <div class="tv-l">What to practice</div><div class="rd-chips">${OPS.map(([k, n2, s]) => `<button class="tr-chip${k === op ? " on" : ""}" data-o="${k}"><b class="mth-s">${s}</b> ${n2}</button>`).join("")}</div>
+          ${op === "mul" || op === "div" ? `<div class="tv-l">Which table</div><div class="rd-chips mth-tables"><button class="tr-chip${!table ? " on" : ""}" data-t="0">All</button>${[...Array(12)].map((_, i) => `<button class="tr-chip${table === i + 1 ? " on" : ""}" data-t="${i + 1}">${i + 1}</button>`).join("")}</div>` : ""}
+          <div class="tv-l">How hard</div><div class="tv-diff">${[["easy", "Easy"], ["medium", "Medium"], ["hard", "Hard"]].map(([k, n2]) => `<button class="${k === level ? "on" : ""}" data-l="${k}">${n2}</button>`).join("")}</div>
+          <div class="tv-l">How</div><div class="tv-diff"><button class="${mode === "twenty" ? "on" : ""}" data-m="twenty">20 questions</button><button class="${mode === "minute" ? "on" : ""}" data-m="minute">One minute</button></div>
+          <button class="btn primary tv-go" data-a="go">Start</button><small class="tv-best">${b ? (mode === "minute" ? "Your best here: " + b + " right in a minute" : "Your best here: " + b.right + " of 20 in " + b.secs + " seconds") : "No best score here yet"}</small></div>`;
+        body.querySelectorAll("[data-o]").forEach((x) => (x.onclick = () => { op = x.dataset.o; NX.setData("math-op", op); home(); }));
+        body.querySelectorAll("[data-t]").forEach((x) => (x.onclick = () => { table = +x.dataset.t; NX.setData("math-table", table); home(); }));
+        body.querySelectorAll("[data-l]").forEach((x) => (x.onclick = () => { level = x.dataset.l; NX.setData("math-level", level); home(); }));
+        body.querySelectorAll("[data-m]").forEach((x) => (x.onclick = () => { mode = x.dataset.m; NX.setData("math-mode", mode); home(); }));
+        $("[data-a=go]").onclick = start;
+      };
+      const start = () => {
+        n = 0; right = 0; streak = 0; best = 0; over = false; missed = []; t0 = Date.now();
+        body.innerHTML = `<div class="mth-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b class="mth-count"></b><span class="wh-count mth-streak"></span><span class="wh-time mth-time"></span></div>
+          <div class="mth-card"><div class="mth-q"></div><form class="mth-f" autocomplete="off"><input class="mth-in" inputmode="numeric" aria-label="Your answer" maxlength="6"><button class="btn primary" type="submit">Check</button></form><p class="mth-fb"></p></div>
+          <div class="mth-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "del", 0, "ok"].map((k) => `<button data-k="${k}">${k === "del" ? NX.icon("back", 18) : k === "ok" ? "Check" : k}</button>`).join("")}</div></div>`;
+        $("[data-a=home]").onclick = home;
+        $(".mth-f").onsubmit = (e) => { e.preventDefault(); check(); };
+        body.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { const k = b.dataset.k, i = $(".mth-in"); if (k === "del") i.value = i.value.slice(0, -1); else if (k === "ok") check(); else if (i.value.length < 6) i.value += k; i.focus({ preventScroll: true }); }));
+        clearInterval(timer); timer = setInterval(tick, 200); next(); tick();
+      };
+      const tick = () => { if (!body.isConnected) return clearInterval(timer); if (over) return; const s = (Date.now() - t0) / 1000, el = $(".mth-time"); if (!el) return;
+        if (mode === "minute") { const left = Math.max(0, 60 - s); el.textContent = Math.ceil(left) + "s"; el.classList.toggle("low", left < 10); if (left <= 0) end(); } else el.textContent = Math.floor(s) + "s"; };
+      const next = () => { Q = NX.mathQ(op, level, table); $(".mth-q").textContent = Q.text + " = ?"; const i = $(".mth-in"); i.value = ""; i.focus({ preventScroll: true });
+        $(".mth-count").textContent = mode === "minute" ? right + " right" : "Question " + (n + 1) + " of 20"; $(".mth-streak").textContent = streak >= 3 ? streak + " in a row" : ""; };
+      const check = () => {
+        if (over || !Q) return; const i = $(".mth-in"), v = i.value.trim(); if (!v) return; const ok = +v === Q.ans, fb = $(".mth-fb");
+        n++; if (ok) { right++; streak++; best = Math.max(best, streak); fb.textContent = streak >= 5 && streak % 5 === 0 ? streak + " in a row!" : "Right!"; fb.className = "mth-fb tv-good"; }
+        else { streak = 0; missed.push(Q.text + " = " + Q.ans); fb.textContent = Q.text + " = " + Q.ans; fb.className = "mth-fb tv-bad"; }
+        $(".mth-card").classList.remove("good", "bad"); void $(".mth-card").offsetWidth; $(".mth-card").classList.add(ok ? "good" : "bad");
+        if (mode === "twenty" && n >= 20) return end(); next();
+      };
+      const end = () => {
+        over = true; clearInterval(timer); const secs = Math.round((Date.now() - t0) / 1000), B = NX.data("math-best", {}), k = key(), old = B[k];
+        let isBest; if (mode === "minute") { isBest = !old || right > old; if (isBest && right) B[k] = right; } else { isBest = !old || right > old.right || (right === old.right && secs < old.secs); if (isBest) B[k] = { right, secs }; }
+        if (isBest) NX.setData("math-best", B);
+        const box = document.createElement("div"); box.className = "wh-done";
+        box.innerHTML = `<div class="ptb-qc ptb-qend"><h2>${mode === "minute" ? (right >= 25 ? "Lightning fast!" : right >= 12 ? "Great job!" : "Nice work!") : right >= 19 ? "Amazing!" : right >= 15 ? "Great job!" : "Keep practicing!"}</h2>
+          <div class="tv-big">${right}<small>${mode === "minute" ? "right in one minute" : "of 20 right in " + secs + " seconds"}</small></div>${best >= 3 ? `<p class="tv-best">Best streak: ${best} in a row</p>` : ""}${isBest && right ? `<p class="tv-good">${old ? "A new best!" : "Your first score here."}</p>` : ""}
+          ${missed.length ? `<div class="mth-miss"><b>Practice these:</b> ${missed.slice(0, 8).map((x) => `<span>${x}</span>`).join("")}</div>` : ""}<div class="tv-endb"><button class="btn primary" data-a="again">Go again</button><button class="btn" data-a="home2">Change</button></div></div>`;
+        body.appendChild(box); box.querySelector("[data-a=again]").onclick = () => { box.remove(); start(); }; box.querySelector("[data-a=home2]").onclick = home;
+      };
+      body.addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".mth-play") && !over) home(); });
+      win.onclose = () => clearInterval(timer);
+      win.math = { start, home, check, end, q: () => Q, answer: (v) => { $(".mth-in").value = String(v); check(); }, state: () => ({ n, right, streak, best, over, op, level, mode }) };
+      home();
+    } };
+})();
+
 // ---------- Start > All apps tags the apps that are new in this version with "New" until you open them ----------
 (function () {
-  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four"];
+  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four", "math"];
   NX.newBadge = (id) => NX.me && NX.newApps.includes(id) && !(NX.data("seen-new", []) || []).includes(id);
   document.addEventListener("nx:winopen", (e) => { const id = e.detail; if (!NX.me || !NX.newApps.includes(id)) return; const S = NX.data("seen-new", []) || []; if (!S.includes(id)) { S.push(id); NX.setData("seen-new", S); } });
 })();

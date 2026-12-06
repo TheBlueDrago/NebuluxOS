@@ -630,6 +630,27 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await shot("four-win");
   await p.evaluate(() => { NX.setData("four-mode", "ai"); NX.closeAll(); });
 
+  // ---------- Nebulux Math ----------
+  ok(await p.evaluate(() => { for (let k = 0; k < 300; k++) { const lv = ["easy", "medium", "hard"][k % 3], s = NX.mathQ("sub", lv), d = NX.mathQ("div", lv), m = NX.mathQ("mul", lv, 7), a = NX.mathQ("add", lv);
+    if (s.ans < 0 || s.a - s.b !== s.ans || d.a / d.b !== d.ans || !Number.isInteger(d.ans) || (m.a !== 7 && m.b !== 7) || m.a * m.b !== m.ans || a.a + a.b !== a.ans) return false; } return true; }), "Math questions are right: taking away never goes below zero, dividing comes out even, and the 7 times table uses 7");
+  await p.evaluate(() => { NX.closeAll(); NX.setData("math-op", "mul"); NX.setData("math-mode", "twenty"); NX.setData("math-table", 0); NX.open("math"); }); await wait(400);
+  const MT = ".win[data-app=math] ";
+  ok(await p.evaluate((MT) => document.querySelectorAll(MT + "[data-o]").length === 5 && document.querySelectorAll(MT + "[data-t]").length === 13, MT), "Math has five kinds and a times table picker");
+  await p.click(MT + "[data-t='3']"); await wait(100); await p.click(MT + "[data-a=go]"); await wait(300);
+  ok(await p.evaluate(() => { const q = NX.wins.get("math").math.q(); return q.sign === "×" && (q.a === 3 || q.b === 3); }), "picking the 3 times table asks the 3 times table");
+  await shot("math");
+  { const q = await p.evaluate(() => NX.wins.get("math").math.q().ans); for (const ch of String(q)) await p.click(MT + `.mth-pad [data-k='${ch}']`); await p.click(MT + ".mth-pad [data-k=ok]"); await wait(100); }
+  ok(await p.evaluate((MT) => { const s = NX.wins.get("math").math.state(); return s.n === 1 && s.right === 1 && /Right/.test(document.querySelector(MT + ".mth-fb").textContent); }, MT), "the number pad types an answer and Check marks it right");
+  await p.evaluate(() => NX.wins.get("math").math.answer(-1)); await wait(80);
+  ok(await p.evaluate((MT) => { const s = NX.wins.get("math").math.state(); return s.n === 2 && s.right === 1 && s.streak === 0 && /=/.test(document.querySelector(MT + ".mth-fb").textContent); }, MT), "a wrong answer shows the right one and ends the streak");
+  await p.evaluate(() => { const M = NX.wins.get("math").math; for (let k = 0; k < 18; k++) M.answer(M.q().ans); }); await wait(200);
+  ok(await p.evaluate((MT) => !!document.querySelector(MT + ".wh-done") && /19/.test(document.querySelector(MT + ".wh-done .tv-big").textContent) && /Practice these/.test(document.querySelector(MT + ".wh-done").textContent) && NX.data("math-best", {})["mul:easy:twenty:3"].right === 19, MT), "after 20 questions it shows the score, what to practice, and keeps your best");
+  await shot("math-done");
+  await p.click(MT + "[data-a=home2]"); await wait(150); await p.click(MT + "[data-o=add]"); await wait(100); await p.click(MT + "[data-m=minute]"); await wait(100); await p.click(MT + "[data-a=go]"); await wait(300);
+  await p.evaluate(() => { const M = NX.wins.get("math").math; for (let k = 0; k < 5; k++) M.answer(M.q().ans); M.end(); }); await wait(200);
+  ok(await p.evaluate((MT) => /right in one minute/.test(document.querySelector(MT + ".wh-done").textContent) && NX.data("math-best", {})["add:easy:minute"] === 5, MT), "the one-minute challenge counts how many you get right");
+  await p.evaluate(() => { NX.setData("math-mode", "twenty"); NX.closeAll(); });
+
   // ---------- Start answers ----------
   ok(await p.evaluate(() => { const a = NX.parseQuick49("what is the capital of japan?"), b = NX.parseQuick49("France's capital"), c = NX.parseQuick49("element fe"), d = NX.parseQuick49("gold element"), e = NX.parseQuick49("element 6"), f = NX.parseQuick49("flag of kenya");
     return a.kind === "capital" && a.c.capital === "Tokyo" && b.c.capital === "Paris" && c.e.name === "Iron" && d.e.sym === "Au" && e.e.name === "Carbon" && f.kind === "flag" && f.c.code === "KE" && /Tokyo/.test(NX.quick49Label(a)[0]) && NX.quick49Label(a)[3] === "Answer" && NX.parseQuick49("element of surprise") === null && NX.parseQuick49("define happy").kind === "define"; }), "Start answers the capital of a country, a flag, and an element by name, symbol or number");
@@ -640,7 +661,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => NX.closeAll());
 
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four", "math"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
   ok(await p.evaluate(() => NX.version === "4.8.1" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
