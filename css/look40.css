@@ -1887,6 +1887,7 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .fiar{height:100%;overflow-y:auto;outline:0;position:relative}
 .f4-play{display:flex;flex-direction:column;height:100%;padding:10px 14px 12px;box-sizing:border-box}
 .f4-who{font-size:17px}.f4-who.t1{color:#f43f5e}.f4-who.t2{color:#facc15}
+.f4-undo{margin-left:auto;height:32px;padding:0 14px}.f4-undo:disabled{opacity:.45;cursor:default}
 .f4-board{flex:1;min-height:0;display:grid;grid-template-columns:repeat(7,1fr);gap:6px;padding:10px;border-radius:18px;background:linear-gradient(180deg,#2563eb,#1d4ed8);box-shadow:0 12px 40px rgba(37,99,235,.35),inset 0 2px 0 rgba(255,255,255,.2);width:min(100%,calc((100vh - 260px) * 7 / 6),620px);aspect-ratio:7/6;margin:0 auto;box-sizing:border-box;max-height:100%}
 .f4-col{display:grid;grid-template-rows:repeat(6,1fr);gap:6px;border:0;padding:4px;border-radius:12px;background:none;cursor:pointer}
 .f4-col:hover{background:rgba(255,255,255,.12)}

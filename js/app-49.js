@@ -1874,7 +1874,7 @@
     desc: "Drop your discs and get four in a row: across, down or diagonal. Play the computer on easy, medium or hard, or a friend on the same PC.",
     open(body, win) {
       body.classList.add("fiar");
-      let mode = NX.data("four-mode", "ai"), level = NX.data("four-level", "medium"), B = empty(), turn = 1, over = false, busy = false, last = null;
+      let mode = NX.data("four-mode", "ai"), level = NX.data("four-level", "medium"), B = empty(), turn = 1, over = false, busy = false, last = null, hist = [], gid = 0;
       const $ = (s) => body.querySelector(s), names = () => (mode === "ai" ? ["You", "Nebulux"] : ["Player 1", "Player 2"]);
       const home = () => {
         const S = NX.data("four-stats", {}); const st = S[level] || { w: 0, l: 0, d: 0 };
@@ -1887,32 +1887,36 @@
         $("[data-a=go]").onclick = play;
       };
       const play = () => {
-        B = empty(); turn = 1; over = false; busy = false; last = null;
-        body.innerHTML = `<div class="f4-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b class="f4-who"></b></div>
+        B = empty(); turn = 1; over = false; busy = false; last = null; hist = []; gid++;
+        body.innerHTML = `<div class="f4-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b class="f4-who"></b><button class="btn f4-undo" data-a="undo" title="Take back the last move">Undo</button></div>
           <div class="f4-board" role="grid" aria-label="Board">${[...Array(C)].map((_, c) => `<button class="f4-col" data-c="${c}" aria-label="Column ${c + 1}">${[...Array(Rr)].map((_, r) => `<i data-r="${r}"></i>`).join("")}</button>`).join("")}</div>
           <p class="wh-tip">Press a column to drop a disc, or use the keys 1 to 7.</p></div>`;
-        $("[data-a=home]").onclick = home; body.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => human(+b.dataset.c))); draw();
+        $("[data-a=home]").onclick = () => { gid++; home(); }; $("[data-a=undo]").onclick = undo; body.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => human(+b.dataset.c))); draw();
       };
       const draw = () => {
         body.querySelectorAll(".f4-col").forEach((col, c) => col.querySelectorAll("i").forEach((cell, r) => { cell.className = B[r][c] ? "f4p" + B[r][c] : ""; if (last && last[0] === r && last[1] === c) cell.classList.add("f4d"); }));
         const n = names(); if (!over) { $(".f4-who").textContent = (mode === "ai" && turn === 2 ? "Nebulux is thinking..." : n[turn - 1] + (n[turn - 1] === "You" ? "r turn" : "'s turn")); $(".f4-who").className = "f4-who t" + turn; }
+        const u = $("[data-a=undo]"); if (u) u.disabled = over || busy || hist.length < (mode === "ai" ? 2 : 1);
       };
-      const move = (c) => { if (over || B[0][c]) return false; const r = NX.fourDrop(B, c, turn); last = [r, c]; const w = NX.fourWin(B, r, c); draw();
+      const move = (c) => { if (over || B[0][c]) return false; const r = NX.fourDrop(B, c, turn); last = [r, c]; hist.push([r, c]); const w = NX.fourWin(B, r, c); draw();
         if (w) { end(turn, w); return true; } if (full(B)) { end(0); return true; } turn = 3 - turn; draw(); return true; };
       const human = (c) => { if (busy || over || (mode === "ai" && turn === 2)) return; if (!move(c)) return;
-        if (mode === "ai" && !over) { busy = true; draw(); setTimeout(() => { if (!body.isConnected) return; busy = false; move(NX.fourAI(B, 2, level)); }, win.fourFast ? 5 : 450); } };
+        if (mode === "ai" && !over) { busy = true; draw(); const g = gid; setTimeout(() => { if (!body.isConnected || g !== gid) return; busy = false; move(NX.fourAI(B, 2, level)); }, win.fourFast ? 5 : 450); } };
+      // take back the last move (against the computer, your move and its answer)
+      const undo = () => { if (busy || over) return; const k = mode === "ai" ? 2 : 1; if (hist.length < k) return;
+        for (let i = 0; i < k; i++) { const [r, c] = hist.pop(); B[r][c] = 0; turn = 3 - turn; } last = hist[hist.length - 1] || null; draw(); };
       const end = (p, line) => {
         over = true; const n = names();
         if (line) line.forEach(([r, c]) => body.querySelector(`.f4-col[data-c="${c}"] i[data-r="${r}"]`).classList.add("f4w"));
         if (mode === "ai") { const S = NX.data("four-stats", {}), st = S[level] || { w: 0, l: 0, d: 0 }; if (p === 1) st.w++; else if (p === 2) st.l++; else st.d++; S[level] = st; NX.setData("four-stats", S); }
         const msg = !p ? "It's a tie!" : mode === "ai" ? (p === 1 ? "You win!" : "Nebulux wins this time.") : n[p - 1] + " wins!";
-        $(".f4-who").textContent = msg; $(".f4-who").className = "f4-who t" + p;
+        $(".f4-who").textContent = msg; $(".f4-who").className = "f4-who t" + p; const u = $("[data-a=undo]"); if (u) u.disabled = true;
         const tip = $(".wh-tip"); tip.innerHTML = `<span class="tv-endb" style="justify-content:center"><button class="btn primary" data-a="again">Play again</button><button class="btn" data-a="home2">Change</button></span>`;
         tip.querySelector("[data-a=again]").onclick = play; tip.querySelector("[data-a=home2]").onclick = home;
       };
       body.tabIndex = -1;
       body.addEventListener("keydown", (e) => { const n = +e.key; if ($(".f4-board") && n >= 1 && n <= 7) { e.preventDefault(); human(n - 1); } });
-      win.four = { play, home, human, board: () => B.map((r) => r.slice()), state: () => ({ turn, over, mode, level }) };
+      win.four = { play, home, human, undo, board: () => B.map((r) => r.slice()), state: () => ({ turn, over, mode, level }) };
       home();
     } };
 })();

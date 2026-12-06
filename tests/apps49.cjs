@@ -639,6 +639,10 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.click(F4 + ".f4-col[data-c='3']"); await wait(200);
   ok(await p.evaluate((F4) => { const B = NX.wins.get("four").four.board(); return B[5][3] === 1 && B.flat().filter((x) => x === 2).length === 1 && document.querySelectorAll(F4 + "i.f4p1").length === 1 && document.querySelectorAll(F4 + "i.f4p2").length === 1; }, F4), "your disc drops to the bottom and the computer answers");
   await shot("four");
+  ok(await p.evaluate((F4) => !document.querySelector(F4 + "[data-a=undo]").disabled, F4), "Undo is ready after a move");
+  await p.click(F4 + "[data-a=undo]"); await wait(100);
+  ok(await p.evaluate((F4) => { const s = NX.wins.get("four").four.state(); return NX.wins.get("four").four.board().flat().every((x) => !x) && s.turn === 1 && document.querySelector(F4 + "[data-a=undo]").disabled && !document.querySelector(F4 + "i.f4p1"); }, F4), "Undo takes back your move and the computer's answer");
+  await p.click(F4 + ".f4-col[data-c='3']"); await wait(200);
   await p.click(F4 + "[data-a=home]"); await wait(150); await p.click(F4 + "[data-m=two]"); await wait(100); await p.click(F4 + "[data-a=go]"); await wait(200);
   for (const c of [0, 1, 0, 1, 0, 1, 0]) { await p.click(F4 + `.f4-col[data-c='${c}']`); await wait(40); }
   ok(await p.evaluate((F4) => NX.wins.get("four").four.state().over && /Player 1 wins!/.test(document.querySelector(F4 + ".f4-who").textContent) && document.querySelectorAll(F4 + "i.f4w").length === 4, F4), "with two players, four down wins and lights up the line");
