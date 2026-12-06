@@ -15,6 +15,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
         return new Response(JSON.stringify(t ? { responseData: { translatedText: t }, responseStatus: 200 } : { responseData: { translatedText: "[" + lp + "] " + q }, responseStatus: 200 })); }
       if (u.includes("api.dictionaryapi.dev")) { const w = decodeURIComponent(u.split("/").pop()); if (w !== "happy") return new Response(JSON.stringify({ title: "No Definitions Found" }), { status: 404 });
         return new Response(JSON.stringify([{ word: "happy", phonetic: "/\u02c8h\u00e6pi/", phonetics: [{ text: "/\u02c8h\u00e6pi/" }], meanings: [{ partOfSpeech: "adjective", definitions: [{ definition: "Feeling or showing pleasure.", example: "a happy smile", synonyms: ["glad"] }], synonyms: ["cheerful", "joyful"] }] }])); }
+      if (u.includes("wikipedia.org/api/rest_v1/page/summary/")) { const t = decodeURIComponent(u.split("/summary/")[1]); if (t === "Mercury") return new Response(JSON.stringify({ type: "disambiguation", extract: "Mercury may mean" }), { status: 200 }); if (t === "Mercury (element)" || t === "Iron (element)" && false) return new Response(JSON.stringify({ type: "standard", extract: "Mercury is a liquid metal.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/Mercury_(element)" } } }), { status: 200 }); if (/\(element\)/.test(t)) return new Response("{}", { status: 404 }); return new Response(JSON.stringify({ type: "standard", extract: t + " is a chemical element.", thumbnail: { source: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }, content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/" + t } } }), { status: 200 }); }
       if (u.includes("wikipedia.org/api/rest_v1/feed/featured")) { const pg = (n, d) => ({ title: n.replace(/ /g, "_"), titles: { normalized: n }, description: d, extract: d + " More words.", content_urls: { desktop: { page: "https://en.wikipedia.org/wiki/" + n.replace(/ /g, "_") } } });
         return new Response(JSON.stringify({ tfa: pg("Andromeda Galaxy", "A spiral galaxy near the Milky Way"), mostread: { articles: [Object.assign(pg("Saturn", "Sixth planet from the Sun"), { views: 123456 }), pg("Jupiter", "Largest planet")] }, image: { title: "File:Orion Nebula.jpg", thumbnail: { source: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }, image: { source: "data:image/gif;base64,R0lGODlhAQABAAAAACw=" }, description: { text: "The Orion Nebula seen from a telescope." }, artist: { text: "NASA" } },
           news: [{ story: "<b>Scientists</b> launch a new space telescope.", links: [pg("Space telescope", "An observatory in space")] }], onthisday: [{ text: "The first person walks on the Moon.", year: 1969, pages: [pg("Apollo 11", "Spaceflight")] }] })); }
@@ -494,8 +495,32 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await wait(400);
   ok(await p.evaluate(() => { NX.setPref("lockPic", "match"); NX.closeAll(); return NX.get("lock-wall", 0) !== "potd"; }), "and going back to the background picture works");
 
+  // ---------- Nebulux Elements ----------
+  ok(await p.evaluate(() => { const E = NX.elements, f = (s) => E.find((e) => e.sym === s); return E.length === 118 && f("Fe").z === 26 && f("Hf").grp === 4 && f("Rn").grp === 18 && f("La").row === 9 && f("Lr").col === 17 && f("Br").state === "Liquid" && f("Ne").state === "Gas" && new Set(E.map((e) => e.row + "," + e.col)).size === 118; }), "Elements has all 118 elements, each in its own spot in the table");
+  ok(await p.evaluate(() => NX.elementFind("aluminum").sym === "Al" && NX.elementFind("26").name === "Iron" && NX.elementFind("AU").name === "Gold" && NX.elementFind("zz") === null), "finding an element works by name, symbol or number");
+  await p.evaluate(() => { NX.closeAll(); NX.open("elements"); }); await wait(500);
+  const PT = ".win[data-app=elements] ";
+  ok(await p.evaluate((PT) => document.querySelectorAll(PT + ".ptb-e").length === 118 && document.querySelectorAll(PT + ".ptb-keys [data-k]").length === 10, PT), "the table shows every element and a key for the ten kinds");
+  await shot("elements");
+  await p.evaluate((PT) => document.querySelector(PT + ".ptb-e[data-z='79']").click(), PT); await wait(400);
+  ok(await p.evaluate((PT) => { const s = document.querySelector(PT + ".ptb-side"); return !s.hidden && /Gold/.test(s.querySelector("h2").textContent) && /196\.97/.test(s.textContent) && /Transition metal/.test(s.textContent) && /Gold is a chemical element/.test(s.querySelector(".ptb-wiki").textContent); }, PT), "pressing Gold shows its number, mass, kind and facts from Wikipedia");
+  await shot("elements-gold");
+  await p.evaluate(() => NX.wins.get("elements").elements.show(80)); await wait(400);
+  ok(await p.evaluate((PT) => /liquid metal/.test(document.querySelector(PT + ".ptb-wiki").textContent), PT), "Mercury gets the element's page, not the planet's");
+  await p.evaluate((PT) => { const i = document.querySelector(PT + ".ptb-find input"); i.value = "Fe"; document.querySelector(PT + ".ptb-find").requestSubmit(); }, PT); await wait(300);
+  ok(await p.evaluate(() => NX.wins.get("elements").elements.state().sel === 26), "searching Fe opens Iron");
+  await p.evaluate((PT) => document.querySelector(PT + ".ptb-keys [data-k=g]").click(), PT); await wait(150);
+  ok(await p.evaluate((PT) => document.querySelectorAll(PT + ".ptb-e:not(.dim)").length === 7, PT), "pressing Noble gas in the key lights up just the 7 noble gases");
+  await p.evaluate((PT) => document.querySelector(PT + "[data-a=quiz]").click(), PT); await wait(300);
+  ok(await p.evaluate((PT) => document.querySelectorAll(PT + ".ptb-quiz .tv-o").length === 4, PT), "the quiz asks with four answers");
+  await shot("elements-quiz");
+  for (let k = 0; k < 10; k++) { await p.evaluate((PT) => { const st = NX.wins.get("elements").elements.state(); const n = st.q.opts.indexOf(st.q.right); document.querySelector(PT + ".ptb-quiz [data-o='" + n + "']").click(); document.querySelector(PT + ".ptb-quiz [data-a=qn]").click(); }, PT); await wait(60); }
+  ok(await p.evaluate((PT) => /10/.test(document.querySelector(PT + ".ptb-qend .tv-big").textContent) && NX.data("elements-best", 0) === 10, PT), "ten right answers score 10 of 10 and keep your best");
+  await p.evaluate((PT) => document.querySelector(PT + ".ptb-quiz [data-a=qx]").click(), PT);
+  await p.evaluate(() => NX.closeAll());
+
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
   ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));

@@ -1416,9 +1416,114 @@
   }
 })();
 
+// ---------- Nebulux Elements: the periodic table, works without internet; facts from Wikipedia when online, and a quiz ----------
+(function () {
+  // symbol, name, atomic mass, kind (a alkali metal, e alkaline earth metal, t transition metal, p post-transition metal, m metalloid, n nonmetal, h halogen, g noble gas, l lanthanide, c actinide)
+  const RAW = "H,Hydrogen,1.008,n;He,Helium,4.003,g;Li,Lithium,6.94,a;Be,Beryllium,9.012,e;B,Boron,10.81,m;C,Carbon,12.011,n;N,Nitrogen,14.007,n;O,Oxygen,15.999,n;F,Fluorine,18.998,h;Ne,Neon,20.180,g;" +
+    "Na,Sodium,22.990,a;Mg,Magnesium,24.305,e;Al,Aluminium,26.982,p;Si,Silicon,28.085,m;P,Phosphorus,30.974,n;S,Sulfur,32.06,n;Cl,Chlorine,35.45,h;Ar,Argon,39.95,g;" +
+    "K,Potassium,39.098,a;Ca,Calcium,40.078,e;Sc,Scandium,44.956,t;Ti,Titanium,47.867,t;V,Vanadium,50.942,t;Cr,Chromium,51.996,t;Mn,Manganese,54.938,t;Fe,Iron,55.845,t;Co,Cobalt,58.933,t;Ni,Nickel,58.693,t;Cu,Copper,63.546,t;Zn,Zinc,65.38,t;Ga,Gallium,69.723,p;Ge,Germanium,72.630,m;As,Arsenic,74.922,m;Se,Selenium,78.971,n;Br,Bromine,79.904,h;Kr,Krypton,83.798,g;" +
+    "Rb,Rubidium,85.468,a;Sr,Strontium,87.62,e;Y,Yttrium,88.906,t;Zr,Zirconium,91.224,t;Nb,Niobium,92.906,t;Mo,Molybdenum,95.95,t;Tc,Technetium,98,t;Ru,Ruthenium,101.07,t;Rh,Rhodium,102.91,t;Pd,Palladium,106.42,t;Ag,Silver,107.87,t;Cd,Cadmium,112.41,t;In,Indium,114.82,p;Sn,Tin,118.71,p;Sb,Antimony,121.76,m;Te,Tellurium,127.60,m;I,Iodine,126.90,h;Xe,Xenon,131.29,g;" +
+    "Cs,Caesium,132.91,a;Ba,Barium,137.33,e;La,Lanthanum,138.91,l;Ce,Cerium,140.12,l;Pr,Praseodymium,140.91,l;Nd,Neodymium,144.24,l;Pm,Promethium,145,l;Sm,Samarium,150.36,l;Eu,Europium,151.96,l;Gd,Gadolinium,157.25,l;Tb,Terbium,158.93,l;Dy,Dysprosium,162.50,l;Ho,Holmium,164.93,l;Er,Erbium,167.26,l;Tm,Thulium,168.93,l;Yb,Ytterbium,173.05,l;Lu,Lutetium,174.97,l;" +
+    "Hf,Hafnium,178.49,t;Ta,Tantalum,180.95,t;W,Tungsten,183.84,t;Re,Rhenium,186.21,t;Os,Osmium,190.23,t;Ir,Iridium,192.22,t;Pt,Platinum,195.08,t;Au,Gold,196.97,t;Hg,Mercury,200.59,t;Tl,Thallium,204.38,p;Pb,Lead,207.2,p;Bi,Bismuth,208.98,p;Po,Polonium,209,p;At,Astatine,210,h;Rn,Radon,222,g;" +
+    "Fr,Francium,223,a;Ra,Radium,226,e;Ac,Actinium,227,c;Th,Thorium,232.04,c;Pa,Protactinium,231.04,c;U,Uranium,238.03,c;Np,Neptunium,237,c;Pu,Plutonium,244,c;Am,Americium,243,c;Cm,Curium,247,c;Bk,Berkelium,247,c;Cf,Californium,251,c;Es,Einsteinium,252,c;Fm,Fermium,257,c;Md,Mendelevium,258,c;No,Nobelium,259,c;Lr,Lawrencium,266,c;" +
+    "Rf,Rutherfordium,267,t;Db,Dubnium,268,t;Sg,Seaborgium,269,t;Bh,Bohrium,270,t;Hs,Hassium,269,t;Mt,Meitnerium,278,t;Ds,Darmstadtium,281,t;Rg,Roentgenium,282,t;Cn,Copernicium,285,t;Nh,Nihonium,286,p;Fl,Flerovium,289,p;Mc,Moscovium,290,p;Lv,Livermorium,293,p;Ts,Tennessine,294,h;Og,Oganesson,294,g";
+  const KINDS = { a: ["Alkali metal", "#f87171"], e: ["Alkaline earth metal", "#fb923c"], t: ["Transition metal", "#facc15"], p: ["Post-transition metal", "#4ade80"], m: ["Metalloid", "#2dd4bf"], n: ["Nonmetal", "#60a5fa"], h: ["Halogen", "#a78bfa"], g: ["Noble gas", "#f472b6"], l: ["Lanthanide", "#fcd34d"], c: ["Actinide", "#fdba74"] };
+  const GAS = ["H", "He", "N", "O", "F", "Ne", "Cl", "Ar", "Kr", "Xe", "Rn"], LIQ = ["Br", "Hg"];
+  const START = [1, 3, 11, 19, 37, 55, 87, 119];
+  // where each element sits: period (row) and group (column); lanthanides and actinides go in two rows under the table
+  const place = (z) => {
+    const per = START.findIndex((s, k) => z >= s && z < START[k + 1]) + 1, i = z - START[per - 1];
+    if (per === 1) return { per, grp: z === 1 ? 1 : 18, row: 1, col: z === 1 ? 1 : 18 };
+    if (per <= 3) { const g = i < 2 ? i + 1 : i + 11; return { per, grp: g, row: per, col: g }; }
+    if (per <= 5) return { per, grp: i + 1, row: per, col: i + 1 };
+    if (i < 2) return { per, grp: i + 1, row: per, col: i + 1 };
+    if (i <= 16) return { per, grp: 3, row: per + 3, col: i + 1, f: true }; // La-Lu and Ac-Lr
+    return { per, grp: i - 13, row: per, col: i - 13 };
+  };
+  NX.elements = RAW.split(";").map((s, k) => { const [sym, name, mass, kind] = s.split(","), z = k + 1; return Object.assign({ z, sym, name, mass: +mass, kind, state: z > 103 ? "Not known" : GAS.includes(sym) ? "Gas" : LIQ.includes(sym) ? "Liquid" : "Solid" }, place(z)); });
+  NX.elementKinds = KINDS;
+  NX.elementFind = (q) => { q = String(q || "").trim().toLowerCase(); if (!q) return null; const E = NX.elements; return E.find((e) => String(e.z) === q || e.sym.toLowerCase() === q) || E.find((e) => e.name.toLowerCase() === q || (q === "aluminum" && e.sym === "Al") || (q === "cesium" && e.sym === "Cs")) || E.find((e) => e.name.toLowerCase().startsWith(q)) || null; };
+  NX.elementWiki = async (e) => {
+    const get = async (t) => { const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(t)); if (!r.ok) throw new Error("no"); return r.json(); };
+    let j = await get(e.name + " (element)").catch(() => null);
+    if (!j || j.type === "disambiguation") j = await get(e.name);
+    if (j.type === "disambiguation") throw new Error("no");
+    return { text: j.extract || "", img: j.thumbnail && j.thumbnail.source, url: j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page };
+  };
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // quiz questions use the first 54 elements (the ones school asks about), in three kinds
+  NX.elementQuiz = (n) => shuffle(NX.elements.slice(0, 54)).slice(0, n || 10).map((e, k) => {
+    const others = shuffle(NX.elements.slice(0, 54).filter((x) => x !== e)).slice(0, 3), t = k % 3;
+    if (t === 0) return { q: "Which element has the symbol " + e.sym + "?", right: e.name, opts: shuffle([e, ...others].map((x) => x.name)), e };
+    if (t === 1) return { q: "What is the symbol for " + e.name + "?", right: e.sym, opts: shuffle([e, ...others].map((x) => x.sym)), e };
+    return { q: "Which element is number " + e.z + "?", right: e.name, opts: shuffle([e, ...others].map((x) => x.name)), e };
+  });
+
+  NX.apps.elements = { name: "Nebulux Elements", icon: "elements", builtIn: true, category: "Education", rating: "4.8", size: "1 MB", w: 1080, h: 680, minW: 360, minH: 460,
+    desc: "The periodic table of the elements. Press any element to see its number, mass, what kind it is and whether it's a solid, liquid or gas, with facts from Wikipedia. Search by name or symbol, and test yourself with a quiz.",
+    open(body, win) {
+      body.classList.add("ptb");
+      let sel = null, hi = null, Q = [], qi = 0, qright = 0, answered = false;
+      const $ = (s) => body.querySelector(s);
+      body.innerHTML = `<div class="ptb-top"><form class="rc-find ptb-find"><span>${NX.icon("search", 16)}</span><input placeholder="Find an element, like Gold, Fe or 26" aria-label="Find an element" spellcheck="false"></form><button class="btn sm" data-a="quiz">Quiz</button></div>
+        <div class="ptb-main"><div class="ptb-wrap"><div class="ptb-grid" role="grid" aria-label="Periodic table"></div><div class="ptb-keys"></div></div><aside class="ptb-side" hidden></aside></div>`;
+      const grid = $(".ptb-grid"), side = $(".ptb-side");
+      grid.innerHTML = NX.elements.map((e) => `<button class="ptb-e k-${e.kind}" data-z="${e.z}" style="grid-row:${e.row};grid-column:${e.col};--k:${KINDS[e.kind][1]}" title="${e.name}" aria-label="${e.z} ${e.name}"><small>${e.z}</small><b>${e.sym}</b><span>${e.name}</span></button>`).join("") +
+        `<div class="ptb-gap" style="grid-row:6;grid-column:3">57-71</div><div class="ptb-gap" style="grid-row:7;grid-column:3">89-103</div><div class="ptb-sp" style="grid-row:8;grid-column:1"></div>`;
+      $(".ptb-keys").innerHTML = Object.entries(KINDS).map(([k, [n, c]]) => `<button data-k="${k}" style="--k:${c}"><i></i>${n}</button>`).join("");
+      const mark = () => {
+        grid.querySelectorAll(".ptb-e").forEach((b) => { const e = NX.elements[b.dataset.z - 1]; b.classList.toggle("on", sel === e); b.classList.toggle("dim", !!hi && e.kind !== hi); });
+        body.querySelectorAll(".ptb-keys [data-k]").forEach((b) => b.classList.toggle("on", b.dataset.k === hi));
+      };
+      const show = (e) => {
+        sel = e; mark(); side.hidden = false; const K = KINDS[e.kind];
+        side.innerHTML = `<button class="wv-b ptb-x" data-a="x" aria-label="Close">${NX.icon("close", 14)}</button><div class="ptb-big" style="--k:${K[1]}"><small>${e.z}</small><b>${e.sym}</b><span>${e.mass}</span></div><h2>${e.name}</h2>
+          <dl class="ptb-dl"><dt>Number</dt><dd>${e.z}</dd><dt>Symbol</dt><dd>${e.sym}</dd><dt>Atomic mass</dt><dd>${e.mass}</dd><dt>Kind</dt><dd><i style="background:${K[1]}"></i>${K[0]}</dd><dt>At room temperature</dt><dd>${e.state}</dd><dt>Group</dt><dd>${e.grp}</dd><dt>Period</dt><dd>${e.per}</dd></dl>
+          <div class="ptb-wiki"><p class="tr-none">${NX.netOK && !NX.netOK() ? "Connect to the internet for facts from Wikipedia." : "Getting facts from Wikipedia..."}</p></div>
+          <div class="ptb-nav"><button class="btn sm" data-a="prevE" ${e.z === 1 ? "disabled" : ""}>Back</button><button class="btn sm" data-a="nextE" ${e.z === 118 ? "disabled" : ""}>Next</button></div>`;
+        side.querySelector("[data-a=x]").onclick = () => { sel = null; side.hidden = true; mark(); };
+        side.querySelector("[data-a=prevE]").onclick = () => show(NX.elements[e.z - 2]); side.querySelector("[data-a=nextE]").onclick = () => show(NX.elements[e.z]);
+        if (NX.netOK && !NX.netOK()) return;
+        NX.elementWiki(e).then((w) => { if (sel !== e || !side.isConnected) return; side.querySelector(".ptb-wiki").innerHTML = `${w.img ? `<img src="${NX.esc(w.img)}" alt="" loading="lazy">` : ""}<p>${NX.esc(w.text)}</p>${w.url ? `<a href="#" data-a="wk">Read more on Wikipedia</a>` : ""}`;
+          const a = side.querySelector("[data-a=wk]"); if (a) a.onclick = (ev) => { ev.preventDefault(); NX.openWeb(w.url); }; })
+          .catch(() => { if (sel === e && side.isConnected) side.querySelector(".ptb-wiki").innerHTML = `<p class="tr-none">Couldn't get facts right now.</p>`; });
+      };
+      grid.onclick = (ev) => { const b = ev.target.closest("[data-z]"); if (b) show(NX.elements[b.dataset.z - 1]); };
+      body.querySelectorAll(".ptb-keys [data-k]").forEach((b) => (b.onclick = () => { hi = hi === b.dataset.k ? null : b.dataset.k; mark(); }));
+      $(".ptb-find").onsubmit = (ev) => { ev.preventDefault(); const e = NX.elementFind($(".ptb-find input").value); if (!e) { NX.toast("No element by that name."); return; } show(e); const b = grid.querySelector(`[data-z="${e.z}"]`); if (b) b.scrollIntoView({ block: "nearest", inline: "center" }); };
+      // ---- quiz ----
+      const quiz = () => {
+        Q = NX.elementQuiz(10); qi = 0; qright = 0;
+        const host = document.createElement("div"); host.className = "ptb-quiz"; body.appendChild(host); ask();
+      };
+      const ask = () => {
+        const host = $(".ptb-quiz"), q = Q[qi]; answered = false;
+        host.innerHTML = `<div class="ptb-qc"><div class="ptb-qt"><span>Question ${qi + 1} of ${Q.length}</span><span>${qright} right</span><button class="wv-b" data-a="qx" aria-label="Close">${NX.icon("close", 14)}</button></div><h2>${NX.esc(q.q)}</h2>
+          <div class="ptb-qo">${q.opts.map((o, k) => `<button class="tv-o" data-o="${k}"><span>${k + 1}</span>${NX.esc(o)}</button>`).join("")}</div><div class="ptb-qa"></div></div>`;
+        host.querySelector("[data-a=qx]").onclick = () => host.remove();
+        host.querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => pick(+b.dataset.o)));
+      };
+      const pick = (k) => {
+        const host = $(".ptb-quiz"); if (!host || answered) return; answered = true; const q = Q[qi], ok = q.opts[k] === q.right; if (ok) qright++;
+        host.querySelectorAll("[data-o]").forEach((b, n) => { b.disabled = true; if (q.opts[n] === q.right) b.classList.add("right"); else if (n === k) b.classList.add("wrong"); });
+        host.querySelector(".ptb-qa").innerHTML = `<p class="${ok ? "tv-good" : "tv-bad"}">${ok ? "Right!" : "Not quite."} ${q.e.name} is ${q.e.sym}, number ${q.e.z}.</p><button class="btn primary" data-a="qn">${qi === Q.length - 1 ? "See your score" : "Next question"}</button>`;
+        host.querySelector("[data-a=qn]").onclick = () => { if (qi < Q.length - 1) { qi++; ask(); } else done(); };
+      };
+      const done = () => {
+        const host = $(".ptb-quiz"), best = NX.data("elements-best", 0), isBest = qright > best; if (isBest) NX.setData("elements-best", qright);
+        host.innerHTML = `<div class="ptb-qc ptb-qend"><h2>${qright >= 9 ? "Amazing!" : qright >= 6 ? "Great job!" : "Keep practicing!"}</h2><div class="tv-big">${qright}<small>of ${Q.length} right</small></div>${isBest ? `<p class="tv-good">A new best!</p>` : best ? `<p class="tv-best">Your best: ${best} of 10</p>` : ""}
+          <div class="tv-endb"><button class="btn primary" data-a="qagain">Play again</button><button class="btn" data-a="qx">Back to the table</button></div></div>`;
+        host.querySelector("[data-a=qagain]").onclick = () => { host.remove(); quiz(); }; host.querySelector("[data-a=qx]").onclick = () => host.remove();
+      };
+      $("[data-a=quiz]").onclick = quiz;
+      body.addEventListener("keydown", (ev) => { const host = $(".ptb-quiz"); if (!host || answered) return; const n = +ev.key; if (n >= 1 && n <= 4 && Q[qi]) { ev.preventDefault(); pick(n - 1); } });
+      win.elements = { show: (z) => show(NX.elements[z - 1]), highlight: (k) => { hi = k; mark(); }, quiz, pick, state: () => ({ sel: sel && sel.z, hi, qi, qright, q: Q[qi] }) };
+    } };
+})();
+
 // ---------- Start > All apps tags the apps that are new in this version with "New" until you open them ----------
 (function () {
-  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns"];
+  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements"];
   NX.newBadge = (id) => NX.me && NX.newApps.includes(id) && !(NX.data("seen-new", []) || []).includes(id);
   document.addEventListener("nx:winopen", (e) => { const id = e.detail; if (!NX.me || !NX.newApps.includes(id)) return; const S = NX.data("seen-new", []) || []; if (!S.includes(id)) { S.push(id); NX.setData("seen-new", S); } });
 })();
