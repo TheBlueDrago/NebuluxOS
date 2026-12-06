@@ -1622,9 +1622,104 @@
     } };
 })();
 
+// ---------- Nebulux Atlas: every country with its flag, capital and continent; facts from Wikipedia, a map link, and flag and capital quizzes ----------
+(function () {
+  // code (for the flag), name, capital, continent (Af Africa, As Asia, Eu Europe, NA North America, SA South America, Oc Oceania)
+  const RAW = "AF,Afghanistan,Kabul,As;AL,Albania,Tirana,Eu;DZ,Algeria,Algiers,Af;AD,Andorra,Andorra la Vella,Eu;AO,Angola,Luanda,Af;AG,Antigua and Barbuda,Saint John's,NA;AR,Argentina,Buenos Aires,SA;AM,Armenia,Yerevan,As;AU,Australia,Canberra,Oc;AT,Austria,Vienna,Eu;AZ,Azerbaijan,Baku,As;" +
+    "BS,Bahamas,Nassau,NA;BH,Bahrain,Manama,As;BD,Bangladesh,Dhaka,As;BB,Barbados,Bridgetown,NA;BY,Belarus,Minsk,Eu;BE,Belgium,Brussels,Eu;BZ,Belize,Belmopan,NA;BJ,Benin,Porto-Novo,Af;BT,Bhutan,Thimphu,As;BO,Bolivia,Sucre,SA;BA,Bosnia and Herzegovina,Sarajevo,Eu;BW,Botswana,Gaborone,Af;BR,Brazil,Brasilia,SA;BN,Brunei,Bandar Seri Begawan,As;BG,Bulgaria,Sofia,Eu;BF,Burkina Faso,Ouagadougou,Af;BI,Burundi,Gitega,Af;" +
+    "CV,Cabo Verde,Praia,Af;KH,Cambodia,Phnom Penh,As;CM,Cameroon,Yaounde,Af;CA,Canada,Ottawa,NA;CF,Central African Republic,Bangui,Af;TD,Chad,N'Djamena,Af;CL,Chile,Santiago,SA;CN,China,Beijing,As;CO,Colombia,Bogota,SA;KM,Comoros,Moroni,Af;CG,Congo,Brazzaville,Af;CD,DR Congo,Kinshasa,Af;CR,Costa Rica,San Jose,NA;CI,Cote d'Ivoire,Yamoussoukro,Af;HR,Croatia,Zagreb,Eu;CU,Cuba,Havana,NA;CY,Cyprus,Nicosia,Eu;CZ,Czechia,Prague,Eu;" +
+    "DK,Denmark,Copenhagen,Eu;DJ,Djibouti,Djibouti,Af;DM,Dominica,Roseau,NA;DO,Dominican Republic,Santo Domingo,NA;EC,Ecuador,Quito,SA;EG,Egypt,Cairo,Af;SV,El Salvador,San Salvador,NA;GQ,Equatorial Guinea,Malabo,Af;ER,Eritrea,Asmara,Af;EE,Estonia,Tallinn,Eu;SZ,Eswatini,Mbabane,Af;ET,Ethiopia,Addis Ababa,Af;" +
+    "FJ,Fiji,Suva,Oc;FI,Finland,Helsinki,Eu;FR,France,Paris,Eu;GA,Gabon,Libreville,Af;GM,Gambia,Banjul,Af;GE,Georgia,Tbilisi,As;DE,Germany,Berlin,Eu;GH,Ghana,Accra,Af;GR,Greece,Athens,Eu;GD,Grenada,Saint George's,NA;GT,Guatemala,Guatemala City,NA;GN,Guinea,Conakry,Af;GW,Guinea-Bissau,Bissau,Af;GY,Guyana,Georgetown,SA;" +
+    "HT,Haiti,Port-au-Prince,NA;HN,Honduras,Tegucigalpa,NA;HU,Hungary,Budapest,Eu;IS,Iceland,Reykjavik,Eu;IN,India,New Delhi,As;ID,Indonesia,Jakarta,As;IR,Iran,Tehran,As;IQ,Iraq,Baghdad,As;IE,Ireland,Dublin,Eu;IL,Israel,Jerusalem,As;IT,Italy,Rome,Eu;JM,Jamaica,Kingston,NA;JP,Japan,Tokyo,As;JO,Jordan,Amman,As;" +
+    "KZ,Kazakhstan,Astana,As;KE,Kenya,Nairobi,Af;KI,Kiribati,Tarawa,Oc;KW,Kuwait,Kuwait City,As;KG,Kyrgyzstan,Bishkek,As;LA,Laos,Vientiane,As;LV,Latvia,Riga,Eu;LB,Lebanon,Beirut,As;LS,Lesotho,Maseru,Af;LR,Liberia,Monrovia,Af;LY,Libya,Tripoli,Af;LI,Liechtenstein,Vaduz,Eu;LT,Lithuania,Vilnius,Eu;LU,Luxembourg,Luxembourg,Eu;" +
+    "MG,Madagascar,Antananarivo,Af;MW,Malawi,Lilongwe,Af;MY,Malaysia,Kuala Lumpur,As;MV,Maldives,Male,As;ML,Mali,Bamako,Af;MT,Malta,Valletta,Eu;MH,Marshall Islands,Majuro,Oc;MR,Mauritania,Nouakchott,Af;MU,Mauritius,Port Louis,Af;MX,Mexico,Mexico City,NA;FM,Micronesia,Palikir,Oc;MD,Moldova,Chisinau,Eu;MC,Monaco,Monaco,Eu;MN,Mongolia,Ulaanbaatar,As;ME,Montenegro,Podgorica,Eu;MA,Morocco,Rabat,Af;MZ,Mozambique,Maputo,Af;MM,Myanmar,Naypyidaw,As;" +
+    "NA,Namibia,Windhoek,Af;NR,Nauru,Yaren,Oc;NP,Nepal,Kathmandu,As;NL,Netherlands,Amsterdam,Eu;NZ,New Zealand,Wellington,Oc;NI,Nicaragua,Managua,NA;NE,Niger,Niamey,Af;NG,Nigeria,Abuja,Af;KP,North Korea,Pyongyang,As;MK,North Macedonia,Skopje,Eu;NO,Norway,Oslo,Eu;OM,Oman,Muscat,As;" +
+    "PK,Pakistan,Islamabad,As;PW,Palau,Ngerulmud,Oc;PS,Palestine,Ramallah,As;PA,Panama,Panama City,NA;PG,Papua New Guinea,Port Moresby,Oc;PY,Paraguay,Asuncion,SA;PE,Peru,Lima,SA;PH,Philippines,Manila,As;PL,Poland,Warsaw,Eu;PT,Portugal,Lisbon,Eu;QA,Qatar,Doha,As;RO,Romania,Bucharest,Eu;RU,Russia,Moscow,Eu;RW,Rwanda,Kigali,Af;" +
+    "KN,Saint Kitts and Nevis,Basseterre,NA;LC,Saint Lucia,Castries,NA;VC,Saint Vincent and the Grenadines,Kingstown,NA;WS,Samoa,Apia,Oc;SM,San Marino,San Marino,Eu;ST,Sao Tome and Principe,Sao Tome,Af;SA,Saudi Arabia,Riyadh,As;SN,Senegal,Dakar,Af;RS,Serbia,Belgrade,Eu;SC,Seychelles,Victoria,Af;SL,Sierra Leone,Freetown,Af;SG,Singapore,Singapore,As;SK,Slovakia,Bratislava,Eu;SI,Slovenia,Ljubljana,Eu;SB,Solomon Islands,Honiara,Oc;SO,Somalia,Mogadishu,Af;ZA,South Africa,Pretoria,Af;KR,South Korea,Seoul,As;SS,South Sudan,Juba,Af;ES,Spain,Madrid,Eu;LK,Sri Lanka,Sri Jayawardenepura Kotte,As;SD,Sudan,Khartoum,Af;SR,Suriname,Paramaribo,SA;SE,Sweden,Stockholm,Eu;CH,Switzerland,Bern,Eu;SY,Syria,Damascus,As;" +
+    "TW,Taiwan,Taipei,As;TJ,Tajikistan,Dushanbe,As;TZ,Tanzania,Dodoma,Af;TH,Thailand,Bangkok,As;TL,Timor-Leste,Dili,As;TG,Togo,Lome,Af;TO,Tonga,Nuku'alofa,Oc;TT,Trinidad and Tobago,Port of Spain,NA;TN,Tunisia,Tunis,Af;TR,Turkey,Ankara,As;TM,Turkmenistan,Ashgabat,As;TV,Tuvalu,Funafuti,Oc;" +
+    "UG,Uganda,Kampala,Af;UA,Ukraine,Kyiv,Eu;AE,United Arab Emirates,Abu Dhabi,As;GB,United Kingdom,London,Eu;US,United States,Washington D.C.,NA;UY,Uruguay,Montevideo,SA;UZ,Uzbekistan,Tashkent,As;VU,Vanuatu,Port Vila,Oc;VA,Vatican City,Vatican City,Eu;VE,Venezuela,Caracas,SA;VN,Vietnam,Hanoi,As;YE,Yemen,Sanaa,As;ZM,Zambia,Lusaka,Af;ZW,Zimbabwe,Harare,Af";
+  const CONT = { Af: "Africa", As: "Asia", Eu: "Europe", NA: "North America", SA: "South America", Oc: "Oceania" };
+  // the Wikipedia page for names that mean more than one thing
+  const WIKI = { Georgia: "Georgia (country)", Congo: "Republic of the Congo", "DR Congo": "Democratic Republic of the Congo", Micronesia: "Federated States of Micronesia", Gambia: "The Gambia", Bahamas: "The Bahamas", Palestine: "State of Palestine", Ireland: "Republic of Ireland" };
+  NX.countries = RAW.split(";").map((s) => { const [code, name, capital, c] = s.split(","); return { code, name, capital, cont: c, contName: CONT[c] }; });
+  NX.countryContinents = CONT;
+  NX.flagURL = (code, w) => "https://flagcdn.com/w" + (w || 160) + "/" + code.toLowerCase() + ".png";
+  const norm = (s) => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z]/g, "");
+  NX.countryFind = (q) => { const n = norm(q); if (!n) return null; const C = NX.countries, A = { usa: "US", us: "US", america: "US", uk: "GB", britain: "GB", england: "GB", greatbritain: "GB", holland: "NL", ivorycoast: "CI", czechrepublic: "CZ", burma: "MM", swaziland: "SZ", capeverde: "CV", eastimor: "TL", turkiye: "TR", uae: "AE" };
+    return (A[n] && C.find((c) => c.code === A[n])) || C.find((c) => norm(c.name) === n || c.code.toLowerCase() === n) || C.find((c) => norm(c.capital) === n) || C.find((c) => norm(c.name).startsWith(n)) || null; };
+  NX.countryWiki = async (c) => { const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent((WIKI[c.name] || c.name).replace(/ /g, "_"))); if (!r.ok) throw new Error("no"); const j = await r.json(); if (j.type === "disambiguation") throw new Error("no"); return { text: j.extract || "", url: j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page }; };
+  const shuffle = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  // quiz: "flag" shows a flag and asks the country, "capital" asks a country's capital; the wrong answers come from the same continent so it's not too easy
+  NX.countryQuiz = (kind, cont, n) => { const pool = NX.countries.filter((c) => !cont || cont === "all" || c.cont === cont); return shuffle(pool).slice(0, n || 10).map((c) => {
+    const near = shuffle(NX.countries.filter((x) => x !== c && x.cont === c.cont && x.capital !== c.capital)).slice(0, 3), ans = (x) => (kind === "capital" ? x.capital : x.name);
+    return { c, q: kind === "capital" ? "What is the capital of " + c.name + "?" : "Which country has this flag?", right: ans(c), opts: shuffle([c, ...near].map(ans)) }; }); };
+
+  NX.apps.atlas = { name: "Nebulux Atlas", icon: "atlas", builtIn: true, category: "Education", rating: "4.8", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 480,
+    desc: "Every country in the world with its flag, capital and continent. Read about each one from Wikipedia, see it on the map, and test yourself with flag and capital quizzes.",
+    open(body, win) {
+      body.classList.add("atl");
+      let cont = NX.data("atlas-cont", "all"), q = "", sel = null, Q = [], qi = 0, qright = 0, answered = false, qkind = "flag";
+      const $ = (s) => body.querySelector(s), off = () => NX.netOK && !NX.netOK();
+      const flag = (c, w) => off() ? `<span class="atl-nof">${c.code}</span>` : `<img src="${NX.flagURL(c.code, w)}" alt="Flag of ${NX.esc(c.name)}" loading="lazy" onerror="this.outerHTML='<span class=atl-nof>${c.code}</span>'">`;
+      body.innerHTML = `<div class="atl-top"><form class="rc-find atl-find"><span>${NX.icon("search", 16)}</span><input placeholder="Find a country or capital" aria-label="Find a country or capital" spellcheck="false"></form><button class="btn sm" data-a="qflag">Flag quiz</button><button class="btn sm" data-a="qcap">Capital quiz</button></div>
+        <div class="rd-chips atl-conts">${[["all", "All"], ...Object.entries(CONT)].map(([k, n]) => `<button class="tr-chip" data-c="${k}">${n}</button>`).join("")}</div>
+        <div class="atl-main"><div class="atl-list"></div><aside class="atl-side" hidden></aside></div>`;
+      const list = $(".atl-list"), side = $(".atl-side");
+      const draw = () => {
+        body.querySelectorAll("[data-c]").forEach((b) => b.classList.toggle("on", b.dataset.c === cont));
+        const n = norm(q), L = NX.countries.filter((c) => (cont === "all" || c.cont === cont) && (!n || norm(c.name).includes(n) || norm(c.capital).includes(n)));
+        list.innerHTML = L.length ? L.map((c) => `<button class="atl-card${sel === c ? " on" : ""}" data-k="${c.code}">${flag(c, 80)}<b>${NX.esc(c.name)}</b><small>${NX.esc(c.capital)}</small></button>`).join("") : `<p class="tr-none">No country matches.</p>`;
+      };
+      const show = (c) => {
+        sel = c; draw(); side.hidden = false;
+        side.innerHTML = `<button class="wv-b ptb-x" data-a="x" aria-label="Close">${NX.icon("close", 14)}</button><div class="atl-flag">${flag(c, 320)}</div><h2>${NX.esc(c.name)}</h2>
+          <dl class="ptb-dl"><dt>Capital</dt><dd>${NX.esc(c.capital)}</dd><dt>Continent</dt><dd>${c.contName}</dd></dl><div class="atl-acts"><button class="btn sm" data-a="map">See it on the map</button></div>
+          <div class="ptb-wiki"><p class="tr-none">${off() ? "Connect to the internet to read about " + NX.esc(c.name) + "." : "Getting facts from Wikipedia..."}</p></div>`;
+        side.querySelector("[data-a=x]").onclick = () => { sel = null; side.hidden = true; draw(); };
+        side.querySelector("[data-a=map]").onclick = () => { if (NX.openMap) NX.openMap(c.name); else NX.openWeb("https://www.openstreetmap.org/search?query=" + encodeURIComponent(c.name)); };
+        if (off()) return;
+        NX.countryWiki(c).then((w) => { if (sel !== c || !side.isConnected) return; side.querySelector(".ptb-wiki").innerHTML = `<p>${NX.esc(w.text)}</p>${w.url ? `<a href="#" data-a="wk">Read more on Wikipedia</a>` : ""}`; const a = side.querySelector("[data-a=wk]"); if (a) a.onclick = (e) => { e.preventDefault(); NX.openWeb(w.url); }; })
+          .catch(() => { if (sel === c && side.isConnected) side.querySelector(".ptb-wiki").innerHTML = `<p class="tr-none">Couldn't get facts right now.</p>`; });
+      };
+      list.onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) show(NX.countries.find((c) => c.code === b.dataset.k)); };
+      body.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { cont = b.dataset.c; NX.setData("atlas-cont", cont); draw(); }));
+      const inp = $(".atl-find input"); inp.oninput = () => { q = inp.value; draw(); };
+      $(".atl-find").onsubmit = (e) => { e.preventDefault(); const c = NX.countryFind(inp.value); if (c) { q = ""; inp.value = ""; if (cont !== "all" && c.cont !== cont) cont = "all"; show(c); const b = list.querySelector(`[data-k="${c.code}"]`); if (b) b.scrollIntoView({ block: "nearest" }); } else NX.toast("No country by that name."); };
+      // ---- quizzes ----
+      const quiz = (kind) => {
+        if (kind === "flag" && off()) { NX.toast("The flag quiz needs the internet for the flags. Try the capital quiz."); return; }
+        qkind = kind; Q = NX.countryQuiz(kind, cont); qi = 0; qright = 0;
+        const host = document.createElement("div"); host.className = "ptb-quiz"; body.appendChild(host); ask();
+      };
+      const ask = () => {
+        const host = $(".ptb-quiz"), x = Q[qi]; answered = false;
+        host.innerHTML = `<div class="ptb-qc"><div class="ptb-qt"><span>Question ${qi + 1} of ${Q.length}</span><span>${qright} right</span><button class="wv-b" data-a="qx" aria-label="Close">${NX.icon("close", 14)}</button></div>${qkind === "flag" ? `<div class="atl-qflag">${flag(x.c, 320)}</div>` : ""}<h2>${NX.esc(x.q)}</h2>
+          <div class="ptb-qo">${x.opts.map((o, k) => `<button class="tv-o" data-o="${k}"><span>${k + 1}</span>${NX.esc(o)}</button>`).join("")}</div><div class="ptb-qa"></div></div>`;
+        host.querySelector("[data-a=qx]").onclick = () => host.remove();
+        host.querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => pick(+b.dataset.o)));
+      };
+      const pick = (k) => {
+        const host = $(".ptb-quiz"); if (!host || answered) return; answered = true; const x = Q[qi], ok = x.opts[k] === x.right; if (ok) qright++;
+        host.querySelectorAll("[data-o]").forEach((b, n) => { b.disabled = true; if (x.opts[n] === x.right) b.classList.add("right"); else if (n === k) b.classList.add("wrong"); });
+        host.querySelector(".ptb-qa").innerHTML = `<p class="${ok ? "tv-good" : "tv-bad"}">${ok ? "Right!" : "Not quite."} ${qkind === "flag" ? "That's the flag of " + NX.esc(x.c.name) + "." : "The capital of " + NX.esc(x.c.name) + " is " + NX.esc(x.c.capital) + "."}</p><button class="btn primary" data-a="qn">${qi === Q.length - 1 ? "See your score" : "Next question"}</button>`;
+        host.querySelector("[data-a=qn]").onclick = () => { if (qi < Q.length - 1) { qi++; ask(); } else done(); };
+      };
+      const done = () => {
+        const host = $(".ptb-quiz"), B = NX.data("atlas-best", {}), key = qkind + ":" + cont, best = B[key] || 0, isBest = qright > best; if (isBest) { B[key] = qright; NX.setData("atlas-best", B); }
+        host.innerHTML = `<div class="ptb-qc ptb-qend"><h2>${qright >= 9 ? "Amazing!" : qright >= 6 ? "Great job!" : "Keep practicing!"}</h2><div class="tv-big">${qright}<small>of ${Q.length} right</small></div>${isBest ? `<p class="tv-good">A new best!</p>` : best ? `<p class="tv-best">Your best: ${best} of 10</p>` : ""}
+          <div class="tv-endb"><button class="btn primary" data-a="qagain">Play again</button><button class="btn" data-a="qx">Back to the countries</button></div></div>`;
+        host.querySelector("[data-a=qagain]").onclick = () => { host.remove(); quiz(qkind); }; host.querySelector("[data-a=qx]").onclick = () => host.remove();
+      };
+      $("[data-a=qflag]").onclick = () => quiz("flag"); $("[data-a=qcap]").onclick = () => quiz("capital");
+      body.addEventListener("keydown", (e) => { if (!$(".ptb-quiz") || answered || e.target.closest("input")) return; const n = +e.key; if (n >= 1 && n <= 4 && Q[qi]) { e.preventDefault(); pick(n - 1); } });
+      win.atlas = { show: (code) => show(NX.countries.find((c) => c.code === code)), quiz, pick, state: () => ({ sel: sel && sel.code, cont, qi, qright, q: Q[qi], n: list.querySelectorAll("[data-k]").length }) };
+      draw();
+    } };
+})();
+
 // ---------- Start > All apps tags the apps that are new in this version with "New" until you open them ----------
 (function () {
-  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt"];
+  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas"];
   NX.newBadge = (id) => NX.me && NX.newApps.includes(id) && !(NX.data("seen-new", []) || []).includes(id);
   document.addEventListener("nx:winopen", (e) => { const id = e.detail; if (!NX.me || !NX.newApps.includes(id)) return; const S = NX.data("seen-new", []) || []; if (!S.includes(id)) { S.push(id); NX.setData("seen-new", S); } });
 })();
