@@ -1521,7 +1521,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
         if (a === "gen") { const p2 = makePass(20, true); try { await navigator.clipboard.writeText(p2); } catch (er) { /* no clipboard */ } NX.toast("A strong password was copied: " + p2.slice(0, 4) + "..."); } });
       body.addEventListener("keydown", poke);
       const cl = win.onclose; win.onclose = () => { clearTimeout(idle); S = null; if (cl) cl(); };
-      win.vault = { importCsv: (t2) => importCsv(t2), unlocked: () => !!S, items: () => (S ? S.items : null), lock, box, makePass, strength };
+      win.vault = { importCsv: (t2) => importCsv(t2), refresh: async () => { await store(); drawList(); drawItem(); }, unlocked: () => !!S, items: () => (S ? S.items : null), lock, box, makePass, strength };
       drawLock();
     },
   };

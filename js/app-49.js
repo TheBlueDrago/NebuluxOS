@@ -1717,9 +1717,77 @@
     } };
 })();
 
+// ---------- Nebulux Pairs: turn over two cards at a time and find the matching pairs; three sizes, best scores, and two players taking turns ----------
+(function () {
+  const PICS = ["mines", "chess", "snake", "paint", "clock", "weather", "radio", "piano", "space", "money", "recipes", "trivia", "atlas", "elements", "sudoku", "maps", "tiles", "calculator", "translate", "journal", "habits", "countdowns", "podcasts", "study"];
+  const SIZES = { small: { cols: 4, rows: 3 }, medium: { cols: 4, rows: 4 }, big: { cols: 6, rows: 5 } };
+  NX.pairsDeal = (size, rnd) => { const S = SIZES[size] || SIZES.small, n = (S.cols * S.rows) / 2, r = rnd || Math.random, sh = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+    const pics = sh(PICS).slice(0, n); return { cols: S.cols, rows: S.rows, cards: sh([...pics, ...pics]) }; };
+  const fmt = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+
+  NX.apps.pairs = { name: "Nebulux Pairs", icon: "pairs", builtIn: true, category: "Games", rating: "4.6", size: "1 MB", w: 820, h: 680, minW: 360, minH: 500,
+    desc: "A memory game. Turn over two cards at a time and find all the matching pairs in as few moves as you can. Small, medium or big, on your own or with two players taking turns.",
+    open(body, win) {
+      body.classList.add("prs");
+      let size = NX.data("pairs-size", "small"), two = NX.data("pairs-two", false), D = null, up = [], got = new Set(), moves = 0, turn = 0, score = [0, 0], t0 = 0, timer = 0, busy = false, over = false;
+      const $ = (s) => body.querySelector(s);
+      const home = () => {
+        clearInterval(timer); const B = NX.data("pairs-best", {});
+        body.innerHTML = `<div class="tv-home"><div class="tv-logo">${NX.icon("pairs", 64)}</div><h2>Nebulux Pairs</h2><p>Find every matching pair.</p>
+          <div class="tv-l">Size</div><div class="tv-diff">${[["small", "Small, 6 pairs"], ["medium", "Medium, 8 pairs"], ["big", "Big, 15 pairs"]].map(([k, n]) => `<button class="${k === size ? "on" : ""}" data-s="${k}">${n}</button>`).join("")}</div>
+          <div class="tv-l">Players</div><div class="tv-diff"><button class="${two ? "" : "on"}" data-p="1">Just me</button><button class="${two ? "on" : ""}" data-p="2">Two players</button></div>
+          <button class="btn primary tv-go" data-a="go">Play</button><small class="tv-best">${!two && B[size] ? "Your best here: " + B[size].moves + " moves in " + fmt(B[size].secs) : two ? "Take turns. Find a pair and you go again." : "No best score here yet"}</small></div>`;
+        body.querySelectorAll("[data-s]").forEach((b) => (b.onclick = () => { size = b.dataset.s; NX.setData("pairs-size", size); home(); }));
+        body.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { two = b.dataset.p === "2"; NX.setData("pairs-two", two); home(); }));
+        $("[data-a=go]").onclick = play;
+      };
+      const play = () => {
+        D = NX.pairsDeal(size); up = []; got = new Set(); moves = 0; turn = 0; score = [0, 0]; busy = false; over = false; t0 = Date.now();
+        body.innerHTML = `<div class="prs-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b class="prs-who"></b><span class="wh-count prs-info"></span><span class="wh-time">0:00</span></div>
+          <div class="prs-grid" style="--c:${D.cols};--r:${D.rows}">${D.cards.map((p, i) => `<button class="prs-card" data-i="${i}" aria-label="Card ${i + 1}"><span class="prs-back">${NX.icon("pairs", 28)}</span><span class="prs-face">${NX.icon(p, 56)}</span></button>`).join("")}</div></div>`;
+        $("[data-a=home]").onclick = home; bar();
+        clearInterval(timer); timer = setInterval(() => { if (!body.isConnected) return clearInterval(timer); if (!over) { const t = $(".wh-time"); if (t) t.textContent = fmt(Math.floor((Date.now() - t0) / 1000)); } }, 500);
+        $(".prs-grid").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) flip(+b.dataset.i); };
+      };
+      const bar = () => {
+        $(".prs-who").textContent = two ? "Player " + (turn + 1) + "'s turn" : "Moves: " + moves;
+        $(".prs-who").className = "prs-who" + (two ? " p" + (turn + 1) : "");
+        $(".prs-info").textContent = two ? "Player 1: " + score[0] + "   Player 2: " + score[1] : got.size / 2 + " of " + D.cards.length / 2 + " pairs";
+      };
+      const card = (i) => body.querySelector(`.prs-card[data-i="${i}"]`);
+      const flip = (i) => {
+        if (busy || over || got.has(i) || up.includes(i)) return;
+        up.push(i); card(i).classList.add("up");
+        if (up.length < 2) return;
+        moves++; const [a, b] = up;
+        if (D.cards[a] === D.cards[b]) {
+          got.add(a); got.add(b); up = []; score[turn]++;
+          [a, b].forEach((k) => { card(k).classList.add("got"); if (two) card(k).classList.add("p" + (turn + 1)); });
+          bar(); if (got.size === D.cards.length) end();
+        } else {
+          busy = true; bar();
+          setTimeout(() => { if (!body.isConnected) return; [a, b].forEach((k) => card(k) && card(k).classList.remove("up")); up = []; busy = false; if (two) turn = 1 - turn; bar(); }, win.pairsFast ? 10 : 900);
+        }
+      };
+      const end = () => {
+        over = true; clearInterval(timer); const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
+        let title, big, note = "";
+        if (two) { title = score[0] === score[1] ? "It's a tie!" : "Player " + (score[0] > score[1] ? 1 : 2) + " wins!"; big = score[0] + " to " + score[1] + "<small>pairs</small>"; }
+        else { const B = NX.data("pairs-best", {}), old = B[size], isBest = !old || moves < old.moves || (moves === old.moves && secs < old.secs); if (isBest) { B[size] = { moves, secs }; NX.setData("pairs-best", B); }
+          title = moves <= D.cards.length / 2 + 2 ? "Amazing memory!" : "You found them all!"; big = moves + "<small>moves in " + fmt(secs) + "</small>"; note = isBest ? `<p class="tv-good">${old ? "A new best!" : "Your first score here."}</p>` : `<p class="tv-best">Your best: ${old.moves} moves</p>`; }
+        const box = document.createElement("div"); box.className = "wh-done";
+        box.innerHTML = `<div class="ptb-qc ptb-qend"><h2>${title}</h2><div class="tv-big">${big}</div>${note}<div class="tv-endb"><button class="btn primary" data-a="again">Play again</button><button class="btn" data-a="home2">Change size</button></div></div>`;
+        body.appendChild(box); box.querySelector("[data-a=again]").onclick = play; box.querySelector("[data-a=home2]").onclick = home;
+      };
+      win.onclose = () => clearInterval(timer);
+      win.pairs = { play, home, flip, deal: () => D, state: () => ({ moves, turn, score: score.slice(), got: got.size, over, up: up.slice(), two, size }) };
+      home();
+    } };
+})();
+
 // ---------- Start > All apps tags the apps that are new in this version with "New" until you open them ----------
 (function () {
-  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas"];
+  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs"];
   NX.newBadge = (id) => NX.me && NX.newApps.includes(id) && !(NX.data("seen-new", []) || []).includes(id);
   document.addEventListener("nx:winopen", (e) => { const id = e.detail; if (!NX.me || !NX.newApps.includes(id)) return; const S = NX.data("seen-new", []) || []; if (!S.includes(id)) { S.push(id); NX.setData("seen-new", S); } });
 })();

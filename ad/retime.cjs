@@ -1,0 +1,13 @@
+const fs=require("fs");let s=fs.readFileSync("mkv3.cjs","utf8");const R=(a,b)=>{if(!s.includes(a))throw new Error("nf "+a);s=s.split(a).join(b)};
+R("[[sOpen, 10], [sDesktop, 14], [sKeys, 16], [sProtect, 22], [sHighlights, 22], [sLaptop, 14], [sUpdates, 12], [sCompare, 20], [sWebsite, 12], [sFinale, 22]]","[[sOpen, 10], [sDesktop, 12], [sKeys, 14], [sProtect, 18], [sHighlights, 16], [sLaptop, 10], [sUpdates, 8], [sCompare, 12], [sWebsite, 10], [sFinale, 22]]");
+R("const MA = 16 * BEAT, MB = 80 * BEAT;","const MA = 16 * BEAT, MB = 48 * BEAT;");
+R("i * BEAT * 2) / .45;","i * BEAT * 1.6) / .45;");
+R("i * BEAT * 2) * 2);","i * BEAT * 1.6) * 2);");
+R("const v = ease((l - 1.1 - i * BEAT * 1.6) / .45)","const v = ease((l - .9 - i * BEAT * 1.25) / .4)");
+R("a * ease((lk - 1.3) / .45), [X, Y, fw, fh]","a * ease((lk - .9) / .4), [X, Y, fw, fh]");
+R("inout((lk - .2) / 1.4)","inout((lk - .15) / 1.2)");
+R("const v = ease((l - 1.2 - i * BEAT * 2) / .45); if (v <= 0) return; const Y2","const v = ease((l - 1 - i * BEAT * 1.6) / .4); if (v <= 0) return; const Y2");
+R("[[.0, .9, 0, 0], [.9, 1.8, 0, S.device], [2.4, 3.3, S.device, S.new], [3.9, 4.7, S.new, 0]]","[[.0, .6, 0, 0], [.6, 1.3, 0, S.device], [1.9, 2.6, S.device, S.new], [3.1, 3.8, S.new, 0]]");
+R("(l - 4.4) / .3","(l - 3.6) / .3"); R("(l - 4.4) / .9","(l - 3.6) / .9");
+R('[[0, 1.8, "Free','[[0, 1.4, "Free'); R('[1.7, 3.3, "See','[1.3, 2.7, "See'); R('[3.2, 5.6, "Always','[2.6, 4.8, "Always');
+fs.writeFileSync("mkv3.cjs",s);console.log("retimed");

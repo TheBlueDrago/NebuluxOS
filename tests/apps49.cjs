@@ -574,8 +574,38 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await shot("atlas-flagquiz");
   await p.evaluate(() => NX.closeAll());
 
+  // ---------- Nebulux Pairs ----------
+  ok(await p.evaluate(() => ["small", "medium", "big"].every((s) => { const D = NX.pairsDeal(s), n = D.cols * D.rows, c = {}; D.cards.forEach((x) => (c[x] = (c[x] || 0) + 1)); return D.cards.length === n && Object.values(c).every((v) => v === 2) && Object.keys(c).length === n / 2; })), "Pairs deals two of each picture: 6, 8 or 15 pairs");
+  await p.evaluate(() => { NX.closeAll(); NX.setData("pairs-size", "small"); NX.setData("pairs-two", false); NX.open("pairs"); }); await wait(400);
+  const PR = ".win[data-app=pairs] ";
+  await p.click(PR + "[data-a=go]"); await wait(300);
+  await p.evaluate(() => (NX.wins.get("pairs").pairsFast = true));
+  ok(await p.evaluate((PR) => document.querySelectorAll(PR + ".prs-card").length === 12 && /0 of 6 pairs/.test(document.querySelector(PR + ".prs-info").textContent), PR), "a small game has 12 cards");
+  await shot("pairs");
+  { const D = await p.evaluate(() => NX.wins.get("pairs").pairs.deal().cards); const a = D.findIndex((x, i) => D.indexOf(x) === i && D.lastIndexOf(x) !== i && D[1] !== x), wrongB = D.findIndex((x) => x !== D[a]);
+    await p.click(PR + `.prs-card[data-i="${a}"]`); await p.click(PR + `.prs-card[data-i="${wrongB}"]`); await wait(80);
+    ok(await p.evaluate(() => { const s = NX.wins.get("pairs").pairs.state(); return s.moves === 1 && s.got === 0 && s.up.length === 0; }), "two different cards turn back over and count as a move");
+    const pairsOf = {}; D.forEach((x, i) => (pairsOf[x] = (pairsOf[x] || []).concat(i)));
+    const first = Object.values(pairsOf)[0]; await p.click(PR + `.prs-card[data-i="${first[0]}"]`); await p.click(PR + `.prs-card[data-i="${first[1]}"]`); await wait(80);
+    ok(await p.evaluate((PR, i) => NX.wins.get("pairs").pairs.state().got === 2 && document.querySelector(PR + `.prs-card[data-i="${i}"]`).classList.contains("got"), PR, first[0]), "a matching pair stays face up");
+    await p.click(PR + `.prs-card[data-i="${first[0]}"]`); await wait(50);
+    ok(await p.evaluate(() => NX.wins.get("pairs").pairs.state().up.length === 0), "a found card can't be turned again");
+    for (const [x, y] of Object.values(pairsOf).slice(1)) { await p.click(PR + `.prs-card[data-i="${x}"]`); await p.click(PR + `.prs-card[data-i="${y}"]`); await wait(30); } }
+  await wait(200);
+  ok(await p.evaluate((PR) => !!document.querySelector(PR + ".wh-done") && /7/.test(document.querySelector(PR + ".wh-done .tv-big").textContent) && NX.data("pairs-best", {}).small.moves === 7, PR), "finding every pair shows your moves and keeps your best");
+  await shot("pairs-done");
+  await p.click(PR + "[data-a=home2]"); await wait(150); await p.click(PR + "[data-p='2']"); await wait(100); await p.click(PR + "[data-a=go]"); await wait(300);
+  await p.evaluate(() => (NX.wins.get("pairs").pairsFast = true));
+  { const D = await p.evaluate(() => NX.wins.get("pairs").pairs.deal().cards); const pairsOf = {}; D.forEach((x, i) => (pairsOf[x] = (pairsOf[x] || []).concat(i))); const P = Object.values(pairsOf);
+    await p.click(PR + `.prs-card[data-i="${P[0][0]}"]`); await p.click(PR + `.prs-card[data-i="${P[1][0]}"]`); await wait(100);
+    ok(await p.evaluate((PR) => NX.wins.get("pairs").pairs.state().turn === 1 && /Player 2's turn/.test(document.querySelector(PR + ".prs-who").textContent), PR), "with two players, a miss passes the turn");
+    for (const [x, y] of P) { await p.click(PR + `.prs-card[data-i="${x}"]`); await p.click(PR + `.prs-card[data-i="${y}"]`); await wait(30); } }
+  await wait(200);
+  ok(await p.evaluate((PR) => /Player 2 wins!/.test(document.querySelector(PR + ".wh-done h2").textContent) && /6 to 0|0 to 6/.test(document.querySelector(PR + ".wh-done .tv-big").textContent), PR), "the player who finds more pairs wins");
+  await p.evaluate(() => { NX.setData("pairs-two", false); NX.closeAll(); });
+
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
   ok(await p.evaluate(() => NX.version === "4.9" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
