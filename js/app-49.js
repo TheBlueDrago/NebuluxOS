@@ -1445,7 +1445,7 @@
   NX.elementFind = (q) => { q = String(q || "").trim().toLowerCase(); if (!q) return null; const E = NX.elements; return E.find((e) => String(e.z) === q || e.sym.toLowerCase() === q) || E.find((e) => e.name.toLowerCase() === q || (q === "aluminum" && e.sym === "Al") || (q === "cesium" && e.sym === "Cs")) || E.find((e) => e.name.toLowerCase().startsWith(q)) || null; };
   NX.elementWiki = async (e) => {
     const get = async (t) => { const r = await fetch("https://en.wikipedia.org/api/rest_v1/page/summary/" + encodeURIComponent(t)); if (!r.ok) throw new Error("no"); return r.json(); };
-    let j = await get(e.name + " (element)").catch(() => null);
+    let j = await get(e.name.replace(/ /g, "_") + "_(element)").catch(() => null);
     if (!j || j.type === "disambiguation") j = await get(e.name);
     if (j.type === "disambiguation") throw new Error("no");
     return { text: j.extract || "", img: j.thumbnail && j.thumbnail.source, url: j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page };
