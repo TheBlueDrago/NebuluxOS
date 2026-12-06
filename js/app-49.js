@@ -1753,7 +1753,7 @@
 
 // ---------- Nebulux Pairs: turn over two cards at a time and find the matching pairs; three sizes, best scores, and two players taking turns ----------
 (function () {
-  const PICS = ["mines", "chess", "snake", "paint", "clock", "weather", "radio", "piano", "space", "money", "recipes", "trivia", "atlas", "elements", "sudoku", "maps", "tiles", "calculator", "translate", "journal", "habits", "countdowns", "podcasts", "study"];
+  const PICS = ["mines", "chess", "snake", "paint", "clock", "weather", "radio", "piano", "space", "money", "recipes", "trivia", "atlas", "elements", "sudoku", "maps", "tiles", "calculator", "translate", "journal", "habits", "countdowns", "podcasts", "study", "math", "guess", "wordhunt", "four"];
   const SIZES = { small: { cols: 4, rows: 3 }, medium: { cols: 4, rows: 4 }, big: { cols: 6, rows: 5 } };
   NX.pairsDeal = (size, rnd) => { const S = SIZES[size] || SIZES.small, n = (S.cols * S.rows) / 2, r = rnd || Math.random, sh = (a) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     const pics = sh(PICS).slice(0, n); return { cols: S.cols, rows: S.rows, cards: sh([...pics, ...pics]) }; };
@@ -1934,7 +1934,7 @@
   };
   NX.apps.math = { name: "Nebulux Math", icon: "math", builtIn: true, category: "Education", rating: "4.7", size: "1 MB", w: 720, h: 640, minW: 360, minH: 500,
     desc: "Practice math for school: adding, taking away, times tables and dividing. Easy, medium or hard, 20 questions or a one-minute challenge, with streaks and your best scores.",
-    open(body, win) {
+    open(body, win, opts) {
       body.classList.add("mth");
       let op = NX.data("math-op", "add"), level = NX.data("math-level", "easy"), mode = NX.data("math-mode", "twenty"), table = NX.data("math-table", 0);
       let Q = null, n = 0, right = 0, streak = 0, best = 0, t0 = 0, timer = 0, over = false, missed = [];
@@ -1986,8 +1986,9 @@
       };
       body.addEventListener("keydown", (e) => { if (e.key === "Escape" && $(".mth-play") && !over) home(); });
       win.onclose = () => clearInterval(timer);
-      win.math = { start, home, check, end, q: () => Q, answer: (v) => { $(".mth-in").value = String(v); check(); }, state: () => ({ n, right, streak, best, over, op, level, mode }) };
-      home();
+      if (opts && opts.op) { op = opts.op; table = opts.table || 0; NX.setData("math-op", op); NX.setData("math-table", table); }
+      win.math = { start, home, check, end, q: () => Q, answer: (v) => { $(".mth-in").value = String(v); check(); }, state: () => ({ n, right, streak, best, over, op, level, mode, table }) };
+      if (opts && opts.op) start(); else home();
     } };
 })();
 
@@ -2003,7 +2004,7 @@
 
   NX.apps.guess = { name: "Nebulux Guess the Word", icon: "guess", builtIn: true, category: "Games", rating: "4.6", size: "1 MB", w: 780, h: 660, minW: 360, minH: 520,
     desc: "Guess the hidden word one letter at a time before the rocket runs out of fuel. Ten themes, a hint when you are stuck, win streaks, and a two-player mode where a friend picks the word.",
-    open(body, win) {
+    open(body, win, opts) {
       body.classList.add("gtw"); body.tabIndex = -1;
       let theme = NX.data("guess-theme", "Any"), word = "", wTheme = "", got = new Set(), bad = new Set(), fuel = FUEL, over = false, two = false, hints = 0;
       const $ = (s) => body.querySelector(s);
@@ -2064,8 +2065,24 @@
       };
       body.addEventListener("keydown", (e) => { if (!$(".gtw-play") || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input")) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); press(e.key); } else if (e.key === "Enter" && over) { e.preventDefault(); $("[data-a=again]").click(); } });
       win.guess = { home, play, press, hint, pickTwo, state: () => ({ word, theme: wTheme, fuel, over, two, got: [...got], bad: [...bad], show: NX.guessShow(word, got) }) };
-      home();
+      if (opts && opts.theme && (NX.huntThemes[opts.theme] || opts.theme === "Any")) { theme = opts.theme; NX.setData("guess-theme", theme); const p = NX.guessPick(theme); play(p.word, p.theme, false); } else home();
     } };
+})();
+
+// ---------- Start: "7 times table", "practice the 12 times tables", "times tables 3" open Nebulux Math on it; "guess the word animals" starts a word ----------
+(function () {
+  if (!NX.parseQuick49) return;
+  const p0 = NX.parseQuick49, q0 = NX.quick49, l0 = NX.quick49Label;
+  NX.parseQuick49 = (q) => {
+    const s = String(q || "").trim();
+    let m = s.match(/^(?:practi[cs]e\s+)?(?:the\s+|my\s+)?(\d{1,2})\s*(?:x|times)\s+tables?$/i) || s.match(/^(?:practi[cs]e\s+)?(?:the\s+)?times\s+tables?\s+(?:for\s+|of\s+)?(\d{1,2})$/i);
+    if (m && +m[1] >= 1 && +m[1] <= 12) return { kind: "table", n: +m[1] };
+    m = s.match(/^(?:play\s+)?guess\s+the\s+word(?:\s+(?:with\s+)?([a-z]+))?$/i);
+    if (m && m[1]) { const t = Object.keys(NX.huntThemes || {}).find((k) => k.toLowerCase() === m[1].toLowerCase()); if (t) return { kind: "guessw", t }; }
+    return p0(q);
+  };
+  NX.quick49 = (r) => r && r.kind === "table" ? NX.open("math", { op: "mul", table: r.n }) : r && r.kind === "guessw" ? NX.open("guess", { theme: r.t }) : q0(r);
+  NX.quick49Label = (r) => r && r.kind === "table" ? ["Practice the " + r.n + " times table", "Nebulux Math, 20 questions", "math"] : r && r.kind === "guessw" ? ["Guess the word: " + r.t, "Nebulux Guess the Word", "guess"] : l0(r);
 })();
 
 // ---------- Start > All apps tags the apps that are new in this version with "New" until you open them ----------

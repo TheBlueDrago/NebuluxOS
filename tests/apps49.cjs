@@ -684,6 +684,13 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => NX.wins.get("atlas") && NX.wins.get("atlas").atlas.state().sel === "PE"), "pressing the answer opens Atlas on that country");
   await p.evaluate(() => { NX.closeAll(); NX.quick49(NX.parseQuick49("element 79")); }); await wait(600);
   ok(await p.evaluate(() => NX.wins.get("elements") && NX.wins.get("elements").elements.state().sel === 79), "and an element answer opens Elements on it");
+  ok(await p.evaluate(() => { const a = NX.parseQuick49("7 times table"), b = NX.parseQuick49("practice the 12 times tables"), c = NX.parseQuick49("times tables 3"), d = NX.parseQuick49("guess the word animals");
+    return a.kind === "table" && a.n === 7 && b.n === 12 && c.n === 3 && NX.parseQuick49("13 times table") === null && d.kind === "guessw" && d.t === "Animals" && /7 times table/.test(NX.quick49Label(a)[0]); }), "Start understands times tables and Guess the Word themes");
+  await p.evaluate(() => { NX.closeAll(); NX.quick49(NX.parseQuick49("practice the 6 times table")); }); await wait(600);
+  ok(await p.evaluate(() => { const w = NX.wins.get("math"), s = w && w.math.state(), q = w && w.math.q(); return s && s.op === "mul" && s.table === 6 && q && (q.a === 6 || q.b === 6) && !!document.querySelector(".win[data-app=math] .mth-play"); }), "a times table in Start opens Math and starts that table");
+  await p.evaluate(() => { NX.closeAll(); NX.quick49(NX.parseQuick49("guess the word space")); }); await wait(600);
+  ok(await p.evaluate(() => { const w = NX.wins.get("guess"), s = w && w.guess.state(); return s && s.theme === "Space" && NX.huntThemes.Space.split(" ").includes(s.word); }), "Guess the Word from Start starts a word in that theme");
+  await p.evaluate(() => NX.closeAll());
   await p.evaluate(() => NX.closeAll());
 
   // ---------- they're in Start and the Store ----------
