@@ -609,6 +609,21 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
     for (const [x, y] of P) { await p.click(PR + `.prs-card[data-i="${x}"]`); await p.click(PR + `.prs-card[data-i="${y}"]`); await wait(30); } }
   await wait(200);
   ok(await p.evaluate((PR) => /Player 2 wins!/.test(document.querySelector(PR + ".wh-done h2").textContent) && /6 to 0|0 to 6/.test(document.querySelector(PR + ".wh-done .tv-big").textContent), PR), "the player who finds more pairs wins");
+  await p.evaluate(() => { NX.closeAll(); NX.setData("pairs-ai", false); NX.open("pairs"); }); await wait(400);
+  await p.click(PR + "[data-p=ai]"); await wait(100);
+  ok(await p.evaluate((PR) => document.querySelectorAll(PR + "[data-l]").length === 3 && document.querySelectorAll(PR + "[data-p]").length === 3, PR), "Pairs can play the computer, with three memory levels");
+  await p.click(PR + "[data-l=hard]"); await wait(100); await p.click(PR + "[data-a=go]"); await wait(300);
+  await p.evaluate(() => (NX.wins.get("pairs").pairsFast = true));
+  { const D = await p.evaluate(() => NX.wins.get("pairs").pairs.deal().cards); const pairsOf = {}; D.forEach((x, i) => (pairsOf[x] = (pairsOf[x] || []).concat(i))); const P = Object.values(pairsOf);
+    ok(await p.evaluate((PR) => /Your turn/.test(document.querySelector(PR + ".prs-who").textContent) && /You: 0/.test(document.querySelector(PR + ".prs-info").textContent), PR), "against the computer it's your turn first");
+    await p.click(PR + `.prs-card[data-i="${P[0][0]}"]`); await p.click(PR + `.prs-card[data-i="${P[1][0]}"]`); await wait(5);
+    for (let k = 0; k < 200; k++) { const st = await p.evaluate(() => NX.wins.get("pairs").pairs.state()); if (st.over) break;
+      if (st.turn === 0 && !st.up.length) { const left = await p.evaluate(() => [...document.querySelectorAll(".win[data-app=pairs] .prs-card:not(.got)")].map((b) => +b.dataset.i)); const miss = left.flatMap((x) => left.filter((y) => D[y] !== D[x]).map((y) => [x, y]))[0], pr = miss || P.find(([x, y]) => left.includes(x) && left.includes(y)); if (pr) { await p.evaluate((x, y) => { const w = NX.wins.get("pairs").pairs; w.flip(x); w.flip(y); }, pr[0], pr[1]); } }
+      await wait(40); } }
+  await wait(200);
+  ok(await p.evaluate((PR) => { const s = NX.wins.get("pairs").pairs.state(); return s.over && s.ai && s.score[0] + s.score[1] === 6 && s.score[1] > 0 && document.querySelectorAll(PR + ".prs-card.p2").length === s.score[1] * 2 && /You win|Nebulux wins|tie/.test(document.querySelector(PR + ".wh-done h2").textContent); }, PR), "the computer takes turns, remembers the cards it saw and finds pairs, and the game ends with a winner");
+  await shot("pairs-ai");
+  await p.evaluate(() => { NX.setData("pairs-ai", false); });
   await p.evaluate(() => { NX.setData("pairs-two", false); NX.closeAll(); });
 
   // ---------- Nebulux Four in a Row ----------
