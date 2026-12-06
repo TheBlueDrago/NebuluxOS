@@ -1915,3 +1915,35 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .mth-pad button{height:52px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:20px;font-weight:700;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .mth-pad button:hover{background:color-mix(in srgb,var(--txt) 8%,var(--card))}.mth-pad [data-k=ok]{background:var(--accent,#7c5cff);color:#fff;font-size:16px;border:0}
 .mth-miss{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin:8px 0;font-size:13px}.mth-miss b{width:100%}.mth-miss span{padding:4px 10px;border-radius:10px;background:color-mix(in srgb,#f87171 14%,transparent)}
+/* Nebulux Guess the Word */
+.gtw{height:100%;overflow-y:auto;outline:0;position:relative}
+.gtw-twob{margin-top:2px}
+.gtw-secret{display:flex;flex-direction:column;gap:10px;width:min(360px,100%)}
+.gtw-secret input{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:16px;padding:0 14px}
+.gtw-err{margin:0;min-height:1.2em}
+.gtw-play{display:flex;flex-direction:column;height:100%;padding:10px 14px 14px;box-sizing:border-box;gap:10px}
+.gtw-hint{height:32px;padding:0 14px}
+.gtw-main{flex:1;display:flex;align-items:center;justify-content:center;gap:28px;min-height:0}
+.gtw-rocket{display:flex;flex-direction:column;align-items:center;gap:10px;transition:transform 1.4s cubic-bezier(.5,0,.8,.4),opacity 1.4s}
+.gtw-flame{opacity:0}.gtw-rocket.go .gtw-flame{opacity:1;animation:gtwfl .15s infinite alternate}
+@keyframes gtwfl{to{transform:scaleY(1.25);transform-origin:30px 74px}}
+.gtw-rocket.go svg{animation:gtwup 1.6s .2s cubic-bezier(.5,0,.8,.4) forwards}
+@keyframes gtwup{to{transform:translateY(-260px);opacity:0}}
+.gtw-rocket.out svg{filter:grayscale(1);opacity:.55;transform:rotate(-12deg);transition:all .6s}
+.gtw-fuel{display:flex;flex-direction:column-reverse;gap:4px}
+.gtw-fuel i{width:34px;height:9px;border-radius:4px;background:color-mix(in srgb,var(--txt) 12%,transparent)}
+.gtw-fuel i.on{background:#22c55e}.gtw-fuel i.low{background:#f87171}
+.gtw-side{display:flex;flex-direction:column;align-items:center;gap:12px;min-width:0}
+.gtw-word{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;max-width:440px}
+.gtw-word span{width:34px;height:46px;border-bottom:3px solid var(--txt);display:flex;align-items:center;justify-content:center;font-size:28px;font-weight:800}
+.gtw-word span.on{border-color:#22c55e}.gtw-word span.miss{color:#f87171;border-color:#f87171}
+.gtw-word .gtw-gap{width:26px;border:0}
+.gtw-msg{margin:0;min-height:1.4em;text-align:center}
+.gtw-wrong{color:var(--sub);font-size:14px;letter-spacing:.06em;min-height:1.2em}
+.gtw-keys{display:flex;flex-direction:column;gap:6px;align-items:center}
+.gtw-keys>div:not(.tv-endb){display:flex;gap:6px;width:100%;justify-content:center}
+.gtw-keys [data-k]{flex:0 1 46px;min-width:0;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:17px;font-weight:700;cursor:pointer}
+.gtw-keys [data-k]:hover{background:color-mix(in srgb,var(--txt) 8%,var(--card))}
+.gtw-keys [data-k].ok{background:#16a34a;color:#fff;border-color:transparent}.gtw-keys [data-k].no{opacity:.35}
+.gtw-keys [data-k]:disabled{cursor:default}
+@media (max-width:520px){.gtw-main{gap:14px}.gtw-word span{width:26px;height:38px;font-size:22px}.gtw-word{gap:5px}.gtw-rocket svg{width:44px;height:88px}.gtw-keys [data-k]{height:44px;font-size:15px}.gtw-keys>div{gap:4px}}

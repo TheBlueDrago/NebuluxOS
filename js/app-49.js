@@ -1566,6 +1566,7 @@
     Countries: "FRANCE JAPAN CANADA BRAZIL EGYPT INDIA MEXICO KENYA PERU CHILE SPAIN ITALY GREECE NORWAY CHINA GHANA",
     Elements: "HYDROGEN OXYGEN CARBON NITROGEN IRON GOLD SILVER COPPER HELIUM NEON SODIUM ZINC CALCIUM SULFUR"
   };
+  NX.huntThemes = THEMES;
   const SIZES = { easy: { n: 8, words: 6, dirs: [[0, 1], [1, 0]] }, medium: { n: 11, words: 9, dirs: [[0, 1], [1, 0], [1, 1], [-1, 1]] }, hard: { n: 14, words: 12, dirs: [[0, 1], [1, 0], [1, 1], [-1, 1], [0, -1], [-1, 0], [-1, -1], [1, -1]] } };
   const LETTERS = "ABCDEFGHIJKLMNOPRSTUWY";
   const shuffle = (a, r) => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -1990,9 +1991,86 @@
     } };
 })();
 
+// ---------- Nebulux Guess the Word: guess the hidden word one letter at a time before the rocket runs out of fuel; themes, hints, streaks, and two players ----------
+(function () {
+  const FUEL = 7, KEYS = "QWERTYUIOP ASDFGHJKL ZXCVBNM";
+  // pick a word: from one theme, or any theme
+  NX.guessPick = (theme, rnd) => { const T = NX.huntThemes || {}, r = rnd || Math.random, names = Object.keys(T), th = T[theme] ? theme : names[Math.floor(r() * names.length)], L = T[th].split(" ");
+    return { word: L[Math.floor(r() * L.length)], theme: th }; };
+  // what the player sees: letters they found, and _ for the rest
+  NX.guessShow = (word, got) => [...word].map((c) => (/[A-Z]/.test(c) && !got.has(c) ? "_" : c)).join("");
+  NX.guessClean = (t) => String(t || "").toUpperCase().replace(/[^A-Z ]/g, "").replace(/\s+/g, " ").trim().slice(0, 20);
+
+  NX.apps.guess = { name: "Nebulux Guess the Word", icon: "guess", builtIn: true, category: "Games", rating: "4.6", size: "1 MB", w: 780, h: 660, minW: 360, minH: 520,
+    desc: "Guess the hidden word one letter at a time before the rocket runs out of fuel. Ten themes, a hint when you are stuck, win streaks, and a two-player mode where a friend picks the word.",
+    open(body, win) {
+      body.classList.add("gtw"); body.tabIndex = -1;
+      let theme = NX.data("guess-theme", "Any"), word = "", wTheme = "", got = new Set(), bad = new Set(), fuel = FUEL, over = false, two = false, hints = 0;
+      const $ = (s) => body.querySelector(s);
+      const stats = () => NX.data("guess-stats", { won: 0, lost: 0, streak: 0, best: 0 });
+      const home = () => {
+        const S = stats();
+        body.innerHTML = `<div class="tv-home"><div class="tv-logo">${NX.icon("guess", 64)}</div><h2>Guess the Word</h2><p>Find the word before the rocket runs out of fuel.</p>
+          <div class="tv-l">Theme</div><div class="rd-chips">${["Any", ...Object.keys(NX.huntThemes || {})].map((k) => `<button class="tr-chip${k === theme ? " on" : ""}" data-t="${k}">${k}</button>`).join("")}</div>
+          <button class="btn primary tv-go" data-a="go">Play</button><button class="btn gtw-twob" data-a="two">Two players: a friend picks the word</button>
+          <small class="tv-best">${S.won + S.lost ? `${S.won} won, ${S.lost} lost. Win streak: ${S.streak}, best ${S.best}` : "No games yet"}</small></div>`;
+        body.querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => { theme = b.dataset.t; NX.setData("guess-theme", theme); home(); }));
+        $("[data-a=go]").onclick = () => { const p = NX.guessPick(theme); play(p.word, p.theme, false); };
+        $("[data-a=two]").onclick = pickTwo;
+      };
+      const pickTwo = () => {
+        body.innerHTML = `<div class="tv-home"><div class="tv-logo">${NX.icon("guess", 64)}</div><h2>Pick a secret word</h2><p>Player 1 types a word while Player 2 looks away.</p>
+          <form class="gtw-secret" autocomplete="off"><input type="password" class="gtw-sw" maxlength="20" placeholder="Secret word" aria-label="Secret word"><input class="gtw-sh" maxlength="30" placeholder="A hint, like Animal (you can leave it empty)" aria-label="Hint">
+          <p class="gtw-err tv-bad"></p><div class="tv-endb"><button class="btn primary" type="submit">Start</button><button class="btn" type="button" data-a="back">Back</button></div></form></div>`;
+        $("[data-a=back]").onclick = home; $(".gtw-sw").focus();
+        $(".gtw-secret").onsubmit = (e) => { e.preventDefault(); const w = NX.guessClean($(".gtw-sw").value); if (w.replace(/ /g, "").length < 2) { $(".gtw-err").textContent = "Type a word with at least 2 letters."; return; } play(w, $(".gtw-sh").value.trim() || "A friend's word", true); };
+      };
+      const play = (w, th, isTwo) => {
+        word = w; wTheme = th; two = !!isTwo; got = new Set(); bad = new Set(); fuel = FUEL; over = false; hints = 0;
+        body.innerHTML = `<div class="gtw-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b class="gtw-th"></b><span class="wh-count gtw-left"></span>${two ? "" : `<button class="btn gtw-hint" data-a="hint">Hint</button>`}</div>
+          <div class="gtw-main"><div class="gtw-rocket" aria-hidden="true"><svg viewBox="0 0 60 120" width="60" height="120"><path d="M30 6c12 12 16 30 14 58H16C14 36 18 18 30 6z" fill="#e5e7eb"/><circle cx="30" cy="40" r="7" fill="#60a5fa" stroke="#1e3a8a" stroke-width="2"/><path d="M16 64l-9 14 10-2zM44 64l9 14-10-2z" fill="#f43f5e"/><rect x="22" y="64" width="16" height="8" rx="2" fill="#94a3b8"/><path class="gtw-flame" d="M24 74c0 10 6 18 6 18s6-8 6-18z" fill="#f59e0b"/></svg>
+          <div class="gtw-fuel">${[...Array(FUEL)].map(() => "<i></i>").join("")}</div></div>
+          <div class="gtw-side"><div class="gtw-word" aria-live="polite"></div><p class="gtw-msg"></p><div class="gtw-wrong"></div></div></div>
+          <div class="gtw-keys">${KEYS.split(" ").map((row) => `<div>${[...row].map((k) => `<button data-k="${k}">${k}</button>`).join("")}</div>`).join("")}</div></div>`;
+        $("[data-a=home]").onclick = home; if (!two) $("[data-a=hint]").onclick = hint;
+        $(".gtw-keys").onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) press(b.dataset.k); };
+        draw(); body.focus({ preventScroll: true });
+      };
+      const draw = () => {
+        $(".gtw-th").textContent = two ? "Hint: " + wTheme : wTheme;
+        $(".gtw-word").innerHTML = [...word].map((c) => (c === " " ? `<span class="gtw-gap"></span>` : `<span class="${got.has(c) || over ? "on" : ""}${over && !got.has(c) ? " miss" : ""}">${got.has(c) || over ? c : ""}</span>`)).join("");
+        $(".gtw-left").textContent = fuel + " fuel left";
+        body.querySelectorAll(".gtw-fuel i").forEach((x, i) => (x.className = i < fuel ? (fuel <= 2 ? "low" : "on") : ""));
+        $(".gtw-wrong").textContent = bad.size ? "Not in the word: " + [...bad].join(" ") : "";
+        body.querySelectorAll(".gtw-keys [data-k]").forEach((b) => { const k = b.dataset.k; b.className = got.has(k) ? "ok" : bad.has(k) ? "no" : ""; b.disabled = over || got.has(k) || bad.has(k); });
+        const h = $("[data-a=hint]"); if (h) h.disabled = over || fuel <= 1;
+      };
+      const solved = () => [...word].every((c) => c === " " || got.has(c));
+      const press = (k) => {
+        k = String(k).toUpperCase(); if (over || !/^[A-Z]$/.test(k) || got.has(k) || bad.has(k)) return;
+        if (word.includes(k)) { got.add(k); $(".gtw-msg").textContent = ""; } else { bad.add(k); fuel--; $(".gtw-msg").textContent = ""; }
+        if (solved()) return end(true); if (fuel <= 0) return end(false); draw();
+      };
+      // a hint shows one letter, and costs one fuel
+      const hint = () => { if (over || fuel <= 1) return; const left = [...new Set([...word].filter((c) => c !== " " && !got.has(c)))]; if (!left.length) return;
+        got.add(left[Math.floor(Math.random() * left.length)]); fuel--; hints++; $(".gtw-msg").textContent = "A letter for one fuel."; if (solved()) return end(true); draw(); };
+      const end = (won) => {
+        over = true; draw(); const S = stats();
+        if (!two) { if (won) { S.won++; S.streak++; S.best = Math.max(S.best, S.streak); } else { S.lost++; S.streak = 0; } NX.setData("guess-stats", S); }
+        $(".gtw-rocket").classList.add(won ? "go" : "out");
+        $(".gtw-msg").innerHTML = (won ? `<b class="tv-good">${bad.size === 0 && !hints ? "Perfect, no misses!" : "You got it! Liftoff!"}</b>` : `<b class="tv-bad">Out of fuel. The word was ${word}.</b>`) + (!two && won && S.streak >= 2 ? ` <span class="tv-best">Win streak: ${S.streak}</span>` : "");
+        const k = $(".gtw-keys"); k.innerHTML = `<div class="tv-endb" style="justify-content:center"><button class="btn primary" data-a="again">${two ? "New secret word" : "Next word"}</button><button class="btn" data-a="home2">Change</button></div>`;
+        k.onclick = null; k.querySelector("[data-a=again]").onclick = () => { if (two) pickTwo(); else { const p = NX.guessPick(theme); play(p.word, p.theme, false); } }; k.querySelector("[data-a=home2]").onclick = home;
+      };
+      body.addEventListener("keydown", (e) => { if (!$(".gtw-play") || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input")) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); press(e.key); } else if (e.key === "Enter" && over) { e.preventDefault(); $("[data-a=again]").click(); } });
+      win.guess = { home, play, press, hint, pickTwo, state: () => ({ word, theme: wTheme, fuel, over, two, got: [...got], bad: [...bad], show: NX.guessShow(word, got) }) };
+      home();
+    } };
+})();
+
 // ---------- Start > All apps tags the apps that are new in this version with "New" until you open them ----------
 (function () {
-  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four", "math"];
+  NX.newApps = ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four", "math", "guess"];
   NX.newBadge = (id) => NX.me && NX.newApps.includes(id) && !(NX.data("seen-new", []) || []).includes(id);
   document.addEventListener("nx:winopen", (e) => { const id = e.detail; if (!NX.me || !NX.newApps.includes(id)) return; const S = NX.data("seen-new", []) || []; if (!S.includes(id)) { S.push(id); NX.setData("seen-new", S); } });
 })();

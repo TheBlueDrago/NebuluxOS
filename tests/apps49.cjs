@@ -651,6 +651,32 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate((MT) => /right in one minute/.test(document.querySelector(MT + ".wh-done").textContent) && NX.data("math-best", {})["add:easy:minute"] === 5, MT), "the one-minute challenge counts how many you get right");
   await p.evaluate(() => { NX.setData("math-mode", "twenty"); NX.closeAll(); });
 
+  // ---------- Nebulux Guess the Word ----------
+  ok(await p.evaluate(() => { const T = NX.huntThemes; for (let k = 0; k < 50; k++) { const a = NX.guessPick("Animals"), b = NX.guessPick("Any"); if (a.theme !== "Animals" || !T.Animals.split(" ").includes(a.word) || !T[b.theme] || !T[b.theme].split(" ").includes(b.word)) return false; }
+    return NX.guessShow("ICE CREAM", new Set(["C", "E"])) === "_CE C_E__" && NX.guessClean(" ice-cream 2 ") === "ICECREAM" && NX.guessClean("big  cat") === "BIG CAT"; }), "Guess the Word picks words from the theme, shows found letters, and cleans a typed word");
+  await p.evaluate(() => { NX.closeAll(); NX.setData("guess-stats", { won: 0, lost: 0, streak: 0, best: 0 }); NX.open("guess"); }); await wait(400);
+  const GW = ".win[data-app=guess] ";
+  ok(await p.evaluate((GW) => document.querySelectorAll(GW + "[data-t]").length === 11 && !!document.querySelector(GW + "[data-a=two]"), GW), "Guess the Word has Any plus ten themes, and two players");
+  await p.evaluate(() => NX.wins.get("guess").guess.play("PLANET", "Space")); await wait(200);
+  ok(await p.evaluate((GW) => document.querySelectorAll(GW + ".gtw-word span").length === 6 && document.querySelectorAll(GW + ".gtw-keys [data-k]").length === 26 && document.querySelectorAll(GW + ".gtw-fuel i.on").length === 7, GW), "a word shows a blank per letter, 26 keys, and a full tank");
+  await p.click(GW + ".gtw-keys [data-k=E]"); await p.click(GW + ".gtw-keys [data-k=Z]"); await wait(80);
+  ok(await p.evaluate((GW) => { const s = NX.wins.get("guess").guess.state(); return s.show === "____E_" && s.fuel === 6 && document.querySelector(GW + "[data-k=E]").classList.contains("ok") && document.querySelector(GW + "[data-k=Z]").disabled && /Z/.test(document.querySelector(GW + ".gtw-wrong").textContent); }, GW), "a right letter shows in place, a wrong one costs fuel and is listed");
+  await p.focus(GW + ".gtw"); await p.keyboard.press("p"); await p.keyboard.press("l"); await wait(80);
+  ok(await p.evaluate(() => NX.wins.get("guess").guess.state().show === "PL__E_"), "letters can be typed on the keyboard too");
+  await p.evaluate(() => NX.wins.get("guess").guess.hint()); await wait(80);
+  ok(await p.evaluate(() => { const s = NX.wins.get("guess").guess.state(); return s.fuel === 5 && (s.show.match(/_/g) || []).length === 2; }), "a hint shows a letter for one fuel");
+  await shot("guess");
+  await p.evaluate(() => { const g = NX.wins.get("guess").guess; "PLANET".split("").forEach((c) => g.press(c)); }); await wait(200);
+  ok(await p.evaluate((GW) => { const s = NX.wins.get("guess").guess.state(), S = NX.data("guess-stats"); return s.over && document.querySelector(GW + ".gtw-rocket.go") && /got it/.test(document.querySelector(GW + ".gtw-msg").textContent) && S.won === 1 && S.streak === 1 && !!document.querySelector(GW + "[data-a=again]"); }, GW), "finding the word launches the rocket and counts a win");
+  await p.evaluate(() => { const g = NX.wins.get("guess").guess; g.play("OTTER", "Animals"); "QWZXJKVB".split("").forEach((c) => g.press(c)); }); await wait(200);
+  ok(await p.evaluate((GW) => { const s = NX.wins.get("guess").guess.state(), S = NX.data("guess-stats"); return s.over && s.fuel === 0 && /OTTER/.test(document.querySelector(GW + ".gtw-msg").textContent) && document.querySelectorAll(GW + ".gtw-word .miss").length === 5 && S.lost === 1 && S.streak === 0 && S.best === 1; }, GW), "running out of fuel shows the word and ends the streak");
+  await p.evaluate(() => NX.wins.get("guess").guess.pickTwo()); await wait(150);
+  await p.type(GW + ".gtw-sw", "big cat"); await p.type(GW + ".gtw-sh", "An animal"); await p.click(GW + ".gtw-secret [type=submit]"); await wait(200);
+  ok(await p.evaluate((GW) => { const s = NX.wins.get("guess").guess.state(); return s.two && s.word === "BIG CAT" && s.show === "___ ___" && /An animal/.test(document.querySelector(GW + ".gtw-th").textContent) && !document.querySelector(GW + "[data-a=hint]") && document.querySelectorAll(GW + ".gtw-word .gtw-gap").length === 1; }, GW), "two players: a friend's secret word and hint, with a gap between words");
+  await p.evaluate(() => { const g = NX.wins.get("guess").guess; "BIGCAT".split("").forEach((c) => g.press(c)); }); await wait(150);
+  ok(await p.evaluate(() => NX.data("guess-stats").won === 1 && NX.wins.get("guess").guess.state().over), "a two-player game does not change your own score");
+  await shot("guess-two");
+
   // ---------- Start answers ----------
   ok(await p.evaluate(() => { const a = NX.parseQuick49("what is the capital of japan?"), b = NX.parseQuick49("France's capital"), c = NX.parseQuick49("element fe"), d = NX.parseQuick49("gold element"), e = NX.parseQuick49("element 6"), f = NX.parseQuick49("flag of kenya");
     return a.kind === "capital" && a.c.capital === "Tokyo" && b.c.capital === "Paris" && c.e.name === "Iron" && d.e.sym === "Au" && e.e.name === "Carbon" && f.kind === "flag" && f.c.code === "KE" && /Tokyo/.test(NX.quick49Label(a)[0]) && NX.quick49Label(a)[3] === "Answer" && NX.parseQuick49("element of surprise") === null && NX.parseQuick49("define happy").kind === "define"; }), "Start answers the capital of a country, a flag, and an element by name, symbol or number");
@@ -661,7 +687,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => NX.closeAll());
 
   // ---------- they're in Start and the Store ----------
-  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four", "math"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all fourteen are built in, each with its own icon");
+  ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four", "math", "guess"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all the new apps are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
   ok(await p.evaluate(() => NX.version === "4.8.1" && NX.whatsNew.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new starts with the six new apps");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
