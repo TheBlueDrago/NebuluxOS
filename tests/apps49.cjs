@@ -727,6 +727,10 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { NX.closeAll(); NX.quick49(NX.parseQuick49("guess the word space")); }); await wait(600);
   ok(await p.evaluate(() => { const w = NX.wins.get("guess"), s = w && w.guess.state(); return s && s.theme === "Space" && NX.huntThemes.Space.split(" ").includes(s.word); }), "Guess the Word from Start starts a word in that theme");
   await p.evaluate(() => NX.closeAll());
+  ok(await p.evaluate(() => NX.parseQuick49("today's word").kind === "guessday" && NX.parseQuick49("word of the day").kind === "guessday" && NX.parseQuick49("todays word").kind === "guessday" && /today's word/.test(NX.quick49Label(NX.parseQuick49("word of the day"))[0])), "Start understands today's word and word of the day");
+  await p.evaluate(() => { NX.closeAll(); NX.setData("guess-daily", {}); NX.quick49(NX.parseQuick49("word of the day")); }); await wait(600);
+  ok(await p.evaluate(() => { const s = NX.wins.get("guess").guess.state(); return s.daily && s.word === NX.guessDay().word; }), "and it opens straight on today's word");
+  await p.evaluate(() => NX.closeAll());
   await p.evaluate(() => NX.closeAll());
 
   // ---------- they're in Start and the Store ----------

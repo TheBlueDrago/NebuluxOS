@@ -2107,7 +2107,8 @@
       };
       body.addEventListener("keydown", (e) => { if (!$(".gtw-play") || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input")) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); press(e.key); } else if (e.key === "Enter" && over) { e.preventDefault(); $("[data-a=again]").click(); } });
       win.guess = { home, play, press, hint, pickTwo, state: () => ({ word, theme: wTheme, fuel, over, two, daily, got: [...got], bad: [...bad], show: NX.guessShow(word, got) }) };
-      if (opts && opts.theme && (NX.huntThemes[opts.theme] || opts.theme === "Any")) { theme = opts.theme; NX.setData("guess-theme", theme); const p = NX.guessPick(theme); play(p.word, p.theme, false); } else home();
+      if (opts && opts.daily) { if ((NX.data("guess-daily", {}) || {}).day === dayKey()) home(); else { const p = NX.guessDay(); play(p.word, p.theme, false, true); } }
+      else if (opts && opts.theme && (NX.huntThemes[opts.theme] || opts.theme === "Any")) { theme = opts.theme; NX.setData("guess-theme", theme); const p = NX.guessPick(theme); play(p.word, p.theme, false); } else home();
     } };
 })();
 
@@ -2121,10 +2122,11 @@
     if (m && +m[1] >= 1 && +m[1] <= 12) return { kind: "table", n: +m[1] };
     m = s.match(/^(?:play\s+)?guess\s+the\s+word(?:\s+(?:with\s+)?([a-z]+))?$/i);
     if (m && m[1]) { const t = Object.keys(NX.huntThemes || {}).find((k) => k.toLowerCase() === m[1].toLowerCase()); if (t) return { kind: "guessw", t }; }
+    if (/^(?:play\s+)?(?:today'?s\s+word|(?:the\s+)?word\s+of\s+the\s+day)$/i.test(s)) return { kind: "guessday" };
     return p0(q);
   };
-  NX.quick49 = (r) => r && r.kind === "table" ? NX.open("math", { op: "mul", table: r.n }) : r && r.kind === "guessw" ? NX.open("guess", { theme: r.t }) : q0(r);
-  NX.quick49Label = (r) => r && r.kind === "table" ? ["Practice the " + r.n + " times table", "Nebulux Math, 20 questions", "math"] : r && r.kind === "guessw" ? ["Guess the word: " + r.t, "Nebulux Guess the Word", "guess"] : l0(r);
+  NX.quick49 = (r) => r && r.kind === "table" ? NX.open("math", { op: "mul", table: r.n }) : r && r.kind === "guessw" ? NX.open("guess", { theme: r.t }) : r && r.kind === "guessday" ? NX.open("guess", { daily: true }) : q0(r);
+  NX.quick49Label = (r) => r && r.kind === "table" ? ["Practice the " + r.n + " times table", "Nebulux Math, 20 questions", "math"] : r && r.kind === "guessw" ? ["Guess the word: " + r.t, "Nebulux Guess the Word", "guess"] : r && r.kind === "guessday" ? ["Play today's word", "Nebulux Guess the Word, one word a day", "guess"] : l0(r);
 })();
 
 // ---------- Start > All apps tags the apps that are new in this version with "New" until you open them ----------
