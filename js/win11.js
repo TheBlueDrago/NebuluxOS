@@ -225,3 +225,14 @@
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", wire); else wire();
 })();
+
+// 4.8.2: each widget's title starts with its app's icon instead of a plain dot
+(function () {
+  const WGI = { "weather": "weather", "battery": "battapp", "recent files": "files", "sticky notes": "sticky", "up next": "calendar", "reminders": "reminders", "timers": "clock", "shortcuts": "tiles", "photos": "photos", "clock": "clock", "calendar": "calendar", "notes": "notebook", "news": "today", "habits": "habits", "money": "money", "music": "media" };
+  const deco = (root) => root.querySelectorAll(".wg-card h4:not(.wgi)").forEach((h) => {
+    const ic = WGI[h.textContent.trim().toLowerCase()]; h.classList.add("wgi"); if (!ic || !NX.icon) return;
+    h.classList.add("wgi-on"); h.insertAdjacentHTML("afterbegin", NX.icon(ic, 18));
+  });
+  const start = () => { const W = document.getElementById("widgets"); if (!W) return; deco(W); new MutationObserver(() => deco(W)).observe(W, { childList: true, subtree: true }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
+})();
