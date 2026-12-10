@@ -210,7 +210,7 @@
   // (the Desktop folder's files are added by win11.js when the icons are drawn)
   // ---------- context menu ----------
   // 4.0: every menu item gets a small icon that matches what it does
-  const MICON = [[/^new folder/i, "newfolder"], [/^new text|^new note|sticky/i, "ftext"], [/^refresh/i, "reload"], [/widgets/i, "apps"], [/background/i, "brush"], [/display/i, "display"], [/personaliz/i, "brush"], [/file explorer/i, "folder"],
+  const MICON = [[/^new folder/i, "folder"], [/stacks/i, "copy"], [/^new text|^new note|sticky/i, "ftext"], [/^refresh/i, "reload"], [/widgets/i, "apps"], [/background/i, "brush"], [/display/i, "display"], [/personaliz/i, "brush"], [/file explorer/i, "folder"],
     [/^open in new tab/i, "plus"], [/^open/i, "fwd"], [/^cut$/i, "cut"], [/^copy$/i, "copy"], [/^paste$/i, "paste"], [/^rename/i, "rename"], [/^delete|for good|^empty/i, "trash"], [/^restore$/i, "restart"], [/properties/i, "info"], [/tag/i, "pin"],
     [/unpin|pin to|quick access|taskbar/i, "pin"], [/^close/i, "close"], [/^minimize/i, "min"], [/^maximize|^restore/i, "max"], [/on top/i, "up"], [/uninstall/i, "trash"], [/settings/i, "settings"], [/desktop/i, "display"]];
   const micon = (t) => { const m = MICON.find(([re]) => re.test(t)); return m ? NX.icon(m[1], 15) : `<span class="ctx-sp"></span>`; };
