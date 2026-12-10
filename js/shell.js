@@ -506,7 +506,7 @@
         box.querySelectorAll("[data-snote]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.open("notebook"); setTimeout(() => { const w = NX.wins.get("notebook"); if (w && w.notebook) w.notebook.pick(b.dataset.snote); }, 200); })); }
     }
     const pages = (NX.settingsPages || []).filter((pg) => pg.id !== "home" && (pg.name.toLowerCase().includes(ql) || ((NX.settingsWords || {})[pg.id] || "").includes(ql) || (pg.keys || "").includes(ql))).slice(0, 3);
-    if (pages.length) { web.insertAdjacentHTML("beforebegin", `<h4 class="sm-sub">Settings</h4>` + pages.map((pg) => `<button class="sm-res" data-spage="${pg.id}">${NX.icon(pg.icon, 28)}<span><b>${NX.esc(pg.name)}</b><small>Settings</small></span></button>`).join(""));
+    if (pages.length) { web.insertAdjacentHTML("beforebegin", `<h4 class="sm-sub">Settings</h4>` + pages.map((pg) => `<button class="sm-res" data-spage="${pg.id}"><span class="s-ri sr-sri" data-ri="${pg.icon}">${NX.icon(pg.icon, 18)}</span><span><b>${NX.esc(pg.name)}</b><small>Settings</small></span></button>`).join(""));
       box.querySelectorAll("[data-spage]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.open("settings", { page: b.dataset.spage, find: ql }); })); }
     if (!NX.fs || ql.length < 2) return;
     let found = [];
