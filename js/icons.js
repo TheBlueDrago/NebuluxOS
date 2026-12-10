@@ -142,6 +142,7 @@
     tool: () => `<path d="M30 8a9 9 0 00-8.6 11.7L9 32.1a3.8 3.8 0 005.4 5.4l12.4-12.4A9 9 0 0039 17l-5.5 1.5-4-4L31 9z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>`,
     note: () => `<path d="M19 34V13l18-4v21" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="14.5" cy="34" r="4.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32.5" cy="30" r="4.5" fill="none" stroke="currentColor" stroke-width="3"/>`,
     chat: () => `<path d="M10 11h28a3 3 0 013 3v16a3 3 0 01-3 3H22l-8 6v-6h-4a3 3 0 01-3-3V14a3 3 0 013-3z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>`,
+    tag: () => `<path d="M8 10.5V22l17.5 17.5a2.5 2.5 0 003.5 0L40 28.5a2.5 2.5 0 000-3.5L22.5 7.5H11a3 3 0 00-3 3z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="16.5" cy="16" r="4.6" fill="#f472b6"/>`,
     trash: () => `<path d="M12 15h24M19 15v-3h10v3M15 15l2 22h14l2-22" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`,
     bell: () => `<path d="M24 8a10 10 0 00-10 10v8l-4 6h28l-4-6v-8A10 10 0 0024 8z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M20 36a4 4 0 008 0" fill="none" stroke="currentColor" stroke-width="3"/>`,
     // 4.3: a dark glass screen with a glowing live chart
