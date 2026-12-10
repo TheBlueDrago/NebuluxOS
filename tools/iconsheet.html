@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><style>body{margin:0;padding:16px;background:#1a1b2e;font:11px system-ui;color:#ccd;display:grid;grid-template-columns:repeat(var(--c,16),1fr);gap:10px 6px}div{text-align:center}div span{display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}body.light{background:#eef0f6;color:#334}</style>
+<script>window.NX={};</script><script src="../js/icons.js"></script>
+<script>
+const names=(location.hash.slice(1)||"").split(",").filter(Boolean);
+const src=[...document.scripts].length;
+fetch("../js/icons.js").then(r=>r.text()).then(t=>{const all=[...t.matchAll(/^    ([a-zA-Z0-9]+): \(/gm)].map(m=>m[1]);
+ const list=names.length?names:all; const size=+(new URLSearchParams(location.search).get("s")||48);document.body.style.setProperty("--c",new URLSearchParams(location.search).get("c")||16);
+ if(new URLSearchParams(location.search).get("light"))document.body.className="light";
+ document.body.innerHTML=list.map(n=>`<div>${NX.icon(n,size)}<span>${n}</span></div>`).join("");document.title="done";});
+</script>
