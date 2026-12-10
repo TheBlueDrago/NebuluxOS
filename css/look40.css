@@ -1981,3 +1981,4 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .st-empty-card b{font-size:17px}.st-empty-card p{margin:0 0 8px;color:var(--sub)}
 /* 4.8.2: Media Player shares the .mp class with Maps; keep the map gray out of it */
 .win[data-app=media] .win-body.mp{background:transparent}
+.mpl-empty{display:flex;flex-direction:column;align-items:center;gap:6px;padding:48px 16px}.mpl-empty p{margin:0;max-width:360px}.mpl-empty .ico{width:64px;height:64px;filter:drop-shadow(0 8px 18px #0006)}

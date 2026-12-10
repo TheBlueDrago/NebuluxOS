@@ -727,7 +727,7 @@
         } else {
           const L = f(libItems[tab]);
           main = `<div class="mpl-bar"><b class="mpl-title">${tab === "music" ? "Music" : "Videos"}</b><small class="mpl-n">${L.length}</small><span class="mpl-sp"></span><button class="btn sm primary" data-a="all" ${L.length ? "" : "disabled"}>Play all</button><button class="btn sm" data-a="shuf" ${L.length ? "" : "disabled"}>Shuffle</button></div>
-            <div class="mpl-rows">${L.map((e, k) => row(e, k, tab)).join("") || `<p class="mpl-empty">${ql ? "Nothing matches." : tab === "music" ? "No music yet. Put songs in your Music folder (folders inside it work as albums)." : "No videos yet. Put them in your Videos folder."}</p>`}</div>`;
+            <div class="mpl-rows">${L.map((e, k) => row(e, k, tab)).join("") || `<div class="mpl-empty">${ql ? "" : NX.icon(tab === "music" ? "fmusic" : "fvids", 64)}<p>${ql ? "Nothing matches." : tab === "music" ? "No music yet. Put songs in your Music folder (folders inside it work as albums)." : "No videos yet. Put them in your Videos folder."}</p></div>`}</div>`;
         }
         st.innerHTML = `<div class="mpl"><div class="mpl-top"><div class="seg">${[["music", "Music"], ["videos", "Videos"], ["lists", "Playlists"]].map(([k, t]) => `<button data-tab="${k}" class="${tab === k ? "on" : ""}">${t}</button>`).join("")}</div><label class="mpl-q">${NX.icon("search", 14)}<input placeholder="Search" value="${NX.esc(lq)}" aria-label="Search music and videos"></label></div>${main}</div>`;
         const qi = st.querySelector(".mpl-q input"); qi.oninput = () => { lq = qi.value; const pos = qi.selectionStart; libDraw(); const n = st.querySelector(".mpl-q input"); n.focus(); n.setSelectionRange(pos, pos); };
