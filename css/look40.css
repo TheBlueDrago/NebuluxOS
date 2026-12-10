@@ -1951,3 +1951,11 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .gtw-today{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:min(420px,100%);padding:12px 16px;margin:6px 0 4px;border-radius:16px;border:1px solid color-mix(in srgb,#f97316 45%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,#f97316 20%,var(--card)),color-mix(in srgb,#facc15 10%,var(--card)));color:var(--txt);font:inherit;text-align:left;cursor:pointer}
 .gtw-today b{font-size:16px}.gtw-today span{font-size:13px;color:var(--sub)}
 .gtw-today:hover{border-color:#f97316}.gtw-today.done{cursor:default;opacity:.8;background:var(--card);border-color:var(--line)}
+/* 4.8.2: Store menu icons are colored squares, like the Settings menu */
+.st-ni{width:28px;height:28px;border-radius:8px;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--ri1,#64748b),var(--ri2,#475569));box-shadow:inset 0 1px 0 #ffffff40,0 2px 6px #0004}
+.st-ni .ico{width:15px;height:15px}
+.st-ni[data-ri=tv]{--ri1:#f87171;--ri2:#dc2626}.st-ni[data-ri=note]{--ri1:#f472b6;--ri2:#db2777}.st-ni[data-ri=chat]{--ri1:#38bdf8;--ri2:#2563eb}
+.st-ni[data-ri=pad]{--ri1:#4ade80;--ri2:#16a34a}.st-ni[data-ri=bag]{--ri1:#fb923c;--ri2:#ea580c}.st-ni[data-ri=book]{--ri1:#2dd4bf;--ri2:#0f766e}
+.st-ni[data-ri=tool]{--ri1:#94a3b8;--ri2:#475569}.st-ni[data-ri=star]{--ri1:#e879f9;--ri2:#9333ea}.st-ni[data-ri=globe]{--ri1:#60a5fa;--ri2:#1d4ed8}
+.st-ni[data-ri=library]{--ri1:#fbbf24;--ri2:#d97706}
+.st-nav .st-ni{display:grid;flex:none;overflow:visible;max-width:none}

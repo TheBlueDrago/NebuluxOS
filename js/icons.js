@@ -138,6 +138,12 @@
     star: () => `<path d="M24 8l4.7 9.6 10.6 1.5-7.7 7.5 1.8 10.5L24 32l-9.4 5.1 1.8-10.5-7.7-7.5 10.6-1.5z" fill="currentColor"/>`,
     download: () => `<path d="M24 9v20M15 21l9 9 9-9M11 38h26" fill="none" stroke="currentColor" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>`,
     library: () => `<path d="M10 10h6v28h-6zM20 10h6v28h-6zM29 12l6-2 6 26-6 2z" fill="currentColor"/>`,
+    bag: () => `<path d="M10 16h28l-2 24H12z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M18 20v-6a6 6 0 0112 0v6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>`,
+    pad: () => `<path d="M14 15h20a8 8 0 018 8v5a6 6 0 01-10.6 3.9L29 29H19l-2.4 2.9A6 6 0 016 28v-5a8 8 0 018-8z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M15 20v6M12 23h6" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"/><circle cx="31" cy="21" r="1.9" fill="currentColor"/><circle cx="35" cy="25" r="1.9" fill="currentColor"/>`,
+    book: () => `<path d="M24 13c-4-3-10-3-15-2v25c5-1 11-1 15 2 4-3 10-3 15-2V11c-5-1-11-1-15 2z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M24 13v25" stroke="currentColor" stroke-width="3"/>`,
+    tool: () => `<path d="M30 8a9 9 0 00-8.6 11.7L9 32.1a3.8 3.8 0 005.4 5.4l12.4-12.4A9 9 0 0039 17l-5.5 1.5-4-4L31 9z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>`,
+    note: () => `<path d="M19 34V13l18-4v21" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><circle cx="14.5" cy="34" r="4.5" fill="none" stroke="currentColor" stroke-width="3"/><circle cx="32.5" cy="30" r="4.5" fill="none" stroke="currentColor" stroke-width="3"/>`,
+    chat: () => `<path d="M10 11h28a3 3 0 013 3v16a3 3 0 01-3 3H22l-8 6v-6h-4a3 3 0 01-3-3V14a3 3 0 013-3z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>`,
     trash: () => `<path d="M12 15h24M19 15v-3h10v3M15 15l2 22h14l2-22" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`,
     bell: () => `<path d="M24 8a10 10 0 00-10 10v8l-4 6h28l-4-6v-8A10 10 0 0024 8z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><path d="M20 36a4 4 0 008 0" fill="none" stroke="currentColor" stroke-width="3"/>`,
     // 4.3: a dark glass screen with a glowing live chart

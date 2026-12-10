@@ -3,7 +3,7 @@
 "use strict";
 (function () {
   const CATS = [["all", "Home"], ["Entertainment", "Entertainment"], ["Music", "Music"], ["Social", "Social"], ["Productivity", "Productivity"], ["Creativity", "Creativity"], ["AI", "AI"], ["Games", "Games"], ["Shopping", "Shopping"], ["Education", "Education"], ["Utilities", "Utilities"], ["Web", "Nebulux"]];
-  const NAVICON = { all: "home", Entertainment: "tv", Music: "volume", Social: "user", Productivity: "apps", Creativity: "brush", AI: "star", Games: "arcade", Shopping: "store", Education: "info", Utilities: "settings", Web: "globe" };
+  const NAVICON = { all: "home", Entertainment: "tv", Music: "note", Social: "chat", Productivity: "apps", Creativity: "brush", AI: "star", Games: "pad", Shopping: "bag", Education: "book", Utilities: "tool", Web: "globe" };
   // the Home page: a featured banner, then a row for each kind of app (like the Microsoft Store)
   const NEWAPPS = ["chess", "solitaire", "spider", "sudoku", "mines", "snake", "tiles"]; // made for Nebulux OS, shown first on Home
   const FEATURED = [["chess", "New games", "Nova Chess, Star Solitaire, Nova Sudoku and Nova Mines, made for Nebulux OS."], ["netflix", "Movies and shows", "Netflix, Disney+, Prime Video and more, in their own windows."], ["spotify", "Your music", "Spotify, YouTube Music, SoundCloud and Apple Music."], ["m365", "Work and school", "Word, Excel, PowerPoint, Outlook and Teams, plus Google Docs and Drive."], ["xboxcloud", "Play in the cloud", "Xbox Cloud Gaming and GeForce NOW stream big games to this computer."]];
@@ -50,7 +50,7 @@
           } else main =
             `<h2>${q ? "Results" : CATS.find((c) => c[0] === view)[1]}</h2>${list.length ? `<div class="st-grid">${list.map(([id, a]) => card(id, a)).join("")}</div>` : `<p class="st-empty">No apps match.</p>`}`;
         }
-        body.innerHTML = `<aside class="st-side">${CATS.map(([k, n]) => `<button class="st-nav ${view === k ? "on" : ""}" data-view="${k}">${NX.icon(NAVICON[k] || "apps", 18)}<span>${n}</span></button>`).join("")}<button class="st-nav lib ${view === "library" ? "on" : ""}" data-view="library">${NX.icon("library", 18)}<span>Library</span></button></aside>
+        body.innerHTML = `<aside class="st-side">${CATS.map(([k, n]) => `<button class="st-nav ${view === k ? "on" : ""}" data-view="${k}"><span class="st-ni" data-ri="${NAVICON[k] || "apps"}">${NX.icon(NAVICON[k] || "apps", 15)}</span><span>${n}</span></button>`).join("")}<button class="st-nav lib ${view === "library" ? "on" : ""}" data-view="library"><span class="st-ni" data-ri="library">${NX.icon("library", 15)}</span><span>Library</span></button></aside>
           <section class="st-main"><label class="st-search">${NX.icon("search", 16)}<input placeholder="Search apps and games" value="${NX.esc(q)}" aria-label="Search apps and games"></label>${main}</section>`;
         wire();
       };
