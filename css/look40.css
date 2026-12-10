@@ -1965,3 +1965,6 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 /* 4.8.2: Settings Home status cards get colored icons */
 .s-hic{border-radius:12px;color:#fff;background:linear-gradient(135deg,#94a3b8,#475569);box-shadow:inset 0 1px 0 #ffffff40,0 2px 8px #0004}
 .s-hic[data-on="1"]{background:linear-gradient(135deg,#38bdf8,#2563eb)}
+.s-sig{width:34px;height:34px;border-radius:10px;color:#fff;background:linear-gradient(135deg,#94a3b8,#475569);box-shadow:inset 0 1px 0 #ffffff40,0 2px 6px #0003}
+.s-sig .ico{width:18px;height:18px}
+.s-net.on .s-sig{color:#fff;background:linear-gradient(135deg,#38bdf8,#2563eb)}
