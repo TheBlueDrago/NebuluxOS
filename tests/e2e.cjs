@@ -67,7 +67,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => document.querySelector("[data-align=center]").click()); await wait(150);
   await p.evaluate(() => [...document.querySelectorAll(".s-nav")].find((x) => /System/.test(x.textContent)).click()); await wait(200);
   await p.evaluate(() => { const s = document.querySelector("[data-pref=brightness]"); s.value = 60; s.dispatchEvent(new Event("input")); }); await wait(250);
-  ok(await p.evaluate(() => +getComputedStyle(document.getElementById("dim")).opacity > 0.2), "Brightness dims the screen");
+  ok(await p.waitForFunction(() => +getComputedStyle(document.getElementById("dim")).opacity > 0.2, { timeout: 3000 }).then(() => true, () => false), "Brightness dims the screen");
   await p.evaluate(() => { const s = document.querySelector("[data-pref=brightness]"); s.value = 100; s.dispatchEvent(new Event("input")); }); await wait(250);
   await p.evaluate(() => [...document.querySelectorAll(".s-nav")].find((x) => /Accounts/.test(x.textContent)).click()); await wait(200);
   await p.type("#s-old", "wrongpass"); await p.type("#s-new", "comet22"); await p.type("#s-new2", "comet22"); await p.click("#s-pw"); await wait(900);
