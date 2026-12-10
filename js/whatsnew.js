@@ -3,7 +3,7 @@
 (function () {
   NX.version = "4.8.2";
   NX.whatsNew = [
-    ["Better icons","Every file now shows what it is: pages have a folded corner and a colored label (IMG, MP4, MP3, ZIP or PDF), and folders show the sheets inside them. App icons are shaded from top to bottom with a lit edge, and Chess, Snake, Clock and Mines have new icons."],
+    ["Better icons","Every file now shows what it is: pages have a folded corner and a colored label (IMG, MP4, MP3, ZIP or PDF), and folders show the sheets inside them. App icons are shaded from top to bottom with a lit edge, and Chess, Snake, Clock, Mines, Notepad, Weather and Get Started have new icons."],
     ["Colorful menus","The Nebulux Store menu and the File Explorer side bar (Home, Recent and Recycle Bin) now use colored icons, in the same style as Settings."],
     ["Nebulux Translate","A new app that translates words, sentences and whole pages between 35 languages. It finds the language you typed by itself, swaps both sides with one button, reads either side out loud, keeps your recent translations, and its Meanings tab shows what an English word means, with examples and words that mean the same. Nebulux Write and Notes have a Translate button for the words you pick. Star a translation to keep it in your Phrasebook."],
     ["Nebulux Radio","A new app with thousands of real radio stations from around the world. Pick Pop, Rock, Hip hop, Jazz, Classical, Lo-fi, Country, Dance, News, Talk or Kids, or search a station by name. Press the star to keep your favorites, and the player at the bottom pauses and sets the volume. The station also shows under Now playing in quick settings and on the lock screen. A sleep timer stops it after 15, 30 or 60 minutes."],
