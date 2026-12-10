@@ -1959,3 +1959,6 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .st-ni[data-ri=tool]{--ri1:#94a3b8;--ri2:#475569}.st-ni[data-ri=star]{--ri1:#e879f9;--ri2:#9333ea}.st-ni[data-ri=globe]{--ri1:#60a5fa;--ri2:#1d4ed8}
 .st-ni[data-ri=library]{--ri1:#fbbf24;--ri2:#d97706}
 .st-nav .st-ni{display:grid;flex:none;overflow:visible;max-width:none}
+/* 4.8.2: bigger icons in the File Explorer icon view */
+.fx-list.grid{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.fx-list.grid .fx-item>.ico{width:56px;height:56px;flex:none}
