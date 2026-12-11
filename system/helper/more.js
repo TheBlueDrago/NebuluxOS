@@ -59,6 +59,18 @@ module.exports = function more({ api, run, FAKE }) {
     const parent = dir === root || path.dirname(dir) === real(MEDIA) ? null : path.dirname(dir); // a drive's top folder has nothing above it
     return { path: dir, name: path.basename(dir), parent, entries };
   };
+  // 4.8.3: a video or song the web engine can't play opens in the system video player (mpv), which plays nearly every kind
+  const mpvOK = () => FAKE || (fs.existsSync("/usr/bin/mpv") && !!process.env.DISPLAY);
+  let fakePlayed = null;
+  api["GET /files/player"] = async () => ({ ok: mpvOK(), last: FAKE ? fakePlayed : undefined });
+  api["POST /files/play"] = async (b) => {
+    const p = safe(b.path); if (fs.statSync(p).isDirectory()) throw new Error("That's a folder.");
+    if (!mpvOK()) throw new Error("The system video player isn't on this copy of Nebulux OS.");
+    if (FAKE) { fakePlayed = p; return { ok: true }; }
+    const pl = spawn("mpv", ["--force-window=immediate", "--keep-open=no", "--osc=yes", "--autofit-larger=90%x90%", "--title=" + path.basename(p) + " - Video player", "--", p], { detached: true, stdio: "ignore" });
+    pl.on("error", () => {}); pl.unref();
+    return { ok: true };
+  };
   api["POST /files/read"] = async (b) => {
     const p = safe(b.path); const st = fs.statSync(p); if (st.isDirectory()) throw new Error("That's a folder.");
     if (st.size > 5 * 1048576) throw new Error("That file is too big to open as text (over 5 MB).");

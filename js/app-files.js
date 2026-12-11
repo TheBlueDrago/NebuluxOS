@@ -8,7 +8,7 @@
   const KINDS = { image: /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i, video: /\.(mp4|webm|mkv|mov|m4v|ogv)$/i, audio: /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|weba)$/i, text: /\.(txt|md|csv|json|log|ini|cfg|conf|xml|html?|css|js|py|sh|yml|yaml|srt|vtt)$/i, pdf: /\.pdf$/i };
   const kindOf = (n, dir) => dir ? "folder" : Object.keys(KINDS).find((k) => KINDS[k].test(n)) || "file";
   const FOLD = { Desktop: "fdesk", Documents: "fdocs", Downloads: "fdl", Pictures: "fpics", Music: "fmusic", Videos: "fvids" };
-  const iconOf = (e) => (e.dir && FOLD[e.name]) || (!e.dir && /\.zip$/i.test(e.name || "") && "fzip") || (!e.dir && NX.apps.write && /\.(html?|docx?)$/i.test(e.name || "") && "write") || (!e.dir && NX.apps.sheets && /\.(csv|tsv|xlsx)$/i.test(e.name || "") && "sheets") || (!e.dir && NX.apps.slides && /\.(slides|pptx)$/i.test(e.name || "") && "slides") || ICON[e.kind] || "file"; // documents show the app that opens them
+  const iconOf = (e) => (e.dir && FOLD[e.name]) || (!e.dir && /\.(wma|aiff?|amr|ac3|dts|mka)$/i.test(e.name || "") && "faudio") || (!e.dir && /\.(avi|wmv|asf|flv|mpe?g|mpe|m2v|3gp|3g2|mts|m2ts|vob|divx|rmvb?)$/i.test(e.name || "") && "fvideo2") || (!e.dir && /\.zip$/i.test(e.name || "") && "fzip") || (!e.dir && NX.apps.write && /\.(html?|docx?)$/i.test(e.name || "") && "write") || (!e.dir && NX.apps.sheets && /\.(csv|tsv|xlsx)$/i.test(e.name || "") && "sheets") || (!e.dir && NX.apps.slides && /\.(slides|pptx)$/i.test(e.name || "") && "slides") || ICON[e.kind] || "file"; // documents show the app that opens them
   const ICON = { folder: "folder", image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf", file: "file" };
   const size = (b) => b == null ? "" : b < 1024 ? b + " bytes" : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + " KB" : b < 1073741824 ? (b / 1048576).toFixed(1) + " MB" : (b / 1073741824).toFixed(2) + " GB";
   const when = (t) => t ? new Date(t).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
@@ -228,12 +228,16 @@
     if (k === "image") O.push(["Photos", () => NX.open("photos", { path: e.path, list: (list || []).filter((x) => x.kind === "image") }), "photos"], ["Paint", () => NX.open("paint", { path: e.path }), "paint"]);
     if (k === "video" || k === "audio") O.push(["Media Player", () => NX.open("media", { path: e.path, list: (list || []).filter((x) => x.kind === "video" || x.kind === "audio") }), "media"]);
     if (k === "pdf" && NX.apps.pdf) O.push(["PDF Viewer", () => NX.open("pdf", { path: e.path }), "pdfview"]);
+    if (NX.native && (k === "video" || k === "audio" || OTHER_MEDIA.test(e.name))) O.push(["Video player", () => NX.playOther(e.path), "media"]);
     if (/\.pptx$/i.test(e.name) && NX.apps.slides) O.push(["Nebulux Slides", () => NX.open("slides", { file: e.path }), "slides"]);
     if (/\.(xlsx|csv|tsv)$/i.test(e.name) && NX.apps.sheets) O.push(["Nebulux Sheets", () => NX.open("sheets", { file: e.path }), "sheets"]);
     if (/\.(docx|doc|html?|txt|md)$/i.test(e.name) && NX.apps.write) O.push(["Nebulux Write", () => NX.open("write", { file: e.path }), "write"]);
     if (k !== "image" && k !== "video" && k !== "audio") O.push(["Notepad", () => NX.open("notepad", { file: e.path }), "notepad"]);
     return O;
   };
+  // 4.8.3: videos and songs the web engine can't play open in the system video player (on the real system)
+  const OTHER_MEDIA = /\.(avi|wmv|asf|flv|mpe?g|mpe|m2v|3gp|3g2|mts|m2ts|vob|divx|rmvb?|wma|aiff?|amr|ac3|dts|mka)$/i;
+  NX.playOther = async (p) => { try { await NX.api("POST", "/files/play", { path: p }); NX.toast("Opening " + NX.fs.base(p) + " in the video player."); return true; } catch (er) { NX.toast(er.message || "That file couldn't be played."); return false; } };
   NX.openFile = (e, list) => {
     if (e.dir) return NX.open("files", { path: e.path });
     const rf = NX.data("recent-files", []).filter((x) => x.path !== e.path); rf.unshift({ name: e.name, path: e.path, kind: e.kind || kindOf(e.name, false), at: Date.now() }); NX.setData("recent-files", rf.slice(0, 8));
@@ -242,6 +246,7 @@
     if (k === "video" || k === "audio") return NX.open("media", { path: e.path, list: (list || []).filter((x) => x.kind === "video" || x.kind === "audio") });
     if (k === "text") return NX.open("notepad", { file: e.path });
     if (k === "pdf" && NX.apps.pdf) return NX.open("pdf", { path: e.path });
+    if (NX.native && OTHER_MEDIA.test(e.name)) return NX.playOther(e.path);
     if (/\.(docx|doc|html?)$/i.test(e.name) && NX.apps.write) return NX.open("write", { file: e.path });
     if (/\.xlsx$/i.test(e.name) && NX.apps.sheets) return NX.open("sheets", { file: e.path });
     if (/\.pptx$/i.test(e.name) && NX.apps.slides) return NX.open("slides", { file: e.path });
@@ -750,7 +755,7 @@
         m.onended = () => { const rp = NX.data("mp-repeat", "off"); if (rp === "one") { m.currentTime = 0; m.play().catch(() => {}); return; }
           if (NX.data("mp-shuffle", false) && list.length > 1) { let k = i; while (k === i) k = Math.floor(Math.random() * list.length); i = k; play(); return; }
           if (i < list.length - 1) { i++; play(); } else if (rp === "all" && list.length) { i = 0; play(); } };
-        m.onerror = () => { const p = st.querySelector(".mp-msg"); p.hidden = false; p.textContent = "This file can't be played. Nebulux OS plays MP4, WebM, MP3, WAV, OGG, M4A and FLAC."; };
+        m.onerror = async () => { const p = st.querySelector(".mp-msg"); p.hidden = false; if (NX.native && e.path && await NX.playOther(e.path)) { p.textContent = "This one plays in the video player window."; return; } p.textContent = "This file can't be played. Nebulux OS plays MP4, WebM, MP3, WAV, OGG, M4A and FLAC."; };
         try { m.src = await NX.fs.url(e.path); } catch (er) { m.onerror(); }
         // captions: a .vtt or .srt file with the same name next to the video shows as subtitles (CC turns them off)
         if (video) captions(e, m).catch(() => {});

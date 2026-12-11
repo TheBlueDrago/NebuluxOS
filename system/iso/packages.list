@@ -90,6 +90,8 @@ gstreamer1.0-plugins-good
 gstreamer1.0-plugins-bad
 gstreamer1.0-plugins-ugly
 gstreamer1.0-pipewire
+# videos the web engine can't play (AVI, WMV, MPEG, HEVC from phones): the system video player (4.8.3)
+mpv
 
 # sound, brightness and battery
 pipewire
