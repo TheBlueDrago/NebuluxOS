@@ -28,11 +28,15 @@ keys() { for k in "$@"; do echo "sendkey $k" | socat - UNIX-CONNECT:/tmp/qmon >/
 typeword() { local s="$1" i c; for ((i = 0; i < ${#s}; i++)); do c="${s:i:1}"; case "$c" in [A-Z]) keys "shift-${c,,}";; " ") keys spc;; ".") keys dot;; *) keys "$c";; esac; done; }
 
 FAILS=0
+# a small USB stick with one file on it, plugged into the virtual computer (File Explorer must open it)
+rm -f /tmp/nxusb.img; truncate -s 32M /tmp/nxusb.img; mkfs.vfat -n TESTUSB /tmp/nxusb.img >/dev/null
+printf 'hello from the usb\n' > /tmp/nxhello.txt; mcopy -i /tmp/nxusb.img /tmp/nxhello.txt ::hello.txt
 boot() { # BIOS or UEFI
   MODE="$1"; rm -f /tmp/qmon /tmp/qmp
   local fw=""; [ "$MODE" = uefi ] && fw="-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd"
   qemu-system-x86_64 $ACCEL -m 4096 -smp 2 $fw -cdrom "$ISO" -boot d -vga std -display none \
     -device qemu-xhci -device usb-tablet -nic user,model=virtio-net-pci \
+    -drive if=none,id=stick,format=raw,file=/tmp/nxusb.img -device usb-storage,drive=stick,removable=on \
     -monitor unix:/tmp/qmon,server,nowait -qmp unix:/tmp/qmp,server,nowait -serial file:"$SHOTS/$MODE-serial.log" &
   QPID=$!; T0=$(date +%s)
   sleep 8; shot 1-bootmenu
@@ -55,6 +59,9 @@ boot() { # BIOS or UEFI
   # the network troubleshooter may run its fixes (Wi-Fi switch, driver restart) without a password
   for _ in $(seq 1 20); do grep -aq "NEBULUX-HW netfix" "$SHOTS/$MODE-serial.log" && break; sleep 1; done # written a moment after the hardware report starts
   if grep -aq "NEBULUX-HW netfix: allowed" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): the Wi-Fi fixes are allowed"; else echo "FAIL ($MODE): the Wi-Fi fixes aren't allowed ($(grep -a "NEBULUX-HW netfix" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
+  # the USB stick shows up, opens, and its file can be read
+  for _ in $(seq 1 30); do grep -aq "NEBULUX-HW usb" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
+  if grep -aq 'NEBULUX-HW usb: TESTUSB .*read="hello from the usb"' "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): files on a USB stick open"; else echo "FAIL ($MODE): files on a USB stick don't open ($(grep -a "NEBULUX-HW usb" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
   # the mouse: one click on the Settings icon on the desktop opens Settings
   click 52 145; sleep 6; shot 4b-click
   click 430 776; sleep 2; shot 4c-start-click; keys esc; sleep 1
