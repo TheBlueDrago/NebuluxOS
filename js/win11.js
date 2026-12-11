@@ -58,8 +58,9 @@
     } catch (e) { return cached; } finally { wxBusy = false; }
   }
   function tbWidget(w) {
-    const b = $("#tb-widgets"); if (!b) return;
-    b.innerHTML = w ? `${wIcon(wx(w.code)[2], 22)}<span><b>${w.now}°${w.unit}</b><small>${wx(w.code)[1]}</small></span>` : `<svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><rect x="7" y="7" width="15" height="15" rx="3" fill="#60a5fa"/><rect x="26" y="7" width="15" height="15" rx="3" fill="#a78bfa"/><rect x="7" y="26" width="15" height="15" rx="3" fill="#34d399"/><rect x="26" y="26" width="15" height="15" rx="3" fill="#f472b6"/></svg><span><b>Widgets</b></span>`;
+    // 4.8.3: the taskbar shows the weather (pressing it opens Widgets); before a city is set it asks for one
+    const b = $("#tb-widgets"); if (!b) return; b.title = w ? "Weather and widgets" : "Weather and widgets: add your city"; b.setAttribute("aria-label", b.title);
+    b.innerHTML = w ? `${wIcon(wx(w.code)[2], 22)}<span><b>${w.now}°${w.unit}</b><small>${wx(w.code)[1]}</small></span>` : `${wIcon(wx(2)[2], 22)}<span><b>Weather</b><small>Add your city</small></span>`;
   }
   async function widgetsDraw() {
     const W = $("#widgets"), d = new Date(), place = NX.data("wx-place", null), w = place ? await weather() : null;
