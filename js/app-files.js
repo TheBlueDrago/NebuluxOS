@@ -8,7 +8,7 @@
   const KINDS = { image: /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i, video: /\.(mp4|webm|mkv|mov|m4v|ogv)$/i, audio: /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|weba)$/i, text: /\.(txt|md|csv|json|log|ini|cfg|conf|xml|html?|css|js|py|sh|yml|yaml|srt|vtt)$/i, pdf: /\.pdf$/i };
   const kindOf = (n, dir) => dir ? "folder" : Object.keys(KINDS).find((k) => KINDS[k].test(n)) || "file";
   const FOLD = { Desktop: "fdesk", Documents: "fdocs", Downloads: "fdl", Pictures: "fpics", Music: "fmusic", Videos: "fvids" };
-  const iconOf = (e) => (e.dir && FOLD[e.name]) || (!e.dir && /\.zip$/i.test(e.name || "") && "fzip") || (!e.dir && NX.apps.write && /\.(html?|docx?)$/i.test(e.name || "") && "write") || (!e.dir && NX.apps.sheets && /\.(csv|tsv|xlsx)$/i.test(e.name || "") && "sheets") || (!e.dir && NX.apps.slides && /\.slides$/i.test(e.name || "") && "slides") || ICON[e.kind] || "file"; // documents show the app that opens them
+  const iconOf = (e) => (e.dir && FOLD[e.name]) || (!e.dir && /\.zip$/i.test(e.name || "") && "fzip") || (!e.dir && NX.apps.write && /\.(html?|docx?)$/i.test(e.name || "") && "write") || (!e.dir && NX.apps.sheets && /\.(csv|tsv|xlsx)$/i.test(e.name || "") && "sheets") || (!e.dir && NX.apps.slides && /\.(slides|pptx)$/i.test(e.name || "") && "slides") || ICON[e.kind] || "file"; // documents show the app that opens them
   const ICON = { folder: "folder", image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf", file: "file" };
   const size = (b) => b == null ? "" : b < 1024 ? b + " bytes" : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + " KB" : b < 1073741824 ? (b / 1048576).toFixed(1) + " MB" : (b / 1073741824).toFixed(2) + " GB";
   const when = (t) => t ? new Date(t).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
@@ -170,6 +170,25 @@
     return Array.from(rows, (r) => Array.from(r || [], (x) => x == null ? "" : x));
   };
 
+  // PowerPoint shows (.pptx, 4.8.3): each slide's title and text, in order, for Nebulux Slides
+  NX.pptxSlides = async (bytes) => {
+    const files = await unzipBytes(bytes, true), xml = (f) => new DOMParser().parseFromString(new TextDecoder().decode(f.data), "application/xml");
+    const list = files.filter((x) => /^ppt\/slides\/slide\d+\.xml$/.test(x.name)).sort((p, q) => +/(\d+)\.xml$/.exec(p.name)[1] - +/(\d+)\.xml$/.exec(q.name)[1]);
+    if (!list.length) throw new Error("That isn't a PowerPoint show, or it's damaged.");
+    const tag = (n, t) => [...n.getElementsByTagNameNS("*", t)];
+    return list.slice(0, 200).map((f) => {
+      let title = "", big = false; const body = [];
+      for (const sp of tag(xml(f), "sp")) {
+        const ph = tag(sp, "ph")[0], type = ph ? ph.getAttribute("type") || "" : "";
+        const paras = tag(sp, "p").filter((p) => p.namespaceURI && /drawingml/.test(p.namespaceURI)).map((p) => tag(p, "t").map((t) => t.textContent).join("")).filter((t) => t.trim());
+        if (!paras.length) continue;
+        if (/^(title|ctrTitle)$/.test(type) && !title) { title = paras.join(" "); big = type === "ctrTitle"; } else body.push(...paras);
+      }
+      if (!title && body.length) title = body.shift();
+      return { layout: big ? "title" : body.length ? "content" : "blank", title: title.slice(0, 300), body: body.join("\n").slice(0, 4000) };
+    });
+  };
+
   // ---------- files on the real computer (through the system helper) ----------
   const R = (function () {
     let pl = null;
@@ -209,6 +228,7 @@
     if (k === "image") O.push(["Photos", () => NX.open("photos", { path: e.path, list: (list || []).filter((x) => x.kind === "image") }), "photos"], ["Paint", () => NX.open("paint", { path: e.path }), "paint"]);
     if (k === "video" || k === "audio") O.push(["Media Player", () => NX.open("media", { path: e.path, list: (list || []).filter((x) => x.kind === "video" || x.kind === "audio") }), "media"]);
     if (k === "pdf" && NX.apps.pdf) O.push(["PDF Viewer", () => NX.open("pdf", { path: e.path }), "pdfview"]);
+    if (/\.pptx$/i.test(e.name) && NX.apps.slides) O.push(["Nebulux Slides", () => NX.open("slides", { file: e.path }), "slides"]);
     if (/\.(xlsx|csv|tsv)$/i.test(e.name) && NX.apps.sheets) O.push(["Nebulux Sheets", () => NX.open("sheets", { file: e.path }), "sheets"]);
     if (/\.(docx|doc|html?|txt|md)$/i.test(e.name) && NX.apps.write) O.push(["Nebulux Write", () => NX.open("write", { file: e.path }), "write"]);
     if (k !== "image" && k !== "video" && k !== "audio") O.push(["Notepad", () => NX.open("notepad", { file: e.path }), "notepad"]);
@@ -224,6 +244,7 @@
     if (k === "pdf" && NX.apps.pdf) return NX.open("pdf", { path: e.path });
     if (/\.(docx|doc|html?)$/i.test(e.name) && NX.apps.write) return NX.open("write", { file: e.path });
     if (/\.xlsx$/i.test(e.name) && NX.apps.sheets) return NX.open("sheets", { file: e.path });
+    if (/\.pptx$/i.test(e.name) && NX.apps.slides) return NX.open("slides", { file: e.path });
     NX.toast("Nebulux OS can't open this kind of file yet. Right-click it and pick Open with to try an app.");
   };
 

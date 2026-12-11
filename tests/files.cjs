@@ -1013,12 +1013,16 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     const doc = await NX.docxToHTML(zip([["word/document.xml", `<w:document ${W}><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Report</w:t></w:r></w:p><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>bold</w:t></w:r><w:r><w:t xml:space="preserve"> text &lt;b&gt;</w:t></w:r></w:p><w:p><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>one</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>A1</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>`]]));
     const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
     const rows = await NX.xlsxRows(zip([["xl/sharedStrings.xml", `<sst ${S}><si><t>Name</t></si><si><r><t>Ad</t></r><r><t>a</t></r></si></sst>`], ["xl/worksheets/sheet1.xml", `<worksheet ${S}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1"><v>7</v></c></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2" t="inlineStr"><is><t>hi</t></is></c></row></sheetData></worksheet>`]]));
+    const P = 'xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
+    const sp = (ph, ...ps) => `<p:sp><p:nvSpPr><p:nvPr>${ph ? `<p:ph type="${ph}"/>` : ""}</p:nvPr></p:nvSpPr><p:txBody>${ps.map((t) => `<a:p><a:r><a:t>${t}</a:t></a:r></a:p>`).join("")}</p:txBody></p:sp>`;
+    const show = await NX.pptxSlides(zip([["ppt/slides/slide10.xml", `<p:sld ${P}><p:cSld><p:spTree>${sp("title", "Last")}</p:spTree></p:cSld></p:sld>`], ["ppt/slides/slide2.xml", `<p:sld ${P}><p:cSld><p:spTree>${sp("title", "Plan")}${sp("", "Step one", "Step two")}</p:spTree></p:cSld></p:sld>`], ["ppt/slides/slide1.xml", `<p:sld ${P}><p:cSld><p:spTree>${sp("ctrTitle", "Hello")}</p:spTree></p:cSld></p:sld>`]]));
     let bad = ""; try { await NX.docxToHTML(zip([["x.txt", "no"]])); } catch (e) { bad = e.message; }
-    return { doc, rows: JSON.stringify(rows), bad };
+    return { doc, rows: JSON.stringify(rows), bad, show: JSON.stringify(show) };
   });
   ok(office.doc === "<h1>Report</h1><p><b>bold</b> text &lt;b&gt;</p><ul><li>one</li></ul><table><tr><td>A1</td></tr></table>", "a Word document becomes headings, bold, lists and tables, and its text can't add tags (" + office.doc + ")");
   ok(office.rows === '[["Name","","7"],["Ada","hi"]]', "an Excel workbook's first sheet becomes rows of cells (" + office.rows + ")");
   ok(/isn't a Word document/.test(office.bad), "a file that isn't a Word document says so");
+  ok(office.show === '[{"layout":"title","title":"Hello","body":""},{"layout":"content","title":"Plan","body":"Step one\\nStep two"},{"layout":"blank","title":"Last","body":""}]', "a PowerPoint show becomes slides in order, with titles and text (" + office.show + ")");
   ok(errs.length === 0, "no page errors " + errs.join(" | "));
   await c.close(); b.disconnect();
   console.log(failed ? failed + " failed" : "all passed"); process.exit(failed ? 1 : 0);

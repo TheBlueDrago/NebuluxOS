@@ -5,8 +5,8 @@
 :root{--aura:#2a1d55;--ease-spring:cubic-bezier(.2,1.25,.35,1);--ease-out:cubic-bezier(.16,1,.3,1);--r-win:14px;--r-menu:16px}
 :root{--bg:color-mix(in srgb,var(--aura) 14%,#1a1330e8);--bg2:color-mix(in srgb,var(--aura) 16%,#211938f0);--glass:color-mix(in srgb,var(--aura) 18%,#161028d0)}
 [data-theme=light]{--bg:color-mix(in srgb,var(--aura) 6%,#f7f5fcf2);--bg2:color-mix(in srgb,var(--aura) 7%,#fbfaffef);--glass:color-mix(in srgb,var(--aura) 8%,#f3f0fbde)}
-.nx-lite{--bg:color-mix(in srgb,var(--aura) 14%,#1a1330);--bg2:color-mix(in srgb,var(--aura) 16%,#211938);--glass:color-mix(in srgb,var(--aura) 18%,#161028)}
-.nx-lite[data-theme=light]{--bg:color-mix(in srgb,var(--aura) 6%,#f7f5fc);--bg2:color-mix(in srgb,var(--aura) 7%,#fbfaff);--glass:color-mix(in srgb,var(--aura) 8%,#f3f0fb)}
+.nx-lite,.nofx{--bg:color-mix(in srgb,var(--aura) 14%,#1a1330);--bg2:color-mix(in srgb,var(--aura) 16%,#211938);--glass:color-mix(in srgb,var(--aura) 18%,#161028)}
+.nx-lite[data-theme=light],.nofx[data-theme=light]{--bg:color-mix(in srgb,var(--aura) 6%,#f7f5fc);--bg2:color-mix(in srgb,var(--aura) 7%,#fbfaff);--glass:color-mix(in srgb,var(--aura) 8%,#f3f0fb)}
 .hc{--bg:#120d22;--bg2:#17112b;--glass:#100b20}.hc[data-theme=light]{--bg:#fff;--bg2:#fff;--glass:#f4f2fb}
 
 /* ---------- headings in the display face ---------- */
@@ -172,8 +172,8 @@ body:has(#lock:not([hidden]):not(.out)) #toasts{display:none}
 [data-corners=square]{--r-win:4px;--r-menu:6px}[data-corners=square] .btn,[data-corners=square] .tb-app,[data-corners=square] .s-row,[data-corners=square] .s-card,[data-corners=square] .sm-tile,[data-corners=square] .ctx button,[data-corners=square] .ctx{border-radius:4px}
 [data-corners=square] #desktop.tb-float #taskbar{border-radius:6px}
 [data-corners=xround]{--r-win:22px;--r-menu:24px}[data-corners=xround] .btn{border-radius:14px}[data-corners=xround] .s-row,[data-corners=xround] .s-card{border-radius:18px}[data-corners=xround] #desktop.tb-float #taskbar{border-radius:22px}[data-corners=xround] .ctx{border-radius:20px}
-[data-glass=clear]:not(.nx-lite):not(.hc){--bg:color-mix(in srgb,var(--aura) 14%,#1a1330b3);--bg2:color-mix(in srgb,var(--aura) 16%,#211938c4);--glass:color-mix(in srgb,var(--aura) 18%,#16102899)}
-[data-glass=clear][data-theme=light]:not(.nx-lite):not(.hc){--bg:color-mix(in srgb,var(--aura) 6%,#f7f5fcbf);--bg2:color-mix(in srgb,var(--aura) 7%,#fbfaffcc);--glass:color-mix(in srgb,var(--aura) 8%,#f3f0fba6)}
+[data-glass=clear]:not(.nx-lite):not(.nofx):not(.hc){--bg:color-mix(in srgb,var(--aura) 14%,#1a1330b3);--bg2:color-mix(in srgb,var(--aura) 16%,#211938c4);--glass:color-mix(in srgb,var(--aura) 18%,#16102899)}
+[data-glass=clear][data-theme=light]:not(.nx-lite):not(.nofx):not(.hc){--bg:color-mix(in srgb,var(--aura) 6%,#f7f5fcbf);--bg2:color-mix(in srgb,var(--aura) 7%,#fbfaffcc);--glass:color-mix(in srgb,var(--aura) 8%,#f3f0fba6)}
 [data-glass=solid]{--bg:color-mix(in srgb,var(--aura) 12%,#1a1330);--bg2:color-mix(in srgb,var(--aura) 14%,#211938);--glass:color-mix(in srgb,var(--aura) 16%,#161028)}
 [data-glass=solid][data-theme=light]{--bg:color-mix(in srgb,var(--aura) 5%,#f7f5fc);--bg2:color-mix(in srgb,var(--aura) 6%,#fbfaff);--glass:color-mix(in srgb,var(--aura) 7%,#f3f0fb)}
 [data-glass=solid] *{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
