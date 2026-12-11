@@ -224,7 +224,8 @@
       const isTrash = () => cur === TRASH, isHome = () => cur === HOME, isTag = () => String(cur).startsWith("::tag:"), isRecent = () => cur === "::recent", isGal = () => cur === "::gallery";
       // color tags: mark any file or folder Red, Orange, Yellow, Green, Blue or Purple; the sidebar lists everything with a tag
       const TAGS = { red: ["Red", "#ef4444"], orange: ["Orange", "#f97316"], yellow: ["Yellow", "#eab308"], green: ["Green", "#22c55e"], blue: ["Blue", "#3b82f6"], purple: ["Purple", "#a855f7"] };
-      const tags = () => NX.data("file-tags", {});
+      // read once per redraw, not once per file (4.8.3: big folders stuttered)
+      let tagC = null; const tags = () => { if (!tagC) { tagC = NX.data("file-tags", {}); queueMicrotask(() => (tagC = null)); } return tagC; };
       const tagDot = (e) => { const t = e.path && tags()[e.path]; return t && TAGS[t.c] ? `<i class="fx-tag" style="background:${TAGS[t.c][1]}" title="${TAGS[t.c][0]}"></i>` : ""; };
       // Properties: what a file is, how big, where, when it changed, and its tag
       const props = async (e) => {
@@ -236,7 +237,7 @@
         document.body.appendChild(d); const ok = d.querySelector("[data-pok]"); ok.onclick = () => d.remove(); ok.focus(); d.onkeydown = (ev) => { if (ev.key === "Escape") d.remove(); };
         if (e.dir) NX.fs.list(e.path).then((r) => { const dd = document.createElement("dd"), dt = document.createElement("dt"); dt.textContent = "Inside"; const n = r.entries.length; dd.textContent = n === 1 ? "1 item" : n + " items"; d.querySelector(".fx-pl").append(dt, dd); }).catch(() => {});
       };
-      const setTag = (list, c) => { const T = Object.assign({}, tags()); for (const e of list) { if (!e.path) continue; if (c) T[e.path] = { c, name: e.name, dir: !!e.dir, kind: e.kind }; else delete T[e.path]; } NX.setData("file-tags", T); side(); render(); };
+      const setTag = (list, c) => { const T = Object.assign({}, tags()); for (const e of list) { if (!e.path) continue; if (c) T[e.path] = { c, name: e.name, dir: !!e.dir, kind: e.kind }; else delete T[e.path]; } NX.setData("file-tags", T); tagC = null; side(); render(); };
       const selected = () => items.filter((e) => sel.has(e.path || e.id));
       const err = (e) => NX.toast(e && e.message || String(e));
 

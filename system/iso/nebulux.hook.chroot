@@ -64,6 +64,7 @@ polkit.addRule(function(action, subject) {
       action.id.indexOf("org.freedesktop.login1.reboot") == 0 ||
       action.id.indexOf("org.freedesktop.login1.suspend") == 0 ||
       action.id == "org.freedesktop.udisks2.filesystem-mount" || action.id == "org.freedesktop.udisks2.filesystem-unmount-others" ||
+      action.id == "org.freedesktop.udisks2.filesystem-mount-system" || action.id == "org.freedesktop.udisks2.filesystem-mount-other-seat" ||
       action.id == "org.freedesktop.udisks2.eject-media" || action.id == "org.freedesktop.udisks2.power-off-drive")) return polkit.Result.YES;
 });
 PK

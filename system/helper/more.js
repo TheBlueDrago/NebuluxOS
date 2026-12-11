@@ -17,7 +17,10 @@ module.exports = function more({ api, run, FAKE }) {
   if (FAKE) seedFake();
 
   const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return null; } };
-  const ROOTS = () => [real(HOME), real(MEDIA)].filter(Boolean);
+  // 4.8.3: a USB drive is trusted wherever it is mounted (a drive the system had already opened, or the folder a stick made
+  // with Ventoy is opened at, used to say "Nebulux OS only opens your own folders and USB drives")
+  const driveRoots = new Set();
+  const ROOTS = () => [real(HOME), real(MEDIA), ...driveRoots].filter(Boolean);
   const inside = (p, r) => p === r || p.startsWith(r + path.sep);
   // a path the OS may touch: inside the home folder or a USB drive, not hidden, after following links
   function safe(p, opts) {
@@ -33,7 +36,7 @@ module.exports = function more({ api, run, FAKE }) {
     return r;
   }
   // the home folder, the drives folder, each drive's top folder and the main folders can't be renamed, moved or deleted
-  const isTop = (r) => ROOTS().includes(r) || path.dirname(r) === real(MEDIA) || (path.dirname(r) === real(HOME) && FOLDERS.includes(path.basename(r)));
+  const isTop = (r) => ROOTS().includes(r) || driveRoots.has(r) || path.dirname(r) === real(MEDIA) || (path.dirname(r) === real(HOME) && FOLDERS.includes(path.basename(r)));
   const okName = (n) => typeof n === "string" && n.trim() === n && n.length > 0 && n.length <= 200 && !/[\\/\0\x00-\x1f]/.test(n) && n !== "." && n !== ".." && !n.startsWith(".");
   const nameErr = "Names can't be empty, start with a dot, or have / or \\ in them.";
   function unique(dir, name) {
@@ -207,21 +210,28 @@ module.exports = function more({ api, run, FAKE }) {
     (function walk(list, parent) { for (const d of list || []) { flat.push(Object.assign({ parentDisk: parent }, d)); walk(d.children, parent || d); } })(j.blockdevices, null);
     const bootDisk = (flat.find((d) => d.path === bootPart) || {}).parentDisk;
     for (const d of flat) {
-      const disk = d.parentDisk || d; if (bootDisk && disk.path === bootDisk.path) continue; // never the Nebulux OS USB
+      const disk = d.parentDisk || d;
+      // the stick Nebulux OS started from: its own partition and tiny system ones stay hidden, but a partition with your files
+      // on it (a stick made with Ventoy, or one with an extra partition) shows up like any USB drive (4.8.3)
+      if (bootDisk && disk.path === bootDisk.path && (d.path === bootPart || d.type === "disk" || /^(VTOYEFI|NEBULUX|ESP|EFI|persistence)$/i.test(d.label || "") || d.fstype === "iso9660" || (+d.size || 0) < 64e6)) continue;
+      if (d.path === bootPart) continue;
       const removable = disk.rm === true || disk.rm === "1" || disk.hotplug === true || disk.hotplug === "1" || disk.tran === "usb";
       if (!removable || !d.fstype || !/^(vfat|exfat|ntfs|ntfs3|ext[234]|btrfs|iso9660|udf|hfsplus|f2fs)$/.test(d.fstype)) continue;
       if (d.type !== "part" && !(d.type === "disk" && !(d.children || []).length)) continue;
       out.push({ dev: d.path, label: d.label || "USB drive", size: +d.size || 0, fs: d.fstype, mount: d.mountpoint || null });
+      if (d.mountpoint && d.mountpoint !== "/" && !/^\/(boot|usr|etc|var|proc|sys|dev|run\/live\/(medium|persistence|rootfs|overlay))(\/|$)/.test(d.mountpoint)) { const rm = real(d.mountpoint); if (rm) driveRoots.add(rm); }
     }
     return out;
   }
   api["GET /drives"] = async () => ({ drives: await drives() });
+  if (!FAKE) setTimeout(() => drives().catch(() => {}), 3000);
   const findDrive = async (dev) => { const d = (await drives()).find((x) => x.dev === dev); if (!d) throw new Error("That drive isn't plugged in any more."); return d; };
   api["POST /drives/mount"] = async (b) => {
     const d = await findDrive(b.dev); if (d.mount) return { mount: d.mount };
     if (FAKE) { fakeDrive.mounted = path.join(MEDIA, "MY USB"); return { mount: fakeDrive.mounted }; }
     const r = await run("udisksctl", ["mount", "-b", d.dev, "--no-user-interaction"], 20000);
     const m = / at (.+?)\.?\s*$/m.exec(r.out); if (!r.ok || !m) throw new Error("The drive couldn't be opened. " + (r.err.split("\n")[0] || ""));
+    { const rm = real(m[1]); if (rm) driveRoots.add(rm); }
     return { mount: m[1] };
   };
   api["POST /drives/eject"] = async (b) => {
