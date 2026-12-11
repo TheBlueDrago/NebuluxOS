@@ -6,14 +6,14 @@
   const visibleApps = () => { const p = NX.prefs(); return Object.keys(NX.apps).filter((id) => NX.apps[id].builtIn || p.installed.includes(id)); };
   NX.fmtTime = (d, sec) => d.toLocaleTimeString([], { hour: NX.prefs().clock24 ? "2-digit" : "numeric", minute: "2-digit", second: sec ? "2-digit" : undefined, hour12: !NX.prefs().clock24 });
   NX.notes = [];
-  NX.toast = (text) => {
+  NX.toast = (text, act) => { // act: optional, what clicking the message does (4.8.3)
     NX.notes.unshift({ text: String(text), at: Date.now() }); NX.notes.length = Math.min(NX.notes.length, 30); NX.unread = (NX.unread || 0) + 1;
     if (NX.me) { const c = document.getElementById("tb-badge"); if (c) { c.textContent = NX.unread > 9 ? "9+" : NX.unread; c.hidden = false; } }
     if (NX.me && NX.prefs().dnd) return; // Do not disturb: kept in the notification center, not shown
     if (NX.onToast) NX.onToast(text);
     const box = $("#toasts"), t = document.createElement("div"); t.className = "toast"; t.innerHTML = `${NX.icon(NX.noteIcon ? NX.noteIcon(text) : "logo", 18)}<span>${NX.esc(text)}</span>`;
     box.appendChild(t); while (box.children.length > 3) box.firstChild.remove();
-    t.title = "Click to close"; t.onclick = () => { t.classList.add("out"); setTimeout(() => t.remove(), 350); };
+    t.title = typeof act === "function" ? "Click to open" : "Click to close"; t.onclick = () => { if (typeof act === "function") { try { act(); } catch (e) { /* fine */ } } t.classList.add("out"); setTimeout(() => t.remove(), 350); };
     // how long it stays: Settings > Accessibility > Show messages for (and never while the pointer is on it)
     const stay = Math.max(3.2, +(NX.me && NX.prefs().toastSecs) || 3.2) * 1000; let gone = 0;
     const later = (ms) => { clearTimeout(gone); gone = setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, ms); };

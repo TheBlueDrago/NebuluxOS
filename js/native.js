@@ -166,7 +166,7 @@
       lastExt = ext || "";
       const { drives } = await NX.api("GET", "/drives"), ids = drives.map((x) => x.dev);
       if (knownDrives) for (const dr of drives) if (!knownDrives.includes(dr.dev)) {
-        try { if (!dr.mount) await NX.api("POST", "/drives/mount", { dev: dr.dev }); NX.toast(dr.label + " is ready. Open it in File Explorer."); } catch (e) { NX.toast(e.message); }
+        try { const mnt = dr.mount || (await NX.api("POST", "/drives/mount", { dev: dr.dev })).mount; NX.toast(dr.label + " is ready. Click here to open it.", () => NX.open("files", { path: mnt })); } catch (e) { NX.toast(e.message); }
       }
       if (knownDrives && (ids.length !== knownDrives.length || ids.some((x) => !knownDrives.includes(x)))) document.dispatchEvent(new CustomEvent("nx:drives"));
       knownDrives = ids;
