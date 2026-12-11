@@ -174,6 +174,7 @@
     // other video kinds (AVI, WMV, MPEG...) that open in the video player (4.8.3)
     fvideo2: () => page(`<rect x="13" y="13" width="22" height="16" rx="3" fill="#1e1b4b"/><path d="M13 16h22M13 26h22" stroke="#4338ca" stroke-width="1.2" stroke-dasharray="2 2"/><path d="M21.5 17.5v7l6-3.5z" fill="#f472b6"/>`, "VID", "#7c3aed"),
     faudio: () => page(`<path d="M27 12.5v10.8a3.8 3.8 0 11-2.2-3.4V15l6.6-1.8v3.6z" fill="#7c3aed" transform="translate(-3.5 1.5)"/>`, "MP3", "#9333ea"),
+    faudio2: () => page(`<path d="M27 12.5v10.8a3.8 3.8 0 11-2.2-3.4V15l6.6-1.8v3.6z" fill="#7c3aed" transform="translate(-3.5 1.5)"/>`, "AUD", "#9333ea"),
     fzip: () => page(`<path d="M21 5h4v2.5h-4zM23 7.5h4V10h-4zM21 10h4v2.5h-4zM23 12.5h4V15h-4zM21 15h4v2.5h-4z" fill="#b45309"/><rect x="20.5" y="18" width="7" height="8" rx="1.8" fill="#b45309"/><rect x="22.5" y="22" width="3" height="2.4" rx=".8" fill="#fef3c7"/>`, "ZIP", "#d97706", ["#fffbeb", "#fde68a"]),
     fpdf: () => page(`<path d="M15 15h11M15 19.5h17M15 24h17" stroke="#fca5a5" stroke-width="2" stroke-linecap="round"/>`, "PDF", "#dc2626"),
     usb: () => `<rect x="15" y="17" width="18" height="25" rx="4" fill="currentColor"/><rect x="18" y="6" width="12" height="11" rx="1.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M21 10h2M25 10h2" stroke="currentColor" stroke-width="2.5"/>`,
