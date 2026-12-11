@@ -63,7 +63,29 @@
   let resizeT = 0; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { applyLook(); if (NX.me) icons(); }, 150); });
   document.addEventListener("nx:prefs", (e) => { applyLook(); const k = e.detail; if (["battPct", "volume", "airplane", "wifi"].includes(k)) tray(); if (k === "clockSec") clock(); if (["installed", "pinned", "desktop", "align"].includes(k)) { icons(); taskbar(); } if (["wifi", "bt", "airplane", "volume", "brightness", "night", "theme", "net", "battery", "dnd", "saver", "saverAuto"].includes(k)) { tray(); if (!$("#qs").hidden) qsDraw(); } if (k === "clock24") clock(); });
 
-  NX.fx = () => { const v = NX.me ? NX.prefs().transparency : undefined; return v == null ? !NX.native : !!v; };
+  // 4.8.3: see-through (blur) effects are what makes slow computers lag. They start off when the computer draws without a
+  // graphics chip (software rendering), and the lag guard below turns them off by itself if frames drop while a panel opens.
+  // A choice made in Settings > Personalization > Transparency effects always wins.
+  NX.softGPU = (() => { try { const g = document.createElement("canvas").getContext("webgl"); if (!g) return true; const d = g.getExtension("WEBGL_debug_renderer_info"); return /swiftshader|llvmpipe|softpipe|software|basic render/i.test(d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ""); } catch (e) { return true; } })();
+  NX.autoLite = () => NX.softGPU || localStorage.getItem("nx-lagcheck") === "lite";
+  NX.fx = () => { const v = NX.me ? NX.prefs().transparency : undefined; return v == null ? !NX.native && !NX.autoLite() : !!v; };
+  (() => {
+    let checks = 0, busy = false;
+    const watch = () => {
+      if (busy || checks >= 4 || !NX.me || localStorage.getItem("nx-lagcheck") || NX.prefs().transparency != null || !NX.fx()) return;
+      busy = true; checks++;
+      const f = []; let last = performance.now(); const end = last + 900;
+      const tick = (t) => { f.push(t - last); last = t; if (t < end) return requestAnimationFrame(tick);
+        busy = false; f.shift(); if (f.length < 5) return;
+        const avg = f.reduce((a, b) => a + b, 0) / f.length, slow = f.filter((x) => x > 50).length;
+        if (avg > 30 || slow >= 6) { localStorage.setItem("nx-lagcheck", "lite"); applyLook(); NX.toast && NX.toast("See-through effects are off so Nebulux OS runs smoothly on this computer. You can turn them on in Settings > Personalization."); }
+        else if (checks >= 4) localStorage.setItem("nx-lagcheck", "ok");
+      };
+      requestAnimationFrame(tick);
+    };
+    document.addEventListener("pointerdown", watch, true);
+    document.addEventListener("keydown", (e) => { if (e.key === "Meta" || e.metaKey) watch(); }, true);
+  })();
   NX.fast = /[?&]fast(&|=|$)/.test(location.search); // tests skip the boot animation
   // ---------- boot ----------
   function boot() {

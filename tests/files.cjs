@@ -111,7 +111,9 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => NX.close("snip")); await wait(200);
 
   // ---------- 1.3: transparency, window keys, Alt + Tab, Lock, notifications, Task Manager ----------
-  ok(await p.evaluate(() => !document.documentElement.classList.contains("nofx")), "Transparency effects are on in a browser tab");
+  ok(await p.evaluate(() => document.documentElement.classList.contains("nofx") === !!NX.softGPU), "Transparency effects start off only when the computer draws without a graphics chip");
+  await p.evaluate(() => NX.setPref("transparency", true)); await wait(200);
+  ok(await p.evaluate(() => !document.documentElement.classList.contains("nofx")), "Transparency effects can be turned on");
   await p.evaluate(() => NX.open("settings", { page: "personal" })); await wait(400);
   await p.evaluate(() => document.querySelector(".win[data-app=settings] [data-pref=transparency]").click()); await wait(200);
   ok(await p.evaluate(() => document.documentElement.classList.contains("nofx") && getComputedStyle(document.querySelector("#taskbar")).backdropFilter === "none"), "turning them off makes the taskbar and windows solid");

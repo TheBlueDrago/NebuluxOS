@@ -736,7 +736,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   // ---------- they're in Start and the Store ----------
   ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four", "math", "guess"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all the new apps are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
-  ok(await p.evaluate(() => NX.version === "4.8.2" && NX.whatsNew.map((w) => w[0]).join() === "Better icons,Colorful menus,Fixes" && NX.whatsNewBefore.slice(0, 6).map((w) => w[0]).join() === "Nebulux Translate,Nebulux Radio,Nebulux Journal,Nebulux Study,Nebulux Typing,Nebulux Today"), "What's new shows 4.8.2, and the 4.8.1 apps are under Earlier updates");
+  ok(await p.evaluate(() => NX.version === "4.8.3" && NX.whatsNew[0][0] === "Smoother on every computer" && NX.whatsNewBefore.slice(0, 3).map((w) => w[0]).join() === "Better icons,Colorful menus,Fixes"), "What's new shows 4.8.3, and 4.8.2 is under Earlier updates");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
   console.log(failed ? failed + " FAILED" : "all passed"); await c.close(); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

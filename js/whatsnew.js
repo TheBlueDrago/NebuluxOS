@@ -1,8 +1,9 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.8.2";
+  NX.version = "4.8.3";
   NX.whatsNew = [
+    ["Smoother on every computer","See-through (frosted) effects were what made Nebulux OS lag on slower computers. Now they start off on computers that draw without a graphics chip, and if the screen still stutters while a menu opens, Nebulux OS turns them off by itself and tells you. Your own choice in Settings > Personalization always wins."],
     ["Better icons","Every file now shows what it is: pages have a folded corner and a colored label (IMG, MP4, MP3, ZIP or PDF), and folders show the sheets inside them. App icons are shaded from top to bottom with a lit edge, and Chess, Snake, Clock, Mines, Notepad, Weather, Get Started, Arcade and Nebulux AI have new icons."],
     ["Colorful menus","The Nebulux Store menu and the File Explorer side bar (Home, Recent and Recycle Bin) now use colored icons, in the same style as Settings. File Explorer shows bigger icons, the Recycle Bin stands out on dark backgrounds, Settings Home shows colored network and Bluetooth icons, right-click menus have an icon for every item, Settings results in Search use the same colored icons, empty pages (Library, Recycle Bin, Media Player) show a big icon, and each widget title starts with its app icon."],
     ["Fixes","In File Explorer, a picture that can't be shown keeps its picture icon instead of leaving a blank space, and PDF files say PDF (not Pdf). The Up next panel in Media Player is dark again in dark mode."],
@@ -381,6 +382,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Nebulux Translate"); // what came before 4.8.2 (4.8.1 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Better icons"); // what came before 4.8.3 (4.8.2 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
