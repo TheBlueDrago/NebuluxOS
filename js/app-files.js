@@ -102,7 +102,7 @@
     const size = cen.reduce((s, x) => s + x.byteLength, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
     return new Blob([...parts, ...cen, e], { type: "application/zip" });
   }
-  async function unzipBytes(b) {
+  async function unzipBytes(b, asIs) {
     const v = new DataView(b.buffer, b.byteOffset, b.byteLength); let e = -1;
     for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { e = i; break; }
     if (e < 0) throw new Error("That isn't a ZIP file, or it's damaged.");
@@ -119,6 +119,7 @@
       out.push({ name: segs.join("/"), dir: false, data });
     }
     // everything in one folder (like a zipped-up folder): unpack its insides, so it isn't a folder inside a folder
+    if (asIs) return out;
     const tops = new Set(out.map((x) => x.name.split("/")[0])), top = [...tops][0];
     if (tops.size === 1 && out.some((x) => x.name.startsWith(top + "/"))) return out.filter((x) => x.name !== top).map((x) => ({ ...x, name: x.name.slice(top.length + 1) }));
     return out;
@@ -127,7 +128,7 @@
   NX.unzipBytes = unzipBytes;
   // Word documents (.docx, 4.8.3): the words, headings, bold, italic, underline, lists and tables, as a page Nebulux Write can show
   NX.docxToHTML = async (bytes) => {
-    const f = (await unzipBytes(bytes)).find((x) => x.name === "word/document.xml");
+    const f = (await unzipBytes(bytes, true)).find((x) => x.name === "word/document.xml");
     if (!f) throw new Error("That isn't a Word document, or it's damaged.");
     const x = new DOMParser().parseFromString(new TextDecoder().decode(f.data), "application/xml");
     const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", kids = (n, t) => [...n.childNodes].filter((c) => c.namespaceURI === W && (!t || c.localName === t));
@@ -154,7 +155,7 @@
 
   // Excel workbooks (.xlsx, 4.8.3): the first sheet's values, as rows of text for Nebulux Sheets
   NX.xlsxRows = async (bytes) => {
-    const files = await unzipBytes(bytes), get = (n) => files.find((x) => x.name === n), xml = (f) => new DOMParser().parseFromString(new TextDecoder().decode(f.data), "application/xml");
+    const files = await unzipBytes(bytes, true), get = (n) => files.find((x) => x.name === n), xml = (f) => new DOMParser().parseFromString(new TextDecoder().decode(f.data), "application/xml");
     const sh = get("xl/worksheets/sheet1.xml") || files.filter((x) => /^xl\/worksheets\/[^/]+\.xml$/.test(x.name)).sort((p, q) => p.name.localeCompare(q.name, undefined, { numeric: true }))[0];
     if (!sh) throw new Error("That isn't an Excel workbook, or it's damaged.");
     const ss = get("xl/sharedStrings.xml"), strings = ss ? [...xml(ss).getElementsByTagNameNS("*", "si")].map((si) => [...si.getElementsByTagNameNS("*", "t")].map((t) => t.textContent).join("")) : [];

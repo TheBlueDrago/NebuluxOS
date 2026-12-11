@@ -1006,6 +1006,19 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await wait(1200);
   ok(await p.evaluate(() => !document.querySelector("#desktop").hidden && NX.me && NX.me.name === "Ada"), "typing the password on the on-screen keyboard signs in");
   await p.evaluate(() => NX.osk && NX.osk(false));
+  // 4.8.3: Word and Excel files (a small stored ZIP built here, like the ones Word and Excel make)
+  const office = await p.evaluate(async () => {
+    const zip = (files) => { const enc = new TextEncoder(), parts = [], cen = []; let off = 0; for (const [n, t] of files) { const name = enc.encode(n), data = enc.encode(t); const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true); parts.push(new Uint8Array(h.buffer), name, data); cen.push(new Uint8Array(c.buffer), name); off += 30 + name.length + data.length; } const cs = cen.reduce((x, y) => x + y.length, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true); const all = [...parts, ...cen, new Uint8Array(e.buffer)], out = new Uint8Array(all.reduce((x, y) => x + y.length, 0)); let k = 0; for (const x of all) { out.set(x, k); k += x.length; } return out; };
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
+    const doc = await NX.docxToHTML(zip([["word/document.xml", `<w:document ${W}><w:body><w:p><w:pPr><w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t>Report</w:t></w:r></w:p><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>bold</w:t></w:r><w:r><w:t xml:space="preserve"> text &lt;b&gt;</w:t></w:r></w:p><w:p><w:pPr><w:numPr><w:numId w:val="1"/></w:numPr></w:pPr><w:r><w:t>one</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:p><w:r><w:t>A1</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body></w:document>`]]));
+    const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"';
+    const rows = await NX.xlsxRows(zip([["xl/sharedStrings.xml", `<sst ${S}><si><t>Name</t></si><si><r><t>Ad</t></r><r><t>a</t></r></si></sst>`], ["xl/worksheets/sheet1.xml", `<worksheet ${S}><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1"><v>7</v></c></row><row r="2"><c r="A2" t="s"><v>1</v></c><c r="B2" t="inlineStr"><is><t>hi</t></is></c></row></sheetData></worksheet>`]]));
+    let bad = ""; try { await NX.docxToHTML(zip([["x.txt", "no"]])); } catch (e) { bad = e.message; }
+    return { doc, rows: JSON.stringify(rows), bad };
+  });
+  ok(office.doc === "<h1>Report</h1><p><b>bold</b> text &lt;b&gt;</p><ul><li>one</li></ul><table><tr><td>A1</td></tr></table>", "a Word document becomes headings, bold, lists and tables, and its text can't add tags (" + office.doc + ")");
+  ok(office.rows === '[["Name","","7"],["Ada","hi"]]', "an Excel workbook's first sheet becomes rows of cells (" + office.rows + ")");
+  ok(/isn't a Word document/.test(office.bad), "a file that isn't a Word document says so");
   ok(errs.length === 0, "no page errors " + errs.join(" | "));
   await c.close(); b.disconnect();
   console.log(failed ? failed + " failed" : "all passed"); process.exit(failed ? 1 : 0);
