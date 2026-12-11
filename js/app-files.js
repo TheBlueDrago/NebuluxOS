@@ -8,7 +8,7 @@
   const KINDS = { image: /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i, video: /\.(mp4|webm|mkv|mov|m4v|ogv)$/i, audio: /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|weba)$/i, text: /\.(txt|md|csv|json|log|ini|cfg|conf|xml|html?|css|js|py|sh|yml|yaml|srt|vtt)$/i, pdf: /\.pdf$/i };
   const kindOf = (n, dir) => dir ? "folder" : Object.keys(KINDS).find((k) => KINDS[k].test(n)) || "file";
   const FOLD = { Desktop: "fdesk", Documents: "fdocs", Downloads: "fdl", Pictures: "fpics", Music: "fmusic", Videos: "fvids" };
-  const iconOf = (e) => (e.dir && FOLD[e.name]) || (!e.dir && /\.zip$/i.test(e.name || "") && "fzip") || (!e.dir && NX.apps.write && /\.(html?|docx?)$/i.test(e.name || "") && "write") || (!e.dir && NX.apps.sheets && /\.(csv|tsv)$/i.test(e.name || "") && "sheets") || (!e.dir && NX.apps.slides && /\.slides$/i.test(e.name || "") && "slides") || ICON[e.kind] || "file"; // documents show the app that opens them
+  const iconOf = (e) => (e.dir && FOLD[e.name]) || (!e.dir && /\.zip$/i.test(e.name || "") && "fzip") || (!e.dir && NX.apps.write && /\.(html?|docx?)$/i.test(e.name || "") && "write") || (!e.dir && NX.apps.sheets && /\.(csv|tsv|xlsx)$/i.test(e.name || "") && "sheets") || (!e.dir && NX.apps.slides && /\.slides$/i.test(e.name || "") && "slides") || ICON[e.kind] || "file"; // documents show the app that opens them
   const ICON = { folder: "folder", image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf", file: "file" };
   const size = (b) => b == null ? "" : b < 1024 ? b + " bytes" : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + " KB" : b < 1073741824 ? (b / 1048576).toFixed(1) + " MB" : (b / 1073741824).toFixed(2) + " GB";
   const when = (t) => t ? new Date(t).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
@@ -152,6 +152,23 @@
     return html || "<p><br></p>";
   };
 
+  // Excel workbooks (.xlsx, 4.8.3): the first sheet's values, as rows of text for Nebulux Sheets
+  NX.xlsxRows = async (bytes) => {
+    const files = await unzipBytes(bytes), get = (n) => files.find((x) => x.name === n), xml = (f) => new DOMParser().parseFromString(new TextDecoder().decode(f.data), "application/xml");
+    const sh = get("xl/worksheets/sheet1.xml") || files.filter((x) => /^xl\/worksheets\/[^/]+\.xml$/.test(x.name)).sort((p, q) => p.name.localeCompare(q.name, undefined, { numeric: true }))[0];
+    if (!sh) throw new Error("That isn't an Excel workbook, or it's damaged.");
+    const ss = get("xl/sharedStrings.xml"), strings = ss ? [...xml(ss).getElementsByTagNameNS("*", "si")].map((si) => [...si.getElementsByTagNameNS("*", "t")].map((t) => t.textContent).join("")) : [];
+    const rows = [];
+    for (const c of xml(sh).getElementsByTagNameNS("*", "c")) {
+      const m = /^([A-Z]+)(\d+)$/.exec(c.getAttribute("r") || ""); if (!m) continue;
+      const col = [...m[1]].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1, row = +m[2] - 1, t = c.getAttribute("t"), v = (c.getElementsByTagNameNS("*", "v")[0] || {}).textContent;
+      let val = t === "s" ? strings[+v] : t === "inlineStr" ? [...c.getElementsByTagNameNS("*", "t")].map((x) => x.textContent).join("") : t === "b" ? (v === "1" ? "TRUE" : "FALSE") : v;
+      if (val == null || val === "") continue; if (!t && /^-?\d+\.\d{10,}$/.test(val)) val = String(+(+val).toPrecision(12));
+      (rows[row] = rows[row] || [])[col] = val;
+    }
+    return Array.from(rows, (r) => Array.from(r || [], (x) => x == null ? "" : x));
+  };
+
   // ---------- files on the real computer (through the system helper) ----------
   const R = (function () {
     let pl = null;
@@ -191,6 +208,7 @@
     if (k === "image") O.push(["Photos", () => NX.open("photos", { path: e.path, list: (list || []).filter((x) => x.kind === "image") }), "photos"], ["Paint", () => NX.open("paint", { path: e.path }), "paint"]);
     if (k === "video" || k === "audio") O.push(["Media Player", () => NX.open("media", { path: e.path, list: (list || []).filter((x) => x.kind === "video" || x.kind === "audio") }), "media"]);
     if (k === "pdf" && NX.apps.pdf) O.push(["PDF Viewer", () => NX.open("pdf", { path: e.path }), "pdfview"]);
+    if (/\.(xlsx|csv|tsv)$/i.test(e.name) && NX.apps.sheets) O.push(["Nebulux Sheets", () => NX.open("sheets", { file: e.path }), "sheets"]);
     if (/\.(docx|doc|html?|txt|md)$/i.test(e.name) && NX.apps.write) O.push(["Nebulux Write", () => NX.open("write", { file: e.path }), "write"]);
     if (k !== "image" && k !== "video" && k !== "audio") O.push(["Notepad", () => NX.open("notepad", { file: e.path }), "notepad"]);
     return O;
@@ -204,6 +222,7 @@
     if (k === "text") return NX.open("notepad", { file: e.path });
     if (k === "pdf" && NX.apps.pdf) return NX.open("pdf", { path: e.path });
     if (/\.(docx|doc|html?)$/i.test(e.name) && NX.apps.write) return NX.open("write", { file: e.path });
+    if (/\.xlsx$/i.test(e.name) && NX.apps.sheets) return NX.open("sheets", { file: e.path });
     NX.toast("Nebulux OS can't open this kind of file yet. Right-click it and pick Open with to try an app.");
   };
 
