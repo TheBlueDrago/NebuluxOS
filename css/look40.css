@@ -1986,3 +1986,4 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 /* 4.8.3: without blur, panels are fully solid so the wallpaper does not show through behind the text */
 .nofx:not([data-theme=light]) :is(#start,#qs,#widgets,#cal,.toast,.flyout){background-color:#281938}
 .nofx[data-theme=light] :is(#start,#qs,#widgets,#cal,.toast,.flyout){background-color:#f7f5fc}
+.dw-pempty{display:flex;flex-direction:column;align-items:flex-start;gap:4px}.dw-pempty .ico{width:40px;height:40px;margin-bottom:4px;filter:drop-shadow(0 6px 14px #0006)}
