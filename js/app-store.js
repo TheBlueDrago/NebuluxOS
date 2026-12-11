@@ -81,9 +81,12 @@
         body.querySelectorAll("[data-launch]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); NX.open(b.dataset.launch); }));
         body.querySelectorAll("[data-remove]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); const id = b.dataset.remove; if (NX.isNative && NX.isNative(id)) { b.disabled = true; b.textContent = "Removing..."; try { await NX.uninstallNative(id); } catch (er) { NX.toast(er.message); } } NX.uninstall(id); draw(); }));
         // the arrows on each row of apps
-        body.querySelectorAll(".st-rowwrap").forEach((w) => { const row = w.querySelector(".st-row"), step = () => Math.max(160, row.clientWidth * 0.8);
+        const arrowRows = []; body.querySelectorAll(".st-rowwrap").forEach((w) => { const row = w.querySelector(".st-row"), step = () => Math.max(160, row.clientWidth * 0.8);
           w.querySelector(".st-arrow.l").onclick = () => row.scrollBy({ left: -step(), behavior: "smooth" }); w.querySelector(".st-arrow.r").onclick = () => row.scrollBy({ left: step(), behavior: "smooth" });
-          const upd = () => { w.querySelector(".st-arrow.l").hidden = row.scrollLeft < 8; w.querySelector(".st-arrow.r").hidden = row.scrollLeft + row.clientWidth >= row.scrollWidth - 8; }; row.onscroll = upd; upd(); });
+          const L = w.querySelector(".st-arrow.l"), R = w.querySelector(".st-arrow.r"), measure = () => [row.scrollLeft < 8, row.scrollLeft + row.clientWidth >= row.scrollWidth - 8], set = ([l, r]) => { L.hidden = l; R.hidden = r; };
+          row.onscroll = () => set(measure()); arrowRows.push([measure, set]); });
+        // read every row first, then change the arrows, so the page is only laid out once (4.8.3: the Store opened with a stutter)
+        arrowRows.map(([m, st]) => [m(), st]).forEach(([v, st]) => st(v)); arrowRows.length = 0;
         body.querySelectorAll("[data-app-open]").forEach((b) => (b.onclick = () => { view = "app:" + b.dataset.appOpen; draw(); }));
         const si = body.querySelector(".st-search input"); si.oninput = () => { q = si.value.trim().toLowerCase(); if (view.startsWith("app:") || view === "library") view = "all"; const pos = si.selectionStart; draw(); const n = body.querySelector(".st-search input"); n.focus(); n.setSelectionRange(pos, pos); };
       }
