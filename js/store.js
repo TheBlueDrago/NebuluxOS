@@ -2,6 +2,10 @@
 // OS still works for the visit if the browser blocks storage. Passwords are never stored: only a salted PBKDF2 hash.
 "use strict";
 window.NX = window.NX || {};
+// 4.8.3: one shared sound system for the chime, beeps and key sounds. Starting it takes a moment, so it is started
+// while the computer is idle (on the sign-in screen) instead of freezing the desktop when the first sound plays.
+NX.audio = () => { if (!NX._ac) { try { NX._ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (NX._ac.state === "suspended") NX._ac.resume().catch(() => {}); return NX._ac; };
+setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() => { if (!NX._ac) try { NX._ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }, { timeout: 4000 }), 2500);
 (function () {
   const PRE = "nxos:", mem = {};
   NX.get = (k, d) => {

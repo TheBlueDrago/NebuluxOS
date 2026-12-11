@@ -564,7 +564,7 @@ NX.lookOn40 = (t) => { const p = NX.prefs(); return p.wallpaper === t.wall && p.
   function play(notes) {
     try {
       const v = (NX.prefs().volume || 0) / 100; if (!v) return;
-      ac = ac || new (window.AudioContext || window.webkitAudioContext)(); if (ac.state === "suspended") ac.resume();
+      ac = NX.audio(); if (!ac) return;
       const t = ac.currentTime + 0.02;
       for (const [f, at, len, loud] of notes) {
         const o = ac.createOscillator(), o2 = ac.createOscillator(), g = ac.createGain();
