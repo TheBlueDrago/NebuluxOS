@@ -1,9 +1,31 @@
 {
   "manifest_version": 3,
   "name": "Nebulux OS app windows",
-  "version": "1.0",
-  "description": "Keeps an app's own links inside its app window, so it works like an app instead of opening browser windows.",
+  "version": "1.1",
+  "description": "Keeps an app's own links inside its app window, and plays YouTube in the lighter H.264 format so videos don't stutter.",
   "content_scripts": [
-    { "matches": ["https://*/*", "http://*/*"], "run_at": "document_start", "js": ["app.js"], "world": "MAIN" }
+    {
+      "matches": [
+        "https://*/*",
+        "http://*/*"
+      ],
+      "run_at": "document_start",
+      "js": [
+        "app.js"
+      ],
+      "world": "MAIN"
+    },
+    {
+      "matches": [
+        "https://*.youtube.com/*",
+        "https://youtube.com/*"
+      ],
+      "run_at": "document_start",
+      "js": [
+        "youtube.js"
+      ],
+      "world": "MAIN",
+      "all_frames": true
+    }
   ]
 }

@@ -496,6 +496,12 @@ module.exports = function more({ api, run, FAKE }) {
   };
   // counts app windows brought forward: a close that finishes after another app has opened must not cover that app
   let appShownGen = 0;
+  // graphics chip for apps (see /webapp/open): known-good drivers only; GPU_BAD remembers a chip that didn't work
+  const GPU_BAD = path.join(HOME, ".config", "nebulux", "app-gpu-off");
+  const appGpuBlocked = () => fs.existsSync(GPU_BAD) || fs.existsSync("/etc/nebulux/no-gpu");
+  const appGpuAuto = () => { try { return fs.readdirSync("/sys/class/drm").filter((d) => /^card\d+$/.test(d)).some((d) => { try { return /^(i915|xe|amdgpu|radeon)$/.test(path.basename(fs.readlinkSync("/sys/class/drm/" + d + "/device/driver"))); } catch (e) { return false; } }); } catch (e) { return false; } };
+  api["GET /webapp/gpu"] = async () => ({ chip: FAKE ? true : appGpuAuto(), on: FAKE ? !fs.existsSync(GPU_BAD) : appGpuAuto() && !appGpuBlocked() });
+  api["POST /webapp/gpu"] = async (b) => { if (b.on) { try { fs.unlinkSync(GPU_BAD); } catch (e) {} } else { fs.mkdirSync(path.dirname(GPU_BAD), { recursive: true }); fs.writeFileSync(GPU_BAD, "turned off in Settings\n"); } return { on: !!b.on }; };
   api["POST /webapp/open"] = async (b) => {
     const t0 = Date.now();
     const url = String(b.url || ""); if (!okId(b.id) || !/^https:\/\/[^\s]{1,2000}$/i.test(url)) throw new Error("That app doesn't look right.");
@@ -507,8 +513,13 @@ module.exports = function more({ api, run, FAKE }) {
     // Graphics like the rest of Nebulux OS: the graphics chip only when /etc/nebulux/use-gpu says so (on some chips it hangs
     // on a blank page for minutes). Otherwise games still get WebGL, drawn by the processor (SwiftShader), so they don't say
     // the browser is unsupported. The cache lives in memory, not on the USB stick, so apps start and load fast.
-    const gpuOn = /--ignore-gpu-blocklist/.test(process.env.NX_BROWSER_FLAGS || "");
-    const gfx = gpuOn ? ["--ignore-gpu-blocklist", "--enable-unsafe-swiftshader"] : ["--disable-gpu-compositing", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-rasterization"];
+    // 4.8.3: drawing apps with the processor is what made YouTube and Minecraft Classic lag. Apps now use the graphics chip
+    // when the computer has an Intel or AMD chip with its proper driver (the chips that hung were others), unless it was
+    // turned off in Settings or an app didn't show up with it before (then it opens again without it, and stays that way).
+    const gpuOn = /--ignore-gpu-blocklist/.test(process.env.NX_BROWSER_FLAGS || "") || (appGpuAuto() && !appGpuBlocked());
+    const softGfx = ["--disable-gpu-compositing", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--disable-gpu-rasterization"];
+    const hardGfx = ["--ignore-gpu-blocklist", "--enable-gpu-rasterization", "--enable-zero-copy", "--enable-features=VaapiVideoDecoder,VaapiVideoDecodeLinuxGL", "--enable-unsafe-swiftshader"];
+    const gfx = gpuOn ? hardGfx : softGfx;
     // the cache lives in /tmp (the small runtime folder filled up with a few apps open, and then the next app's profile
     // couldn't open), and each app keeps at most 80 MB
     const cache = path.join(os.tmpdir(), "nebulux-app-cache", b.id);
@@ -531,7 +542,11 @@ module.exports = function more({ api, run, FAKE }) {
     if (b.bar && before.size) { await new Promise((ok) => setTimeout(ok, 500)); const w = mineOf(await windows(), wm); if (w.length) { appShownGen++; await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (Date.now() - t0) + "\n", () => {}); return { ok: true, engine: "chromium", shown: true }; }
     let shown = 0; for (let k = 0; k < 75; k++) { await new Promise((ok) => setTimeout(ok, 200)); const w = mineOf(await windows(), wm).filter((x) => !before.has(x.id)); if (w.length) { shown = Date.now() - t0; appShownGen++; await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); break; } }
     fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (shown || -1) + "\n", () => {});
-    return { ok: true, engine: drm ? "chrome" : "chromium" };
+    if (!shown && gpuOn && !drm && !b.retried && !/--ignore-gpu-blocklist/.test(process.env.NX_BROWSER_FLAGS || "")) {
+      try { p.kill("SIGKILL"); } catch (e) {} try { fs.mkdirSync(path.dirname(GPU_BAD), { recursive: true }); fs.writeFileSync(GPU_BAD, "an app did not show with the graphics chip on " + new Date().toISOString() + "\n"); } catch (e) {}
+      return api["POST /webapp/open"](Object.assign({}, b, { retried: true }));
+    }
+    return { ok: true, engine: drm ? "chrome" : "chromium", gpu: gpuOn };
   };
   api["POST /browser/open"] = async (b) => {
     const url = String(b.url || ""); if (!/^https?:\/\/[^\s]{1,2000}$/i.test(url)) throw new Error("That web address doesn't look right.");
