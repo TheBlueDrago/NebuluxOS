@@ -62,6 +62,7 @@ boot() { # BIOS or UEFI
   # the USB stick shows up, opens, and its file can be read
   for _ in $(seq 1 30); do grep -aq "NEBULUX-HW usb" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   if grep -aq 'NEBULUX-HW usb: TESTUSB .*read="hello from the usb"' "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): files on a USB stick open"; else echo "FAIL ($MODE): files on a USB stick don't open ($(grep -a "NEBULUX-HW usb" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
+  if grep -aq "NEBULUX-HW heic: ok" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): iPhone photos (.heic) can be shown"; else echo "FAIL ($MODE): the .heic converter is missing"; FAILS=$((FAILS + 1)); fi
   if grep -aq "NEBULUX-HW player: ok" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): the video player is installed"; else echo "FAIL ($MODE): the video player is missing ($(grep -a "NEBULUX-HW player" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
   # the mouse: one click on the Settings icon on the desktop opens Settings
   click 52 145; sleep 6; shot 4b-click

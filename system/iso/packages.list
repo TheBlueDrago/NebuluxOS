@@ -92,6 +92,8 @@ gstreamer1.0-plugins-ugly
 gstreamer1.0-pipewire
 # videos the web engine can't play (AVI, WMV, MPEG, HEVC from phones): the system video player (4.8.3)
 mpv
+# iPhone photos (.heic): turned into JPEG pictures to show them (4.8.3)
+libheif-examples
 
 # sound, brightness and battery
 pipewire

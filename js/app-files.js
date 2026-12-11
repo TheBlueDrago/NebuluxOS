@@ -5,7 +5,7 @@
 "use strict";
 (function () {
   const A = NX.apps, FOLDERS = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
-  const KINDS = { image: /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i, video: /\.(mp4|webm|mkv|mov|m4v|ogv)$/i, audio: /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|weba)$/i, text: /\.(txt|md|csv|json|log|ini|cfg|conf|xml|html?|css|js|py|sh|yml|yaml|srt|vtt)$/i, pdf: /\.pdf$/i };
+  const KINDS = { image: /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico|heic|heif)$/i, video: /\.(mp4|webm|mkv|mov|m4v|ogv)$/i, audio: /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|weba)$/i, text: /\.(txt|md|csv|json|log|ini|cfg|conf|xml|html?|css|js|py|sh|yml|yaml|srt|vtt)$/i, pdf: /\.pdf$/i };
   const kindOf = (n, dir) => dir ? "folder" : Object.keys(KINDS).find((k) => KINDS[k].test(n)) || "file";
   const FOLD = { Desktop: "fdesk", Documents: "fdocs", Downloads: "fdl", Pictures: "fpics", Music: "fmusic", Videos: "fvids" };
   const iconOf = (e) => (e.dir && FOLD[e.name]) || (!e.dir && /\.(wma|aiff?|amr|ac3|dts|mka)$/i.test(e.name || "") && "faudio") || (!e.dir && /\.(avi|wmv|asf|flv|mpe?g|mpe|m2v|3gp|3g2|mts|m2ts|vob|divx|rmvb?)$/i.test(e.name || "") && "fvideo2") || (!e.dir && /\.zip$/i.test(e.name || "") && "fzip") || (!e.dir && NX.apps.write && /\.(html?|docx?)$/i.test(e.name || "") && "write") || (!e.dir && NX.apps.sheets && /\.(csv|tsv|xlsx)$/i.test(e.name || "") && "sheets") || (!e.dir && NX.apps.slides && /\.(slides|pptx)$/i.test(e.name || "") && "slides") || ICON[e.kind] || "file"; // documents show the app that opens them

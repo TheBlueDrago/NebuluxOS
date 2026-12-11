@@ -45,7 +45,7 @@ module.exports = function more({ api, run, FAKE }) {
     for (let i = 2; i < 1000; i++) { const t = path.join(dir, `${base} (${i})${ext}`); if (!fs.existsSync(t)) return t; }
     throw new Error("Too many files with that name.");
   }
-  const KINDS = { image: /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico)$/i, video: /\.(mp4|webm|mkv|mov|m4v|ogv)$/i, audio: /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|weba)$/i, text: /\.(txt|md|csv|json|log|ini|cfg|conf|xml|html?|css|js|py|sh|yml|yaml|srt|vtt)$/i, pdf: /\.pdf$/i };
+  const KINDS = { image: /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico|heic|heif)$/i, video: /\.(mp4|webm|mkv|mov|m4v|ogv)$/i, audio: /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|weba)$/i, text: /\.(txt|md|csv|json|log|ini|cfg|conf|xml|html?|css|js|py|sh|yml|yaml|srt|vtt)$/i, pdf: /\.pdf$/i };
   const kindOf = (n, dir) => dir ? "folder" : Object.keys(KINDS).find((k) => KINDS[k].test(n)) || "file";
   const MIME = { svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", webp: "image/webp", bmp: "image/bmp", avif: "image/avif", ico: "image/x-icon", mp4: "video/mp4", m4v: "video/mp4", webm: "video/webm", mkv: "video/x-matroska", mov: "video/quicktime", ogv: "video/ogg", mp3: "audio/mpeg", wav: "audio/wav", ogg: "audio/ogg", oga: "audio/ogg", m4a: "audio/mp4", flac: "audio/flac", aac: "audio/aac", opus: "audio/ogg", weba: "audio/webm", pdf: "application/pdf" };
   const entry = (dir, name) => { const p = path.join(dir, name); let st; try { st = fs.statSync(p); } catch (e) { return null; } const isDir = st.isDirectory(); return { name, path: p, dir: isDir, size: isDir ? null : st.size, mtime: st.mtimeMs, kind: kindOf(name, isDir) }; };
@@ -184,10 +184,22 @@ module.exports = function more({ api, run, FAKE }) {
 
   // ---------- raw files (pictures, music and videos play straight from here) ----------
   // Served with a sandbox policy, and web pages are shown as plain text, so a file can never run as part of the OS.
+  // 4.8.3: iPhone photos (.heic) are turned into JPEG pictures the first time they're shown, and the copy is kept for next time
+  const HEIC_DIR = path.join(os.tmpdir(), "nx-heic"), heicBusy = new Map();
+  function heicJpeg(p, st) {
+    const out = path.join(HEIC_DIR, require("crypto").createHash("sha1").update(p + ":" + st.size + ":" + st.mtimeMs).digest("hex") + ".jpg");
+    if (fs.existsSync(out)) return Promise.resolve(out);
+    if (!heicBusy.has(out)) heicBusy.set(out, (async () => { fs.mkdirSync(HEIC_DIR, { recursive: true }); const tmp = out + ".part.jpg"; const r = await run("heif-convert", ["-q", "88", p, tmp], 60000); if (!r.ok || !fs.existsSync(tmp)) throw new Error("no"); fs.renameSync(tmp, out); return out; })().finally(() => heicBusy.delete(out)));
+    return heicBusy.get(out);
+  }
   function rawFile(req, res, url) {
     let p; try { p = safe(url.searchParams.get("path") || ""); } catch (e) { res.writeHead(404); return res.end(); }
     let st; try { st = fs.statSync(p); } catch (e) { res.writeHead(404); return res.end(); }
     if (st.isDirectory()) { res.writeHead(404); return res.end(); }
+    if (/\.(heic|heif)$/i.test(p) && !url.searchParams.has("orig")) {
+      if (FAKE || !fs.existsSync("/usr/bin/heif-convert")) { res.writeHead(415); return res.end(); }
+      return heicJpeg(p, st).then((jp) => { const s2 = fs.statSync(jp); res.writeHead(200, { "Content-Type": "image/jpeg", "Content-Length": s2.size, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'" }); if (req.method === "HEAD") return res.end(); fs.createReadStream(jp).on("error", () => res.destroy()).pipe(res); }, () => { res.writeHead(415); res.end(); });
+    }
     const ext = path.extname(p).slice(1).toLowerCase(), type = MIME[ext] || (KINDS.text.test(p) ? "text/plain; charset=utf-8" : "application/octet-stream");
     const h = { "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'", "Content-Disposition": url.searchParams.get("dl") ? `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(p))}` : "inline" };
     const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");
