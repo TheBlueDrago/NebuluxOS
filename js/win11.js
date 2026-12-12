@@ -33,11 +33,11 @@
   const wx = (code) => (WX.find((x) => code <= x[0]) || WX[WX.length - 1]);
   const WICON = {
     sun: `<circle cx="24" cy="24" r="8" fill="#fbbf24"/><g stroke="#fbbf24" stroke-width="3" stroke-linecap="round"><path d="M24 6v5M24 37v5M6 24h5M37 24h5M11 11l3.5 3.5M33.5 33.5L37 37M11 37l3.5-3.5M33.5 14.5L37 11"/></g>`,
-    partly: `<circle cx="18" cy="18" r="7" fill="#fbbf24"/><path d="M16 36h18a7 7 0 000-14 9 9 0 00-17 2 6 6 0 00-1 12z" fill="#e2e8f0"/>`,
-    cloud: `<path d="M13 36h21a8 8 0 000-16 10 10 0 00-19 3 6.5 6.5 0 00-2 13z" fill="#cbd5e1"/>`,
+    partly: `<circle cx="18" cy="18" r="7" fill="#fbbf24"/><path d="M16 36h18a7 7 0 000-14 9 9 0 00-17 2 6 6 0 00-1 12z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.4" stroke-linejoin="round"/>`,
+    cloud: `<path d="M13 36h21a8 8 0 000-16 10 10 0 00-19 3 6.5 6.5 0 00-2 13z" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.4" stroke-linejoin="round"/>`,
     fog: `<g stroke="#cbd5e1" stroke-width="3.5" stroke-linecap="round"><path d="M10 18h28M8 25h32M12 32h24"/></g>`,
-    rain: `<path d="M13 28h21a8 8 0 000-16 10 10 0 00-19 3 6.5 6.5 0 00-2 13z" fill="#cbd5e1"/><g stroke="#60a5fa" stroke-width="3" stroke-linecap="round"><path d="M17 33l-2 6M25 33l-2 6M33 33l-2 6"/></g>`,
-    snow: `<path d="M13 28h21a8 8 0 000-16 10 10 0 00-19 3 6.5 6.5 0 00-2 13z" fill="#e2e8f0"/><g fill="#fff"><circle cx="17" cy="36" r="2"/><circle cx="25" cy="39" r="2"/><circle cx="33" cy="36" r="2"/></g>`,
+    rain: `<path d="M13 28h21a8 8 0 000-16 10 10 0 00-19 3 6.5 6.5 0 00-2 13z" fill="#cbd5e1" stroke="#94a3b8" stroke-width="1.4" stroke-linejoin="round"/><g stroke="#60a5fa" stroke-width="3" stroke-linecap="round"><path d="M17 33l-2 6M25 33l-2 6M33 33l-2 6"/></g>`,
+    snow: `<path d="M13 28h21a8 8 0 000-16 10 10 0 00-19 3 6.5 6.5 0 00-2 13z" fill="#e2e8f0" stroke="#94a3b8" stroke-width="1.4" stroke-linejoin="round"/><g fill="#bfdbfe" stroke="#60a5fa" stroke-width=".8"><circle cx="17" cy="36" r="2"/><circle cx="25" cy="39" r="2"/><circle cx="33" cy="36" r="2"/></g>`,
     storm: `<path d="M13 26h21a8 8 0 000-16 10 10 0 00-19 3 6.5 6.5 0 00-2 13z" fill="#94a3b8"/><path d="M25 27l-6 9h5l-3 8 8-11h-5l3-6z" fill="#fbbf24"/>`,
   };
   const wIcon = (k, s) => `<svg viewBox="0 0 48 48" width="${s}" height="${s}" aria-hidden="true">${WICON[k] || WICON.cloud}</svg>`;
