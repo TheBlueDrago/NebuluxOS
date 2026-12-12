@@ -68,7 +68,7 @@ module.exports = function more({ api, run, FAKE }) {
     if (!mpvOK()) throw new Error("The system video player isn't on this copy of Nebulux OS.");
     if (FAKE) { fakePlayed = p; return { ok: true }; }
     const before = new Set((await windows()).map((w) => w.id));
-    const pl = spawn("mpv", ["--force-window=immediate", "--keep-open=no", "--osc=yes", "--autofit-larger=90%x90%", "--title=" + path.basename(p) + " - Video player", "--", p], { detached: true, stdio: "ignore" });
+    const pl = spawn("mpv", ["--force-window=immediate", "--keep-open=no", "--image-display-duration=inf", "--osc=yes", "--autofit-larger=90%x90%", "--title=" + path.basename(p) + " - Video player", "--", p], { detached: true, stdio: "ignore" });
     pl.on("error", () => {}); pl.unref();
     // bring the player's window to the front once it shows (like the web app windows)
     (async () => { for (let k = 0; k < 40; k++) { await new Promise((ok) => setTimeout(ok, 150)); const w = (await windows()).filter((x) => !before.has(x.id) && /mpv/.test(x.cls)); if (w.length) { await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); return; } } })().catch(() => {});
