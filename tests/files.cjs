@@ -121,6 +121,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => NX.open("notepad")); await wait(300);
   const winKey = async (k) => { await p.keyboard.down("Meta"); await p.keyboard.press(k); await p.keyboard.up("Meta"); await wait(250); };
   await winKey("ArrowLeft");
+  await p.waitForFunction(() => { const r = document.querySelector(".win[data-app=notepad]").getBoundingClientRect(); return r.x <= 1 && Math.abs(r.width - innerWidth / 2) < 3; }, { timeout: 1500 }).catch(() => {}); // the snap animates (0.26 s)
   ok(await p.evaluate(() => { const r = document.querySelector(".win[data-app=notepad]").getBoundingClientRect(); return r.x <= 1 && Math.abs(r.width - innerWidth / 2) < 3; }), "Windows + Left snaps the window to the left half");
   ok(await p.evaluate(() => document.querySelector("#start").hidden), "and doesn't open Start");
   await winKey("ArrowUp");
