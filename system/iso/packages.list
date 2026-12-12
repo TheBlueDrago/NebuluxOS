@@ -94,6 +94,8 @@ gstreamer1.0-pipewire
 mpv
 # iPhone photos (.heic): turned into JPEG pictures to show them (4.8.3)
 libheif-examples
+# RAR, 7-Zip and TAR files: Extract all (4.8.3)
+libarchive-tools
 
 # sound, brightness and battery
 pipewire

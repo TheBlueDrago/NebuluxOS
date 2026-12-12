@@ -156,7 +156,18 @@ module.exports = function more({ api, run, FAKE }) {
     const dest = unique(path.dirname(ps[0]), stem + ".zip");
     fs.writeFileSync(dest, Z.makeZip(entries)); return { path: dest, name: path.basename(dest) };
   };
+  // 4.8.3: RAR, 7-Zip and TAR files are extracted by bsdtar, which never writes outside the new folder
+  const ARCH = /\.(rar|7z|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz|zst)|cab|iso)$/i;
   api["POST /files/unzip"] = async (b) => {
+    if (ARCH.test(String(b.path || "")) && !/\.zip$/i.test(String(b.path || ""))) {
+      const p = safe(b.path); if (FAKE) throw new Error("Extracting this kind of file works on the real Nebulux OS.");
+      if (!fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't extract that kind of file.");
+      const dest = unique(path.dirname(p), path.basename(p).replace(ARCH, "") || "Extracted"); fs.mkdirSync(dest);
+      const r = await run("bsdtar", ["-x", "-f", p, "-C", dest, "--no-same-owner", "--no-same-permissions"], 600000);
+      let n = 0; (function walk(d) { for (const x of fs.readdirSync(d, { withFileTypes: true })) { if (x.isSymbolicLink()) { fs.rmSync(path.join(d, x.name), { force: true }); continue; } if (x.isDirectory()) walk(path.join(d, x.name)); else n++; } })(dest);
+      if (!r.ok && !n) { fs.rmSync(dest, { recursive: true, force: true }); throw new Error(/passphrase|password|encrypt/i.test(r.err) ? "That file has a password. Nebulux OS can't open those yet." : "That file couldn't be extracted. It may be damaged."); }
+      return { path: dest, name: path.basename(dest), files: n };
+    }
     const p = safe(b.path), Z = zipLib(); if (fs.statSync(p).size > 500 * 1048576) throw new Error("That ZIP file is too big to extract here.");
     const items = Z.readZip(fs.readFileSync(p), 2048 * 1048576);
     const dest = unique(path.dirname(p), path.basename(p).replace(/\.zip$/i, "") || "Extracted"); fs.mkdirSync(dest);

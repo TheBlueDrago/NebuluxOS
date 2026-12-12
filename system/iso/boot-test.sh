@@ -31,6 +31,7 @@ FAILS=0
 # a small USB stick with one file on it, plugged into the virtual computer (File Explorer must open it)
 rm -f /tmp/nxusb.img; truncate -s 32M /tmp/nxusb.img; mkfs.vfat -n TESTUSB /tmp/nxusb.img >/dev/null
 printf 'hello from the usb\n' > /tmp/nxhello.txt; mcopy -i /tmp/nxusb.img /tmp/nxhello.txt ::hello.txt
+(cd /tmp && tar czf /tmp/nxpack.tar.gz nxhello.txt) && mcopy -i /tmp/nxusb.img /tmp/nxpack.tar.gz ::pack.tar.gz # Extract all must unpack it
 mcopy -i /tmp/nxusb.img "$(dirname "$0")/splash.png" ::clip.avi # the video player opens it (it reads what a file is, not its name)
 boot() { # BIOS or UEFI
   MODE="$1"; rm -f /tmp/qmon /tmp/qmp
@@ -65,6 +66,7 @@ boot() { # BIOS or UEFI
   if grep -aq 'NEBULUX-HW usb: TESTUSB .*read="hello from the usb"' "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): files on a USB stick open"; else echo "FAIL ($MODE): files on a USB stick don't open ($(grep -a "NEBULUX-HW usb" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
   for _ in $(seq 1 15); do grep -aq "NEBULUX-HW player-window" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   if grep -aq "NEBULUX-HW player-window: ok" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): a video on the USB stick opens in the video player"; else echo "FAIL ($MODE): the video player didn't open a window ($(grep -a "NEBULUX-HW player-window" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
+  if grep -aq "NEBULUX-HW extract: 1" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): a .tar.gz on the USB stick extracts"; else echo "FAIL ($MODE): Extract all didn't work ($(grep -a "NEBULUX-HW extract" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
   if grep -aq "NEBULUX-HW heic: ok" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): iPhone photos (.heic) can be shown"; else echo "FAIL ($MODE): the .heic converter is missing"; FAILS=$((FAILS + 1)); fi
   if grep -aq "NEBULUX-HW player: ok" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): the video player is installed"; else echo "FAIL ($MODE): the video player is missing ($(grep -a "NEBULUX-HW player" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
   # the mouse: one click on the Settings icon on the desktop opens Settings
