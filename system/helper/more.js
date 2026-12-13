@@ -217,6 +217,20 @@ module.exports = function more({ api, run, FAKE }) {
     };
     walk(root, 0); return { hits };
   };
+  // 4.8.4: File Explorer's search also looks in the folders inside this one, like Windows (names only, without blocking)
+  api["POST /files/find"] = async (b) => {
+    const q = String((b && b.q) || "").toLowerCase().slice(0, 100), root = safe(b.dir); if (q.length < 2) return { entries: [] };
+    const out = []; let seen = 0;
+    const walk = async (dir, depth) => {
+      if (out.length >= 200 || seen > 20000 || depth > 8) return; let list; try { list = await fs.promises.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
+      for (const d of list) {
+        if (out.length >= 200 || seen > 20000) return; seen++; if (d.name.startsWith(".")) continue;
+        if (depth > 0 && d.name.toLowerCase().includes(q)) { try { out.push(entry(dir, d.name)); } catch (e) { /* gone */ } }
+        if (d.isDirectory() && !d.isSymbolicLink()) await walk(path.join(dir, d.name), depth + 1);
+      }
+    };
+    await walk(root, 0); return { entries: out, more: out.length >= 200 };
+  };
   api["POST /files/info"] = async (b) => { const p = safe(b.path); const e = entry(path.dirname(p), path.basename(p)); return Object.assign(e, { free: diskFree(p) }); };
   function diskFree(p) { try { const s = fs.statfsSync(p); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize }; } catch (e) { return null; } }
 

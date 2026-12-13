@@ -232,6 +232,7 @@
       copy: (paths, to, move) => copyWithCard(NX.api("POST", "/files/copy", { paths, to, move: !!move })),
       zip: (paths) => NX.api("POST", "/files/zip", { paths }),
       unzip: (p) => NX.api("POST", "/files/unzip", { path: p }),
+      find: async (dir, q) => (await NX.api("POST", "/files/find", { dir, q })).entries,
       url: async (p) => NX.rawURL(p),
       upload: (dir, name, blob) => NX.apiUpload(dir, name, blob),
       drives: async () => (await NX.api("GET", "/drives")).drives,
@@ -293,7 +294,8 @@
     open(body, win, opts) {
       body.classList.add("fx");
       const TRASH = "::trash", HOME = "::home";
-      let cur = null, back = [], fwd = [], sel = new Set(), items = [], view = NX.data("fx-view", "grid"), q = "", places = null, drives = [], loading = 0, parentPath = null;
+      let cur = null, back = [], fwd = [], sel = new Set(), items = [], view = NX.data("fx-view", "grid"), q = "", places = null, drives = [], loading = 0, parentPath = null, deep = [];
+      const all = () => (q && deep.length ? items.concat(deep) : items); // deep: search hits in the folders inside this one
       body.innerHTML = `<div class="fx-tabs" role="tablist" aria-label="Tabs"></div><div class="fx-top"><button class="wv-b" data-n="back" aria-label="Back" title="Back">${NX.icon("back", 16)}</button><button class="wv-b" data-n="fwd" aria-label="Forward" title="Forward">${NX.icon("fwd", 16)}</button><button class="wv-b" data-n="up" aria-label="Up one folder" title="Up">${NX.icon("up", 16)}</button><button class="wv-b" data-n="reload" aria-label="Refresh" title="Refresh">${NX.icon("restart", 16)}</button>
         <div class="fx-crumbs" aria-label="Location"></div><label class="fx-search">${NX.icon("search", 14)}<input placeholder="Search this folder" aria-label="Search this folder" spellcheck="false"></label></div>
         <div class="fx-tools"></div><div class="fx-main"><nav class="fx-side" aria-label="Places"></nav><section class="fx-list" tabindex="0" aria-label="Files"></section><aside class="fx-pv" aria-label="Preview" hidden></aside></div><div class="fx-status"></div>`;
@@ -337,7 +339,7 @@
         if (e.dir) NX.fs.list(e.path).then((r) => { const dd = document.createElement("dd"), dt = document.createElement("dt"); dt.textContent = "Inside"; const n = r.entries.length; dd.textContent = n === 1 ? "1 item" : n + " items"; d.querySelector(".fx-pl").append(dt, dd); }).catch(() => {});
       };
       const setTag = (list, c) => { const T = Object.assign({}, tags()); for (const e of list) { if (!e.path) continue; if (c) T[e.path] = { c, name: e.name, dir: !!e.dir, kind: e.kind }; else delete T[e.path]; } NX.setData("file-tags", T); tagC = null; side(); render(); };
-      const selected = () => items.filter((e) => sel.has(e.path || e.id));
+      const selected = () => all().filter((e) => sel.has(e.path || e.id));
       const err = (e) => NX.toast(e && e.message || String(e));
 
       async function side() {
@@ -417,7 +419,7 @@
         if (k === "image" || k === "video") NX.fs.url(e.path).then((u) => { if (pvKey !== key) return; pv.querySelector(".pv-pic").innerHTML = k === "image" ? `<img src="${NX.esc(u)}" alt="">` : `<video src="${NX.esc(u)}" muted preload="metadata"></video>`; }).catch(() => {});
         if (k === "text") NX.fs.read(e.path).then((t) => { if (pvKey !== key) return; const x = pv.querySelector(".pv-txt"); if (/\.(md|markdown)$/i.test(e.name) && NX.mdHTML) { x.innerHTML = NX.mdHTML(String(t).slice(0, 4000)); x.classList.add("np-md", "pv-md"); } else x.textContent = String(t).slice(0, 1200); x.hidden = !t; }).catch(() => {});
       }
-      function status() { pvDraw(); const s = selected(); $(".fx-status").textContent = (loading ? "Loading... " : "") + items.length + (items.length === 1 ? " item" : " items") + (s.length ? `  ·  ${s.length} selected${s.length === 1 && s[0].size != null ? "  ·  " + size(s[0].size) : ""}` : ""); }
+      function status() { pvDraw(); const s = selected(); $(".fx-status").textContent = (loading ? "Loading... " : "") + (q ? ((n) => n + (n === 1 ? " result" : " results"))(all().filter((e) => e.name.toLowerCase().includes(q)).length) : items.length + (items.length === 1 ? " item" : " items")) + (s.length ? `  ·  ${s.length} selected${s.length === 1 && s[0].size != null ? "  ·  " + size(s[0].size) : ""}` : ""); }
       // sorting: by name, date, type or size (folders stay first); click a column in Details view, or Sort in Icons view
       let sort = NX.data("fx-sort", { k: "name", d: 1 });
       const ext = (e) => (e.dir ? "" : (e.name.includes(".") ? e.name.split(".").pop().toLowerCase() : ""));
@@ -425,7 +427,7 @@
       const setSort = (k) => { sort = { k, d: sort.k === k ? -sort.d : (k === "date" || k === "size" ? -1 : 1) }; NX.setData("fx-sort", sort); render(); };
       const arrow = (k) => (sort.k === k ? (sort.d > 0 ? " \u2191" : " \u2193") : "");
       function render() {
-        const shown = sorted(q ? items.filter((e) => e.name.toLowerCase().includes(q)) : items);
+        const shown = sorted(q ? all().filter((e) => e.name.toLowerCase().includes(q)) : items);
         const real = !(isHome() || isTrash() || isTag() || isRecent() || isGal());
         if (view === "cols" && real && !q) return renderCols(shown);
         const view0 = view; if (view === "cols") view = "list";
@@ -436,7 +438,7 @@
         if (!shown.length) { listEl.innerHTML = `<div class="fx-empty">${NX.icon(isTrash() ? "binempty" : isRecent() ? "frecent" : isGal() ? "fimage" : "folder", 64)}<p>${q ? "Nothing here matches." : isTrash() ? "The Recycle Bin is empty." : isGal() ? "No pictures yet. Pictures in Pictures, Desktop and Downloads show here." : "This folder is empty."}</p></div>`; return; }
         listEl.classList.toggle("fx-gal", isGal());
         listEl.innerHTML = (view === "list" ? `<div class="fx-head"><button data-sort="name">Name${arrow("name")}</button><button data-sort="date">${isTrash() ? "Deleted" : "Date changed"}${arrow("date")}</button><button data-sort="type">Type${arrow("type")}</button><button data-sort="size">Size${arrow("size")}</button></div>` : "") + shown.map((e) => { const key = e.path || e.id;
-          return `<button draggable="true" class="fx-item ${sel.has(key) ? "sel" : ""} ${NX.fsClip && NX.fsClip.move && NX.fsClip.paths.includes(e.path) ? "cutting" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name)}">${e.kind === "image" && view === "grid" && !isTrash() ? `<span class="fx-thumb" data-thumb="${NX.esc(e.path)}">${NX.icon("fimage", 56)}</span>` : NX.icon(iconOf(e), view === "grid" ? 56 : 20)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}</span>${view === "list" ? `<span class="fx-d">${NX.esc(isTrash() ? (e.deleted || "").replace("T", " ") : when(e.mtime))}</span><span class="fx-d">${e.dir ? "Folder" : (e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1)))}</span><span class="fx-d">${e.dir ? "" : size(e.size)}</span>` : ""}</button>`; }).join("");
+          return `<button draggable="true" class="fx-item ${sel.has(key) ? "sel" : ""} ${NX.fsClip && NX.fsClip.move && NX.fsClip.paths.includes(e.path) ? "cutting" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name + (e.inDir ? " (in " + e.inDir + ")" : ""))}">${e.kind === "image" && view === "grid" && !isTrash() ? `<span class="fx-thumb" data-thumb="${NX.esc(e.path)}">${NX.icon("fimage", 56)}</span>` : NX.icon(iconOf(e), view === "grid" ? 56 : 20)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}${e.inDir ? `<small class="fx-in">in ${NX.esc(e.inDir)}</small>` : ""}</span>${view === "list" ? `<span class="fx-d">${NX.esc(isTrash() ? (e.deleted || "").replace("T", " ") : when(e.mtime))}</span><span class="fx-d">${e.dir ? "Folder" : (e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1)))}</span><span class="fx-d">${e.dir ? "" : size(e.size)}</span>` : ""}</button>`; }).join("");
         listEl.querySelectorAll("[data-thumb]").forEach(async (t) => { try { const u = await NX.fs.url(t.dataset.thumb); const im = new Image(); im.alt = ""; im.onload = () => { if (t.isConnected) { t.textContent = ""; t.appendChild(im); } }; im.src = u; } catch (e) { /* keep the icon */ } });
         // Home: your recent files under the folders, like Windows 11
         if (isHome() && !q && NX.prefs().showrecent !== false) { const rf = NX.data("recent-files", []).slice(0, 8);
@@ -540,7 +542,7 @@
         const dropTo = (ev) => {
           const t = ev.target.closest && ev.target.closest(".fx-item, .fx-place"); if (!t || !body2.contains(t)) return null;
           if (t.classList.contains("fx-place")) { const g = t.dataset.go; if (!g || g === HOME || (g.startsWith("::") && g !== TRASH)) return null; return { el: t, to: g }; }
-          const e = items.find((x) => (x.path || x.id) === t.dataset.k); return e && e.dir && e.path && here() ? { el: t, to: e.path } : null;
+          const e = all().find((x) => (x.path || x.id) === t.dataset.k); return e && e.dir && e.path && here() ? { el: t, to: e.path } : null;
         };
         listEl.addEventListener("dragstart", (ev) => {
           const b = ev.target.closest && ev.target.closest(".fx-item"); if (!b || !here()) { ev.preventDefault(); return; }
@@ -575,14 +577,14 @@
       listEl.addEventListener("click", (ev) => {
         const sb = ev.target.closest("[data-sort]"); if (sb) { setSort(sb.dataset.sort); return; }
         const b = ev.target.closest(".fx-item"); if (!b) { if (ev.target === listEl || ev.target.closest(".fx-empty")) { sel.clear(); marks(); } return; }
-        const k = b.dataset.k, e = items.find((x) => (x.path || x.id) === k);
+        const k = b.dataset.k, e = all().find((x) => (x.path || x.id) === k);
         if (ev.ctrlKey || ev.metaKey) { sel.has(k) ? sel.delete(k) : sel.add(k); }
         else if (ev.shiftKey && lastClick) { const keys = items.map((x) => x.path || x.id), a = keys.indexOf(lastClick), z = keys.indexOf(k); sel = new Set(keys.slice(Math.min(a, z), Math.max(a, z) + 1)); }
         else { if (sel.size === 1 && sel.has(k) && ev.detail === 1 && ev.pointerType === "touch") { openItem(e); return; } sel = new Set([k]); }
         lastClick = k; marks(); if (ev.pointerType === "touch" && !ev.ctrlKey) openItem(e);
       });
-      listEl.addEventListener("auxclick", (ev) => { if (ev.button !== 1) return; const b = ev.target.closest(".fx-item"); if (!b) return; const e = items.find((x) => (x.path || x.id) === b.dataset.k); if (e && e.dir && !isTrash()) { ev.preventDefault(); tabNew(e.path); } });
-      listEl.addEventListener("dblclick", (ev) => { const b = ev.target.closest(".fx-item"); if (!b) return; const e = items.find((x) => (x.path || x.id) === b.dataset.k); if (e) openItem(e); });
+      listEl.addEventListener("auxclick", (ev) => { if (ev.button !== 1) return; const b = ev.target.closest(".fx-item"); if (!b) return; const e = all().find((x) => (x.path || x.id) === b.dataset.k); if (e && e.dir && !isTrash()) { ev.preventDefault(); tabNew(e.path); } });
+      listEl.addEventListener("dblclick", (ev) => { const b = ev.target.closest(".fx-item"); if (!b) return; const e = all().find((x) => (x.path || x.id) === b.dataset.k); if (e) openItem(e); });
       listEl.addEventListener("contextmenu", (ev) => {
         ev.preventDefault(); ev.stopPropagation(); const b = ev.target.closest(".fx-item");
         if (b && !sel.has(b.dataset.k)) { sel = new Set([b.dataset.k]); marks(); }
@@ -626,7 +628,7 @@
         else if (c && (k === "z" || k === "Z") && NX.fxUndo && NX.fxUndo.moves) { ev.preventDefault(); const L = NX.fxUndo.moves; NX.fxUndo = null; (async () => { for (const [p2, dir] of L) { try { await NX.fs.copy([p2], dir, true); } catch (er) { NX.toast(er.message); } } NX.toast("Moved back."); load(); document.dispatchEvent(new CustomEvent("nx:files")); })(); }
         else if (c && (k === "z" || k === "Z") && NX.fxUndo && NX.fxUndo.renames) { ev.preventDefault(); const L = NX.fxUndo.renames; NX.fxUndo = null; (async () => { for (const [p2, old] of L) { try { await NX.fs.rename(p2, old); } catch (er) { NX.toast(er.message); } } NX.toast("Renamed back."); load(); })(); }
         else if (c && (k === "z" || k === "Z") && NX.fxUndo) { ev.preventDefault(); const ids = NX.fxUndo; NX.fxUndo = null; NX.fs.restore(ids).then(() => { NX.toast("Put back."); NX.filesChanged && NX.filesChanged(); load(); }).catch((er) => NX.toast(er.message)); }
-        else if (k === " " && sel.size === 1 && NX.peekFile && !isTrash()) { const e1 = items.find((x) => (x.path || x.id) === [...sel][0]); if (e1 && !e1.dir) { ev.preventDefault(); NX.peekFile(e1, items.filter((x) => !x.dir)); } }
+        else if (k === " " && sel.size === 1 && NX.peekFile && !isTrash()) { const e1 = all().find((x) => (x.path || x.id) === [...sel][0]); if (e1 && !e1.dir) { ev.preventDefault(); NX.peekFile(e1, items.filter((x) => !x.dir)); } }
         else if (k === "F2" && sel.size >= 1) { ev.preventDefault(); act("rename"); }
         else if (c && ev.shiftKey && /^n$/i.test(k) && !isHome() && !isTrash()) { ev.preventDefault(); act("newfolder"); } // Ctrl + Shift + N, like Windows
         else if (k === "Enter" && sel.size === 1 && !ev.altKey) { ev.preventDefault(); openItem(selected()[0]); }
@@ -644,7 +646,12 @@
         if (k === "reload") load();
       }
       body.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => nav(b.dataset.n)));
-      $(".fx-search input").oninput = (e) => { q = e.target.value.trim().toLowerCase(); render(); };
+      let findT = 0;
+      $(".fx-search input").oninput = (e) => {
+        q = e.target.value.trim().toLowerCase(); deep = []; render(); clearTimeout(findT);
+        const q0 = q, at = here(); if (!NX.fs.find || !at || q0.length < 2) return;
+        findT = setTimeout(async () => { let r; try { r = await NX.fs.find(at, q0); } catch (er) { return; } if (q !== q0 || here() !== at) return; deep = r.filter((x) => NX.fs.parent(x.path) !== at).map((x) => ({ ...x, inDir: NX.fs.base(NX.fs.parent(x.path)) })); if (deep.length) render(); }, 280);
+      };
       const onDr = () => side(); document.addEventListener("nx:drives", onDr);
       const onFs = () => { if (!loading) load(); }; document.addEventListener("nx:files", onFs);
       win.onclose = () => { document.removeEventListener("nx:drives", onDr); document.removeEventListener("nx:files", onFs); };
