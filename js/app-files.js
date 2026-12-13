@@ -442,7 +442,7 @@
       // sorting: by name, date, type or size (folders stay first); click a column in Details view, or Sort in Icons view
       // 4.8.5: Downloads keeps its own order, newest first, so what you just downloaded is at the top
       const isDl = () => !!places && !!cur && places.folders.some((f) => f.name === "Downloads" && f.path === cur);
-      const sortKey = () => (isDl() ? "fx-sort-dl" : "fx-sort"), sortFor = () => NX.data(sortKey(), isDl() ? { k: "date", d: -1 } : { k: "name", d: 1 });
+      const sortKey = () => (isDl() ? "fx-sort-dl" : "fx-sort"), sortFor = () => { const def = isDl() ? { k: "date", d: -1 } : { k: "name", d: 1 }, v = NX.data(sortKey(), def); return v && v.k && v.d ? v : def; };
       let sort = NX.data("fx-sort", { k: "name", d: 1 });
       const ext = (e) => (e.dir ? "" : (e.name.includes(".") ? e.name.split(".").pop().toLowerCase() : ""));
       const sorted = (list) => isGal() ? [...list].sort((a, b) => (b.mtime || 0) - (a.mtime || 0)) : isHome() || isRecent() ? list : [...list].sort((a, b) => (b.dir - a.dir) || sort.d * (sort.k === "date" ? (a.mtime || a.deleted || 0) - (b.mtime || b.deleted || 0) : sort.k === "size" ? (a.size || 0) - (b.size || 0) : sort.k === "type" ? ext(a).localeCompare(ext(b)) || a.name.localeCompare(b.name, undefined, { numeric: true }) : a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })));
