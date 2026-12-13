@@ -3,7 +3,7 @@
 (function () {
   NX.version = "4.8.5";
   NX.whatsNew = [
-    ["Task Manager, upgraded","A new Startup tab turns apps on or off for when you sign in. Processes has a search box, clicking Name, CPU or Memory sorts the list, and the ones that keep Nebulux OS running are marked. Click an app on the Apps tab to switch to it. Performance also shows how fast the network is going, how full the USB is and the battery, and apps in their own windows show on the Apps tab."],
+    ["Task Manager, upgraded","A new Startup tab turns apps on or off for when you sign in. Processes has a search box, sorts by Name, CPU or Memory when you click them, and marks the ones that keep Nebulux OS running. Performance also shows the network speed, how full the USB is and the battery. The Apps tab lists apps in their own windows too, and clicking an app switches to it. Left and Right move between the tabs."],
     ["Downloads say so","When something finishes downloading in the web browser, a message says Downloaded with its name, and clicking it opens the file. Downloads shows the newest file first, updates by itself, and a file still downloading says so."],
     ["See how much room is left","File Explorer's Home shows this computer and each USB drive with a bar for how full it is. Click one to open it, or right-click a USB drive to eject it. In Settings > System > Storage, click a folder to see what takes up the room."],
     ["Almost full? It tells you","When there's very little room left for your files, a message says so once a day, and clicking it opens Storage to free up space."],
