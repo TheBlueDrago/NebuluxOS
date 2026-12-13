@@ -465,6 +465,12 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => document.querySelector('.win[data-app=taskmgr] [data-su="files"]').click()); await wait(200);
   ok(await p.evaluate(() => (NX.prefs().startup || []).includes("files") && /Opens/.test(document.querySelector('.win[data-app=taskmgr] [data-su="files"]').parentElement.textContent)), "Startup: switching an app on makes it open when you sign in");
   await p.evaluate(() => { document.querySelector('.win[data-app=taskmgr] [data-su="files"]').click(); }); await wait(100);
+  // 4.8.5: File Explorer's Home shows the drives and how much room is left on each
+  await p.evaluate(() => { NX.closeAll(); NX.open("files"); });
+  ok(await until(() => p.evaluate(() => { const t = [...document.querySelectorAll(".win[data-app=files] .fx-drv")].map((b) => b.innerText); return t.length === 2 && /This computer\s*[\d.]+ GB free of [\d.]+ GB/.test(t[0]) && /MY USB\s*[\d.]+ GB free of [\d.]+ GB/.test(t[1]); })), "File Explorer Home shows This computer and the USB drive with how much room is left");
+  await p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-drv")].find((b) => /MY USB/.test(b.textContent)).click());
+  ok(await until(() => p.evaluate(() => /MY USB/.test(document.querySelector(".win[data-app=files] .wt-name").textContent))), "and clicking the USB drive opens it");
+  await p.evaluate(() => NX.closeAll());
   ok(await p.evaluate(async () => { try { await NX.api("POST", "/processes/end", { pid: 101 }); return false; } catch (e) { return /part of Nebulux OS/.test(e.message); } }), "the system helper won't end Nebulux OS's own parts");
   await p.evaluate(() => NX.closeAll());
 

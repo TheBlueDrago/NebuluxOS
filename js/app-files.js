@@ -363,6 +363,7 @@
       async function side() {
         places = places || await NX.fs.places().catch(() => null);
         try { drives = await NX.fs.drives(); } catch (e) { drives = []; }
+        if (isHome()) homeDrives();
         const row = (key, icon, label, extra) => `<button class="fx-place ${cur === key ? "on" : ""}" data-go="${NX.esc(key)}">${NX.icon(icon, 18)}<span>${NX.esc(label)}</span>${extra || ""}</button>`;
         const pins = NX.data("fx-pins", []).filter((x) => x && x.path);
         $(".fx-side").innerHTML = row(HOME, "fhome", "Home") + row("::recent", "frecent", "Recent") + row("::gallery", "fimage", "Gallery") + (places ? places.folders.map((f) => row(f.path, FOLD[f.name] || "folder", f.name)).join("") : "") + row(TRASH, "binempty", "Recycle Bin") +
@@ -444,6 +445,21 @@
       const sorted = (list) => isGal() ? [...list].sort((a, b) => (b.mtime || 0) - (a.mtime || 0)) : isHome() || isRecent() ? list : [...list].sort((a, b) => (b.dir - a.dir) || sort.d * (sort.k === "date" ? (a.mtime || a.deleted || 0) - (b.mtime || b.deleted || 0) : sort.k === "size" ? (a.size || 0) - (b.size || 0) : sort.k === "type" ? ext(a).localeCompare(ext(b)) || a.name.localeCompare(b.name, undefined, { numeric: true }) : a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })));
       const setSort = (k) => { sort = { k, d: sort.k === k ? -sort.d : (k === "date" || k === "size" ? -1 : 1) }; NX.setData("fx-sort", sort); render(); };
       const arrow = (k) => (sort.k === k ? (sort.d > 0 ? " \u2191" : " \u2193") : "");
+      // 4.8.5: Home shows the drives with how much room is left: this computer (where your files are kept) and each USB drive
+      let homeDisk = null, homeDiskAt = 0;
+      function homeDrives() {
+        if (!NX.native || !isHome() || q || listEl.classList.contains("cols")) return;
+        const old = listEl.querySelector(".fx-homedrv"); if (old) old.remove();
+        if (Date.now() - homeDiskAt > 15000) { homeDiskAt = Date.now(); NX.api("GET", "/stats").then((s) => { if (s && s.disk) { homeDisk = s.disk; if (isHome()) homeDrives(); } }).catch(() => {}); }
+        const sz = (b) => (b >= 1e9 ? (b / 1073741824).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1048576)) + " MB");
+        const bar = (tot, free) => { const u = Math.max(0, Math.min(100, Math.round((1 - free / tot) * 100))); return `<i class="fx-dbar ${free / tot < 0.1 ? "low" : ""}" role="meter" aria-label="Space used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${u}"><i style="width:${u}%"></i></i><small>${sz(free)} free of ${sz(tot)}</small>`; };
+        const rows = [`<button class="fx-drv" data-dgo="${NX.esc(HOME)}">${NX.icon("display", 30)}<span><b>This computer</b>${homeDisk && homeDisk.total ? bar(homeDisk.total, homeDisk.free) : "<small>Your files and apps</small>"}</span></button>`,
+          ...drives.map((d) => d.mount ? `<button class="fx-drv" data-dgo="${NX.esc(d.mount)}">${NX.icon("fusb", 30)}<span><b>${NX.esc(d.label)}</b>${d.total ? bar(d.total, d.free || 0) : "<small>USB drive</small>"}</span></button>` : `<button class="fx-drv" data-dmount="${NX.esc(d.dev)}">${NX.icon("fusb", 30)}<span><b>${NX.esc(d.label)}</b><small>Click to open</small></span></button>`)];
+        const html = `<div class="fx-homedrv"><h4>Drives</h4><div class="fx-drvs">${rows.join("")}</div></div>`, rec = listEl.querySelector(".fx-homerec");
+        if (rec) rec.insertAdjacentHTML("beforebegin", html); else listEl.insertAdjacentHTML("beforeend", html);
+        listEl.querySelectorAll("[data-dgo]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); go(b.dataset.dgo); }));
+        listEl.querySelectorAll("[data-dmount]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); try { const r = await NX.fs.mount(b.dataset.dmount); await side(); go(r.mount); } catch (er) { err(er); } }));
+      }
       function render() {
         const shown = sorted(q ? all().filter((e) => e.name.toLowerCase().includes(q)) : items);
         const real = !(isHome() || isTrash() || isTag() || isRecent() || isGal());
@@ -458,6 +474,7 @@
         listEl.innerHTML = (view === "list" ? `<div class="fx-head"><button data-sort="name">Name${arrow("name")}</button><button data-sort="date">${isTrash() ? "Deleted" : "Date changed"}${arrow("date")}</button><button data-sort="type">Type${arrow("type")}</button><button data-sort="size">Size${arrow("size")}</button></div>` : "") + shown.map((e) => { const key = e.path || e.id;
           return `<button draggable="true" class="fx-item ${sel.has(key) ? "sel" : ""} ${NX.fsClip && NX.fsClip.move && NX.fsClip.paths.includes(e.path) ? "cutting" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name + (e.inDir ? " (in " + e.inDir + ")" : ""))}">${e.kind === "image" && view === "grid" && !isTrash() ? `<span class="fx-thumb" data-thumb="${NX.esc(e.path)}">${NX.icon("fimage", 56)}</span>` : NX.icon(iconOf(e), view === "grid" ? 56 : 20)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}${e.inDir ? `<small class="fx-in">in ${NX.esc(e.inDir)}</small>` : ""}</span>${view === "list" ? `<span class="fx-d">${NX.esc(isTrash() ? (e.deleted || "").replace("T", " ") : when(e.mtime))}</span><span class="fx-d">${e.dir ? "Folder" : (e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1)))}</span><span class="fx-d">${e.dir ? "" : size(e.size)}</span>` : ""}</button>`; }).join("");
         listEl.querySelectorAll("[data-thumb]").forEach(async (t) => { try { const u = await NX.fs.url(t.dataset.thumb); const im = new Image(); im.alt = ""; im.onload = () => { if (t.isConnected) { t.textContent = ""; t.appendChild(im); } }; im.src = u; } catch (e) { /* keep the icon */ } });
+        homeDrives();
         // Home: your recent files under the folders, like Windows 11
         if (isHome() && !q && NX.prefs().showrecent !== false) { const rf = NX.data("recent-files", []).slice(0, 8);
           if (rf.length) { listEl.insertAdjacentHTML("beforeend", `<div class="fx-homerec"><h4>Recent</h4>${rf.map((r, k2) => `<button class="fx-hr" data-hr="${k2}">${NX.icon(ICON[r.kind] || "file", 22)}<span><b>${NX.esc(r.name)}</b><small>${NX.esc(NX.fs.base(NX.fs.parent(r.path)))}</small></span><small>${new Date(r.at).toLocaleDateString([], { month: "short", day: "numeric" })}</small></button>`).join("")}</div>`);

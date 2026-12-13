@@ -2023,3 +2023,12 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 @media (max-width:520px){.tm-tabs{overflow-x:auto}.tm-tabs button{flex:none}.tm-sh,.tm-sr{grid-template-columns:1fr 110px}}
 .tm-facts{grid-column:1/-1}
 @media (max-width:520px){.tm-ph,.tm-pr{grid-template-columns:1fr 52px 66px auto;gap:6px}.tm-q{max-width:none}}
+/* 4.8.5 File Explorer Home: Drives with free space */
+.fx-homedrv{grid-column:1/-1;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.fx-homedrv h4{margin:0 0 8px 4px;font-size:13px}
+.fx-drvs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:8px}
+.fx-drv{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);text-align:left;min-width:0}
+.fx-drv:hover{background:var(--hover)}.fx-drv span{display:flex;flex-direction:column;gap:4px;min-width:0;flex:1}
+.fx-drv b{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fx-drv small{color:var(--sub);font-size:11.5px}
+.fx-dbar{display:block;height:6px;border-radius:3px;background:#ffffff1f;overflow:hidden}
+.fx-dbar i{display:block;height:100%;border-radius:3px;background:var(--accent,#8b5cf6)}.fx-dbar.low i{background:#ef4444}

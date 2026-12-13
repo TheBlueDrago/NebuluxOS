@@ -286,7 +286,7 @@ module.exports = function more({ api, run, FAKE }) {
   // ---------- USB drives ----------
   let fakeDrive = { dev: "/dev/sdb1", label: "MY USB", size: 16e9, fs: "vfat", mounted: path.join(MEDIA, "MY USB"), plugged: true };
   async function drives() {
-    if (FAKE) return fakeDrive.plugged ? [{ dev: fakeDrive.dev, label: fakeDrive.label, size: fakeDrive.size, fs: fakeDrive.fs, mount: fakeDrive.mounted }] : [];
+    if (FAKE) return fakeDrive.plugged ? [{ dev: fakeDrive.dev, label: fakeDrive.label, size: fakeDrive.size, fs: fakeDrive.fs, mount: fakeDrive.mounted, total: fakeDrive.mounted ? 15.9e9 : 0, free: fakeDrive.mounted ? 11.4e9 : 0 }] : [];
     const r = await run("lsblk", ["-J", "-b", "-o", "NAME,PATH,PKNAME,RM,HOTPLUG,TRAN,TYPE,LABEL,SIZE,MOUNTPOINT,FSTYPE"], 6000);
     let j; try { j = JSON.parse(r.out); } catch (e) { return []; }
     const live = await run("findmnt", ["-n", "-o", "SOURCE", "/run/live/medium"], 4000), bootPart = live.out.trim();
@@ -302,7 +302,9 @@ module.exports = function more({ api, run, FAKE }) {
       const removable = disk.rm === true || disk.rm === "1" || disk.hotplug === true || disk.hotplug === "1" || disk.tran === "usb";
       if (!removable || !d.fstype || !/^(vfat|exfat|ntfs|ntfs3|ext[234]|btrfs|iso9660|udf|hfsplus|f2fs)$/.test(d.fstype)) continue;
       if (d.type !== "part" && !(d.type === "disk" && !(d.children || []).length)) continue;
-      out.push({ dev: d.path, label: d.label || "USB drive", size: +d.size || 0, fs: d.fstype, mount: d.mountpoint || null });
+      const o = { dev: d.path, label: d.label || "USB drive", size: +d.size || 0, fs: d.fstype, mount: d.mountpoint || null }; out.push(o);
+      // 4.8.5: how much room is left on it (File Explorer's Home shows a bar)
+      if (o.mount && fs.promises.statfs) try { const st = await fs.promises.statfs(o.mount); o.total = st.blocks * st.bsize; o.free = st.bavail * st.bsize; } catch (er) { /* not mounted any more */ }
       if (d.mountpoint && d.mountpoint !== "/" && !/^\/(boot|usr|etc|var|proc|sys|dev|run\/live\/(medium|persistence|rootfs|overlay))(\/|$)/.test(d.mountpoint)) { const rm = real(d.mountpoint); if (rm) driveRoots.add(rm); }
     }
     return out;
