@@ -75,6 +75,8 @@
         if (NX.wins.get("taskmgr") === win && tab !== "startup") draw();
       }
       body.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
+      // Left and Right move between the tabs, like other tab lists
+      body.querySelector(".tm-tabs").addEventListener("keydown", (e) => { if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return; const T = [...body.querySelectorAll("[data-tab]")], i = T.findIndex((b) => b.dataset.tab === tab), n = T[(i + (e.key === "ArrowRight" ? 1 : T.length - 1)) % T.length]; e.preventDefault(); e.stopPropagation(); setTab(n.dataset.tab); n.focus(); });
       timer = setInterval(tick, 1000); setTab(["apps", "procs", "perf", "startup"].includes(opts && opts.tab) ? opts.tab : "apps"); tick();
       win.onopts = (o) => { if (o && ["apps", "procs", "perf", "startup"].includes(o.tab)) setTab(o.tab); };
       win.onclose = () => clearInterval(timer);

@@ -178,6 +178,12 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => NX.open("taskmgr", { tab: "perf" })); await wait(300);
   ok(await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] [data-tab=perf].on")), "and Task Manager can be opened at any tab");
   await p.evaluate(() => NX.closeAll());
+  await p.evaluate(() => { NX.closeAll(); NX.open("taskmgr"); }); await wait(400);
+  await p.focus(".win[data-app=taskmgr] [data-tab=apps]"); await p.keyboard.press("ArrowRight"); await wait(150);
+  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] [data-tab=procs].on") && document.activeElement.dataset.tab === "procs"), "Task Manager: the Right arrow goes to the next tab");
+  await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowLeft"); await wait(150);
+  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] [data-tab=startup].on")), "and Left goes back, around to the last tab");
+  await p.evaluate(() => NX.closeAll());
 
   // ---------- 1.4: Windows 11 touches ----------
   ok(await p.evaluate(() => !!document.querySelector("#tb-start img.tb-neb") && /nebulux-64\.png/.test(document.querySelector("#tb-start img").src)), "the Start button is the Nebulux nebula");
