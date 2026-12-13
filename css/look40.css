@@ -2005,3 +2005,5 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 /* 4.8.4: search hits from the folders inside: which folder they're in */
 .fx-item .fx-in{display:block;font-size:11px;color:var(--sub);font-weight:400;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fx-list.list .fx-item .fx-in{display:inline;margin-left:8px}
+.dw-pnone{margin:0;font-size:13px;color:var(--sub);line-height:1.4}
+.dw-photo:has(.dw-pnone),.wg-dw.dw-photo:has(.dw-pnone){padding:14px!important;text-align:left;align-items:stretch;justify-content:flex-start;min-height:0}.dw-photo:has(.dw-pnone)>h4{justify-content:flex-start;text-align:left}
