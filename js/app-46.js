@@ -212,7 +212,7 @@
           if (m[2] === ">>") { try { old = await NX.fs.read(p); } catch (e) { old = ""; } }
           await NX.fs.write(p, old ? old.replace(/\n?$/, "\n") + text : text); print((m[2] === ">>" ? "Added to " : "Wrote ") + NX.fs.base(p), "ok"); },
         async cp(a, raw, move) { if (a.length < 2) throw new Error("Like: " + (move ? "mv" : "cp") + " notes.txt Documents"); const to = await resolve(a[a.length - 1]), from = []; for (const x of a.slice(0, -1)) from.push(await resolve(x));
-          const t = await entry(to); if (!t.dir) throw new Error(NX.fs.base(to) + " isn't a folder."); await NX.fs.copy(from, to, move); print((move ? "Moved " : "Copied ") + from.map(NX.fs.base).join(", ") + " to " + short(to), "ok"); },
+          const t = await entry(to); if (!t.dir) throw new Error(NX.fs.base(to) + " isn't a folder."); await NX.fs.copy(from, to, move, "both"); print((move ? "Moved " : "Copied ") + from.map(NX.fs.base).join(", ") + " to " + short(to), "ok"); },
         mv(a, raw) { return C.cp(a, raw, true); },
         async ren(a) { if (a.length < 2) throw new Error("Like: ren notes.txt ideas.txt"); const p = await resolve(a[0]); const r = await NX.fs.rename(p, a.slice(1).join(" ")); print("Renamed to " + NX.fs.base(r.path), "ok"); },
         async find(a) { if (!a[0]) throw new Error("What should I find? Like: find birthday"); const L = await NX.fs.searchText(a.join(" ")); if (!L.length) return print("Nothing found.", "dim"); L.forEach((h) => { print(short(h.path), "dir"); print("    " + h.snippet, "dim"); }); },

@@ -155,17 +155,23 @@ module.exports = function more({ api, run, FAKE }) {
     if (copyJob) throw new Error("Wait for the copy that's running to finish.");
     for (const p of ps) if (inside(to, p)) throw new Error("A folder can't go inside itself.");
     const job = copyJob = { name: path.basename(ps[0] || ""), done: 0, total: 0, move: !!b.move, cancel: false };
-    const out = [];
+    const out = [], from = [];
     try {
       for (const p of ps) job.total += await sizeOf(p).catch(() => 0);
       for (const p of ps) {
-        const dest = b.move && path.dirname(p) === to ? p : unique(to, path.basename(p));
+        const same = path.join(to, path.basename(p)), clash = b.clash === "replace" || b.clash === "skip" ? b.clash : "both";
+        let dest = b.move && path.dirname(p) === to ? p : clash !== "both" && fs.existsSync(same) ? same : unique(to, path.basename(p));
+        if (dest !== p && dest === same && fs.existsSync(same)) {
+          if (clash === "skip") continue;
+          if (inside(p, same)) throw new Error("A folder can't be replaced by something inside it.");
+          await fsp.rm(same, { recursive: true, force: true });
+        }
         try { if (b.move) { if (dest !== p) await moveAsync(p, dest, job); } else await copyTree(p, dest, job); }
         catch (e) { if (!b.move || dest !== p) await fsp.rm(dest, { recursive: true, force: true }).catch(() => {}); throw e.code === "ENOSPC" ? new Error("There isn't enough space there.") : e; }
-        out.push(dest);
+        out.push(dest); from.push(p);
       }
     } finally { copyJob = null; }
-    return { paths: out };
+    return { paths: out, from };
   };
   // File Explorer: Compress to ZIP file, and Extract all
   const zipLib = () => { try { return require("./zip.js"); } catch (e) { throw new Error("ZIP files need the newest Nebulux OS update."); } };

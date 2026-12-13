@@ -215,7 +215,7 @@
       let drv = []; try { drv = await NX.fs.drives(); } catch (e) { /* none */ }
       const onUsb = (p) => drv.some((d) => d.mount && (p === d.mount || p.startsWith(d.mount + NX.fs.sep)));
       const move = ev.shiftKey ? true : ev.ctrlKey ? false : !onUsb(paths[0]);
-      try { const r = await NX.fs.copy(paths, desk, move); if (move) NX.fxUndo = { moves: r.paths.map((p2, i) => [p2, NX.fs.parent(paths[i])]) }; NX.toast((move ? "Moved " : "Copied ") + (paths.length === 1 ? NX.fs.base(paths[0]) : paths.length + " items") + " to the desktop."); }
+      try { const r = await NX.fs.copy(paths, desk, move); if (move) NX.fxUndo = { moves: r.paths.map((p2, i) => [p2, NX.fs.parent((r.from || paths)[i])]) }; NX.toast((move ? "Moved " : "Copied ") + (paths.length === 1 ? NX.fs.base(paths[0]) : paths.length + " items") + " to the desktop."); }
       catch (e) { NX.toast(e.message); }
       document.dispatchEvent(new CustomEvent("nx:files"));
     });
