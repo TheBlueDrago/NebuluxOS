@@ -804,7 +804,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
     link: ic('<path d="M10 14a4 4 0 005.7 0l3-3a4 4 0 00-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 00-5.7 0l-3 3a4 4 0 005.7 5.7l1-1"/>'), image: ic('<rect x="3.5" y="5" width="17" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-8 8"/>'),
     table: ic('<rect x="3.5" y="5" width="17" height="14" rx="1.5"/><path d="M3.5 10h17M3.5 14.5h17M9.5 5v14M15 5v14"/>'), clear: ic('<path d="M6 5h12M12 5l-3 14M15 13l5 5M20 13l-5 5"/>'),
   };
-  NX.apps.write = { name: "Nebulux Write", icon: "write", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 980, h: 680, minW: 380, minH: 380,
+  NX.apps.write = { name: "Nebulux Write", icon: "write", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 1080, h: 680, minW: 380, minH: 380,
     desc: "Write documents with bold, headings, lists, pictures and tables. Saves by itself, and saves to Documents as a web page or a Word file.",
     open(body, win, opts) {
       body.classList.add("wr");
