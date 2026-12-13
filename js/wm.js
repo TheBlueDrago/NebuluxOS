@@ -99,7 +99,9 @@
     desk.appendChild(el);
     const n = wins.size, w = { id, el, app, min: false, max: small, minW: Math.min(app.minW || 360, A.w), minH: Math.min(app.minH || 260, A.h),
       w: Math.min(app.w || 900, A.w - 40), h: Math.min(app.h || 600, A.h - 40), x: 0, y: 0 };
-    w.x = Math.round((A.w - w.w) / 2 + (n % 5) * 26 - 52); w.y = Math.round((A.h - w.h) / 2.4 + (n % 5) * 22 - 44); fit(w);
+    w.x = Math.round((A.w - w.w) / 2 + (n % 5) * 26 - 52); w.y = Math.round((A.h - w.h) / 2.4 + (n % 5) * 22 - 44);
+    // a new window opens fully on screen (on a narrow screen the step down and left used to push it past the left edge)
+    w.x = Math.max(0, Math.min(w.x, A.w - w.w)); w.y = Math.max(0, Math.min(w.y, A.h - w.h)); fit(w);
     wins.set(id, w); el.classList.toggle("maxed", w.max); if (w.max) el.querySelector(".wb-max").innerHTML = NX.icon("restore", 16);
     place(w); NX.focus(id);
     setTimeout(() => el.classList.remove("opening"), 16); // a timer, not an animation frame: frames pause in a hidden tab

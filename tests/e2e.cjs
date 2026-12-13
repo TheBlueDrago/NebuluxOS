@@ -40,6 +40,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   // windows
   const box = () => p.evaluate(() => { const r = document.querySelector(".win[data-app=settings]").getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
   await wait(450); const b0 = await box(); // (after the window has finished opening)
+  ok(W < 700 || (b0.x >= 0 && b0.x + b0.w <= W + 1), "a new window opens fully on screen");
   await p.mouse.move(b0.x + 200, b0.y + 18); await p.mouse.down(); await p.mouse.move(b0.x + 120, b0.y + 60, { steps: 6 }); await p.mouse.up(); await wait(200);
   const b1 = await box(); if (process.env.DBG) console.log("drag", JSON.stringify(b0), JSON.stringify(b1)); ok(Math.abs(b1.x - (b0.x - 80)) < 3 && Math.abs(b1.y - (b0.y + 42)) < 3, "a window drags by its title bar");
   await p.mouse.move(b1.x + b1.w - 6, b1.y + b1.h - 6); await p.mouse.down(); await p.mouse.move(b1.x + b1.w + 60, b1.y + b1.h + 40, { steps: 5 }); await p.mouse.up(); await wait(200);
@@ -48,7 +49,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.click(".win[data-app=settings] .wb-max"); await wait(250);
   const b3 = await box(); ok(b3.w >= W - 2 && b3.x <= 1, "Maximize fills the screen");
   await p.click(".win[data-app=settings] .wb-max"); await wait(250);
-  ok(W < 700 ? (await box()).w >= W - 2 : (await box()).w < W - 10, W < 700 ? "on a phone, windows stay full screen" : "Restore brings it back");
+  ok(W < 700 ? (await box()).w >= W - 2 : !(await p.evaluate(() => document.querySelector(".win[data-app=settings]").classList.contains("maxed"))) && Math.abs((await box()).w - b2.w) < 3, W < 700 ? "on a phone, windows stay full screen" : "Restore brings it back to its own size");
   await p.click(".win[data-app=settings] .wb-min"); await wait(250);
   ok(await p.evaluate(() => document.querySelector(".win[data-app=settings]").classList.contains("minimized")), "Minimize hides it");
   await p.click("#tb-apps [data-app=settings]"); await wait(250);
