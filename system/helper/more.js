@@ -347,6 +347,7 @@ module.exports = function more({ api, run, FAKE }) {
   let dlSeen = null, dlNew = [], dlSeq = 0; const dlPending = new Map(); const dlMark = (n) => { if (PARTIAL.test(n)) dlPending.set(n.replace(PARTIAL, ""), Date.now()); };
   const dlScan = () => {
     let names; try { names = fs.readdirSync(DLDIR); } catch (e) { return; }
+    if (!dlWatch) try { dlWatch = fs.watch(DLDIR, (ev, n) => { if (n) dlMark(String(n)); }); dlWatch.on("error", () => { dlWatch = null; }); } catch (e) { /* look again next time */ }
     names.forEach(dlMark);
     const done = names.filter((n) => !PARTIAL.test(n) && !n.startsWith("."));
     if (!dlSeen) { dlSeen = new Set(done); return; }
@@ -355,10 +356,10 @@ module.exports = function more({ api, run, FAKE }) {
       const at = dlPending.get(n); if (!at || Date.now() - at > 6 * 3600000) continue; dlPending.delete(n);
       try { const st = fs.statSync(path.join(DLDIR, n)); if (st.isFile()) dlNew.push({ seq: ++dlSeq, name: n, path: path.join(DLDIR, n), size: st.size }); } catch (e) { /* gone again */ }
     }
-    for (const n of [...dlSeen]) if (!done.includes(n)) dlSeen.delete(n);
+    const now = new Set(done); for (const n of [...dlSeen]) if (!now.has(n)) dlSeen.delete(n);
     dlNew = dlNew.slice(-10);
   };
-  dlScan(); try { fs.watch(DLDIR, (ev, n) => { if (n) dlMark(String(n)); }); } catch (e) { /* no Downloads yet */ }
+  let dlWatch = null; dlScan();
   if (FAKE) api["POST /fake/download"] = async (b) => { const n = String((b && b.name) || "file.pdf").replace(/[\\/]/g, ""); fs.mkdirSync(DLDIR, { recursive: true }); fs.writeFileSync(path.join(DLDIR, n + ".crdownload"), "x"); dlScan(); fs.renameSync(path.join(DLDIR, n + ".crdownload"), path.join(DLDIR, n)); fs.writeFileSync(path.join(DLDIR, n), String((b && b.text) || "downloaded")); dlScan(); return { ok: true }; };
   api["GET /changes"] = async () => {
     dlScan();
