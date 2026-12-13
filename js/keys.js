@@ -122,13 +122,15 @@
     { const b0 = NX.beep; if (typeof b0 === "function" && !b0.nxF) { NX.beep = function () { flash(); return b0.apply(this, arguments); }; NX.beep.nxF = 1; } }
   };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", later); else later();
-  N.toggle = () => { if (NX.me) NX.setPref("narrator", !NX.prefs().narrator); };
+  // 4.8.4: the shortcut only turns Narrator OFF. On the USB the web engine can think the Nebulux key is still held after it
+  // opened Start, so a plain Ctrl + Enter kept turning Narrator on by itself. It turns on in Settings, Quick Settings or at sign-in.
+  N.toggle = () => { if (NX.me && NX.prefs().narrator) NX.setPref("narrator", false); };
   document.addEventListener("nx:prefs", (e) => {
     if (e.detail !== "narrator" || !NX.me) return; const on = !!NX.prefs().narrator;
     if (on) { N.speak("Narrator is on. Press Control, Nebulux and Enter to turn it off."); setTimeout(() => { if (SS && SS.getVoices && !SS.getVoices().length && NX.prefs().narrator) NX.toast("Narrator can't find a voice on this computer. It speaks on the Nebulux OS 4.4 USB and newer."); }, 1500); }
     else { if (SS) SS.cancel(); N.last = "Narrator is off."; if (SS && typeof SpeechSynthesisUtterance !== "undefined") try { SS.speak(new SpeechSynthesisUtterance("Narrator is off.")); } catch (e) { /* no voice */ } }
   });
-  addEventListener("keydown", (e) => { if (e.key === "Enter" && e.ctrlKey && (e.metaKey || (e.getModifierState && e.getModifierState("OS")))) { e.preventDefault(); N.toggle(); } }, true);
+  addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.repeat && e.ctrlKey && (e.metaKey || (e.getModifierState && e.getModifierState("OS")))) { e.preventDefault(); N.toggle(); } }, true);
   document.addEventListener("nx:key", (e) => { if (e.detail === "narrator") N.toggle(); });
   addEventListener("keydown", (e) => { if (e.key === "Control" && N.on() && SS) SS.cancel(); }, true); // Ctrl stops the talking, like Windows
 

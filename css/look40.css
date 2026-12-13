@@ -1990,3 +1990,13 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 /* 4.8.3: big folders: items off screen are not drawn until they scroll into view */
 .fx-list.grid>.fx-item,.fx-list.tiles>.fx-item{content-visibility:auto;contain-intrinsic-size:auto 100px}
 .fx-list.list>.fx-item,.fx-list.details>.fx-item{content-visibility:auto;contain-intrinsic-size:auto 34px}
+
+/* 4.8.4: copy progress card */
+.nx-copycard{position:fixed;right:16px;bottom:72px;z-index:9000;display:flex;align-items:center;gap:12px;width:340px;max-width:calc(100vw - 32px);padding:12px 14px;border-radius:14px;background:var(--bg2);color:var(--txt);box-shadow:var(--shadow);border:1px solid var(--line);animation:nxccIn .22s ease}
+.nx-copycard.out{opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s}
+.nx-copycard .cc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.nx-copycard b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nx-copycard small{font-size:12px;color:var(--sub)}
+.nx-copycard .cc-bar{display:block;height:6px;border-radius:3px;background:var(--card2);overflow:hidden}
+.nx-copycard .cc-bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--accent);transition:width .35s ease}
+@keyframes nxccIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}

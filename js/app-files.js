@@ -190,6 +190,28 @@
     });
   };
 
+  // 4.8.4: a copy that takes more than a moment shows a card with how far along it is, and a Stop button
+  function copyWithCard(req) {
+    let card = null, done = false;
+    const fmt = (b) => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : b < 1073741824 ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB" : (b / 1073741824).toFixed(2) + " GB";
+    const tick = async () => {
+      if (done) return;
+      let g; try { g = await NX.api("GET", "/files/progress"); } catch (e) { g = null; }
+      if (done) return;
+      if (g && g.busy) {
+        if (!card) { card = document.createElement("div"); card.className = "nx-copycard"; card.setAttribute("role", "status"); card.innerHTML = `${NX.icon("files", 28)}<div class="cc-t"><b></b><small></small><span class="cc-bar"><i></i></span></div><button class="btn sm" type="button">Stop</button>`; card.querySelector("button").onclick = () => NX.api("POST", "/files/copy-stop").catch(() => {}); document.body.appendChild(card); }
+        const pc = g.total ? Math.min(100, Math.round(g.done / g.total * 100)) : 0;
+        card.querySelector("b").textContent = (g.move ? "Moving " : "Copying ") + g.name;
+        card.querySelector("small").textContent = g.total ? fmt(g.done) + " of " + fmt(g.total) + " (" + pc + "%)" : "Getting ready...";
+        card.querySelector(".cc-bar i").style.width = pc + "%";
+      }
+      setTimeout(tick, 400);
+    };
+    setTimeout(tick, 700);
+    const end = () => { done = true; if (card) { card.classList.add("out"); const c = card; setTimeout(() => c.remove(), 300); } };
+    return req.then((r) => { end(); return r; }, (e) => { end(); throw e; });
+  }
+
   // ---------- files on the real computer (through the system helper) ----------
   const R = (function () {
     let pl = null;
@@ -207,7 +229,7 @@
       trash: () => NX.api("GET", "/files/trash"),
       restore: (ids) => NX.api("POST", "/files/restore", { ids }),
       emptyTrash: () => NX.api("POST", "/files/empty-trash"),
-      copy: (paths, to, move) => NX.api("POST", "/files/copy", { paths, to, move: !!move }),
+      copy: (paths, to, move) => copyWithCard(NX.api("POST", "/files/copy", { paths, to, move: !!move })),
       zip: (paths) => NX.api("POST", "/files/zip", { paths }),
       unzip: (p) => NX.api("POST", "/files/unzip", { path: p }),
       url: async (p) => NX.rawURL(p),

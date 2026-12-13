@@ -100,7 +100,7 @@ module.exports = function more({ api, run, FAKE }) {
   api["POST /files/delete"] = async (b) => {
     const ps = list(b.paths); let n = 0;
     for (const p of ps) {
-      const onDrive = inside(p, real(MEDIA) || "\0");
+      const onDrive = inside(p, real(MEDIA) || "\0") || [...driveRoots].some((d) => inside(p, d));
       if (b.permanent || onDrive) { fs.rmSync(p, { recursive: true, force: true }); n++; continue; } // USB drives have no Recycle Bin, like Windows
       const id = path.basename(unique(TFILES, path.basename(p)));
       fs.writeFileSync(path.join(TINFO, id + ".trashinfo"), `[Trash Info]\nPath=${encodeURI(p)}\nDeletionDate=${new Date().toISOString().slice(0, 19)}\n`);
@@ -130,15 +130,39 @@ module.exports = function more({ api, run, FAKE }) {
   };
   api["POST /files/purge"] = async (b) => { for (const id of b.ids || []) { fs.rmSync(tid(id), { recursive: true, force: true }); fs.rmSync(path.join(TINFO, id + ".trashinfo"), { force: true }); } return { ok: true }; };
   api["POST /files/empty-trash"] = async () => { for (const d of [TFILES, TINFO]) for (const n of fs.readdirSync(d)) fs.rmSync(path.join(d, n), { recursive: true, force: true }); return { ok: true }; };
+  // 4.8.4: copying runs without blocking the helper (a big movie from a USB stick used to freeze Wi-Fi, sound and every
+  // folder until it finished), and counts its bytes so File Explorer can show how far along it is
+  const fsp = fs.promises; let copyJob = null;
+  async function sizeOf(p) { const st = await fsp.lstat(p); if (st.isSymbolicLink()) return 0; if (!st.isDirectory()) return st.size; let n = 0; for (const x of await fsp.readdir(p)) n += await sizeOf(path.join(p, x)); return n; }
+  async function copyTree(src, dest, job) {
+    const st = await fsp.lstat(src);
+    if (st.isSymbolicLink()) { await fsp.symlink(await fsp.readlink(src), dest); return; }
+    if (st.isDirectory()) { await fsp.mkdir(dest); for (const x of await fsp.readdir(src)) await copyTree(path.join(src, x), path.join(dest, x), job); return; }
+    await new Promise((ok, bad) => {
+      const r = fs.createReadStream(src, { highWaterMark: 1 << 20 }), w = fs.createWriteStream(dest, { flags: "wx" });
+      r.on("data", (c) => { job.done += c.length; if (job.cancel) r.destroy(new Error("Copying was stopped.")); });
+      r.on("error", (e) => { w.destroy(); bad(e); }); w.on("error", (e) => { r.destroy(); bad(e); }); w.on("finish", ok); r.pipe(w);
+    });
+    try { await fsp.utimes(dest, st.atime, st.mtime); } catch (e) { /* FAT drives round the time */ }
+  }
+  async function moveAsync(src, dest, job) { try { await fsp.rename(src, dest); } catch (e) { if (e.code !== "EXDEV") throw e; await copyTree(src, dest, job); await fsp.rm(src, { recursive: true, force: true }); } }
+  api["GET /files/progress"] = async () => copyJob ? { busy: true, name: copyJob.name, done: copyJob.done, total: copyJob.total, move: copyJob.move } : { busy: false };
+  api["POST /files/copy-stop"] = async () => { if (copyJob) copyJob.cancel = true; return { ok: true }; };
   api["POST /files/copy"] = async (b) => {
     const ps = list(b.paths), to = safe(b.to); if (!fs.statSync(to).isDirectory()) throw new Error("Paste into a folder.");
+    if (copyJob) throw new Error("Wait for the copy that's running to finish.");
+    for (const p of ps) if (inside(to, p)) throw new Error("A folder can't go inside itself.");
+    const job = copyJob = { name: path.basename(ps[0] || ""), done: 0, total: 0, move: !!b.move, cancel: false };
     const out = [];
-    for (const p of ps) {
-      if (inside(to, p)) throw new Error("A folder can't go inside itself.");
-      const dest = b.move && path.dirname(p) === to ? p : unique(to, path.basename(p));
-      if (b.move) { if (dest !== p) moveTo(p, dest); } else fs.cpSync(p, dest, { recursive: true, errorOnExist: true, force: false });
-      out.push(dest);
-    }
+    try {
+      for (const p of ps) job.total += await sizeOf(p).catch(() => 0);
+      for (const p of ps) {
+        const dest = b.move && path.dirname(p) === to ? p : unique(to, path.basename(p));
+        try { if (b.move) { if (dest !== p) await moveAsync(p, dest, job); } else await copyTree(p, dest, job); }
+        catch (e) { if (!b.move || dest !== p) await fsp.rm(dest, { recursive: true, force: true }).catch(() => {}); throw e.code === "ENOSPC" ? new Error("There isn't enough space there.") : e; }
+        out.push(dest);
+      }
+    } finally { copyJob = null; }
     return { paths: out };
   };
   // File Explorer: Compress to ZIP file, and Extract all
