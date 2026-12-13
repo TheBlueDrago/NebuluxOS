@@ -471,6 +471,22 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-drv")].find((b) => /MY USB/.test(b.textContent)).click());
   ok(await until(() => p.evaluate(() => /MY USB/.test(document.querySelector(".win[data-app=files] .wt-name").textContent))), "and clicking the USB drive opens it");
   await p.evaluate(() => NX.closeAll());
+  // 4.8.5: a download from the web browser finishing says so, and the message opens the file
+  await wait(3500);
+  await p.evaluate(() => NX.api("POST", "/fake/download", { name: "Report " + Date.now() + ".txt", text: "hello from the web" }));
+  ok(await until(() => p.evaluate(() => (NX.notes || []).some((n) => /^Downloaded Report \d+\.txt\. Click here to open it\.$/.test(n.text)))), "a finished download says Downloaded and its name");
+  await p.evaluate(() => { const t = [...document.querySelectorAll("#toasts .toast")].find((x) => /Downloaded Report/.test(x.textContent)); t && t.click(); });
+  ok(await until(() => p.evaluate(() => { const w = document.querySelector(".win[data-app=notepad] textarea"); return !!w && /hello from the web/.test(w.value); })), "and clicking the message opens the file");
+  ok(await p.evaluate(async () => { const n0 = NX.notes.length; await NX.fs.write((await NX.folder("Downloads")) + "/Mine.txt", "saved by me"); await new Promise((r) => setTimeout(r, 4000)); return !NX.notes.slice(0, NX.notes.length - n0).some((n) => /Downloaded Mine/.test(n.text)); }), "a file you save in Downloads yourself isn't announced");
+  await p.evaluate(() => NX.closeAll());
+  // 4.8.5: when the computer is almost full, a message says so once a day and opens Storage
+  ok(await p.evaluate(async () => { NX.setData("space-warned", ""); return (await NX.spaceCheck()) === false; }), "no warning while there's room");
+  await p.evaluate(() => NX.api("POST", "/fake/full", { on: true }));
+  ok(await p.evaluate(async () => (await NX.spaceCheck()) === true && /^Your computer is almost full: 0\.6 GB left|^Your computer is almost full: 572 MB left/.test(NX.notes[0].text)), "when it's almost full, a message says how much is left");
+  ok(await p.evaluate(async () => (await NX.spaceCheck()) === false), "and it says so only once a day");
+  await p.evaluate(() => { const t = [...document.querySelectorAll("#toasts .toast")].find((x) => /almost full/.test(x.textContent)); t && t.click(); });
+  ok(await until(() => p.evaluate(() => !!document.querySelector(".win[data-app=settings] #s-store"))), "clicking it opens Settings at Storage");
+  await p.evaluate(() => NX.api("POST", "/fake/full", { on: false })); await p.evaluate(() => NX.closeAll());
   ok(await p.evaluate(async () => { try { await NX.api("POST", "/processes/end", { pid: 101 }); return false; } catch (e) { return /part of Nebulux OS/.test(e.message); } }), "the system helper won't end Nebulux OS's own parts");
   await p.evaluate(() => NX.closeAll());
 

@@ -147,12 +147,16 @@
 
   // a TV or monitor plugged in shows the same picture (like Windows), and USB drives open by themselves
   let lastExt = null, knownDrives = null, watching = false;
-  let lastSig = null;
+  let lastSig = null, lastDl = null;
   async function watch(force) {
     if (!NX.me || watching) return; watching = true;
     try {
-      const { sig } = await NX.api("GET", "/changes");
+      const ch = await NX.api("GET", "/changes"), sig = ch.sig;
       if (!force && sig === lastSig) return; lastSig = sig;
+      // 4.8.5: a download from the web browser finished: say so, and the message opens it
+      const dls = ch.downloads || [];
+      if (lastDl === null) lastDl = dls.reduce((m, x) => Math.max(m, x.seq), 0);
+      else for (const x of dls) if (x.seq > lastDl) { lastDl = x.seq; const f = { name: x.name, path: x.path, dir: false }; NX.toast("Downloaded " + x.name + ". Click here to open it.", () => NX.openFile(f)); document.dispatchEvent(new CustomEvent("nx:download", { detail: f })); }
       const d = await NX.api("POST", "/display/get", { probe: false });
       const ext = d.ext || null;
       if (lastExt !== null || ext) {
@@ -173,7 +177,7 @@
     } catch (e) { /* the system will answer next time */ } finally { watching = false; }
   }
   setInterval(watch, 3000);
-  document.addEventListener("nx:signin", () => { lastExt = null; knownDrives = null; lastSig = null; watch(true);
+  document.addEventListener("nx:signin", () => { lastExt = null; knownDrives = null; lastSig = null; lastDl = null; watch(true);
     setTimeout(() => NX.api("POST", "/diag", { ext: document.documentElement.hasAttribute("data-nxext"), w: innerWidth, h: innerHeight, voices: window.speechSynthesis && speechSynthesis.getVoices ? speechSynthesis.getVoices().length : -1 }).catch(() => {}), 2500);
     if (!document.documentElement.hasAttribute("data-nxext") && !N.fake) setTimeout(() => { if (!document.documentElement.hasAttribute("data-nxext")) { console.error("Nebulux OS: the web windows extension isn't running"); NX.toast("Web windows aren't fully ready: links that open new tabs may not work. Restart to fix it."); } }, 4000);
   });
@@ -200,6 +204,19 @@
     read();
     ["levelchange", "chargingchange", "dischargingtimechange", "chargingtimechange"].forEach((ev) => b.addEventListener(ev, read));
   }).catch(() => {});
+  // 4.8.5: when the place your files are kept is almost full, say so (once a day), and the message opens Storage
+  NX.spaceCheck = async () => {
+    if (!NX.me || !NX.native) return false;
+    try {
+      const d = (await NX.api("GET", "/stats")).disk; if (!d || !d.total) return false;
+      if (d.free / d.total >= 0.08 && d.free >= 1073741824) return false;
+      const day = new Date().toDateString(); if (NX.data("space-warned", "") === day) return false; NX.setData("space-warned", day);
+      const left = d.free >= 1073741824 ? (d.free / 1073741824).toFixed(1) + " GB" : Math.round(d.free / 1048576) + " MB";
+      NX.toast("Your computer is almost full: " + left + " left. Click here to free up space.", () => { NX.open("settings", { page: "system" }); setTimeout(() => { const e = document.querySelector(".win[data-app=settings] #s-store"); if (e) e.scrollIntoView({ block: "center", behavior: "smooth" }); }, 600); });
+      return true;
+    } catch (e) { return false; }
+  };
+  if (NX.native) { document.addEventListener("nx:signin", () => setTimeout(NX.spaceCheck, 20000)); setInterval(NX.spaceCheck, 30 * 60000); }
   // at sign-in: your volume goes to the speakers, and the Wi-Fi and Bluetooth switches show the real state
   document.addEventListener("nx:signin", async () => {
     try { const b = await NX.api("GET", "/brightness"); NX.hw.brightness = b.brightness != null; if (NX.hw.brightness) NX.api("POST", "/brightness", { brightness: NX.prefs().brightness }).catch(() => {}); } catch (e) { NX.hw.brightness = false; }

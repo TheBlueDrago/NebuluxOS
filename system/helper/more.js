@@ -340,13 +340,34 @@ module.exports = function more({ api, run, FAKE }) {
   };
 
   // ---------- what changed: screens plugged in or out, drives plugged in or out ----------
+  // 4.8.5: files that finish downloading in the web browser. The browser writes "name.crdownload" (or ".part") while
+  // it downloads and renames it when it's done, so a new file in Downloads right after one of those is a download
+  // with that same name (a file you copy or save there yourself isn't announced).
+  const DLDIR = path.join(HOME, "Downloads"), PARTIAL = /\.(crdownload|part|download)$/i;
+  let dlSeen = null, dlNew = [], dlSeq = 0; const dlPending = new Map(); const dlMark = (n) => { if (PARTIAL.test(n)) dlPending.set(n.replace(PARTIAL, ""), Date.now()); };
+  const dlScan = () => {
+    let names; try { names = fs.readdirSync(DLDIR); } catch (e) { return; }
+    names.forEach(dlMark);
+    const done = names.filter((n) => !PARTIAL.test(n) && !n.startsWith("."));
+    if (!dlSeen) { dlSeen = new Set(done); return; }
+    for (const n of done) if (!dlSeen.has(n)) {
+      dlSeen.add(n);
+      const at = dlPending.get(n); if (!at || Date.now() - at > 6 * 3600000) continue; dlPending.delete(n);
+      try { const st = fs.statSync(path.join(DLDIR, n)); if (st.isFile()) dlNew.push({ seq: ++dlSeq, name: n, path: path.join(DLDIR, n), size: st.size }); } catch (e) { /* gone again */ }
+    }
+    for (const n of [...dlSeen]) if (!done.includes(n)) dlSeen.delete(n);
+    dlNew = dlNew.slice(-10);
+  };
+  dlScan(); try { fs.watch(DLDIR, (ev, n) => { if (n) dlMark(String(n)); }); } catch (e) { /* no Downloads yet */ }
+  if (FAKE) api["POST /fake/download"] = async (b) => { const n = String((b && b.name) || "file.pdf").replace(/[\\/]/g, ""); fs.mkdirSync(DLDIR, { recursive: true }); fs.writeFileSync(path.join(DLDIR, n + ".crdownload"), "x"); dlScan(); fs.renameSync(path.join(DLDIR, n + ".crdownload"), path.join(DLDIR, n)); fs.writeFileSync(path.join(DLDIR, n), String((b && b.text) || "downloaded")); dlScan(); return { ok: true }; };
   api["GET /changes"] = async () => {
-    if (FAKE) return { sig: (fakeDisp.tv ? "tv" : "") + (fakeDrive.plugged ? "usb" : "") };
+    dlScan();
+    if (FAKE) return { sig: (fakeDisp.tv ? "tv" : "") + (fakeDrive.plugged ? "usb" : "") + "|dl" + dlSeq, downloads: dlNew };
     let sig = "";
     try { for (const d of fs.readdirSync("/sys/class/drm")) { if (!/-/.test(d)) continue; try { sig += d + "=" + fs.readFileSync("/sys/class/drm/" + d + "/status", "utf8").trim() + ";"; } catch (e) { /* no status */ } } } catch (e) { /* no screens info */ }
     try { sig += fs.readFileSync("/proc/partitions", "utf8").replace(/\s+/g, " "); } catch (e) { /* not Linux */ }
     try { sig += "|" + fs.readFileSync("/proc/self/mounts", "utf8").split("\n").filter((l) => l.includes("/media/")).length; } catch (e) { /* not Linux */ }
-    return { sig };
+    return { sig: sig + "|dl" + dlSeq, downloads: dlNew };
   };
 
   // ---------- displays: a TV or monitor on HDMI ----------
@@ -545,10 +566,11 @@ module.exports = function more({ api, run, FAKE }) {
     let rx = 0, tx = 0;
     if (FAKE) { fakeNet += 40000 + Math.round(Math.random() * 90000); rx = fakeNet; tx = Math.round(fakeNet / 6); }
     else try { for (const l of fs.readFileSync("/proc/net/dev", "utf8").split("\n").slice(2)) { const m = /^\s*([^:]+):\s*(\d+)(?:\s+\d+){7}\s+(\d+)/.exec(l); if (m && m[1].trim() !== "lo") { rx += +m[2]; tx += +m[3]; } } } catch (e) { /* not Linux */ }
-    if (Date.now() - diskAt > 15000) { diskAt = Date.now(); if (FAKE) disk = { total: 28.6e9, free: 19.5e9 }; else { const df = await run("df", ["-B1", "--output=size,avail", HOME], 4000); const n = (df.out.trim().split("\n")[1] || "").trim().split(/\s+/).map(Number); if (n[0]) disk = { total: n[0], free: n[1] || 0 }; } }
+    if (Date.now() - diskAt > 15000) { diskAt = Date.now(); if (FAKE) disk = { total: 28.6e9, free: fakeFull ? 0.6e9 : 19.5e9 }; else { const df = await run("df", ["-B1", "--output=size,avail", HOME], 4000); const n = (df.out.trim().split("\n")[1] || "").trim().split(/\s+/).map(Number); if (n[0]) disk = { total: n[0], free: n[1] || 0 }; } }
     return { cpu, cores: now.length, model: ((os.cpus()[0] || {}).model || "").replace(/\s+/g, " ").trim(), memTotal: os.totalmem(), memUsed: os.totalmem() - avail, uptime: Math.round(os.uptime()), rx, tx, disk };
   };
   let fakeNet = 0, diskAt = 0, disk = null;
+  let fakeFull = false; if (FAKE) api["POST /fake/full"] = async (b) => { fakeFull = !!(b && b.on); diskAt = 0; return { full: fakeFull }; };
 
   // ---------- the real web browser (Google, YouTube, websites) ----------
   // A full browser window with tabs, above Nebulux OS and just above its taskbar (the window manager keeps that strip
