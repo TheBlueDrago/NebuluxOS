@@ -1,8 +1,14 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.8.4";
+  NX.version = "4.8.5";
   NX.whatsNew = [
+    ["Task Manager, upgraded","A new Startup tab turns apps on or off for when you sign in. Processes has a search box, and clicking Name, CPU or Memory sorts the list. Performance also shows how fast the network is going and how full the USB is, and apps in their own windows show on the Apps tab."],
+    ["Downloads say so","When something finishes downloading in the web browser, a message says Downloaded with its name, and clicking it opens the file. Downloads shows the newest file first."],
+    ["See how much room is left","File Explorer's Home shows this computer and each USB drive with a bar for how full it is. Click one to open it."],
+    ["Almost full? It tells you","When there's very little room left for your files, a message says so once a day, and clicking it opens Storage to free up space."],
+    ["Set as desktop background","Right-click a picture in File Explorer and pick Set as desktop background."],
+    ["Fixes","Settings no longer fails to open when it's asked for a page that doesn't exist. Task Manager's up time no longer starts over after a day."],
     ["Narrator stays off","Narrator no longer turns itself on. Ctrl + Nebulux + Enter only turns it off, so a key press can't switch it on by accident. Turn it on in Settings > Accessibility or Quick Settings. The sign-in screen's Narrator goes off again once you sign in."],
     ["Copying doesn't freeze","Copying a big file, like a movie from a USB stick, no longer freezes Wi-Fi, sound and every other folder until it's done. A card shows how much is copied and about how long is left, with a Stop button that leaves no half-copied file behind. Deleting big folders, emptying the Recycle Bin, ZIP files and opening big folders don't freeze anything either, and Eject waits for a copy to finish."],
     ["Drag and drop files","Drag files onto a folder, a place on the left, a USB drive, the Recycle Bin or the desktop. On the same drive they move, onto another drive they're copied; hold Ctrl to copy or Shift to move. Ctrl + Z moves them back."],
@@ -395,6 +401,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Smoother on every computer"); // what came before 4.8.4 (4.8.3 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Narrator stays off"); // what came before 4.8.5 (4.8.4 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
