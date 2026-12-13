@@ -798,7 +798,10 @@
         else if (k === "+" || k === "=") pb("in"); else if (k === "-" || k === "_") pb("out");
         else if (c && (k === "r" || k === "R")) pb("turn"); else if (k === "Delete" && !c) pb("del");
         else if (k === "F5") pb("slide"); else if (e.altKey && k === "Enter") pb("info"); });
-      const start = (o) => { if (o.path) { list = (o.list && o.list.length ? o.list : [{ name: NX.fs.base(o.path), path: o.path, kind: "image" }]); i = Math.max(0, list.findIndex((x) => x.path === o.path)); show(); } else gallery(); };
+      const start = (o) => { if (o.path) { list = (o.list && o.list.length ? o.list : [{ name: NX.fs.base(o.path), path: o.path, kind: "image" }]); i = Math.max(0, list.findIndex((x) => x.path === o.path)); show();
+        // 4.8.4: opened on its own (the desktop, a message, Recent): the other pictures in its folder are a press of the arrows away too
+        if (!(o.list && o.list.length) && NX.fs.parent(o.path)) NX.fs.list(NX.fs.parent(o.path)).then((r) => { const pics = r.entries.filter((x) => x.kind === "image"); const k = pics.findIndex((x) => x.path === o.path); if (k < 0 || pics.length < 2 || list.length !== 1 || list[0].path !== o.path) return; list = pics; i = k; show(); }).catch(() => {});
+      } else gallery(); };
       win.onopts = start; start(opts);
       const oldClose = win.onclose; win.onclose = () => { slideStop(); if (oldClose) oldClose(); };
       win.slideshow = { on: () => !!slideT, start: slideGo, stop: slideStop, at: () => i };
