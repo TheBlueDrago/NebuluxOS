@@ -446,6 +446,13 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => !!document.querySelector(".win[data-app=settings] [data-wallc].on") && !!document.querySelector(".win[data-app=settings] #s-wallfile")), "Personalization shows your picture and Browse photos");
   await p.evaluate(() => { document.querySelector(".win[data-app=settings] [data-wall=\"0\"]").click(); }); await wait(300);
   ok(await p.evaluate(() => NX.prefs().wallpaper === 0), "and a built-in background can be picked again");
+  // 4.8.5: right-click a picture in File Explorer > Set as desktop background
+  await p.evaluate(() => { NX.closeAll(); NX.open("files", { path: "/Pictures" }); }); await until(async () => (await names()).includes("Painting.png"));
+  { const at = await item("Painting.png"); await p.mouse.click(at.x, at.y, { button: "right" }); await wait(250); }
+  ok(await p.evaluate(() => [...document.querySelectorAll("#ctx button")].some((b) => /Set as desktop background/.test(b.textContent))), "File Explorer: right-clicking a picture offers Set as desktop background");
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /Set as desktop background/.test(b.textContent)).click());
+  ok(await until(() => p.evaluate(() => NX.prefs().wallpaper === "custom")), "and it makes that picture the background");
+  await p.evaluate(() => { NX.setPref("wallpaper", 0); NX.closeAll(); }); await wait(200);
   await p.evaluate(() => NX.close("settings")); await wait(300);
 
   // 3.2: battery time left
