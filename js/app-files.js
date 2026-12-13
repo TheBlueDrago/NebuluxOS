@@ -489,7 +489,7 @@
             const name = await NX.ask(body, { title: D[0], input: true, value: D[1], ok: "Make it" }); if (!name) return; const r = await NX.fs.create(here(), name, false); if (D[3]) await NX.fs.write(r.path, D[3]); await load(); sel = new Set([r.path]); render(); if (NX.apps[D[2]]) NX.open(D[2], { file: r.path }); return; }
           if (k === "newfolder" || k === "newtext") { const name = await NX.ask(body, { title: k === "newfolder" ? "New folder" : "New text file", input: true, value: k === "newfolder" ? "New folder" : "New text file.txt", ok: "Make it" }); if (!name) return; const r = await NX.fs.create(here(), name, k === "newfolder"); await load(); sel = new Set([r.path]); render(); return; }
           if (k === "cut" || k === "copy") { NX.fsClip = { move: k === "cut", paths: s.map((e) => e.path) }; NX.toast((k === "cut" ? "Cut " : "Copied ") + s.length + (s.length === 1 ? " item." : " items.") + " Open a folder and press Paste."); render(); return; }
-          if (k === "paste") { if (!NX.fsClip || !here()) return; const c = NX.fsClip; const r = await NX.fs.copy(c.paths, here(), c.move); if (c.move) NX.fsClip = null; await load(); sel = new Set(r.paths); render(); return; }
+          if (k === "paste") { if (!NX.fsClip || !here()) return; const c = NX.fsClip; const r = await NX.fs.copy(c.paths, here(), c.move); if (c.move) { NX.fsClip = null; NX.fxUndo = { moves: r.paths.map((p2, i) => [p2, NX.fs.parent(c.paths[i])]).filter(([p2, d]) => NX.fs.parent(p2) !== d) }; } await load(); sel = new Set(r.paths); render(); return; }
           if (k === "zip") { NX.toast("Making the ZIP file..."); const r = await NX.fs.zip(s.map((e) => e.path)); await load(); sel = new Set([r.path]); render(); NX.toast("Made " + r.name + "."); return; }
           if (k === "unzip") { const r = await NX.fs.unzip(s[0].path); await load(); sel = new Set([r.path]); render(); NX.toast("Extracted " + r.files + (r.files === 1 ? " file" : " files") + " into " + r.name + "."); return; }
           // several at once (like Windows): one name for all of them, numbered, each keeping its own file type
@@ -562,8 +562,8 @@
             if (d.to === TRASH) { await NX.fs.remove(paths, false); NX.toast(paths.length === 1 ? "Moved to the Recycle Bin." : paths.length + " items moved to the Recycle Bin."); }
             else {
               const move = ev.shiftKey ? true : ev.ctrlKey ? false : driveOf(paths[0]) === driveOf(d.to);
-              await NX.fs.copy(paths, d.to, move);
-              NX.toast((move ? "Moved " : "Copied ") + (paths.length === 1 ? NX.fs.base(paths[0]) : paths.length + " items") + " to " + (NX.fs.base(d.to) || d.to) + ".");
+              const r = await NX.fs.copy(paths, d.to, move); if (move) NX.fxUndo = { moves: r.paths.map((p2, i) => [p2, NX.fs.parent(paths[i])]) };
+              NX.toast((move ? "Moved " : "Copied ") + (paths.length === 1 ? NX.fs.base(paths[0]) : paths.length + " items") + " to " + (NX.fs.base(d.to) || d.to) + (move ? ". Press Ctrl + Z to undo." : "."));
             }
           } catch (e) { NX.toast(e.message); }
           NX.fsClip = null; sel.clear(); await load();
@@ -623,6 +623,7 @@
           marks(); next.focus({ preventScroll: true }); next.scrollIntoView({ block: "nearest" }); return;
         }
         if (k === "Delete") { ev.preventDefault(); act(isTrash() ? "purge" : "delete"); }
+        else if (c && (k === "z" || k === "Z") && NX.fxUndo && NX.fxUndo.moves) { ev.preventDefault(); const L = NX.fxUndo.moves; NX.fxUndo = null; (async () => { for (const [p2, dir] of L) { try { await NX.fs.copy([p2], dir, true); } catch (er) { NX.toast(er.message); } } NX.toast("Moved back."); load(); document.dispatchEvent(new CustomEvent("nx:files")); })(); }
         else if (c && (k === "z" || k === "Z") && NX.fxUndo && NX.fxUndo.renames) { ev.preventDefault(); const L = NX.fxUndo.renames; NX.fxUndo = null; (async () => { for (const [p2, old] of L) { try { await NX.fs.rename(p2, old); } catch (er) { NX.toast(er.message); } } NX.toast("Renamed back."); load(); })(); }
         else if (c && (k === "z" || k === "Z") && NX.fxUndo) { ev.preventDefault(); const ids = NX.fxUndo; NX.fxUndo = null; NX.fs.restore(ids).then(() => { NX.toast("Put back."); NX.filesChanged && NX.filesChanged(); load(); }).catch((er) => NX.toast(er.message)); }
         else if (k === " " && sel.size === 1 && NX.peekFile && !isTrash()) { const e1 = items.find((x) => (x.path || x.id) === [...sel][0]); if (e1 && !e1.dir) { ev.preventDefault(); NX.peekFile(e1, items.filter((x) => !x.dir)); } }
