@@ -192,7 +192,7 @@
 
   // 4.8.4: a copy that takes more than a moment shows a card with how far along it is, and a Stop button
   function copyWithCard(req) {
-    let card = null, done = false;
+    let card = null, done = false, t0 = 0, d0 = 0;
     const fmt = (b) => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : b < 1073741824 ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB" : (b / 1073741824).toFixed(2) + " GB";
     const tick = async () => {
       if (done) return;
@@ -202,7 +202,10 @@
         if (!card) { card = document.createElement("div"); card.className = "nx-copycard"; card.setAttribute("role", "status"); card.innerHTML = `${NX.icon("files", 28)}<div class="cc-t"><b></b><small></small><span class="cc-bar"><i></i></span></div><button class="btn sm" type="button">Stop</button>`; card.querySelector("button").onclick = () => NX.api("POST", "/files/copy-stop").catch(() => {}); document.body.appendChild(card); }
         const pc = g.total ? Math.min(100, Math.round(g.done / g.total * 100)) : 0;
         card.querySelector("b").textContent = (g.move ? "Moving " : "Copying ") + g.name;
-        card.querySelector("small").textContent = g.total ? fmt(g.done) + " of " + fmt(g.total) + " (" + pc + "%)" : "Getting ready...";
+        if (!t0 && g.done > 0) { t0 = performance.now(); d0 = g.done; }
+        const secs = t0 ? (performance.now() - t0) / 1000 : 0, rate = secs > 1.5 ? (g.done - d0) / secs : 0, left = rate > 0 ? (g.total - g.done) / rate : 0;
+        const eta = !rate ? "" : left < 5 ? ", almost done" : left < 60 ? ", about " + Math.ceil(left / 5) * 5 + " seconds left" : ", about " + Math.round(left / 60) + (Math.round(left / 60) === 1 ? " minute left" : " minutes left");
+        card.querySelector("small").textContent = g.total ? fmt(g.done) + " of " + fmt(g.total) + eta : "Getting ready...";
         card.querySelector(".cc-bar i").style.width = pc + "%";
       }
       setTimeout(tick, 400);
