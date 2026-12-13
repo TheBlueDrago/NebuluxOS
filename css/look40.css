@@ -1992,7 +1992,7 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .fx-list.list>.fx-item,.fx-list.details>.fx-item{content-visibility:auto;contain-intrinsic-size:auto 34px}
 
 /* 4.8.4: copy progress card */
-.nx-copycard{position:fixed;right:16px;bottom:72px;z-index:9000;display:flex;align-items:center;gap:12px;width:340px;max-width:calc(100vw - 32px);padding:12px 14px;border-radius:14px;background:var(--bg2);color:var(--txt);box-shadow:var(--shadow);border:1px solid var(--line);animation:nxccIn .22s ease}
+.nx-copycard{position:fixed;left:16px;bottom:72px;z-index:9000;display:flex;align-items:center;gap:12px;width:340px;max-width:calc(100vw - 32px);padding:12px 14px;border-radius:14px;background:var(--bg2);color:var(--txt);box-shadow:var(--shadow);border:1px solid var(--line);animation:nxccIn .22s ease}
 .nx-copycard.out{opacity:0;transform:translateY(8px);transition:opacity .25s,transform .25s}
 .nx-copycard .cc-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .nx-copycard b{font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
