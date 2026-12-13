@@ -156,7 +156,7 @@
       // 4.8.5: a download from the web browser finished: say so, and the message opens it
       const dls = ch.downloads || [];
       if (lastDl === null) lastDl = dls.reduce((m, x) => Math.max(m, x.seq), 0);
-      else for (const x of dls) if (x.seq > lastDl) { lastDl = x.seq; const f = { name: x.name, path: x.path, dir: false }; NX.toast("Downloaded " + x.name + ". Click here to open it.", () => NX.openFile(f)); document.dispatchEvent(new CustomEvent("nx:download", { detail: f })); }
+      else for (const x of dls) if (x.seq > lastDl) { lastDl = x.seq; const f = { name: x.name, path: x.path, dir: false }; NX.toast("Downloaded " + x.name + ". Click here to open it.", () => (/\.(zip|tar|gz|tgz|xz|bz2|7z|rar|exe|msi|deb|rpm|appimage|iso|img|bin|dmg|apk|jar)$/i.test(x.name) ? NX.open("files", { path: x.path.slice(0, x.path.length - x.name.length - 1) }) : NX.openFile(f))); document.dispatchEvent(new CustomEvent("nx:download", { detail: f })); }
       const d = await NX.api("POST", "/display/get", { probe: false });
       const ext = d.ext || null;
       if (lastExt !== null || ext) {

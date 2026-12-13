@@ -453,6 +453,10 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /Set as desktop background/.test(b.textContent)).click());
   ok(await until(() => p.evaluate(() => NX.prefs().wallpaper === "custom")), "and it makes that picture the background");
   await p.evaluate(() => { NX.setPref("wallpaper", 0); NX.closeAll(); }); await wait(200);
+  // 4.8.5: Downloads shows the newest first (its own order; other folders keep theirs)
+  await p.evaluate(async () => { await NX.fs.write("/Downloads/aaa-older.txt", "1"); await new Promise((r) => setTimeout(r, 1100)); await NX.fs.write("/Downloads/zzz-newer.txt", "2"); NX.setData("fx-sort-dl", null); NX.open("files", { path: "/Downloads" }); });
+  ok(await until(async () => { const n = await names(); return n.indexOf("zzz-newer.txt") > -1 && n.indexOf("zzz-newer.txt") < n.indexOf("aaa-older.txt"); }), "File Explorer: Downloads shows the newest download first");
+  await p.evaluate(async () => { NX.closeAll(); await NX.fs.remove(["/Downloads/aaa-older.txt", "/Downloads/zzz-newer.txt"]).catch(() => {}); }); await wait(200);
   await p.evaluate(() => NX.close("settings")); await wait(300);
 
   // 3.2: battery time left

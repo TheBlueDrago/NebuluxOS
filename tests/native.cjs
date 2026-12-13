@@ -487,6 +487,13 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => { const t = [...document.querySelectorAll("#toasts .toast")].find((x) => /almost full/.test(x.textContent)); t && t.click(); });
   ok(await until(() => p.evaluate(() => !!document.querySelector(".win[data-app=settings] #s-store"))), "clicking it opens Settings at Storage");
   await p.evaluate(() => NX.api("POST", "/fake/full", { on: false })); await p.evaluate(() => NX.closeAll());
+  await wait(3500);
+  await p.evaluate(() => NX.api("POST", "/fake/download", { name: "setup-" + Date.now() + ".zip" }));
+  ok(await until(() => p.evaluate(() => (NX.notes || []).some((n) => /^Downloaded setup-\d+\.zip\./.test(n.text)))), "a downloaded ZIP file says so too");
+  await p.evaluate(() => { const t = [...document.querySelectorAll("#toasts .toast")].find((x) => /Downloaded setup/.test(x.textContent)); t && t.click(); });
+  ok(await until(() => p.evaluate(() => /^Downloads - File Explorer/.test((document.querySelector(".win[data-app=files] .wt-name") || {}).textContent || ""))), "and clicking it opens Downloads, where the newest is first");
+  ok(await p.evaluate(() => /^setup-\d+\.zip$/.test((document.querySelector(".win[data-app=files] .fx-item .fx-n") || {}).textContent || "")), "with the download at the top");
+  await p.evaluate(() => NX.closeAll());
   ok(await p.evaluate(async () => { try { await NX.api("POST", "/processes/end", { pid: 101 }); return false; } catch (e) { return /part of Nebulux OS/.test(e.message); } }), "the system helper won't end Nebulux OS's own parts");
   await p.evaluate(() => NX.closeAll());
 

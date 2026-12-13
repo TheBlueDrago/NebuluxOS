@@ -440,10 +440,13 @@
       }
       function status() { pvDraw(); const s = selected(); $(".fx-status").textContent = (loading ? "Loading... " : "") + (q ? ((n) => n + (n === 1 ? " result" : " results"))(all().filter((e) => e.name.toLowerCase().includes(q)).length) : items.length + (items.length === 1 ? " item" : " items")) + (s.length ? `  ·  ${s.length} selected${((fl) => fl.length ? "  ·  " + size(fl.reduce((n, e) => n + e.size, 0)) : "")(s.filter((e) => !e.dir && e.size != null))}` : ""); }
       // sorting: by name, date, type or size (folders stay first); click a column in Details view, or Sort in Icons view
+      // 4.8.5: Downloads keeps its own order, newest first, so what you just downloaded is at the top
+      const isDl = () => !!places && !!cur && places.folders.some((f) => f.name === "Downloads" && f.path === cur);
+      const sortKey = () => (isDl() ? "fx-sort-dl" : "fx-sort"), sortFor = () => NX.data(sortKey(), isDl() ? { k: "date", d: -1 } : { k: "name", d: 1 });
       let sort = NX.data("fx-sort", { k: "name", d: 1 });
       const ext = (e) => (e.dir ? "" : (e.name.includes(".") ? e.name.split(".").pop().toLowerCase() : ""));
       const sorted = (list) => isGal() ? [...list].sort((a, b) => (b.mtime || 0) - (a.mtime || 0)) : isHome() || isRecent() ? list : [...list].sort((a, b) => (b.dir - a.dir) || sort.d * (sort.k === "date" ? (a.mtime || a.deleted || 0) - (b.mtime || b.deleted || 0) : sort.k === "size" ? (a.size || 0) - (b.size || 0) : sort.k === "type" ? ext(a).localeCompare(ext(b)) || a.name.localeCompare(b.name, undefined, { numeric: true }) : a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: "base" })));
-      const setSort = (k) => { sort = { k, d: sort.k === k ? -sort.d : (k === "date" || k === "size" ? -1 : 1) }; NX.setData("fx-sort", sort); render(); };
+      const setSort = (k) => { sort = { k, d: sort.k === k ? -sort.d : (k === "date" || k === "size" ? -1 : 1) }; NX.setData(sortKey(), sort); render(); };
       const arrow = (k) => (sort.k === k ? (sort.d > 0 ? " \u2191" : " \u2193") : "");
       // 4.8.5: Home shows the drives with how much room is left: this computer (where your files are kept) and each USB drive
       let homeDisk = null, homeDiskAt = 0;
@@ -511,7 +514,7 @@
           sel = new Set([...sel].filter((k) => items.some((e) => (e.path || e.id) === k)));
         } catch (e) { err(e); if (!isHome()) { cur = HOME; return load(); } } finally { loading--; }
         win.el.querySelector(".wt-name").textContent = (isHome() ? "Home" : isTrash() ? "Recycle Bin" : isRecent() ? "Recent" : isGal() ? "Gallery" : isTag() ? (TAGS[cur.slice(6)] || ["Tag"])[0] + " tag" : NX.fs.base(cur) || cur) + " - File Explorer";
-        tabs[ti] = { cur, back, fwd }; tabsDraw();
+        tabs[ti] = { cur, back, fwd }; tabsDraw(); places = places || await NX.fs.places().catch(() => null); sort = sortFor();
         crumbs(); render(); side(); $(".fx-top [data-n=back]").disabled = !back.length; $(".fx-top [data-n=fwd]").disabled = !fwd.length; $(".fx-top [data-n=up]").disabled = !parentPath && isHome();
       }
       function go(p, noHist) { if (p === cur) return load(); if (cur && !noHist) { back.push(cur); fwd = []; } cur = p; sel.clear(); q = ""; $(".fx-search input").value = ""; load(); }
