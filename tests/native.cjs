@@ -461,6 +461,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => { const m = [...document.querySelectorAll(".win[data-app=taskmgr] .tm-pr b")].map((b) => b.textContent); return m.join() === [...m].sort((a, b) => a.localeCompare(b)).join(); }), "and Name sorts A to Z");
   await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] [data-tab=perf]").click());
   ok(await until(() => p.evaluate(() => { const t = document.querySelector(".win[data-app=taskmgr]").innerText; return /Network\s*Down [\d.]+ (B|KB|MB)\/s/.test(t) && /Storage\s*[\d.]+ GB free of [\d.]+ GB/.test(t); }), 5000), "Performance shows the network speed and how full the USB is");
+  ok(await until(() => p.evaluate(() => /Battery\s*76%\s*About 3 h 25 min left/.test(document.querySelector(".win[data-app=taskmgr]").innerText))), "and the battery, with the time left");
   await p.evaluate(() => { NX.setPref("startup", []); document.querySelector(".win[data-app=taskmgr] [data-tab=startup]").click(); }); await wait(200);
   await p.evaluate(() => document.querySelector('.win[data-app=taskmgr] [data-su="files"]').click()); await wait(200);
   ok(await p.evaluate(() => (NX.prefs().startup || []).includes("files") && /Opens/.test(document.querySelector('.win[data-app=taskmgr] [data-su="files"]').parentElement.textContent)), "Startup: switching an app on makes it open when you sign in");

@@ -7,7 +7,7 @@
   NX.apps.taskmgr = { name: "Task Manager", icon: "taskmgr", builtIn: true, w: 760, h: 540, minW: 360, minH: 360, desc: "See open apps and how busy the computer is.",
     open(body, win, opts) {
       body.classList.add("tm");
-      let tab = "apps", cpuHist = [], memHist = [], netHist = [], last = null, prev = null, rate = null, timer = 0, procs = null, procTotal = 0, procErr = "", sort = "cpu", q = "";
+      let tab = "apps", cpuHist = [], memHist = [], netHist = [], last = null, prev = null, rate = null, timer = 0, procs = null, procTotal = 0, procErr = "", sort = "cpu", q = "", bat = null, batAt = 0;
       const mb = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : Math.max(0.1, b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB");
       const speed = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + " MB/s" : b >= 1024 ? Math.round(b / 1024) + " KB/s" : Math.round(b) + " B/s");
       body.innerHTML = `<div class="tm-tabs" role="tablist"><button data-tab="apps" class="on" role="tab">Apps</button><button data-tab="procs" role="tab">Processes</button><button data-tab="perf" role="tab">Performance</button><button data-tab="startup" role="tab">Startup</button></div><div class="tm-body"><div class="tm-tools"></div><div class="tm-list"></div></div>`;
@@ -60,6 +60,7 @@
           <div class="tm-card"><div class="tm-ch"><b>Memory</b><span>${s && s.memTotal ? gb(s.memUsed) + " of " + gb(s.memTotal) : "Unknown"}</span></div>${graph(memHist, "#a78bfa")}<small>${s && s.memTotal ? Math.round((s.memUsed / s.memTotal) * 100) + "% in use" : ""}</small></div>
           ${NX.native ? `<div class="tm-card tm-net"><div class="tm-ch"><b>Network</b><span>${rate ? "Down " + speed(rate.rx) + " · Up " + speed(rate.tx) : "Measuring..."}</span></div>${graph(netHist.map((v) => (v / netMax) * 90), "#34d399")}<small>${s && s.rx != null ? mb(s.rx) + " received, " + mb(s.tx) + " sent since it started" : ""}</small></div>
           <div class="tm-card tm-disk"><div class="tm-ch"><b>Storage</b><span>${d ? (d.free / 1e9).toFixed(1) + " GB free of " + (d.total / 1e9).toFixed(1) + " GB" : "Measuring..."}</span></div><div class="tm-bar" role="meter" aria-label="Storage used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${d ? Math.round((1 - d.free / d.total) * 100) : 0}"><i style="width:${d ? Math.round((1 - d.free / d.total) * 100) : 0}%"></i></div><small>${d ? Math.round((1 - d.free / d.total) * 100) + "% used, where your files and apps are kept" : ""}</small></div>` : ""}
+          ${bat && bat.present ? `<div class="tm-card tm-bat"><div class="tm-ch"><b>Battery</b><span>${bat.percent}%${bat.charging ? ", charging" : ""}</span></div><div class="tm-bar tm-batbar ${bat.percent <= 20 && !bat.charging ? "low" : ""}" role="meter" aria-label="Battery" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bat.percent}"><i style="width:${bat.percent}%"></i></div><small>${bat.minutes ? (bat.charging ? "Full in about " : "About ") + (bat.minutes >= 60 ? Math.floor(bat.minutes / 60) + " h " : "") + (bat.minutes % 60) + " min" + (bat.charging ? "" : " left") : bat.charging ? "Plugged in" : "On battery"}</small></div>` : ""}
           <div class="tm-card tm-facts"><div><span>Open apps</span><b>${NX.wins.size + [...(NX.nativeRunning || [])].filter((id) => !NX.wins.has(id)).length}</b></div><div><span>Up time</span><b>${s && s.uptime ? upTime(s.uptime) : "-"}</b></div>${procTotal ? `<div><span>Processes</span><b>${procTotal}</b></div>` : ""}</div></div>`;
       }
       // up time past a day reads "2 d 03:04:05" (it used to start over at 24 hours)
@@ -71,6 +72,8 @@
           if (NX.native && (tab === "procs" || !procTotal)) { try { const r = await NX.api("GET", "/processes"); procs = r.processes || []; procTotal = r.total || procs.length; procErr = ""; } catch (e) { procErr = e.message; } }
           if (last.cpu != null) cpuHist.push(last.cpu); if (last.memTotal) memHist.push((last.memUsed / last.memTotal) * 100);
           if (last.rx != null) { const now = performance.now(); if (prev) { const sec = Math.max(0.2, (now - prev.t) / 1000); rate = { rx: Math.max(0, (last.rx - prev.rx) / sec), tx: Math.max(0, (last.tx - prev.tx) / sec) }; netHist.push(rate.rx + rate.tx); } prev = { t: now, rx: last.rx, tx: last.tx }; }
+          // the battery, every 10 seconds (laptops only)
+          if (NX.native && Date.now() - batAt > 10000) { batAt = Date.now(); try { bat = await NX.api("GET", "/battery"); } catch (e) { /* no battery info */ } }
           cpuHist = cpuHist.slice(-60); memHist = memHist.slice(-60); netHist = netHist.slice(-60);
         } catch (e) { /* try again next second */ }
         // the Startup list and a search being typed don't need redrawing every second
