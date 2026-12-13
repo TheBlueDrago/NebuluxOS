@@ -2033,3 +2033,4 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .fx-dbar{display:block;height:6px;border-radius:3px;background:#ffffff1f;overflow:hidden}
 .fx-dbar i{display:block;height:100%;border-radius:3px;background:var(--accent,#8b5cf6)}.fx-dbar.low i{background:#ef4444}
 .s-tmlink{all:unset;cursor:pointer;color:var(--accent,#a78bfa);text-decoration:underline;text-underline-offset:2px}.s-tmlink:hover{opacity:.85}.s-tmlink:focus-visible{outline:2px solid var(--accent,#8b5cf6);border-radius:3px}
+button.s-str{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr 70px;align-items:center;gap:12px;font-size:13px;width:100%;cursor:pointer;border-radius:6px;padding:2px 6px;margin:0 -6px;width:calc(100% + 12px)}button.s-str:hover{background:var(--hover)}button.s-str:focus-visible{outline:2px solid var(--accent,#8b5cf6)}.s-st button.s-str{grid-template-columns:minmax(140px,1.2fr) 2fr 110px}

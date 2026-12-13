@@ -211,7 +211,7 @@
       const d = (await NX.api("GET", "/stats")).disk; if (!d || !d.total) return false;
       if (d.free / d.total >= 0.08 && d.free >= 1073741824) return false;
       const day = new Date().toDateString(); if (NX.data("space-warned", "") === day) return false; NX.setData("space-warned", day);
-      const left = d.free >= 1073741824 ? (d.free / 1073741824).toFixed(1) + " GB" : Math.round(d.free / 1048576) + " MB";
+      const left = d.free >= 1e9 ? (d.free / 1e9).toFixed(1) + " GB" : Math.round(d.free / 1e6) + " MB"; // the same units as Settings > Storage
       NX.toast("Your computer is almost full: " + left + " left. Click here to free up space.", () => { NX.open("settings", { page: "system" }); setTimeout(() => { const e = document.querySelector(".win[data-app=settings] #s-store"); if (e) e.scrollIntoView({ block: "center", behavior: "smooth" }); }, 600); });
       return true;
     } catch (e) { return false; }

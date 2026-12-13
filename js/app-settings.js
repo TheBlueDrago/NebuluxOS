@@ -277,10 +277,12 @@
         const max = Math.max(1, ...rows.map((r) => r[1]));
         box.innerHTML = `<div class="s-sth"><b>${gb(s.free)} free</b><small>of ${gb(s.total)} ${s.persistent ? "on this USB" : "(in memory: this USB doesn't save changes)"}</small></div>
           <div class="s-stbar ${pct > 90 ? "full" : pct > 75 ? "high" : ""}"><i style="width:${pct}%"></i></div>
-          ${rows.length ? `<div class="s-stlist">${rows.map((r) => `<div class="s-str"><span>${NX.esc(r[0])}</span><span class="s-strb"><i style="width:${Math.max(2, Math.round((r[1] / max) * 100))}%"></i></span><b>${gb(r[1])}</b></div>`).join("")}</div>` : ""}
+          ${rows.length ? `<div class="s-stlist">${rows.map((r) => { const go = s.folders.some((f) => f[0] === r[0]) ? "f:" + r[0] : r[0] === "Recycle Bin" ? "bin" : r[0] === "Apps from the Nebulux Store" ? "apps" : ""; return `<${go ? `button type="button" data-stgo="${NX.esc(go)}" title="Open ${NX.esc(r[0])}"` : "div"} class="s-str"><span>${NX.esc(r[0])}</span><span class="s-strb"><i style="width:${Math.max(2, Math.round((r[1] / max) * 100))}%"></i></span><b>${gb(r[1])}</b></${go ? "button" : "div"}>`; }).join("")}</div>` : ""}
           <div class="s-dacts">${(s.cache || 0) > 0 ? `<button class="btn primary" id="s-stclean" title="Website and app caches. Your files, sign-ins and settings stay.">Clean up ${gb(s.cache)} of temporary files</button>` : ""}${s.trash > 0 ? `<button class="btn" id="s-stempty">Empty the Recycle Bin (${gb(s.trash)})</button>` : ""}</div>
           ${pct > 90 ? `<p class="s-note">The USB is almost full. Delete files you don't need, empty the Recycle Bin, or uninstall apps.</p>` : ""}`;
         const em = q$("#s-stempty"); if (em) em.onclick = async () => { em.disabled = true; try { await NX.fs.emptyTrash(); NX.toast("The Recycle Bin is empty."); } catch (e) { NX.toast(e.message); } fillStorage(); };
+        // 4.8.5: each folder opens in File Explorer, so you can see what takes up the room
+        box.querySelectorAll("[data-stgo]").forEach((b) => (b.onclick = async () => { const g = b.dataset.stgo; if (g === "apps") { NX.open("settings", { page: "apps" }); return; } if (g === "bin") { NX.open("files", { path: "::trash" }); return; } try { NX.open("files", { path: await NX.folder(g.slice(2)) }); } catch (e) { NX.toast(e.message); } }));
         const cl = q$("#s-stclean"); if (cl) cl.onclick = async () => { cl.disabled = true; cl.textContent = "Cleaning up..."; try { const r = await NX.api("POST", "/storage/clean"); NX.toast(r.freed > 0 ? "Cleaned up " + gb(r.freed) + "." : "Cleaned up. There wasn't much to free."); } catch (e) { NX.toast(e.message); } fillStorage(); };
       }
       async function fillAudio() {

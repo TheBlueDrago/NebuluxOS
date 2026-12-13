@@ -482,11 +482,21 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   // 4.8.5: when the computer is almost full, a message says so once a day and opens Storage
   ok(await p.evaluate(async () => { NX.setData("space-warned", ""); return (await NX.spaceCheck()) === false; }), "no warning while there's room");
   await p.evaluate(() => NX.api("POST", "/fake/full", { on: true }));
-  ok(await p.evaluate(async () => (await NX.spaceCheck()) === true && /^Your computer is almost full: 0\.6 GB left|^Your computer is almost full: 572 MB left/.test(NX.notes[0].text)), "when it's almost full, a message says how much is left");
+  ok(await p.evaluate(async () => (await NX.spaceCheck()) === true && /^Your computer is almost full: 600 MB left\. Click here to free up space\.$/.test(NX.notes[0].text)), "when it's almost full, a message says how much is left");
   ok(await p.evaluate(async () => (await NX.spaceCheck()) === false), "and it says so only once a day");
   await p.evaluate(() => { const t = [...document.querySelectorAll("#toasts .toast")].find((x) => /almost full/.test(x.textContent)); t && t.click(); });
   ok(await until(() => p.evaluate(() => !!document.querySelector(".win[data-app=settings] #s-store"))), "clicking it opens Settings at Storage");
   await p.evaluate(() => NX.api("POST", "/fake/full", { on: false })); await p.evaluate(() => NX.closeAll());
+  await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "system" }); });
+  ok(await until(() => p.evaluate(() => !!document.querySelector('.win[data-app=settings] [data-stgo="f:Downloads"]'))), "Settings > Storage: the folders can be clicked");
+  await p.evaluate(() => document.querySelector('.win[data-app=settings] [data-stgo="f:Downloads"]').click());
+  ok(await until(() => p.evaluate(() => /^Downloads - File Explorer/.test((document.querySelector(".win[data-app=files] .wt-name") || {}).textContent || ""))), "and Downloads opens in File Explorer");
+  await p.evaluate(() => document.querySelector('.win[data-app=settings] [data-stgo="bin"]').click());
+  ok(await until(() => p.evaluate(() => /^Recycle Bin - File Explorer/.test((document.querySelector(".win[data-app=files] .wt-name") || {}).textContent || ""))), "and the Recycle Bin opens too");
+  ok(await p.evaluate(() => { const t = document.querySelector(".win[data-app=settings] .s-sth").textContent; return /19\.5 GB free/.test(t); }), "Settings shows 19.5 GB free");
+  await p.evaluate(() => { NX.close("files"); NX.open("files"); });
+  ok(await until(() => p.evaluate(() => /This computer\s*19\.5 GB free of 28\.6 GB/.test(([...document.querySelectorAll(".win[data-app=files] .fx-drv")][0] || {}).innerText || ""))), "and File Explorer counts it the same way");
+  await p.evaluate(() => NX.closeAll());
   await wait(3500);
   await p.evaluate(() => NX.api("POST", "/fake/download", { name: "setup-" + Date.now() + ".zip" }));
   ok(await until(() => p.evaluate(() => (NX.notes || []).some((n) => /^Downloaded setup-\d+\.zip\./.test(n.text)))), "a downloaded ZIP file says so too");

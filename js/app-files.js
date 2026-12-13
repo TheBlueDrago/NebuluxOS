@@ -454,7 +454,7 @@
         if (!NX.native || !isHome() || q || listEl.classList.contains("cols")) return;
         const old = listEl.querySelector(".fx-homedrv"); if (old) old.remove();
         if (Date.now() - homeDiskAt > 15000) { homeDiskAt = Date.now(); NX.api("GET", "/stats").then((s) => { if (s && s.disk) { homeDisk = s.disk; if (isHome()) homeDrives(); } }).catch(() => {}); }
-        const sz = (b) => (b >= 1e9 ? (b / 1073741824).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1048576)) + " MB");
+        const sz = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB"); // the same units as Settings > Storage
         const bar = (tot, free) => { const u = Math.max(0, Math.min(100, Math.round((1 - free / tot) * 100))); return `<i class="fx-dbar ${free / tot < 0.1 ? "low" : ""}" role="meter" aria-label="Space used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${u}"><i style="width:${u}%"></i></i><small>${sz(free)} free of ${sz(tot)}</small>`; };
         const rows = [`<button class="fx-drv" data-dgo="${NX.esc(HOME)}">${NX.icon("display", 30)}<span><b>This computer</b>${homeDisk && homeDisk.total ? bar(homeDisk.total, homeDisk.free) : "<small>Your files and apps</small>"}</span></button>`,
           ...drives.map((d) => d.mount ? `<button class="fx-drv" data-dgo="${NX.esc(d.mount)}">${NX.icon("fusb", 30)}<span><b>${NX.esc(d.label)}</b>${d.total ? bar(d.total, d.free || 0) : "<small>USB drive</small>"}</span></button>` : `<button class="fx-drv" data-dmount="${NX.esc(d.dev)}">${NX.icon("fusb", 30)}<span><b>${NX.esc(d.label)}</b><small>Click to open</small></span></button>`)];
