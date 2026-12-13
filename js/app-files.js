@@ -436,7 +436,7 @@
         if (!shown.length) { listEl.innerHTML = `<div class="fx-empty">${NX.icon(isTrash() ? "binempty" : isRecent() ? "frecent" : isGal() ? "fimage" : "folder", 64)}<p>${q ? "Nothing here matches." : isTrash() ? "The Recycle Bin is empty." : isGal() ? "No pictures yet. Pictures in Pictures, Desktop and Downloads show here." : "This folder is empty."}</p></div>`; return; }
         listEl.classList.toggle("fx-gal", isGal());
         listEl.innerHTML = (view === "list" ? `<div class="fx-head"><button data-sort="name">Name${arrow("name")}</button><button data-sort="date">${isTrash() ? "Deleted" : "Date changed"}${arrow("date")}</button><button data-sort="type">Type${arrow("type")}</button><button data-sort="size">Size${arrow("size")}</button></div>` : "") + shown.map((e) => { const key = e.path || e.id;
-          return `<button class="fx-item ${sel.has(key) ? "sel" : ""} ${NX.fsClip && NX.fsClip.move && NX.fsClip.paths.includes(e.path) ? "cutting" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name)}">${e.kind === "image" && view === "grid" && !isTrash() ? `<span class="fx-thumb" data-thumb="${NX.esc(e.path)}">${NX.icon("fimage", 56)}</span>` : NX.icon(iconOf(e), view === "grid" ? 56 : 20)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}</span>${view === "list" ? `<span class="fx-d">${NX.esc(isTrash() ? (e.deleted || "").replace("T", " ") : when(e.mtime))}</span><span class="fx-d">${e.dir ? "Folder" : (e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1)))}</span><span class="fx-d">${e.dir ? "" : size(e.size)}</span>` : ""}</button>`; }).join("");
+          return `<button draggable="true" class="fx-item ${sel.has(key) ? "sel" : ""} ${NX.fsClip && NX.fsClip.move && NX.fsClip.paths.includes(e.path) ? "cutting" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name)}">${e.kind === "image" && view === "grid" && !isTrash() ? `<span class="fx-thumb" data-thumb="${NX.esc(e.path)}">${NX.icon("fimage", 56)}</span>` : NX.icon(iconOf(e), view === "grid" ? 56 : 20)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}</span>${view === "list" ? `<span class="fx-d">${NX.esc(isTrash() ? (e.deleted || "").replace("T", " ") : when(e.mtime))}</span><span class="fx-d">${e.dir ? "Folder" : (e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1)))}</span><span class="fx-d">${e.dir ? "" : size(e.size)}</span>` : ""}</button>`; }).join("");
         listEl.querySelectorAll("[data-thumb]").forEach(async (t) => { try { const u = await NX.fs.url(t.dataset.thumb); const im = new Image(); im.alt = ""; im.onload = () => { if (t.isConnected) { t.textContent = ""; t.appendChild(im); } }; im.src = u; } catch (e) { /* keep the icon */ } });
         // Home: your recent files under the folders, like Windows 11
         if (isHome() && !q && NX.prefs().showrecent !== false) { const rf = NX.data("recent-files", []).slice(0, 8);
@@ -448,7 +448,7 @@
         listEl.className = "fx-list cols"; tools(); status();
         const home = (places && places.home) || "", chain = []; let p = cur;
         for (let i = 0; i < 6 && p && NX.fs.parent(p) && p !== home; i++) { const par = NX.fs.parent(p); chain.unshift([par, p]); if (par === home) break; p = par; }
-        const item = (e) => { const key = e.path || e.id; return `<button class="fx-item ${sel.has(key) ? "sel" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name)}">${NX.icon(iconOf(e), 18)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}</span>${e.dir ? `<i class="fx-cgo">${NX.icon("chevron", 10)}</i>` : ""}</button>`; };
+        const item = (e) => { const key = e.path || e.id; return `<button draggable="true" class="fx-item ${sel.has(key) ? "sel" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name)}">${NX.icon(iconOf(e), 18)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}</span>${e.dir ? `<i class="fx-cgo">${NX.icon("chevron", 10)}</i>` : ""}</button>`; };
         listEl.innerHTML = chain.map(([dir], i) => `<div class="fx-col fx-colp" data-col="${i}"><p class="fx-cload">${NX.esc(NX.fs.base(dir) || "Home")}</p></div>`).join("") + `<div class="fx-col fx-colh"><h5>${NX.esc(NX.fs.base(cur) || cur)}</h5>${shown.length ? shown.map(item).join("") : `<p class="fx-cload">This folder is empty.</p>`}</div>`;
         chain.forEach(async ([dir, on], i) => {
           let r; try { r = await NX.fs.list(dir); } catch (e) { return; }
@@ -531,6 +531,47 @@
       win.fxPin = pinFolder;
       function openItem(e) { if (isTrash()) { NX.toast("Restore it first to open it."); return; } if (e.dir) go(e.path); else if ((/\.zip$/i.test(e.name) || (NX.native && ARCHIVES.test(e.name))) && NX.fs.unzip && !isHome()) { NX.ask(body, { title: "Extract all?", text: `The files in "${e.name}" go into a new folder next to it.`, ok: "Extract" }).then((y) => { if (y) { sel = new Set([e.path]); act("unzip"); } }); } else NX.openFile(e, items); }
       let lastClick = null, typed = "", typedAt = 0;
+      // 4.8.4: drag files onto a folder, a place on the left or a USB drive, like Windows: the same drive moves them, another
+      // drive copies them (Ctrl always copies, Shift always moves), and the Recycle Bin deletes them
+      if (NX.fs.copy) {
+        const body2 = body, FT = "text/nx-files"; let over = null;
+        const unmark = () => { if (over) over.classList.remove("fx-drop"); over = null; };
+        const driveOf = (p) => { const d = drives.find((x) => x.mount && (p === x.mount || p.startsWith(x.mount + NX.fs.sep))); return d ? d.mount : "home"; };
+        const dropTo = (ev) => {
+          const t = ev.target.closest && ev.target.closest(".fx-item, .fx-place"); if (!t || !body2.contains(t)) return null;
+          if (t.classList.contains("fx-place")) { const g = t.dataset.go; if (!g || g === HOME || (g.startsWith("::") && g !== TRASH)) return null; return { el: t, to: g }; }
+          const e = items.find((x) => (x.path || x.id) === t.dataset.k); return e && e.dir && e.path && here() ? { el: t, to: e.path } : null;
+        };
+        listEl.addEventListener("dragstart", (ev) => {
+          const b = ev.target.closest && ev.target.closest(".fx-item"); if (!b || !here()) { ev.preventDefault(); return; }
+          if (!sel.has(b.dataset.k)) { sel.clear(); sel.add(b.dataset.k); marks(); }
+          ev.dataTransfer.effectAllowed = "copyMove"; ev.dataTransfer.setData(FT, JSON.stringify([...sel])); ev.dataTransfer.setData("text/plain", [...sel].join("\n"));
+        });
+        const onOver = (ev) => {
+          if (!ev.dataTransfer || ![...ev.dataTransfer.types].includes(FT)) return;
+          const d = dropTo(ev); if (!d) { unmark(); return; }
+          ev.preventDefault(); if (over !== d.el) { unmark(); over = d.el; over.classList.add("fx-drop"); }
+          ev.dataTransfer.dropEffect = d.to === TRASH ? "move" : ev.ctrlKey ? "copy" : ev.shiftKey ? "move" : "move";
+        };
+        const onDrop = async (ev) => {
+          if (!ev.dataTransfer || ![...ev.dataTransfer.types].includes(FT)) return;
+          const d = dropTo(ev); unmark(); if (!d) return; ev.preventDefault();
+          let paths; try { paths = JSON.parse(ev.dataTransfer.getData(FT)); } catch (e) { return; }
+          paths = paths.filter((p) => p !== d.to && NX.fs.parent(p) !== d.to); if (!paths.length) return;
+          try {
+            if (d.to === TRASH) { await NX.fs.remove(paths, false); NX.toast(paths.length === 1 ? "Moved to the Recycle Bin." : paths.length + " items moved to the Recycle Bin."); }
+            else {
+              const move = ev.shiftKey ? true : ev.ctrlKey ? false : driveOf(paths[0]) === driveOf(d.to);
+              await NX.fs.copy(paths, d.to, move);
+              NX.toast((move ? "Moved " : "Copied ") + (paths.length === 1 ? NX.fs.base(paths[0]) : paths.length + " items") + " to " + (NX.fs.base(d.to) || d.to) + ".");
+            }
+          } catch (e) { NX.toast(e.message); }
+          NX.fsClip = null; sel.clear(); await load();
+          document.dispatchEvent(new CustomEvent("nx:files"));
+        };
+        [listEl, $(".fx-side")].forEach((el) => { el.addEventListener("dragover", onOver); el.addEventListener("drop", onDrop); el.addEventListener("dragleave", (ev) => { if (over && !over.contains(ev.relatedTarget)) unmark(); }); });
+        listEl.addEventListener("dragend", unmark);
+      }
       listEl.addEventListener("click", (ev) => {
         const sb = ev.target.closest("[data-sort]"); if (sb) { setSort(sb.dataset.sort); return; }
         const b = ev.target.closest(".fx-item"); if (!b) { if (ev.target === listEl || ev.target.closest(".fx-empty")) { sel.clear(); marks(); } return; }

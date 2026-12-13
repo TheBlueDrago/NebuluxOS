@@ -2000,3 +2000,5 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .nx-copycard .cc-bar{display:block;height:6px;border-radius:3px;background:var(--card2);overflow:hidden}
 .nx-copycard .cc-bar i{display:block;height:100%;width:0;border-radius:3px;background:var(--accent);transition:width .35s ease}
 @keyframes nxccIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+/* 4.8.4: a folder you drag files onto */
+.fx-item.fx-drop,.fx-place.fx-drop{outline:2px solid var(--accent);outline-offset:-2px;background:color-mix(in srgb,var(--accent) 18%,transparent)}
