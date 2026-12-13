@@ -610,7 +610,7 @@
         else if (!isHome()) {
           M.push(["New folder", () => act("newfolder")], ["New text file", () => act("newtext")]); if (NX.apps.write) M.push(["New document", () => act("newdoc"), "write"], ["New spreadsheet", () => act("newsheet"), "sheets"], ["New presentation", () => act("newslides"), "slides"]); if (NX.fsClip) M.push(["Paste", () => act("paste")]); M.push(["Refresh", () => load()]); if (NX.apps.terminal && !isTag() && !isRecent() && !isGal()) M.push(["Open in Terminal", () => NX.open("terminal", { path: cur })]);
           // like Windows: sort and view from the right-click menu, Select all, and the folder's own Properties
-          if (items.length) M.push(["Select all", () => { sel = new Set(items.map((x) => x.path || x.id)); marks(); }, "check"]);
+          if (items.length) M.push(["Select all", () => { sel = new Set((q ? all().filter((x) => x.name.toLowerCase().includes(q)) : items).map((x) => x.path || x.id)); marks(); }, "check"]);
           M.push(["", null], ["Sort by", null], ...[["name", "Name"], ["date", "Date changed"], ["type", "Type"], ["size", "Size"]].map(([k, t]) => [t, () => { if (sort.k !== k) setSort(k); }, sort.k === k ? "check" : "blank"]));
           M.push(["", null], ["View", null], ["Icons", () => { if (view !== "grid") { view = "grid"; NX.setData("fx-view", view); render(); } }, view === "grid" ? "check" : "blank"], ["Details", () => { if (view !== "list") { view = "list"; NX.setData("fx-view", view); render(); } }, view === "list" ? "check" : "blank"], ["Columns", () => { if (view !== "cols") { view = "cols"; NX.setData("fx-view", view); render(); } }, view === "cols" ? "check" : "blank"]);
           if (!isTrash() && !isTag() && !isRecent() && !isGal() && cur) M.push(["", null], ["Properties", () => props({ name: NX.fs.base(cur) || cur, path: cur, dir: true, kind: "folder" })]);
@@ -653,7 +653,7 @@
         else if (k === "Escape" && sel.size) { ev.preventDefault(); ev.stopPropagation(); sel.clear(); marks(); }
         else if (ev.altKey && !c && (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp")) { ev.preventDefault(); nav(k === "ArrowLeft" ? "back" : k === "ArrowRight" ? "fwd" : "up"); }
         else if (ev.altKey && k === "Enter" && sel.size === 1 && !isTrash()) { ev.preventDefault(); props(selected()[0]); }
-        else if (c && /^[acxv]$/i.test(k)) { ev.preventDefault(); const l = k.toLowerCase(); if (l === "a") { sel = new Set(items.map((e) => e.path || e.id)); marks(); } else if (!isTrash()) act(l === "c" ? "copy" : l === "x" ? "cut" : "paste"); }
+        else if (c && /^[acxv]$/i.test(k)) { ev.preventDefault(); const l = k.toLowerCase(); if (l === "a") { sel = new Set((q ? all().filter((e) => e.name.toLowerCase().includes(q)) : items).map((e) => e.path || e.id)); marks(); } else if (!isTrash()) act(l === "c" ? "copy" : l === "x" ? "cut" : "paste"); }
       });
       function nav(k) {
         if (k === "back" && back.length) { fwd.push(cur); cur = back.pop(); sel.clear(); load(); }
@@ -664,7 +664,7 @@
       body.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => nav(b.dataset.n)));
       let findT = 0;
       $(".fx-search input").oninput = (e) => {
-        q = e.target.value.trim().toLowerCase(); deep = []; render(); clearTimeout(findT);
+        q = e.target.value.trim().toLowerCase(); deep = []; sel.clear(); render(); clearTimeout(findT);
         const q0 = q, at = here(); if (!NX.fs.find || !at || q0.length < 2) return;
         findT = setTimeout(async () => { let r; try { r = await NX.fs.find(at, q0); } catch (er) { return; } if (q !== q0 || here() !== at) return; deep = r.filter((x) => NX.fs.parent(x.path) !== at).map((x) => ({ ...x, inDir: NX.fs.base(NX.fs.parent(x.path)) })); if (deep.length) render(); }, 280);
       };

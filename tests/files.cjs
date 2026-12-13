@@ -71,6 +71,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.click(".win[data-app=files] [data-go='/Documents']"); await wait(400);
   await p.click(".win[data-app=files] .fx-search input"); await p.keyboard.type("groc"); await wait(200);
   ok(JSON.stringify(await names()) === '["Groceries.txt"]', "Search finds files in the folder");
+  await p.keyboard.down("Control"); await p.click(".win[data-app=files] .fx-item"); await p.keyboard.press("a"); await p.keyboard.up("Control"); await wait(150);
+  ok(await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-status").textContent.includes("1 selected")), "Ctrl + A while searching selects only what the search shows (not hidden files)");
   await tool("view"); ok(await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-list").classList.contains("list")), "Details view lists files with dates and sizes");
   await shot("explorer");
 
