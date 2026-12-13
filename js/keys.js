@@ -77,6 +77,8 @@
 
   // ---------- Narrator: reads out loud what the keyboard is on, windows that open and messages (Settings > Accessibility,
   // or Ctrl + Nebulux + Enter). On the USB it speaks through speech-dispatcher and eSpeak NG (in the 4.4 USB and newer). ----------
+  // automated test browsers never speak: their voice came out of the owner's speakers during test runs (4.8.4)
+  if ((navigator.webdriver || /Headless/.test(navigator.userAgent)) && window.speechSynthesis) try { window.speechSynthesis.speak = () => {}; } catch (e) { /* read-only */ }
   const SS = window.speechSynthesis;
   if (SS && SS.getVoices) SS.getVoices(); // starts loading the voices
   const N = NX.narrator = { last: "", said: [], on: () => (NX.me ? !!NX.prefs().narrator : !!(NX.get && NX.get("lock-narrator", false))) }; // before sign-in: the sign-in screen switch
