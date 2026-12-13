@@ -312,6 +312,7 @@ module.exports = function more({ api, run, FAKE }) {
   };
   api["POST /drives/eject"] = async (b) => {
     const d = await findDrive(b.dev);
+    if (copyJob) throw new Error("Wait for the copy to finish before you eject the drive."); // 4.8.4: ejecting mid-copy left broken files
     if (FAKE) { fakeDrive.plugged = false; return { ok: true }; }
     if (d.mount) { const u = await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000); if (!u.ok) throw new Error("A file on the drive is still open. Close it and try again."); }
     const pk = await run("lsblk", ["-n", "-o", "PKNAME", d.dev], 4000); const disk = pk.out.trim() ? "/dev/" + pk.out.trim().split("\n")[0] : d.dev;
