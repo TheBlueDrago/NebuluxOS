@@ -1,6 +1,8 @@
 // Nebulux OS: storage and accounts. Everything is kept in this browser (localStorage), with an in-memory copy so the
 // OS still works for the visit if the browser blocks storage. Passwords are never stored: only a salted PBKDF2 hash.
 "use strict";
+// Test browsers (headless, or driven by a test tool) never speak, so Narrator and Read aloud stay silent while tests run.
+if (typeof navigator !== "undefined" && (navigator.webdriver || /Headless/.test(navigator.userAgent)) && window.speechSynthesis) try { const q = () => {}; window.speechSynthesis.speak = q; if (window.SpeechSynthesis) SpeechSynthesis.prototype.speak = q; } catch (e) { /* read-only */ }
 window.NX = window.NX || {};
 // 4.8.3: one shared sound system for the chime, beeps and key sounds. Starting it takes a moment, so it is started
 // while the computer is idle (on the sign-in screen) instead of freezing the desktop when the first sound plays.

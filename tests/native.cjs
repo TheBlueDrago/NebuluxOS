@@ -450,6 +450,21 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => { const t = document.querySelector(".win[data-app=taskmgr]").textContent; return /VLC/.test(t) && /Web engine/.test(t) && document.querySelectorAll(".win[data-app=taskmgr] [data-pend]").length === 1; }), "Task Manager lists the processes, with End task only for your own apps");
   await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] [data-pend]").click()); await wait(400);
   ok(await p.evaluate(() => !/VLC/.test(document.querySelector(".win[data-app=taskmgr] .tm-body").textContent)), "and End task ends it");
+  // 4.8.5: search and sort the processes, the Startup tab, and the Network and Storage cards
+  await p.evaluate(() => { const q = document.querySelector(".win[data-app=taskmgr] .tm-q"); q.value = "system"; q.dispatchEvent(new Event("input")); }); await wait(300);
+  ok(await p.evaluate(() => { const r = [...document.querySelectorAll(".win[data-app=taskmgr] .tm-pr b")].map((b) => b.textContent); return r.length === 1 && r[0] === "System" && /1 found/.test(document.querySelector(".win[data-app=taskmgr] .tm-cnt").textContent); }), "Task Manager: searching the processes shows only the ones that match");
+  await wait(1200);
+  ok(await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] .tm-q").value === "system" && document.querySelectorAll(".win[data-app=taskmgr] .tm-pr").length === 1), "and the search stays while the list updates every second");
+  await p.evaluate(() => { const q = document.querySelector(".win[data-app=taskmgr] .tm-q"); q.value = ""; q.dispatchEvent(new Event("input")); document.querySelector(".win[data-app=taskmgr] [data-sort=mem]").click(); }); await wait(200);
+  ok(await p.evaluate(() => { const m = [...document.querySelectorAll(".win[data-app=taskmgr] .tm-pr")].map((r) => r.querySelector("b").textContent); return m[0] === "Web engine" && m[m.length - 1] === "System" && document.querySelector(".win[data-app=taskmgr] [data-sort=mem]").classList.contains("on"); }), "clicking Memory sorts by memory");
+  await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] [data-sort=name]").click()); await wait(200);
+  ok(await p.evaluate(() => { const m = [...document.querySelectorAll(".win[data-app=taskmgr] .tm-pr b")].map((b) => b.textContent); return m.join() === [...m].sort((a, b) => a.localeCompare(b)).join(); }), "and Name sorts A to Z");
+  await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] [data-tab=perf]").click());
+  ok(await until(() => p.evaluate(() => { const t = document.querySelector(".win[data-app=taskmgr]").innerText; return /Network\s*Down [\d.]+ (B|KB|MB)\/s/.test(t) && /Storage\s*[\d.]+ GB free of [\d.]+ GB/.test(t); }), 5000), "Performance shows the network speed and how full the USB is");
+  await p.evaluate(() => { NX.setPref("startup", []); document.querySelector(".win[data-app=taskmgr] [data-tab=startup]").click(); }); await wait(200);
+  await p.evaluate(() => document.querySelector('.win[data-app=taskmgr] [data-su="files"]').click()); await wait(200);
+  ok(await p.evaluate(() => (NX.prefs().startup || []).includes("files") && /Opens/.test(document.querySelector('.win[data-app=taskmgr] [data-su="files"]').parentElement.textContent)), "Startup: switching an app on makes it open when you sign in");
+  await p.evaluate(() => { document.querySelector('.win[data-app=taskmgr] [data-su="files"]').click(); }); await wait(100);
   ok(await p.evaluate(async () => { try { await NX.api("POST", "/processes/end", { pid: 101 }); return false; } catch (e) { return /part of Nebulux OS/.test(e.message); } }), "the system helper won't end Nebulux OS's own parts");
   await p.evaluate(() => NX.closeAll());
 

@@ -539,8 +539,14 @@ module.exports = function more({ api, run, FAKE }) {
     if (lastCpu && lastCpu.length === now.length) { let busy = 0, all = 0; now.forEach((t, i) => { const d = sum(t) - sum(lastCpu[i]); all += d; busy += d - (t.idle - lastCpu[i].idle); }); cpu = all > 0 ? Math.round((busy / all) * 100) : 0; }
     lastCpu = now;
     let avail = os.freemem(); try { const mi = fs.readFileSync("/proc/meminfo", "utf8"); const m2 = /MemAvailable:\s+(\d+) kB/.exec(mi); if (m2) avail = +m2[1] * 1024; } catch (e) { /* not Linux */ }
-    return { cpu, cores: now.length, model: ((os.cpus()[0] || {}).model || "").replace(/\s+/g, " ").trim(), memTotal: os.totalmem(), memUsed: os.totalmem() - avail, uptime: Math.round(os.uptime()) };
+    // 4.8.5: network bytes so far (every card but the loopback), and how full the USB is (looked at every 15 s)
+    let rx = 0, tx = 0;
+    if (FAKE) { fakeNet += 40000 + Math.round(Math.random() * 90000); rx = fakeNet; tx = Math.round(fakeNet / 6); }
+    else try { for (const l of fs.readFileSync("/proc/net/dev", "utf8").split("\n").slice(2)) { const m = /^\s*([^:]+):\s*(\d+)(?:\s+\d+){7}\s+(\d+)/.exec(l); if (m && m[1].trim() !== "lo") { rx += +m[2]; tx += +m[3]; } } } catch (e) { /* not Linux */ }
+    if (Date.now() - diskAt > 15000) { diskAt = Date.now(); if (FAKE) disk = { total: 28.6e9, free: 19.5e9 }; else { const df = await run("df", ["-B1", "--output=size,avail", HOME], 4000); const n = (df.out.trim().split("\n")[1] || "").trim().split(/\s+/).map(Number); if (n[0]) disk = { total: n[0], free: n[1] || 0 }; } }
+    return { cpu, cores: now.length, model: ((os.cpus()[0] || {}).model || "").replace(/\s+/g, " ").trim(), memTotal: os.totalmem(), memUsed: os.totalmem() - avail, uptime: Math.round(os.uptime()), rx, tx, disk };
   };
+  let fakeNet = 0, diskAt = 0, disk = null;
 
   // ---------- the real web browser (Google, YouTube, websites) ----------
   // A full browser window with tabs, above Nebulux OS and just above its taskbar (the window manager keeps that strip
