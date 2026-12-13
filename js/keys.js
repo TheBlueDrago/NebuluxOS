@@ -124,7 +124,13 @@
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", later); else later();
   // 4.8.4: the shortcut only turns Narrator OFF. On the USB the web engine can think the Nebulux key is still held after it
   // opened Start, so a plain Ctrl + Enter kept turning Narrator on by itself. It turns on in Settings, Quick Settings or at sign-in.
-  N.toggle = () => { if (NX.me && NX.prefs().narrator) NX.setPref("narrator", false); };
+  N.toggle = () => {
+    if (NX.me) { if (NX.prefs().narrator) NX.setPref("narrator", false); return; }
+    // on the sign-in screen the shortcut turns off the sign-in screen's Narrator (before, nothing could, short of its menu)
+    if (NX.get("lock-narrator", false)) { NX.set("lock-narrator", false); if (SS) SS.cancel(); N.last = "Narrator is off."; try { SS && SS.speak(new SpeechSynthesisUtterance("Narrator is off.")); } catch (e) { /* no voice */ } }
+  };
+  // the sign-in screen's Narrator helps with signing in only: once someone signs in, it goes off again, so the next start is quiet
+  document.addEventListener("nx:signin", () => { if (NX.get("lock-narrator", false)) NX.set("lock-narrator", false); });
   document.addEventListener("nx:prefs", (e) => {
     if (e.detail !== "narrator" || !NX.me) return; const on = !!NX.prefs().narrator;
     if (on) { N.speak("Narrator is on. Press Control, Nebulux and Enter to turn it off."); setTimeout(() => { if (SS && SS.getVoices && !SS.getVoices().length && NX.prefs().narrator) NX.toast("Narrator can't find a voice on this computer. It speaks on the Nebulux OS 4.4 USB and newer."); }, 1500); }

@@ -1009,6 +1009,13 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await wait(1200);
   ok(await p.evaluate(() => !document.querySelector("#desktop").hidden && NX.me && NX.me.name === "Ada"), "typing the password on the on-screen keyboard signs in");
   await p.evaluate(() => NX.osk && NX.osk(false));
+  // 4.8.4: the sign-in screen's Narrator goes off after signing in (it used to stay on at every start)
+  await p.evaluate(() => NX.shell.signOut()); await wait(1200);
+  await p.evaluate(() => document.querySelector("#lk-access").click()); await wait(150);
+  await p.evaluate(() => document.querySelector('#lk-amenu [data-la="narrator"]').click()); await wait(150);
+  ok(await p.evaluate(() => NX.get("lock-narrator", false) === true), "the sign-in screen's Narrator turns on from its Accessibility menu");
+  await p.evaluate(() => { const i = document.querySelector("#lock input[type=password]"); i.focus(); }); await p.keyboard.type("nebula1"); await p.keyboard.press("Enter"); await wait(1500);
+  ok(await p.evaluate(() => NX.me && NX.get("lock-narrator", false) === false && !NX.prefs().narrator), "and after signing in it's off again, so the next start is quiet");
   // 4.8.3: Word and Excel files (a small stored ZIP built here, like the ones Word and Excel make)
   const office = await p.evaluate(async () => {
     const zip = (files) => { const enc = new TextEncoder(), parts = [], cen = []; let off = 0; for (const [n, t] of files) { const name = enc.encode(n), data = enc.encode(t); const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint32(18, data.length, true); h.setUint32(22, data.length, true); h.setUint16(26, name.length, true); const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint32(20, data.length, true); c.setUint32(24, data.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true); parts.push(new Uint8Array(h.buffer), name, data); cen.push(new Uint8Array(c.buffer), name); off += 30 + name.length + data.length; } const cs = cen.reduce((x, y) => x + y.length, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, cs, true); e.setUint32(16, off, true); const all = [...parts, ...cen, new Uint8Array(e.buffer)], out = new Uint8Array(all.reduce((x, y) => x + y.length, 0)); let k = 0; for (const x of all) { out.set(x, k); k += x.length; } return out; };
