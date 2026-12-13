@@ -10,7 +10,7 @@ const SITE = __dirname, REPO = path.join(SITE, ".."), PUB = path.join(SITE, "pub
 
 global.NX = {}; require(path.join(REPO, "js", "whatsnew.js"));
 const VERSION = NX.version, NEWS = NX.whatsNew, BEFORE = NX.whatsNewBefore || [];
-const REL = { version: VERSION, file: "Nebulux-OS-" + VERSION + ".iso", size: 1294565376, sha256: "efc4b4b97c2e4a253acb06cd5b96dfb15e641766b91818ed20fcb84234421f3d" };
+const REL = { version: VERSION, file: "Nebulux-OS-" + VERSION + ".iso", size: 1295843328, sha256: "350f821c4d4ff53e493b4f06a46250d0c1c0869b69f202b24f662c9b2d934f72" };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // line icons (no emojis)
