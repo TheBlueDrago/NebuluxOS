@@ -101,10 +101,10 @@ module.exports = function more({ api, run, FAKE }) {
     const ps = list(b.paths); let n = 0;
     for (const p of ps) {
       const onDrive = inside(p, real(MEDIA) || "\0") || [...driveRoots].some((d) => inside(p, d));
-      if (b.permanent || onDrive) { fs.rmSync(p, { recursive: true, force: true }); n++; continue; } // USB drives have no Recycle Bin, like Windows
+      if (b.permanent || onDrive) { await fs.promises.rm(p, { recursive: true, force: true }); n++; continue; } // USB drives have no Recycle Bin, like Windows (4.8.4: without freezing the helper)
       const id = path.basename(unique(TFILES, path.basename(p)));
       fs.writeFileSync(path.join(TINFO, id + ".trashinfo"), `[Trash Info]\nPath=${encodeURI(p)}\nDeletionDate=${new Date().toISOString().slice(0, 19)}\n`);
-      moveTo(p, path.join(TFILES, id)); n++;
+      await moveAsync(p, path.join(TFILES, id), { done: 0 }); n++;
     }
     return { deleted: n };
   };
@@ -129,7 +129,7 @@ module.exports = function more({ api, run, FAKE }) {
     return { restored: n };
   };
   api["POST /files/purge"] = async (b) => { for (const id of b.ids || []) { fs.rmSync(tid(id), { recursive: true, force: true }); fs.rmSync(path.join(TINFO, id + ".trashinfo"), { force: true }); } return { ok: true }; };
-  api["POST /files/empty-trash"] = async () => { for (const d of [TFILES, TINFO]) for (const n of fs.readdirSync(d)) fs.rmSync(path.join(d, n), { recursive: true, force: true }); return { ok: true }; };
+  api["POST /files/empty-trash"] = async () => { for (const d of [TFILES, TINFO]) for (const n of await fs.promises.readdir(d)) await fs.promises.rm(path.join(d, n), { recursive: true, force: true }); return { ok: true }; };
   // 4.8.4: copying runs without blocking the helper (a big movie from a USB stick used to freeze Wi-Fi, sound and every
   // folder until it finished), and counts its bytes so File Explorer can show how far along it is
   const fsp = fs.promises; let copyJob = null;
