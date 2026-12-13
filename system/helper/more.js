@@ -79,7 +79,7 @@ module.exports = function more({ api, run, FAKE }) {
   api["POST /files/read"] = async (b) => {
     const p = safe(b.path); const st = fs.statSync(p); if (st.isDirectory()) throw new Error("That's a folder.");
     if (st.size > 5 * 1048576) throw new Error("That file is too big to open as text (over 5 MB).");
-    return { path: p, name: path.basename(p), text: fs.readFileSync(p, "utf8") };
+    return { path: p, name: path.basename(p), text: await fs.promises.readFile(p, "utf8") };
   };
   api["POST /files/write"] = async (b) => {
     if (typeof b.text !== "string" || b.text.length > 5 * 1048576) throw new Error("That's too much text to save.");
