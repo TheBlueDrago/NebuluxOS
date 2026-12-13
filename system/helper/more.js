@@ -53,8 +53,10 @@ module.exports = function more({ api, run, FAKE }) {
   api["GET /files/places"] = async () => ({ home: real(HOME), folders: FOLDERS.map((f) => ({ name: f, path: path.join(real(HOME), f) })), sep: path.sep });
   api["POST /files/list"] = async (b) => {
     const dir = safe(b.path); const st = fs.statSync(dir); if (!st.isDirectory()) throw new Error("That's a file, not a folder.");
-    const names = fs.readdirSync(dir).filter((n) => !n.startsWith(".")).slice(0, 5000);
-    const entries = names.map((n) => entry(dir, n)).filter(Boolean).sort((a, b2) => (b2.dir - a.dir) || a.name.localeCompare(b2.name, undefined, { numeric: true, sensitivity: "base" }));
+    // 4.8.4: read without blocking, many at a time (a big folder on a slow USB stick used to hold up everything else)
+    const names = (await fs.promises.readdir(dir)).filter((n) => !n.startsWith(".")).slice(0, 5000), got = [];
+    for (let i = 0; i < names.length; i += 64) got.push(...await Promise.all(names.slice(i, i + 64).map(async (n) => { const p = path.join(dir, n); let s2; try { s2 = await fs.promises.stat(p); } catch (e) { return null; } const isDir = s2.isDirectory(); return { name: n, path: p, dir: isDir, size: isDir ? null : s2.size, mtime: s2.mtimeMs, kind: kindOf(n, isDir) }; })));
+    const entries = got.filter(Boolean).sort((a, b2) => (b2.dir - a.dir) || a.name.localeCompare(b2.name, undefined, { numeric: true, sensitivity: "base" }));
     const root = ROOTS().find((x) => inside(dir, x));
     const parent = dir === root || path.dirname(dir) === real(MEDIA) ? null : path.dirname(dir); // a drive's top folder has nothing above it
     return { path: dir, name: path.basename(dir), parent, entries };
