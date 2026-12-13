@@ -1,8 +1,16 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.8.3";
+  NX.version = "4.8.4";
   NX.whatsNew = [
+    ["Narrator stays off","Narrator no longer turns itself on. Ctrl + Nebulux + Enter only turns it off, so a key press can't switch it on by accident. Turn it on in Settings > Accessibility or Quick Settings. The sign-in screen's Narrator goes off again once you sign in."],
+    ["Copying doesn't freeze","Copying a big file, like a movie from a USB stick, no longer freezes Wi-Fi, sound and every other folder until it's done. A card shows how much is copied and about how long is left, with a Stop button that leaves no half-copied file behind. Deleting big folders, emptying the Recycle Bin, ZIP files and opening big folders don't freeze anything either, and Eject waits for a copy to finish."],
+    ["Drag and drop files","Drag files onto a folder, a place on the left, a USB drive, the Recycle Bin or the desktop. On the same drive they move, onto another drive they're copied; hold Ctrl to copy or Shift to move. Ctrl + Z moves them back."],
+    ["Replace or skip","When a file with the same name is already there, File Explorer asks whether to replace it, skip it or keep both."],
+    ["Search in folders inside","Searching in File Explorer also finds files in the folders inside the one you're in, and shows which folder each one is in."],
+    ["Send to a USB drive","Right-click a file and pick Send to with your USB drive's name to copy it there."],
+    ["Handy extras","Shift + Delete deletes for good after asking, the status bar adds up the size of everything you select, and a picture opened from the desktop can still go to the other pictures in its folder."],
+    ["Fixes","Select all while searching selects only what the search shows. Every item in right-click menus has an icon. The empty Photos card in the widgets has a title like the others, and the Store's featured banner shows the apps it talks about. Deleting on any USB drive skips the Recycle Bin."],
     ["Smoother on every computer","See-through (frosted) effects were what made Nebulux OS lag on slower computers. Now they start off on computers that draw without a graphics chip, and if the screen still stutters while a menu opens, Nebulux OS turns them off by itself and tells you. With them off, windows are fully solid, so nothing behind a window shows through. Your own choice in Settings > Personalization always wins. The desktop also no longer freezes for a moment right after you sign in (the sound system now starts while you are on the sign-in screen)."],
     ["Apps don't lag","Apps from the web, like YouTube and Minecraft Classic, now use the computer's graphics chip on computers with Intel or AMD graphics, so videos and games run smoothly. If an app ever opens as a blank window, it opens again without the graphics chip by itself, and Settings > System has a switch for it. YouTube also plays in the lighter H.264 format, so videos don't stutter on slower computers."],
     ["USB files open","Files on USB drives open again. A drive the computer had already opened, a USB hard drive, or a stick made with Ventoy used to say Nebulux OS only opens your own folders and USB drives. Files kept on the same stick as Nebulux OS show up too. Word documents (.docx) open in Nebulux Write, with their headings, bold, lists and tables. Excel workbooks (.xlsx) open in Nebulux Sheets, and PowerPoint shows (.pptx) open in Nebulux Slides. Videos the web engine can't play, like AVI, WMV, MPEG or videos from some phones, open in the new video player. iPhone photos (.heic) show in Photos and File Explorer. RAR, 7-Zip and TAR files can be extracted with Extract all, like ZIP files. Big folders in File Explorer also open twice as fast."],
@@ -387,6 +395,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Better icons"); // what came before 4.8.3 (4.8.2 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Smoother on every computer"); // what came before 4.8.4 (4.8.3 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
