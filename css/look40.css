@@ -2039,3 +2039,4 @@ button.s-str{all:unset;box-sizing:border-box;display:grid;grid-template-columns:
 .tm-batbar i{background:linear-gradient(90deg,#22c55e,#84cc16);box-shadow:0 0 8px #22c55e88}.tm-batbar.low i{background:linear-gradient(90deg,#ef4444,#f97316);box-shadow:0 0 8px #ef444488}.tm-bat{justify-content:flex-start}
 .fx-dling{color:var(--accent,#a78bfa)!important;font-weight:600}
 .tm-sucnt{margin-left:auto}
+.p-size input{width:76px}

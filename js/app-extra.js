@@ -357,7 +357,7 @@
     } };
 
   // ---------- Paint: brush, colors, sizes, eraser, save as a picture ----------
-  A.paint = { name: "Paint", icon: "paint", category: "Creativity", rating: "4.6", size: "2 MB", w: 1000, h: 640, minW: 420, minH: 360, desc: "Draw and paint with brushes and colors, then save your picture.",
+  A.paint = { name: "Paint", icon: "paint", category: "Creativity", rating: "4.6", size: "2 MB", w: 1100, h: 660, minW: 420, minH: 360, desc: "Draw and paint with brushes and colors, then save your picture.",
     open(body, win, opts) {
       body.classList.add("paint");
       const COLS = ["#111827", "#ffffff", "#ef4444", "#f97316", "#facc15", "#22c55e", "#22d3ee", "#3b82f6", "#7c5cff", "#ec4899", "#8b5a2b", "#94a3b8"];
