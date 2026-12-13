@@ -203,6 +203,23 @@
   document.addEventListener("nx:prefs", (e) => { if (e.detail === "stacks") { const o = document.getElementById("nx-stack"); if (o) o.remove(); deskFiles(); } });
   document.addEventListener("nx:icons", deskFiles);
   document.addEventListener("nx:files", () => { if (NX.me) deskFiles(); });
+  // 4.8.4: drop files from File Explorer on the desktop to put them in the Desktop folder (from a USB drive they're copied, like Windows)
+  (() => {
+    const D = document.getElementById("desktop"), FT = "text/nx-files"; if (!D) return;
+    const onDesk = (ev) => !(ev.target.closest && ev.target.closest(".win, #taskbar, .flyout, #ctx"));
+    D.addEventListener("dragover", (ev) => { if (!NX.me || !NX.fs || !NX.fs.copy || !ev.dataTransfer || ![...ev.dataTransfer.types].includes(FT) || !onDesk(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; });
+    D.addEventListener("drop", async (ev) => {
+      if (!NX.me || !NX.fs || !NX.fs.copy || !ev.dataTransfer || ![...ev.dataTransfer.types].includes(FT) || !onDesk(ev)) return; ev.preventDefault();
+      let paths; try { paths = JSON.parse(ev.dataTransfer.getData(FT)); } catch (e) { return; }
+      const desk = await NX.folder("Desktop"); paths = paths.filter((p) => NX.fs.parent(p) !== desk && p !== desk); if (!paths.length) return;
+      let drv = []; try { drv = await NX.fs.drives(); } catch (e) { /* none */ }
+      const onUsb = (p) => drv.some((d) => d.mount && (p === d.mount || p.startsWith(d.mount + NX.fs.sep)));
+      const move = ev.shiftKey ? true : ev.ctrlKey ? false : !onUsb(paths[0]);
+      try { const r = await NX.fs.copy(paths, desk, move); if (move) NX.fxUndo = { moves: r.paths.map((p2, i) => [p2, NX.fs.parent(paths[i])]) }; NX.toast((move ? "Moved " : "Copied ") + (paths.length === 1 ? NX.fs.base(paths[0]) : paths.length + " items") + " to the desktop."); }
+      catch (e) { NX.toast(e.message); }
+      document.dispatchEvent(new CustomEvent("nx:files"));
+    });
+  })();
   // New document, spreadsheet or presentation on the desktop: made there and opened in its app
   NX.desktopNewDoc = async (kind) => {
     const D = { doc: ["New document", "New document.html", "write", '<!DOCTYPE html><html><head><meta charset="utf-8"><title>Document</title></head><body><p><br></p></body></html>'], sheet: ["New spreadsheet", "New spreadsheet.csv", "sheets", ""], slides: ["New presentation", "New presentation.slides", "slides", JSON.stringify({ theme: "nebula", slides: [{ layout: "title", title: "", body: "", notes: "" }] })] }[kind];
