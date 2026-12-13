@@ -5,7 +5,7 @@
 (function () {
   const gb = (b) => (b / 1073741824).toFixed(1) + " GB";
   NX.apps.taskmgr = { name: "Task Manager", icon: "taskmgr", builtIn: true, w: 760, h: 540, minW: 360, minH: 360, desc: "See open apps and how busy the computer is.",
-    open(body, win) {
+    open(body, win, opts) {
       body.classList.add("tm");
       let tab = "apps", cpuHist = [], memHist = [], netHist = [], last = null, prev = null, rate = null, timer = 0, procs = null, procTotal = 0, procErr = "", sort = "cpu", q = "";
       const mb = (b) => (b >= 1073741824 ? (b / 1073741824).toFixed(1) + " GB" : Math.max(0.1, b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB");
@@ -75,7 +75,8 @@
         if (NX.wins.get("taskmgr") === win && tab !== "startup") draw();
       }
       body.querySelectorAll("[data-tab]").forEach((b) => (b.onclick = () => setTab(b.dataset.tab)));
-      timer = setInterval(tick, 1000); setTab("apps"); tick();
+      timer = setInterval(tick, 1000); setTab(["apps", "procs", "perf", "startup"].includes(opts && opts.tab) ? opts.tab : "apps"); tick();
+      win.onopts = (o) => { if (o && ["apps", "procs", "perf", "startup"].includes(o.tab)) setTab(o.tab); };
       win.onclose = () => clearInterval(timer);
     } };
 })();

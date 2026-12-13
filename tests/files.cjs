@@ -172,6 +172,12 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.mouse.click(W / 2, H / 2); await wait(400); await p.type("#lk-panel input[name=p]", "nebula1"); await p.keyboard.press("Enter"); await wait(1200);
   ok(await p.evaluate(() => !document.querySelector("#desktop").hidden && !!NX.wins.get("taskmgr")), "unlocking brings you back to them");
   await p.evaluate(() => NX.close("taskmgr")); await wait(200);
+  await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "apps" }); }); await wait(600);
+  await p.evaluate(() => document.querySelector(".win[data-app=settings] [data-tmstart]").click()); await wait(500);
+  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] [data-tab=startup].on") && !!document.querySelector(".win[data-app=taskmgr] [data-su]")), "Settings > Apps > Startup apps links to Task Manager's Startup tab");
+  await p.evaluate(() => NX.open("taskmgr", { tab: "perf" })); await wait(300);
+  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] [data-tab=perf].on")), "and Task Manager can be opened at any tab");
+  await p.evaluate(() => NX.closeAll());
 
   // ---------- 1.4: Windows 11 touches ----------
   ok(await p.evaluate(() => !!document.querySelector("#tb-start img.tb-neb") && /nebulux-64\.png/.test(document.querySelector("#tb-start img").src)), "the Start button is the Nebulux nebula");
