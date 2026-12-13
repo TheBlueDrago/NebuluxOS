@@ -541,12 +541,12 @@ module.exports = function more({ api, run, FAKE }) {
   // clearly a web app window, which belongs to you)
   const coreProc = (cmd, comm) => (/^chrom/i.test(comm || "") && !/nebulux-web|NebuluxWeb|nebulux-chrome/.test(cmd)) || /class=NebuluxShell|--type=|crashpad|nebulux-helper\.js|\bXorg\b|\bopenbox\b|nebulux-session|\bpipewire\b|wireplumber|speech-dispatcher/.test(cmd);
   const procList = async () => {
-    if (FAKE) return [{ pid: 101, name: "Web engine", cmd: "chromium --class=NebuluxShell", cpu: 7.5, mem: 380e6, mine: true, core: true }, { pid: 202, name: "VLC", cmd: "vlc", cpu: 3.1, mem: 120e6, mine: true, core: false }, { pid: 303, name: "System", cmd: "systemd", cpu: 0.1, mem: 12e6, mine: false, core: true }];
+    if (FAKE) return [{ pid: 101, name: "Web engine", cmd: "chromium --class=NebuluxShell", cpu: 7.5, mem: 380e6, mine: true, core: true }, { pid: 202, name: "VLC", cmd: "vlc", cpu: 3.1, mem: 120e6, mine: true, core: false }, { pid: 303, name: "System", cmd: "systemd", cpu: 0.1, mem: 12e6, mine: false, core: true }, ...Array.from({ length: 70 }, (x, i) => ({ pid: 1000 + i, name: "kworker/" + i, cmd: "[kworker/" + i + "]", cpu: 0, mem: 20e6 + i * 1e5, mine: false, core: false }))];
     const me = os.userInfo().username, r = await run("ps", ["-ww", "-eo", "pid=,user=,pcpu=,rss=,comm=,args=", "--sort=-pcpu"], 6000);
     return (r.out || "").split("\n").map((l) => /^\s*(\d+)\s+(\S+)\s+([\d.]+)\s+(\d+)\s+(\S+)\s*(.*)$/.exec(l)).filter(Boolean).map((m) => ({ pid: +m[1], name: PNAMES[m[5]] || m[5], cmd: m[6].slice(0, 160), cpu: +m[3], mem: +m[4] * 1024, mine: m[2] === me, comm: m[5], core: coreProc(m[6], m[5]) || +m[1] === process.pid }));
   };
-  // the 40 busiest for Task Manager; every one is checked when something is ended
-  api["GET /processes"] = async () => { const all = await procList(); return { processes: all.slice(0, 40), total: all.length, shell: all.some((x) => x.core && /^chrom/i.test(x.comm || "")) || FAKE }; };
+  // up to 400 for Task Manager (it shows the top 60 and searches them all); every one is checked when something is ended
+  api["GET /processes"] = async () => { const all = await procList(); return { processes: all.slice(0, 400), total: all.length, shell: all.some((x) => x.core && /^chrom/i.test(x.comm || "")) || FAKE }; };
   api["POST /processes/end"] = async (b) => {
     const pid = +b.pid, p = (await procList()).find((x) => x.pid === pid);
     if (!p) throw new Error("That program isn't running any more.");
