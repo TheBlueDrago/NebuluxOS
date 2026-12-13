@@ -24,10 +24,12 @@
       }
       function draw() {
         if (tab === "apps") {
-          const list = [...NX.wins.values()].map((w) => ({ id: w.id, name: w.app.name, icon: w.app.icon || w.id, st: w.min ? "Minimized" : "Running", end: () => NX.close(w.id) }));
+          const list = [...NX.wins.values()].map((w) => ({ id: w.id, name: w.app.name, icon: w.app.icon || w.id, st: w.min ? "Minimized" : "Running", end: () => NX.close(w.id), go: () => NX.focus(w.id) }));
           // apps that run in their own window on the real Nebulux OS (web apps, Flatpak apps)
-          for (const id of NX.nativeRunning || []) if (NX.apps[id] && !NX.wins.has(id) && NX.nativeClose) list.push({ id, name: NX.apps[id].name, icon: NX.apps[id].icon || id, st: "Running", end: () => NX.nativeClose(id) });
-          box.innerHTML = `<div class="tm-head"><span>Name</span><span>Status</span><span></span></div>` + list.map((a) => `<div class="tm-row"><span class="tm-app">${NX.icon(a.icon, 22)}<b>${NX.esc(a.name)}</b></span><span class="tm-st">${a.st}</span><span><button class="btn sm" data-end="${a.id}" ${a.id === "taskmgr" ? "disabled" : ""}>End task</button></span></div>`).join("");
+          for (const id of NX.nativeRunning || []) if (NX.apps[id] && !NX.wins.has(id) && NX.nativeClose) list.push({ id, name: NX.apps[id].name, icon: NX.apps[id].icon || id, st: "Running", end: () => NX.nativeClose(id), go: () => NX.open(id) });
+          box.innerHTML = `<div class="tm-head"><span>Name</span><span>Status</span><span></span></div>` + list.map((a) => `<div class="tm-row">${a.id === "taskmgr" ? `<span class="tm-app">` : `<button class="tm-app tm-go" data-go="${a.id}" title="Switch to ${NX.esc(a.name)}">`}${NX.icon(a.icon, 22)}<b>${NX.esc(a.name)}</b>${a.id === "taskmgr" ? "</span>" : "</button>"}<span class="tm-st">${a.st}</span><span><button class="btn sm" data-end="${a.id}" ${a.id === "taskmgr" ? "disabled" : ""}>End task</button></span></div>`).join("");
+          // clicking an app brings its window to the front
+          box.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => { const a = list.find((x) => x.id === b.dataset.go); if (a) a.go(); }));
           box.querySelectorAll("[data-end]").forEach((b) => (b.onclick = () => { const a = list.find((x) => x.id === b.dataset.end); if (a) a.end(); setTimeout(draw, 300); }));
           return;
         }
@@ -39,7 +41,7 @@
           const L = procs.filter((p) => !q || p.name.toLowerCase().includes(q) || String(p.pid).includes(q) || (p.cmd || "").toLowerCase().includes(q)).sort(by);
           const cnt = tools.querySelector(".tm-cnt"); if (cnt) cnt.textContent = q ? `${L.length} found` : `${procTotal || procs.length} running`;
           const hd = (k, t) => `<button class="tm-sort ${sort === k ? "on" : ""}" data-sort="${k}" aria-pressed="${sort === k}">${t}${sort === k ? (k === "name" ? " ↑" : " ↓") : ""}</button>`;
-          box.innerHTML = `<div class="tm-head tm-ph">${hd("name", "Name")}${hd("cpu", "CPU")}${hd("mem", "Memory")}<span></span></div>` + (L.length ? L.map((p) => `<div class="tm-row tm-pr" title="${NX.esc(p.cmd)}"><span class="tm-app"><b>${NX.esc(p.name)}</b><small>${p.pid}</small></span><span class="tm-st">${p.cpu.toFixed(1)}%</span><span class="tm-st">${mb(p.mem)}</span><span>${p.mine && !p.core ? `<button class="btn sm" data-pend="${p.pid}">End task</button>` : ""}</span></div>`).join("") : `<p class="tm-none">Nothing running matches "${NX.esc(q)}".</p>`);
+          box.innerHTML = `<div class="tm-head tm-ph">${hd("name", "Name")}${hd("cpu", "CPU")}${hd("mem", "Memory")}<span></span></div>` + (L.length ? L.map((p) => `<div class="tm-row tm-pr" title="${NX.esc(p.cmd)}"><span class="tm-app"><b>${NX.esc(p.name)}</b><small>${p.pid}</small></span><span class="tm-st">${p.cpu.toFixed(1)}%</span><span class="tm-st">${mb(p.mem)}</span><span>${p.mine && !p.core ? `<button class="btn sm" data-pend="${p.pid}">End task</button>` : `<small class="tm-why" title="${p.core ? "Nebulux OS needs this to run, so it can't be ended here" : "This belongs to the system, so it keeps running"}">${p.core ? "Nebulux OS" : "System"}</small>`}</span></div>`).join("") : `<p class="tm-none">Nothing running matches "${NX.esc(q)}".</p>`);
           box.querySelectorAll("[data-sort]").forEach((b) => (b.onclick = () => { sort = b.dataset.sort; draw(); }));
           box.querySelectorAll("[data-pend]").forEach((b) => (b.onclick = async () => { b.disabled = true; try { await NX.api("POST", "/processes/end", { pid: +b.dataset.pend }); NX.toast("Ended."); procs = procs.filter((x) => x.pid !== +b.dataset.pend); draw(); } catch (e) { NX.toast(e.message); b.disabled = false; } }));
           return;

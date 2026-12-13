@@ -184,6 +184,11 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowLeft"); await wait(150);
   ok(await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] [data-tab=startup].on")), "and Left goes back, around to the last tab");
   await p.evaluate(() => NX.closeAll());
+  // 4.8.5: clicking an app in Task Manager brings its window to the front
+  await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); NX.open("taskmgr"); NX.minimize("notepad"); }); await wait(500);
+  await p.evaluate(() => document.querySelector('.win[data-app=taskmgr] [data-go="notepad"]').click()); await wait(400);
+  ok(await p.evaluate(() => { const w = NX.wins.get("notepad"); return !w.min && w.el.classList.contains("active"); }), "Task Manager: clicking an app switches to it, even when it's minimized");
+  await p.evaluate(() => NX.closeAll());
 
   // ---------- 1.4: Windows 11 touches ----------
   ok(await p.evaluate(() => !!document.querySelector("#tb-start img.tb-neb") && /nebulux-64\.png/.test(document.querySelector("#tb-start img").src)), "the Start button is the Nebulux nebula");
