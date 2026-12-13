@@ -2037,3 +2037,4 @@ button.s-str{all:unset;box-sizing:border-box;display:grid;grid-template-columns:
 .tm-why{font-size:11.5px;color:var(--sub);padding:2px 8px;border-radius:999px;border:1px solid var(--line);white-space:nowrap}
 .tm-go{all:unset;cursor:pointer;display:flex;align-items:center;gap:10px;border-radius:6px;padding:2px 4px;margin:-2px -4px;min-width:0}.tm-go:hover b{text-decoration:underline;text-underline-offset:2px}.tm-go:focus-visible{outline:2px solid var(--accent,#8b5cf6)}
 .tm-batbar i{background:linear-gradient(90deg,#22c55e,#84cc16);box-shadow:0 0 8px #22c55e88}.tm-batbar.low i{background:linear-gradient(90deg,#ef4444,#f97316);box-shadow:0 0 8px #ef444488}.tm-bat{justify-content:flex-start}
+.fx-dling{color:var(--accent,#a78bfa)!important;font-weight:600}

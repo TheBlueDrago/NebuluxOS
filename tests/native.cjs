@@ -511,6 +511,16 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-drv[data-dmount]").click());
   ok(await until(() => p.evaluate(() => /MY USB/.test(document.querySelector(".win[data-app=files] .wt-name").textContent))), "and clicking it opens the drive");
   await p.evaluate(() => NX.closeAll());
+  // 4.8.5: Downloads shows a finished download by itself, and one still downloading says so
+  await wait(3500);
+  await p.evaluate(async () => { NX.closeAll(); NX.open("files", { path: await NX.folder("Downloads") }); }); await wait(800);
+  const fsx = require("fs"), px = require("path"), D = px.join(require("os").tmpdir(), "nx-fake-home", "Downloads"), nm = "live-" + Date.now() + ".txt";
+  fsx.writeFileSync(px.join(D, nm + ".crdownload"), "x");
+  await p.evaluate(() => document.querySelector(".win[data-app=files] [data-n=reload]").click());
+  ok(await until(() => p.evaluate((nm) => [...document.querySelectorAll(".win[data-app=files] .fx-item")].some((i) => i.textContent.includes(nm + ".crdownload") && /Downloading\.\.\./.test(i.textContent)), nm)), "File Explorer: a file still downloading says Downloading...");
+  fsx.renameSync(px.join(D, nm + ".crdownload"), px.join(D, nm));
+  ok(await until(() => p.evaluate((nm) => [...document.querySelectorAll(".win[data-app=files] .fx-item .fx-n")].some((i) => i.textContent === nm), nm)), "and when it finishes, Downloads shows it by itself");
+  await p.evaluate(() => NX.closeAll());
   await wait(3500);
   await p.evaluate(() => NX.api("POST", "/fake/download", { name: "setup-" + Date.now() + ".zip" }));
   ok(await until(() => p.evaluate(() => (NX.notes || []).some((n) => /^Downloaded setup-\d+\.zip\./.test(n.text)))), "a downloaded ZIP file says so too");
