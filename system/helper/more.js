@@ -1095,6 +1095,8 @@ module.exports = function more({ api, run, FAKE }) {
     w("Pictures/Dot.png", Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64"));
     fs.mkdirSync(path.join(MEDIA, "MY USB"), { recursive: true }); const u = path.join(MEDIA, "MY USB", "From my USB.txt"); if (!fs.existsSync(u)) fs.writeFileSync(u, "This file is on the USB drive.\n");
   }
+  // tests: plug the made-up USB drive back in (not opened yet)
+  if (FAKE) api["POST /fake/plug"] = async () => { fakeDrive.plugged = true; fakeDrive.mounted = null; return { ok: true }; };
   api["POST /fake/reset-files"] = async () => {
     if (!FAKE) throw new Error("Not found");
     for (const d of [HOME, MEDIA]) fs.rmSync(d, { recursive: true, force: true });

@@ -498,6 +498,19 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => { NX.close("files"); NX.open("files"); });
   ok(await until(() => p.evaluate(() => /This computer\s*19\.5 GB free of 28\.6 GB/.test(([...document.querySelectorAll(".win[data-app=files] .fx-drv")][0] || {}).innerText || ""))), "and File Explorer counts it the same way");
   await p.evaluate(() => NX.closeAll());
+  // 4.8.5: right-click a USB drive on Home: Eject; plugged back in, it says Click to open and opens
+  await p.evaluate(() => { NX.closeAll(); NX.open("files"); });
+  await until(() => p.evaluate(() => !!document.querySelector(".win[data-app=files] .fx-drv[data-ddev]")));
+  { const r = await p.evaluate(() => { const e = document.querySelector(".win[data-app=files] .fx-drv[data-ddev]").getBoundingClientRect(); return { x: e.x + 20, y: e.y + 20 }; }); await p.mouse.click(r.x, r.y, { button: "right" }); await wait(250); }
+  ok(await p.evaluate(() => [...document.querySelectorAll("#ctx button")].some((b) => /^Eject MY USB/.test(b.textContent.trim()))), "File Explorer Home: right-clicking a USB drive offers Eject");
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /^Eject MY USB/.test(b.textContent.trim())).click());
+  ok(await until(() => p.evaluate(() => (NX.notes || []).some((n) => /safe to take out MY USB/.test(n.text)) && document.querySelectorAll(".win[data-app=files] .fx-drv").length === 1)), "and ejecting it takes it off Home");
+  await p.evaluate(() => NX.api("POST", "/fake/plug"));
+  await p.evaluate(() => document.querySelector(".win[data-app=files] [data-n=reload]").click());
+  ok(await until(() => p.evaluate(() => /MY USB\s*Click to open/.test(((document.querySelector(".win[data-app=files] .fx-drv[data-dmount]") || {}).innerText) || ""))), "plugged back in, it says Click to open");
+  await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-drv[data-dmount]").click());
+  ok(await until(() => p.evaluate(() => /MY USB/.test(document.querySelector(".win[data-app=files] .wt-name").textContent))), "and clicking it opens the drive");
+  await p.evaluate(() => NX.closeAll());
   await wait(3500);
   await p.evaluate(() => NX.api("POST", "/fake/download", { name: "setup-" + Date.now() + ".zip" }));
   ok(await until(() => p.evaluate(() => (NX.notes || []).some((n) => /^Downloaded setup-\d+\.zip\./.test(n.text)))), "a downloaded ZIP file says so too");
