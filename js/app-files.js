@@ -518,9 +518,10 @@
             NX.fxUndo = und.length ? { renames: und } : null; await load(); sel = new Set(done); render(); return;
           }
           if (k === "rename") { const e = s[0]; const name = await NX.ask(body, { title: "Rename", input: true, value: e.name, ok: "Rename" }); if (!name || name === e.name) return; const r = await NX.fs.rename(e.path, name); NX.fxUndo = { renames: [[r.path, e.name]] }; await load(); sel = new Set([r.path]); render(); return; }
-          if (k === "delete") {
-            const onDrive = drives.some((d) => d.mount && cur.startsWith(d.mount));
-            if (onDrive && !(await NX.ask(body, { title: "Delete for good?", text: `USB drives have no Recycle Bin, so ${s.length === 1 ? `"${s[0].name}"` : s.length + " items"} can't be brought back.`, ok: "Delete", danger: true }))) return;
+          if ((k === "delete" || k === "delforever") && !s.length) return;
+          if (k === "delete" || k === "delforever") { // 4.8.4: Shift + Delete deletes for good, like Windows (after asking)
+            const usb = drives.some((d) => d.mount && cur.startsWith(d.mount)), onDrive = usb || k === "delforever", what = s.length === 1 ? `"${s[0].name}"` : s.length + " items";
+            if (onDrive && !(await NX.ask(body, { title: "Delete for good?", text: usb ? `USB drives have no Recycle Bin, so ${what} can't be brought back.` : `${what[0].toUpperCase() + what.slice(1)} won't go to the Recycle Bin and can't be brought back.`, ok: "Delete", danger: true }))) return;
             // remember what went to the Recycle Bin, so Ctrl + Z can put it back
             const before = onDrive ? null : new Set(((await NX.fs.trash().catch(() => ({ entries: [] }))).entries || []).map((x) => x.id));
             await NX.fs.remove(s.map((e) => e.path), onDrive);
@@ -640,7 +641,7 @@
           else { sel = new Set([next.dataset.k]); lastClick = next.dataset.k; }
           marks(); next.focus({ preventScroll: true }); next.scrollIntoView({ block: "nearest" }); return;
         }
-        if (k === "Delete") { ev.preventDefault(); act(isTrash() ? "purge" : "delete"); }
+        if (k === "Delete") { ev.preventDefault(); act(isTrash() ? "purge" : ev.shiftKey ? "delforever" : "delete"); }
         else if (c && (k === "z" || k === "Z") && NX.fxUndo && NX.fxUndo.moves) { ev.preventDefault(); const L = NX.fxUndo.moves; NX.fxUndo = null; (async () => { for (const [p2, dir] of L) { try { await NX.fs.copy([p2], dir, true, "both"); } catch (er) { NX.toast(er.message); } } NX.toast("Moved back."); load(); document.dispatchEvent(new CustomEvent("nx:files")); })(); }
         else if (c && (k === "z" || k === "Z") && NX.fxUndo && NX.fxUndo.renames) { ev.preventDefault(); const L = NX.fxUndo.renames; NX.fxUndo = null; (async () => { for (const [p2, old] of L) { try { await NX.fs.rename(p2, old); } catch (er) { NX.toast(er.message); } } NX.toast("Renamed back."); load(); })(); }
         else if (c && (k === "z" || k === "Z") && NX.fxUndo) { ev.preventDefault(); const ids = NX.fxUndo; NX.fxUndo = null; NX.fs.restore(ids).then(() => { NX.toast("Put back."); NX.filesChanged && NX.filesChanged(); load(); }).catch((er) => NX.toast(er.message)); }

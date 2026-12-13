@@ -73,6 +73,12 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(JSON.stringify(await names()) === '["Groceries.txt"]', "Search finds files in the folder");
   await p.keyboard.down("Control"); await p.click(".win[data-app=files] .fx-item"); await p.keyboard.press("a"); await p.keyboard.up("Control"); await wait(150);
   ok(await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-status").textContent.includes("1 selected")), "Ctrl + A while searching selects only what the search shows (not hidden files)");
+  await p.evaluate(async () => { await NX.fs.write("/Documents/Gone.txt", "bye"); document.querySelector(".win[data-app=files] [data-n=reload]").click(); await new Promise((r) => setTimeout(r, 400)); const i = document.querySelector(".win[data-app=files] .fx-search input"); i.value = "gone"; i.dispatchEvent(new Event("input")); }); await wait(300);
+  await p.click(".win[data-app=files] .fx-item"); await p.keyboard.down("Shift"); await p.keyboard.press("Delete"); await p.keyboard.up("Shift"); await wait(200);
+  ok(await p.evaluate(() => /Recycle Bin/.test((document.querySelector(".nx-ask p") || {}).textContent || "")), "Shift + Delete asks before deleting for good");
+  await p.evaluate(() => document.querySelector(".nx-ask [type=submit]").click()); await wait(400);
+  ok(await p.evaluate(async () => !(await NX.fs.list("/Documents")).entries.some((e) => e.name === "Gone.txt") && !(await NX.fs.trash()).entries.some((e) => e.name === "Gone.txt")), "and the file is gone without going to the Recycle Bin");
+  await p.evaluate(() => { const i = document.querySelector(".win[data-app=files] .fx-search input"); i.value = "groc"; i.dispatchEvent(new Event("input")); }); await wait(200);
   await tool("view"); ok(await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-list").classList.contains("list")), "Details view lists files with dates and sizes");
   await shot("explorer");
 
