@@ -189,6 +189,11 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => document.querySelector('.win[data-app=taskmgr] [data-go="notepad"]').click()); await wait(400);
   ok(await p.evaluate(() => { const w = NX.wins.get("notepad"); return !w.min && w.el.classList.contains("active"); }), "Task Manager: clicking an app switches to it, even when it's minimized");
   await p.evaluate(() => NX.closeAll());
+  await p.evaluate(() => { NX.closeAll(); NX.setPref("startup", []); NX.open("taskmgr", { tab: "startup" }); }); await wait(400);
+  ok(await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] .tm-sucnt").textContent === "None are on"), "Task Manager Startup says how many apps are on (none)");
+  await p.evaluate(() => document.querySelector('.win[data-app=taskmgr] [data-su="files"]').click()); await wait(150);
+  ok(await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] .tm-sucnt").textContent === "1 app is on"), "and counts one when it's switched on");
+  await p.evaluate(() => { document.querySelector('.win[data-app=taskmgr] [data-su="files"]').click(); NX.closeAll(); });
 
   // ---------- 1.4: Windows 11 touches ----------
   ok(await p.evaluate(() => !!document.querySelector("#tb-start img.tb-neb") && /nebulux-64\.png/.test(document.querySelector("#tb-start img").src)), "the Start button is the Nebulux nebula");

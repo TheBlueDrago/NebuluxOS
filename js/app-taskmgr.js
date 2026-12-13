@@ -17,7 +17,7 @@
       // the parts above the list (search, sort) are only made when the tab changes, so typing in them isn't interrupted
       function setTab(t) {
         tab = t; body.querySelectorAll("[data-tab]").forEach((b) => { b.classList.toggle("on", b.dataset.tab === tab); b.setAttribute("aria-selected", b.dataset.tab === tab); });
-        tools.innerHTML = tab === "procs" && NX.native ? `<input class="tm-q" type="search" placeholder="Search processes" aria-label="Search processes" value="${NX.esc(q)}"><span class="tm-cnt"></span>` : tab === "startup" ? `<p class="tm-note">These apps open by themselves when you sign in.</p>` : "";
+        tools.innerHTML = tab === "procs" && NX.native ? `<input class="tm-q" type="search" placeholder="Search processes" aria-label="Search processes" value="${NX.esc(q)}"><span class="tm-cnt"></span>` : tab === "startup" ? `<p class="tm-note">These apps open by themselves when you sign in.</p><span class="tm-cnt tm-sucnt"></span>` : "";
         tools.hidden = !tools.innerHTML;
         const qi = tools.querySelector(".tm-q"); if (qi) qi.oninput = () => { q = qi.value.trim().toLowerCase(); draw(); };
         if (tab === "procs" && NX.native && !procs) tick(); else draw();
@@ -50,8 +50,9 @@
         if (tab === "startup") {
           const p = NX.prefs(), su = p.startup || [];
           const L = Object.entries(NX.apps).filter(([id, a]) => (a.builtIn || p.installed.includes(id)) && !a.url && !a.browser && !a.webapp && id !== "settings" && id !== "taskmgr").sort((a, b) => (su.includes(b[0]) - su.includes(a[0])) || a[1].name.localeCompare(b[1].name));
+          suCount();
           box.innerHTML = `<div class="tm-head tm-sh"><span>Name</span><span>When you sign in</span></div>` + L.map(([id, a]) => `<div class="tm-row tm-sr"><span class="tm-app">${NX.icon(a.icon || id, 22)}<b>${NX.esc(a.name)}</b></span><label class="tg"><input type="checkbox" data-su="${id}" ${su.includes(id) ? "checked" : ""} aria-label="Open ${NX.esc(a.name)} when you sign in"><i></i><span>${su.includes(id) ? "Opens" : "Off"}</span></label></div>`).join("");
-          box.querySelectorAll("[data-su]").forEach((c) => (c.onchange = () => { const S = (NX.prefs().startup || []).filter((x) => x !== c.dataset.su); if (c.checked) S.push(c.dataset.su); NX.setPref("startup", S); c.parentElement.querySelector("span").textContent = c.checked ? "Opens" : "Off"; NX.toast(NX.apps[c.dataset.su].name + (c.checked ? " opens when you sign in." : " doesn't open by itself any more.")); }));
+          box.querySelectorAll("[data-su]").forEach((c) => (c.onchange = () => { const S = (NX.prefs().startup || []).filter((x) => x !== c.dataset.su); if (c.checked) S.push(c.dataset.su); NX.setPref("startup", S); suCount(); c.parentElement.querySelector("span").textContent = c.checked ? "Opens" : "Off"; NX.toast(NX.apps[c.dataset.su].name + (c.checked ? " opens when you sign in." : " doesn't open by itself any more.")); }));
           return;
         }
         const s = last, d = s && s.disk;
@@ -63,6 +64,8 @@
           ${bat && bat.present ? `<div class="tm-card tm-bat"><div class="tm-ch"><b>Battery</b><span>${bat.percent}%${bat.charging ? ", charging" : ""}</span></div><div class="tm-bar tm-batbar ${bat.percent <= 20 && !bat.charging ? "low" : ""}" role="meter" aria-label="Battery" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${bat.percent}"><i style="width:${bat.percent}%"></i></div><small>${bat.minutes ? (bat.charging ? "Full in about " : "About ") + (bat.minutes >= 60 ? Math.floor(bat.minutes / 60) + " h " : "") + (bat.minutes % 60) + " min" + (bat.charging ? "" : " left") : bat.charging ? "Plugged in" : "On battery"}</small></div>` : ""}
           <div class="tm-card tm-facts"><div><span>Open apps</span><b>${NX.wins.size + [...(NX.nativeRunning || [])].filter((id) => !NX.wins.has(id)).length}</b></div><div><span>Up time</span><b>${s && s.uptime ? upTime(s.uptime) : "-"}</b></div>${procTotal ? `<div><span>Processes</span><b>${procTotal}</b></div>` : ""}</div></div>`;
       }
+      // how many apps open at sign-in
+      const suCount = () => { const e = tools.querySelector(".tm-sucnt"), n = (NX.prefs().startup || []).filter((id) => NX.apps[id]).length; if (e) e.textContent = n ? n + (n === 1 ? " app is on" : " apps are on") : "None are on"; };
       // up time past a day reads "2 d 03:04:05" (it used to start over at 24 hours)
       const upTime = (sec) => (sec >= 86400 ? Math.floor(sec / 86400) + " d " : "") + new Date((sec % 86400) * 1000).toISOString().slice(11, 19);
       async function tick() {
