@@ -902,7 +902,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   // File Explorer: right-click New spreadsheet makes the file in that folder and opens it in Nebulux Sheets
   await p.evaluate(async () => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(700);
   await p.evaluate(() => { const l = document.querySelector(".win[data-app=files] .fx-list"), r = l.getBoundingClientRect(); l.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.right - 20, clientY: r.bottom - 20 })); }); await wait(200);
-  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /New spreadsheet/.test(x.textContent)).click()); await wait(300);
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.trim() === "Spreadsheet").click()); await wait(300);
   { const inp = await p.$(".win[data-app=files] .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Chores.csv"); await p.keyboard.press("Enter"); await wait(900); }
   ok(await p.evaluate(async () => (await NX.fs.list(await NX.folder("Documents"))).entries.some((e) => e.name === "Chores.csv") && !!NX.wins.get("sheets") && /Chores.csv/.test(document.querySelector(".win[data-app=sheets] .sh-name").textContent)), "File Explorer's New spreadsheet makes the file and opens it in Nebulux Sheets");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
