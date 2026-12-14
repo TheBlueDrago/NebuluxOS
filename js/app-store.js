@@ -84,7 +84,9 @@
         const arrowRows = []; body.querySelectorAll(".st-rowwrap").forEach((w) => { const row = w.querySelector(".st-row"), step = () => Math.max(160, row.clientWidth * 0.8);
           w.querySelector(".st-arrow.l").onclick = () => row.scrollBy({ left: -step(), behavior: "smooth" }); w.querySelector(".st-arrow.r").onclick = () => row.scrollBy({ left: step(), behavior: "smooth" });
           const L = w.querySelector(".st-arrow.l"), R = w.querySelector(".st-arrow.r"), measure = () => [row.scrollLeft < 8, row.scrollLeft + row.clientWidth >= row.scrollWidth - 8], set = ([l, r]) => { L.hidden = l; R.hidden = r; };
-          row.onscroll = () => set(measure()); arrowRows.push([measure, set]); });
+          row.onscroll = () => set(measure()); arrowRows.push([measure, set]);
+          // 4.8.6: rows below the window are not drawn until you scroll to them, so the arrows are checked again then
+          w.addEventListener("contentvisibilityautostatechange", (e) => { if (!e.skipped) set(measure()); }); });
         // read every row first, then change the arrows, so the page is only laid out once (4.8.3: the Store opened with a stutter)
         arrowRows.map(([m, st]) => [m(), st]).forEach(([v, st]) => st(v)); arrowRows.length = 0;
         body.querySelectorAll("[data-app-open]").forEach((b) => (b.onclick = () => { view = "app:" + b.dataset.appOpen; draw(); }));

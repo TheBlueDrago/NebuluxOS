@@ -364,8 +364,11 @@
     return F;
   };
   NX.startUnfold = (fid, app) => { const p = NX.prefs(); let F = startFolders(p).map((x) => (x.id === fid ? { ...x, apps: x.apps.filter((a) => a !== app) } : x)); const gone = F.find((x) => x.id === fid && x.apps.length < 2);
-    if (gone) { F = F.filter((x) => x !== gone); const ord = (p.startOrder || []).map((k) => (k === "fld:" + fid ? gone.apps[0] : k)).filter(Boolean); NX.setPref("startOrder", ord); }
-    NX.setPref("startFolders", F); };
+    // 4.8.6: the app comes out right after its folder (it used to go to the end of Pinned, now maybe pages away)
+    let ord = (p.startOrder || []).filter((k) => k !== app); const at = ord.indexOf("fld:" + fid);
+    if (gone) { F = F.filter((x) => x !== gone); ord = ord.map((k) => (k === "fld:" + fid ? gone.apps[0] : k)).filter(Boolean); }
+    if (at >= 0) ord.splice(at + 1, 0, app);
+    NX.setPref("startOrder", ord); NX.setPref("startFolders", F); };
   function foldOpen(S, fid) {
     const fo = startFolders(NX.prefs()).find((x) => x.id === fid); if (!fo) return; const old = S.querySelector(".sm-fpanel"); if (old) old.remove();
     const all = visibleApps(), apps = fo.apps.filter((a) => all.includes(a));
@@ -386,6 +389,9 @@
   const storeHits = (q, list) => { if (list.length || webAddr(q)) return ""; const ql = String(q || "").trim().toLowerCase(); if (ql.length < 3) return "";
     const ids = Object.keys(NX.apps).filter((id) => !NX.apps[id].builtIn && !list.includes(id) && NX.apps[id].category && NX.apps[id].name.toLowerCase().includes(ql)).slice(0, 2);
     return ids.map((id) => `<button class="sm-res" data-sapp="${id}">${NX.icon(NX.apps[id].icon || id, 32)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>Get it from the Nebulux Store</small></span></button>`).join(""); };
+  // 4.8.6: Pinned shows one page at a time (3 rows), with dots to move between pages, so Start opens quicker and Recommended stays in view
+  var smPage = 0;
+  const smPer = () => (matchMedia("(max-width:700px)").matches ? 4 : 6) * 3;
   function startDraw(q, view) {
     const p = NX.prefs(), all = visibleApps(), me = NX.me;
     if (view === "all" && !q) return allAppsDraw(all, me);
@@ -399,7 +405,7 @@
     const rec = p.recent.filter((id) => all.includes(id)).slice(0, 4);
     $("#start").innerHTML = `<label class="sm-search">${NX.icon("search", 16)}<input placeholder="Search for apps, settings and the web" aria-label="Search" value="${NX.esc(q || "")}"></label>
       <div class="sm-body ${q ? "sm-searching" : ""}">${q ? `<div class="sm-split"><div class="sm-left"><h4>Best match</h4><div class="sm-results">${webAddr(q) ? `<button class="sm-res" data-url="${NX.esc(webAddr(q))}">${NX.icon("google", 32)}<span><b>Open ${NX.esc(q.trim())}</b><small>Go to this website</small></span></button>` : ""}${list.map((id) => `<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 32)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>App</small></span></button>`).join("")}${storeHits(q, list)}<button class="sm-res" data-web="1">${NX.icon("google", 32)}<span><b>${NX.esc(q)}</b><small>Search the web with Google</small></span></button></div></div><aside class="sm-detail" aria-label="Details"></aside></div>` :
-      `<div class="sm-h"><h4>Pinned</h4><button class="sm-all" data-allapps="1">All apps ${NX.icon("chevron", 12)}</button></div><div class="sm-grid">${list.map(tileHTML).join("")}</div>
+      `<div class="sm-h"><h4>Pinned</h4><button class="sm-all" data-allapps="1">All apps ${NX.icon("chevron", 12)}</button></div>${(() => { const per = smPer(), pages = Math.max(1, Math.ceil(list.length / per)); smPage = Math.min(Math.max(0, smPage), pages - 1); return `<div class="sm-pins"><div class="sm-grid">${list.slice(smPage * per, smPage * per + per).map(tileHTML).join("")}</div>${pages > 1 ? `<div class="sm-dots" role="tablist" aria-label="Pinned pages">${Array.from({ length: pages }, (x, i) => `<button class="sm-dot ${i === smPage ? "on" : ""}" data-pg="${i}" role="tab" aria-selected="${i === smPage}" aria-label="Page ${i + 1} of ${pages}"></button>`).join("")}</div>` : ""}</div>`; })()}
       <div class="sm-h"><h4>Recommended</h4>${NX.prefs().showrecent !== false && NX.data("recent-files", []).length ? `<button class="sm-all" data-recmore="1">More ${NX.icon("chevron", 11)}</button>` : ""}</div><div class="sm-rec">${recHTML(rec)}</div>`}</div>
       ${smFoot(me)}`;
     const S = $("#start"), si = $(".sm-search input", S);
@@ -416,6 +422,9 @@
     S.querySelectorAll("[data-rfile]").forEach((b) => { const f = NX.data("recent-files", [])[+b.dataset.rfile]; if (f && f.kind === "image" && NX.fs && NX.fs.url) NX.fs.url(f.path).then((u) => { const i = b.querySelector("svg"); if (i) i.outerHTML = `<img class="sm-thumb" src="${NX.esc(u)}" alt="">`; }).catch(() => {}); });
     $("[data-me]", S).onclick = () => { closeFlyouts(); NX.open("settings", { page: "accounts" }); };
     smFootWire(S);
+    S.querySelectorAll("[data-pg]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); smPage = +b.dataset.pg; startDraw(""); const d = S.querySelector(".sm-dot.on"); if (d) d.focus(); }));
+    // the mouse wheel over Pinned turns the page
+    const pins = S.querySelector(".sm-pins"); if (pins && pins.querySelector(".sm-dots")) { let wt = 0; pins.onwheel = (e) => { e.preventDefault(); const now = Date.now(); if (now - wt < 350 || !e.deltaY) return; const n = pins.querySelectorAll(".sm-dot").length, to = smPage + (e.deltaY > 0 ? 1 : -1); if (to < 0 || to >= n) return; wt = now; smPage = to; startDraw(""); }; }
     const keyOf = (t) => t.dataset.app || "fld:" + t.dataset.fold;
     S.querySelectorAll(".sm-grid .sm-tile[data-fold]").forEach((t) => (t.onclick = (e) => { e.stopPropagation(); foldOpen(S, t.dataset.fold); }));
     S.querySelectorAll(".sm-grid .sm-tile[data-app], .sm-grid .sm-tile[data-fold]").forEach((t) => { t.draggable = true;
@@ -424,8 +433,8 @@
       t.ondragover = (e) => { e.preventDefault(); t.classList.add("drop"); }; t.ondragleave = () => t.classList.remove("drop");
       t.ondrop = (e) => { e.preventDefault(); t.classList.remove("drop"); const from = e.dataTransfer.getData("text/nx-pin"), to = keyOf(t); if (!from || from === to) return;
         const r = t.getBoundingClientRect(), mid = Math.abs(e.clientX - (r.left + r.width / 2)) < r.width * 0.28;
-        if (mid && !from.startsWith("fld:")) { NX.setPref("startOrder", [...S.querySelectorAll(".sm-grid .sm-tile")].map(keyOf)); NX.startFolder(to, from); startDraw(""); return; }
-        const cur = [...S.querySelectorAll(".sm-grid .sm-tile")].map(keyOf).filter((x) => x !== from); cur.splice(cur.indexOf(to), 0, from); NX.setPref("startOrder", cur); startDraw(""); };
+        if (mid && !from.startsWith("fld:")) { NX.setPref("startOrder", list.slice()); NX.startFolder(to, from); startDraw(""); return; }
+        const cur = list.filter((x) => x !== from); cur.splice(cur.indexOf(to), 0, from); NX.setPref("startOrder", cur); startDraw(""); };
     });
     const rm = $("[data-recmore]", S); if (rm) rm.onclick = (e) => { e.stopPropagation(); closeFlyouts(); NX.open("files", { path: "::recent" }); };
   }
@@ -538,7 +547,7 @@
     web.insertAdjacentHTML("beforebegin", `<h4 class="sm-sub">Files</h4>` + found.map((e, i) => `<button class="sm-res" data-sfile="${i}">${NX.icon(FI[e.kind] || "file", 28)}<span><b>${NX.esc(e.name)}</b><small>${NX.esc(e.where)}</small></span></button>`).join(""));
     box.querySelectorAll("[data-sfile]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.openFile(found[+b.dataset.sfile]); }));
   }
-  function toggleStart(focus) { if (NX.browserHide) NX.browserHide(); if (NX.nativeHideActive) NX.nativeHideActive(); const S = $("#start"); if (!S.hidden) { closeFlyouts(); return; } closeFlyouts("start"); startDraw(""); S.hidden = false; if (focus) setTimeout(() => $(".sm-search input").focus(), 30); }
+  function toggleStart(focus) { if (NX.browserHide) NX.browserHide(); if (NX.nativeHideActive) NX.nativeHideActive(); const S = $("#start"); if (!S.hidden) { closeFlyouts(); return; } closeFlyouts("start"); smPage = 0; startDraw(""); S.hidden = false; if (focus) setTimeout(() => $(".sm-search input").focus(), 30); }
   var qsEdit = false; // Edit mode: tap tiles to show or hide them
   function qsDraw() {
     const p = NX.prefs(), t = (k, icon, label, on, more) => more ? `<div class="qs-t qs-split ${on ? "on" : ""}"><button class="qs-main" data-k="${k}" aria-label="${label}">${NX.icon(icon, 18)}</button><button class="qs-more" data-more="${k}" aria-label="${label} list">${NX.icon("chevron", 12)}</button><span>${label}</span></div>` : `<button class="qs-t ${on ? "on" : ""}" data-k="${k}">${NX.icon(icon, 18)}<span>${label}</span></button>`;

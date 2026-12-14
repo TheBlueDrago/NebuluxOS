@@ -717,6 +717,22 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.keyboard.press("Enter"); await wait(600);
   ok(await p.evaluate(() => NX.wins.has("settings")), "and Enter opens the best match");
   await p.evaluate(() => { NX.closeAll(); NX.shell.closeFlyouts(); }); await wait(200);
+  // 4.8.6: Pinned is one page of 3 rows with page dots; the wheel and the dots turn the page; Recommended is in view
+  if (W >= 700) {
+    await p.click("#tb-start"); await wait(300);
+    const pg = await p.evaluate(() => { const S = document.querySelector("#start"), r = S.querySelector(".sm-rec").getBoundingClientRect(), sr = S.getBoundingClientRect(); return { tiles: S.querySelectorAll(".sm-grid .sm-tile").length, dots: S.querySelectorAll(".sm-dot").length, on: [...S.querySelectorAll(".sm-dot")].findIndex((d) => d.classList.contains("on")), first: S.querySelector(".sm-grid .sm-tile").textContent.trim(), recIn: r.top > sr.top && r.bottom <= sr.bottom }; });
+    ok(pg.tiles === 18 && pg.dots >= 2 && pg.on === 0, "Start shows one page of 18 pinned apps with page dots (" + pg.tiles + ", " + pg.dots + " dots)");
+    ok(pg.recIn, "and Recommended is in view without scrolling");
+    await p.evaluate(() => document.querySelector("#start .sm-pins").dispatchEvent(new WheelEvent("wheel", { deltaY: 120, bubbles: true, cancelable: true }))); await wait(150);
+    const pg2 = await p.evaluate(() => ({ on: [...document.querySelectorAll("#start .sm-dot")].findIndex((d) => d.classList.contains("on")), first: document.querySelector("#start .sm-grid .sm-tile").textContent.trim() }));
+    ok(pg2.on === 1 && pg2.first !== pg.first, "the mouse wheel turns to the next page");
+    await p.evaluate(() => document.querySelector("#start [data-pg='0']").click()); await wait(150);
+    ok(await p.evaluate((f) => document.querySelector("#start .sm-dot").classList.contains("on") && document.querySelector("#start .sm-grid .sm-tile").textContent.trim() === f, pg.first), "and a dot goes back to the first page");
+    await p.keyboard.press("Escape"); await wait(250);
+    await p.click("#tb-start"); await wait(300);
+    ok(await p.evaluate(() => document.querySelector("#start .sm-dot").classList.contains("on")), "Start opens at the first page again");
+    await p.keyboard.press("Escape"); await wait(250);
+  }
   await p.click("#tb-start"); await wait(300); await p.evaluate(() => document.querySelector("#start .sm-tile").focus());
   const t0 = await p.evaluate(() => document.activeElement.textContent.trim()); await p.keyboard.press("ArrowRight"); await wait(80);
   const t1 = await p.evaluate(() => document.activeElement.textContent.trim()); await p.keyboard.press("ArrowDown"); await wait(80);

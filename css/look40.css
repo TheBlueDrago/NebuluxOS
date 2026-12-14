@@ -2040,3 +2040,16 @@ button.s-str{all:unset;box-sizing:border-box;display:grid;grid-template-columns:
 .fx-dling{color:var(--accent,#a78bfa)!important;font-weight:600}
 .tm-sucnt{margin-left:auto}
 .p-size input{width:76px}
+/* 4.8.6: the Store only draws the rows you can see, so it opens faster */
+.st-rowwrap{content-visibility:auto;contain-intrinsic-size:auto 213px}
+/* 4.8.6: Start's Pinned is one page of three rows with page dots on the right; Recommended always shows below it */
+#start .sm-body{overflow:hidden}
+.sm-pins{position:relative;padding-right:22px}
+.sm-pins .sm-grid{grid-auto-rows:90px;min-height:calc(90px * 3 + 8px);align-content:start;margin-bottom:6px}
+.sm-dots{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;align-items:center}
+.sm-dot{width:16px;height:16px;border-radius:50%;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.sm-dot::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--sub);opacity:.55;transition:all .15s}
+.sm-dot:hover::before{opacity:.9}
+.sm-dot.on::before{background:var(--txt);opacity:1;height:14px;border-radius:3px}
+#start .sm-rec{max-height:none}
+@media (max-width:700px){#start .sm-body{overflow:auto}.sm-pins .sm-grid{grid-auto-rows:auto;min-height:0}}
