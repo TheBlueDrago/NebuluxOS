@@ -549,7 +549,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   // desktop: Sort by name
   const deskBefore = await p.evaluate(() => NX.prefs().desktop.slice());
   await p.evaluate(() => { NX.closeAll(); document.querySelector("#desktop").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: Math.min(innerWidth - 60, 600), clientY: 200 })); }); await wait(300);
-  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /Sort by name/.test(b.textContent)).click()); await wait(300);
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => b.textContent.trim() === "Name").click()); await wait(300);
   ok(await p.evaluate(() => { const n = [...document.querySelectorAll("#icons .dicon:not(.dbin):not(.dfile)")].map((b) => b.textContent.trim()); return n.length > 1 && n.every((x, i) => !i || n[i - 1].localeCompare(x) <= 0); }), "right-click the desktop > Sort by name puts the icons A to Z");
   await p.evaluate((d) => { NX.setPref("desktop", d); NX.shell.icons(); }, deskBefore);
   // Quick Search before typing: recent apps and files
@@ -908,7 +908,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   // the desktop's right-click menu makes a new presentation on the desktop and opens it in Nebulux Slides
   await p.evaluate(() => { NX.closeAll(); NX.setData("slides-doc", null); const d = document.getElementById("desktop"); d.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 700, clientY: 300 })); }); await wait(200);
-  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /New presentation/.test(x.textContent)).click()); await wait(300);
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.trim() === "Presentation").click()); await wait(300);
   { const inp = await p.$("#desktop .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Pitch.slides"); await p.keyboard.press("Enter"); await wait(900); }
   ok(await p.evaluate(async () => (await NX.fs.list(await NX.folder("Desktop"))).entries.some((e) => e.name === "Pitch.slides") && !!NX.wins.get("slides")), "the desktop's New presentation makes the file on the desktop and opens Nebulux Slides");
   await p.evaluate(() => document.querySelector(".win[data-app=slides] [data-a=open]").click()); await wait(400);

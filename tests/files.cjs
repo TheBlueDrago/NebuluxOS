@@ -717,6 +717,24 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.keyboard.press("Enter"); await wait(600);
   ok(await p.evaluate(() => NX.wins.has("settings")), "and Enter opens the best match");
   await p.evaluate(() => { NX.closeAll(); NX.shell.closeFlyouts(); }); await wait(200);
+  // 4.8.6: the desktop menu is laid out like Windows 11, with View, Sort by and New opening beside it, and it never goes under the taskbar
+  if (W >= 700) {
+    const dm = (x, y) => p.evaluate((x, y) => document.querySelector("#desktop").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y })), x, y);
+    await dm(W / 2, H - 70); await wait(250);
+    const mb = await p.evaluate(() => { const m = document.querySelector("#ctx"), t = document.querySelector("#taskbar"); return { bottom: m.getBoundingClientRect().bottom, tb: t.getBoundingClientRect().top, top: [...m.querySelectorAll(":scope > button, :scope > .ctx-subw > button")].slice(0, 4).map((b) => b.textContent.trim()).join() }; });
+    ok(mb.bottom <= mb.tb && mb.top === "View,Sort by,Refresh,New", "the desktop menu starts with View, Sort by, Refresh and New, and stays above the taskbar (" + mb.top + ")");
+    await p.keyboard.press("ArrowRight"); await wait(150);
+    ok(await p.evaluate(() => { const sub = document.querySelector("#ctx .ctx-sub"); return !sub.hidden && sub.contains(document.activeElement) && document.activeElement.textContent.trim() === "Large icons"; }), "the Right arrow opens View's menu at Large icons");
+    await p.keyboard.press("ArrowLeft"); await wait(100);
+    ok(await p.evaluate(() => document.querySelector("#ctx .ctx-sub").hidden && document.activeElement.dataset.sub === "0" && !document.querySelector("#ctx").hidden), "and Left closes it, back on View");
+    await p.keyboard.press("Escape"); await wait(150);
+    await dm(W - 30, 120); await wait(250);
+    const nb = await p.evaluate(() => { const r = [...document.querySelectorAll("#ctx [data-sub]")].find((b) => b.textContent.trim() === "New").getBoundingClientRect(); return { x: r.x, y: r.y, height: r.height }; });
+    await p.mouse.move(nb.x + 20, nb.y + nb.height / 2); await wait(450);
+    const sr = await p.evaluate(() => { const sub = [...document.querySelectorAll("#ctx [data-sub]")].find((b) => b.textContent.trim() === "New").nextElementSibling, r = sub.getBoundingClientRect(); return { open: !sub.hidden, left: r.left, right: r.right, items: [...sub.querySelectorAll("button")].map((b) => b.textContent.trim()).slice(0, 2).join() }; });
+    ok(sr.open && sr.right <= W && sr.right <= nb.x + 16 && sr.items === "Folder,Text document", "pointing at New opens its menu, on the left when there's no room on the right (" + sr.items + " " + [sr.open, Math.round(sr.left), Math.round(sr.right), Math.round(nb.x)] + ")");
+    await p.keyboard.press("Escape"); await wait(100); await p.keyboard.press("Escape"); await wait(150);
+  }
   // 4.8.6: Pinned is one page of 3 rows with page dots; the wheel and the dots turn the page; Recommended is in view
   if (W >= 700) {
     await p.click("#tb-start"); await wait(300);

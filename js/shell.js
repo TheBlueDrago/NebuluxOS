@@ -236,10 +236,37 @@
     [/^open in new tab/i, "plus"], [/^open/i, "fwd"], [/^cut$/i, "cut"], [/^copy$/i, "copy"], [/^paste$/i, "paste"], [/^rename/i, "rename"], [/^delete|for good|^empty/i, "trash"], [/^restore$/i, "restart"], [/properties/i, "info"], [/tag/i, "tag"],
     [/unpin|pin to|quick access|taskbar/i, "pin"], [/^close/i, "close"], [/^minimize/i, "min"], [/^maximize|^restore/i, "max"], [/on top/i, "up"], [/uninstall/i, "trash"], [/settings/i, "settings"], [/desktop/i, "display"]];
   const micon = (t) => { const m = MICON.find(([re]) => re.test(t)); return m ? NX.icon(m[1], 15) : `<span class="ctx-sp"></span>`; };
+  // 4.8.6: an item can open a submenu, like Windows (View, Sort by, New): [label, [items], icon]
+  const menuItems = (items, pre) => items.map(([t, fn, ic], i) => fn === null ? (t ? `<div class="ctx-h">${NX.esc(t)}</div>` : `<i class="ctx-sep"></i>`)
+    : Array.isArray(fn) ? `<div class="ctx-subw"><button data-sub="${pre}${i}" aria-haspopup="menu" aria-expanded="false">${ic ? NX.icon(ic, 16) : micon(t)}<span>${NX.esc(t)}</span><i class="ctx-more">${NX.icon("chevron", 12)}</i></button><div class="ctx ctx-sub" role="menu" hidden>${menuItems(fn, pre + i + ".")}</div></div>`
+    : `<button data-i="${pre}${i}">${ic ? NX.icon(ic, 16) : micon(t)}<span>${NX.esc(t)}</span></button>`).join("");
+  // the room above the taskbar
+  const menuFloor = () => { const tb = document.getElementById("taskbar"); const r = tb && !tb.hidden ? tb.getBoundingClientRect() : null; return r && r.height && r.top > innerHeight / 2 ? r.top : innerHeight; };
+  function subOpen(b, focus) {
+    const m = $("#ctx"), w = b.parentElement, sub = w.querySelector(":scope > .ctx-sub");
+    w.parentElement.querySelectorAll(":scope > .ctx-subw > .ctx-sub").forEach((o) => { if (o !== sub && !o.hidden) { o.hidden = true; o.previousElementSibling.setAttribute("aria-expanded", "false"); o.previousElementSibling.classList.remove("open"); } });
+    sub.hidden = false; b.setAttribute("aria-expanded", "true"); b.classList.add("open");
+    sub.style.left = ""; sub.style.right = ""; sub.style.top = "";
+    const br = b.getBoundingClientRect(), sr = sub.getBoundingClientRect(), floor = menuFloor();
+    // to the right of the item, or to the left when there's no room
+    if (br.right + sr.width - 4 > innerWidth - 4) sub.style.left = (br.left - w.getBoundingClientRect().left - sr.width + 4) + "px"; else sub.style.left = (br.width - 4) + "px";
+    let top = -6; if (br.top + top + sr.height > floor - 6) top = Math.max(6 - br.top, floor - 6 - br.top - sr.height); sub.style.top = top + "px";
+    if (focus) { const f = sub.querySelector(":scope > button, :scope > .ctx-subw > button"); if (f) f.focus({ preventScroll: true }); }
+  }
+  const subClose = (sub) => { if (!sub || sub.hidden) return; sub.hidden = true; sub.querySelectorAll(".ctx-sub").forEach((x) => (x.hidden = true)); const b = sub.previousElementSibling; b.setAttribute("aria-expanded", "false"); b.classList.remove("open"); };
   function menu(x, y, items) {
-    closeFlyouts(); const m = $("#ctx"); m.innerHTML = items.map(([t, fn, ic], i) => fn === null ? (t ? `<div class="ctx-h">${NX.esc(t)}</div>` : `<i class="ctx-sep"></i>`) : `<button data-i="${i}">${ic ? NX.icon(ic, 16) : micon(t)}<span>${NX.esc(t)}</span></button>`).join(""); m.hidden = false;
-    const r = m.getBoundingClientRect(); m.style.left = Math.min(x, innerWidth - r.width - 6) + "px"; m.style.top = Math.min(y, innerHeight - r.height - 6) + "px";
-    m.querySelectorAll("button").forEach((b) => (b.onclick = () => { m.hidden = true; menuBack(); items[+b.dataset.i][1](); }));
+    closeFlyouts(); const m = $("#ctx"); m.innerHTML = menuItems(items, ""); m.style.maxHeight = ""; m.hidden = false;
+    // below the pointer when it fits, otherwise above it (never under the taskbar); a very long menu scrolls
+    const floor = menuFloor(), r = m.getBoundingClientRect(); if (r.height > floor - 12) m.style.maxHeight = (floor - 12) + "px";
+    const h = m.getBoundingClientRect().height; m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + "px"; m.style.top = Math.max(6, y + h <= floor - 6 ? y : y - h >= 6 ? y - h : floor - 6 - h) + "px";
+    const pick = (path) => path.split(".").reduce((L, k, i, a) => (i === a.length - 1 ? L[+k] : L[+k][1]), items);
+    m.querySelectorAll("button[data-i]").forEach((b) => (b.onclick = () => { m.hidden = true; menuBack(); pick(b.dataset.i)[1](); }));
+    m.querySelectorAll("button[data-sub]").forEach((b) => { let t = 0;
+      b.onclick = (e) => { e.stopPropagation(); const sub = b.nextElementSibling; if (sub.hidden) subOpen(b, e.detail === 0); else subClose(sub); };
+      b.parentElement.onpointerenter = () => { clearTimeout(t); t = setTimeout(() => subOpen(b, false), 180); };
+      b.parentElement.onpointerleave = () => { clearTimeout(t); t = setTimeout(() => subClose(b.nextElementSibling), 300); }; });
+    // pointing at a plain item closes the other submenus at its level
+    m.querySelectorAll("button[data-i]").forEach((b) => b.addEventListener("pointerenter", () => b.parentElement.querySelectorAll(":scope > .ctx-subw > .ctx-sub").forEach(subClose)));
     // the keyboard (4.4): the first item is ready, Up and Down (and Home, End) move, Enter picks, Esc closes and goes back
     m.setAttribute("role", "menu"); m.querySelectorAll("button").forEach((b) => b.setAttribute("role", "menuitem"));
     menuFrom = document.activeElement && document.activeElement !== document.body && !m.contains(document.activeElement) ? document.activeElement : menuFrom;
@@ -248,7 +275,10 @@
   let menuFrom = null; const menuBack = () => { const f = menuFrom; menuFrom = null; if (f && f.isConnected) try { f.focus({ preventScroll: true }); } catch (e) { /* gone */ } };
   addEventListener("keydown", (e) => {
     const m = document.getElementById("ctx"); if (!m || m.hidden) return;
-    const L = [...m.querySelectorAll("button")], i = L.indexOf(document.activeElement);
+    const lvl = document.activeElement && m.contains(document.activeElement) ? document.activeElement.closest(".ctx") : m;
+    const L = [...lvl.querySelectorAll(":scope > button, :scope > .ctx-subw > button")], i = L.indexOf(document.activeElement);
+    if (e.key === "ArrowRight" && document.activeElement && document.activeElement.dataset.sub) { e.preventDefault(); e.stopPropagation(); subOpen(document.activeElement, true); return; }
+    if ((e.key === "ArrowLeft" || e.key === "Escape") && lvl !== m) { e.preventDefault(); e.stopPropagation(); const b = lvl.previousElementSibling; subClose(lvl); b.focus(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); const n = L.length; if (n) L[((i < 0 ? (e.key === "ArrowDown" ? -1 : 0) : i) + (e.key === "ArrowDown" ? 1 : -1) + n) % n].focus(); }
     else if (e.key === "Home" || e.key === "End") { e.preventDefault(); e.stopPropagation(); (e.key === "Home" ? L[0] : L[L.length - 1]).focus(); }
     else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); m.hidden = true; menuBack(); }
@@ -777,7 +807,13 @@
     document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".dicon")) { document.querySelectorAll(".dicon.sel").forEach((x) => x.classList.remove("sel")); sel = null; } });
     $("#desktop").addEventListener("contextmenu", (e) => {
       if (e.target.closest(".win") || e.target.closest("#taskbar") || e.target.closest(".dicon") || e.target.closest("#start,#qs,#cal")) return;
-      e.preventDefault(); menu(e.clientX, e.clientY, [["New folder", () => NX.desktopNew && NX.desktopNew(true)], ["New text document", () => NX.desktopNew && NX.desktopNew(false)], ...(NX.desktopNewDoc && NX.apps.write ? [["New document", () => NX.desktopNewDoc("doc"), "write"], ["New spreadsheet", () => NX.desktopNewDoc("sheet"), "sheets"], ["New presentation", () => NX.desktopNewDoc("slides"), "slides"]] : []), ["Refresh", () => { icons(); }], [NX.prefs().stacks ? "Stop using stacks" : "Use stacks", () => NX.setPref("stacks", !NX.prefs().stacks)], ["Sort by name", () => { const P = NX.prefs(); NX.setPref("desktop", [...P.desktop].sort((x, y) => (NX.apps[x] ? NX.apps[x].name : x).localeCompare(NX.apps[y] ? NX.apps[y].name : y))); icons(); }, "listv"], ["", null], ["View", null], ...[["large", "Large icons"], ["medium", "Medium icons"], ["small", "Small icons"]].map(([k, t]) => [t, () => { NX.setPref("iconSize", k); icons(); }, (NX.prefs().iconSize || "medium") === k ? "check" : "blank"]), ["", null], ["Desktop widgets", () => NX.open("settings", { page: "personal" })], ["Next background", () => { const p = NX.prefs(), n = NX.wallpapers.length, cur = typeof p.wallpaper === "number" ? p.wallpaper : -1; NX.setPref("wallpaper", (cur + 1) % n); NX.toast(NX.wallpapers[(cur + 1) % n].name + "."); }], ["Display settings", () => NX.open("settings", { page: "system" })], ["Personalize", () => NX.open("settings", { page: "personal" })], ["Open in File Explorer", () => NX.open("files", { place: "Desktop" })]]);
+      e.preventDefault();
+      // 4.8.6: laid out like Windows 11, with View, Sort by and New opening their own menus
+      menu(e.clientX, e.clientY, [["View", [...[["large", "Large icons"], ["medium", "Medium icons"], ["small", "Small icons"]].map(([k, t]) => [t, () => { NX.setPref("iconSize", k); icons(); }, (NX.prefs().iconSize || "medium") === k ? "check" : "blank"]), ["", null], [NX.prefs().stacks ? "Stop using stacks" : "Use stacks", () => NX.setPref("stacks", !NX.prefs().stacks), "blank"]], "grid"],
+        ["Sort by", [["Name", () => { const P = NX.prefs(); NX.setPref("desktop", [...P.desktop].sort((x, y) => (NX.apps[x] ? NX.apps[x].name : x).localeCompare(NX.apps[y] ? NX.apps[y].name : y))); icons(); }, "listv"]], "listv"],
+        ["Refresh", () => { icons(); }], ["", null],
+        ["New", [["Folder", () => NX.desktopNew && NX.desktopNew(true), "folder"], ["", null], ["Text document", () => NX.desktopNew && NX.desktopNew(false), "file"], ...(NX.desktopNewDoc && NX.apps.write ? [["Document", () => NX.desktopNewDoc("doc"), "write"], ["Spreadsheet", () => NX.desktopNewDoc("sheet"), "sheets"], ["Presentation", () => NX.desktopNewDoc("slides"), "slides"]] : [])], "plus"],
+        ["", null], ["Desktop widgets", () => NX.open("settings", { page: "personal" })], ["Next background", () => { const p = NX.prefs(), n = NX.wallpapers.length, cur = typeof p.wallpaper === "number" ? p.wallpaper : -1; NX.setPref("wallpaper", (cur + 1) % n); NX.toast(NX.wallpapers[(cur + 1) % n].name + "."); }], ["Display settings", () => NX.open("settings", { page: "system" })], ["Personalize", () => NX.open("settings", { page: "personal" })], ["Open in File Explorer", () => NX.open("files", { place: "Desktop" })]]);
     });
     // right-click an empty part of the taskbar: Task Manager and the taskbar's settings, like Windows
     $("#taskbar").addEventListener("contextmenu", (e) => {
