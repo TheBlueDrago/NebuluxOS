@@ -92,7 +92,7 @@
         card.querySelector("[data-nl=retry]").onclick = () => { close(); NX.webOpened.delete(id); NX.api("POST", "/native/close", { wm }).catch(() => {}).finally(() => setTimeout(() => NX.open(id), 800)); };
         card.querySelector("[data-nl=wait]").onclick = () => { const sl = card.querySelector(".nl-slow"); if (sl) sl.innerHTML = "<small>Still opening...</small>"; };
       }
-      try { const r = await NX.api("POST", "/native/running", { apps: { [id]: wm } }); if ((r.running || []).includes(id)) { close(); nativeRunning(); } } catch (e) { /* try again next second */ }
+      try { const r = await NX.api("POST", "/native/running", { apps: { [id]: wm } }); openQueued(r); if ((r.running || []).includes(id)) { close(); nativeRunning(); } } catch (e) { /* try again next second */ }
     }, 1000));
     return close;
   };
@@ -106,9 +106,11 @@
   // Start, the desktop and the OS's own windows need the keyboard: the app window in front steps aside. Asked whenever an
   // app is running (not only when the last check saw one in front: a window that just opened may not have been seen yet)
   NX.nativeHideActive = () => { if (NX.nativeActive.size || NX.nativeRunning.size || (NX.webOpened && NX.webOpened.size)) NX.api("POST", "/native/hide", { apps: allMap() }).catch(() => {}); };
+  // what real apps asked to open ("Show in folder"): handed over once, to whichever check asks first
+  function openQueued(r) { for (const f of r.open || []) { try { NX.openFile(f, []); } catch (e) { /* the rest still open */ } } }
   async function nativeRunning() {
     const m = nativeMap(); if (!Object.keys(m).length && !NX.xwatch) { if (NX.nativeRunning.size) { NX.nativeRunning.clear(); NX.shell && NX.shell.taskbar(); } return; }
-    try { const r = await NX.api("POST", "/native/running", { apps: m }); for (const f of r.open || []) NX.openFile(f, []); const s = new Set(r.running || []), a = new Set(r.active || []); const names = (NX.othersKey || ""); if (NX.othersSeen) { NX.othersSeen(r.others); for (const o of r.others || []) { s.add(o.key); if (o.active) a.add(o.key); } } NX.othersKey = (r.others || []).map((o) => o.key + o.name).join("|"); const changed = names !== NX.othersKey || [...s].join() !== [...NX.nativeRunning].join() || [...a].join() !== [...NX.nativeActive].join(); NX.nativeRunning = s; NX.nativeActive = a; if (changed && NX.shell) NX.shell.taskbar(); } catch (e) { /* next time */ }
+    try { const r = await NX.api("POST", "/native/running", { apps: m }); openQueued(r); const s = new Set(r.running || []), a = new Set(r.active || []); const names = (NX.othersKey || ""); if (NX.othersSeen) { NX.othersSeen(r.others); for (const o of r.others || []) { s.add(o.key); if (o.active) a.add(o.key); } } NX.othersKey = (r.others || []).map((o) => o.key + o.name).join("|"); const changed = names !== NX.othersKey || [...s].join() !== [...NX.nativeRunning].join() || [...a].join() !== [...NX.nativeActive].join(); NX.nativeRunning = s; NX.nativeActive = a; if (changed && NX.shell) NX.shell.taskbar(); } catch (e) { /* next time */ }
   }
   setInterval(() => { if (NX.me) nativeRunning(); }, 3000);
 

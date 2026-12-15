@@ -22,7 +22,7 @@ const others = async () => (await api["POST /native/running"]({ apps: {} })).oth
   for (const f of ["7z.exe", "7z.msi", "npp.exe"]) console.log(f, fs.existsSync(path.join(D, f)) ? fs.statSync(path.join(D, f)).size : "missing");
   // a real installer, clicked through like a person would
   await api["POST /wine/open"]({ path: path.join(D, "7z.exe") }); let w = await until(async () => (await others()).find((o) => /7-zip/i.test(o.name)), 90); await wait(1500); await shot("7z-setup"); console.log(JSON.stringify(w));
-  ok(w, "the 7-Zip installer opens"); await run("xdotool", ["mousemove", "620", "478", "click", "1"]); await wait(12000); await shot("7z-done"); await run("xdotool", ["key", "Return"]); await wait(3000);
+  ok(w, "the 7-Zip installer opens"); await wait(2500); await run("xdotool", ["mousemove", "--sync", "620", "478"]); await wait(500); await run("xdotool", ["click", "1"]); await wait(12000); await shot("7z-done"); await run("xdotool", ["key", "Return"]); await wait(3000);
   let P = (await api["GET /wine"]()).programs; console.log(JSON.stringify(P.map((x) => [x.name, x.file, x.icon.length])));
   await api["POST /wine/open"]({ path: path.join(D, "npp.exe") }); w = await until(async () => (await others()).find((o) => /install|notepad|select/i.test(o.name)), 90); await wait(2000); await shot("npp-setup"); console.log(JSON.stringify(await others()));
   for (let i = 0; i < 9; i++) { await run("xdotool", ["key", "Return"]); await wait(2500); await shot("npp-" + i); }

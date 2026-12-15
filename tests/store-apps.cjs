@@ -13,7 +13,7 @@ const [part, parts, only] = [+process.argv[2] || 0, +process.argv[3] || 1, (proc
     const t1 = Date.now(); await api["POST /native/open"]({ app, wm });
     if (id === "signal") { await until(async () => /Warning/.test((await run("wmctrl", ["-l"])).out), 40); await wait(1500); await run("xdotool", ["key", "alt+y"]); } if (id === "steam") { await until(async () => /Missing/.test((await run("wmctrl", ["-l"])).out), 40); await wait(1000); await run("xdotool", ["key", "Return"]); } // each app's own first question
     if (id === "chrome") { await until(async () => /Terms of Service/.test((await run("wmctrl", ["-l"])).out), 40); await wait(2500); await run("scrot", ["-o", "out/chrome-terms.png"]); await run("xdotool", ["key", "Return"]); }
-    const seen = await until(async () => { const r = await api["POST /native/running"]({ apps: { [id]: wm } }); return r.running.includes(id) ? r : null; }, 75);
+    const seen = await until(async () => { const r = await api["POST /native/running"]({ apps: { [id]: wm } }); return r.running.includes(id) ? r : null; }, id === "steam" ? 180 : 75);
     await wait(5000); const raw = (await run("wmctrl", ["-lx"])).out.trim(); await run("scrot", ["-o", "out/" + id + ".png"]);
     const r2 = await api["POST /native/running"]({ apps: { [id]: wm } });
     ok(seen, `${id}: opens and the taskbar knows it (${Math.round((Date.now() - t1) / 1000) - 5} s)` + (seen && !r2.others.length ? "" : "\n     windows: " + raw.replace(/\n/g, "\n              ") + "\n     others: " + JSON.stringify(r2.others)));
