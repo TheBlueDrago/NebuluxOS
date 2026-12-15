@@ -737,6 +737,16 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     ok(sr.open && sr.right <= W && sr.right <= nb.x + 16 && sr.items === "Folder,Text document", "pointing at New opens its menu, on the left when there's no room on the right (" + sr.items + " " + [sr.open, Math.round(sr.left), Math.round(sr.right), Math.round(nb.x)] + ")");
     await p.keyboard.press("Escape"); await wait(100); await p.keyboard.press("Escape"); await wait(150);
   }
+  // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
+  if (W >= 700) {
+    await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);
+    await p.evaluate(() => NX.taskView()); await wait(300);
+    const tvOn = await p.evaluate(() => getComputedStyle(document.querySelector("#windows")).opacity);
+    await p.evaluate(() => NX.taskView()); await wait(300);
+    const tvOff = await p.evaluate(() => getComputedStyle(document.querySelector("#windows")).opacity);
+    ok(tvOn === "0" && tvOff === "1", "Task View hides the windows behind its cards, and they're back after (" + tvOn + ", " + tvOff + ")");
+    await p.evaluate(() => NX.closeAll());
+  }
   // 4.8.6: Pinned is one page of 3 rows with page dots; the wheel and the dots turn the page; Recommended is in view
   if (W >= 700) {
     await p.click("#tb-start"); await wait(300);

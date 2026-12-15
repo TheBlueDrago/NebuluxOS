@@ -2078,3 +2078,5 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .win{transition:transform .2s var(--ease-win),opacity .15s ease,box-shadow .2s}
 .win.opening{transform:translateY(12px) scale(.96);opacity:0}
 .win.closing{transform:scale(.96);opacity:0;transition:transform .14s ease-in,opacity .12s ease-in}
+/* 4.8.6: Task View like Windows: the windows themselves step away while their cards are shown, leaving the dimmed background */
+#desktop:has(> #taskview:not([hidden])) #windows,#desktop:has(> #taskview:not([hidden])) #icons{opacity:0;transition:opacity .12s}
