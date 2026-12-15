@@ -769,16 +769,17 @@ module.exports = function more({ api, run, FAKE }) {
     const p = spawn("flatpak", ["run", b.app], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
     return { ok: true, started: true };
   };
+  const links = require("./links.js")({ api, run, FAKE, HOME, safe, openWeb: (url) => api["POST /browser/open"]({ url }), front: () => shellFocus() });
   require("./printers.js")({ api, run, FAKE, HOME });
   require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null });
   // which real apps have windows open (for the taskbar), and showing or hiding them from the taskbar
   api["POST /native/running"] = async (b) => {
-    if (FAKE) return { running: Object.entries(b.apps || {}).filter(([, wm]) => fakeRunning.has(wm)).map(([app]) => app), active: [], others: fakeOthers };
+    if (FAKE) return { running: Object.entries(b.apps || {}).filter(([, wm]) => fakeRunning.has(wm)).map(([app]) => app), active: [], others: fakeOthers, open: links.take() };
     const all = await windows(), act = await activeId(), running = [], active = [];
     for (const [app, wm] of Object.entries(b.apps || {}).slice(0, 60)) { if (!okWm(wm)) continue; const mine = mineOf(all, wm); if (mine.length) { running.push(app); if (mine.some((x) => parseInt(x.id, 16) === act)) active.push(app); } }
     if (!active.length && act) { const c = await activeCls(act); for (const [app, wm] of Object.entries(b.apps || {}).slice(0, 60)) if (okWm(wm) && c && c === String(wm).toLowerCase()) { active.push(app); if (!running.includes(app)) running.push(app); } }
     const others = othersOf(all, b.apps || {}).map((o) => ({ key: o.key, name: o.name.slice(0, 80), exe: o.exe, cls: o.cls, active: o.ids.some((id) => parseInt(id, 16) === act) }));
-    return { running, active, others };
+    return { running, active, others, open: links.take() };
   };
   let fakeOthers = []; if (FAKE) api["POST /fake/others"] = async (b) => { fakeOthers = b.others || []; return { ok: true }; };
   api["POST /native/toggle"] = async (b) => {

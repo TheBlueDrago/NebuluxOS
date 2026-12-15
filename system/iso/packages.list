@@ -125,3 +125,7 @@ ipp-usb
 # app is closed before the whole computer freezes (earlyoom)
 zram-tools
 earlyoom
+
+# links between apps (4.8.8): a sign-in page goes back to the app that asked for it
+xdg-utils
+desktop-file-utils

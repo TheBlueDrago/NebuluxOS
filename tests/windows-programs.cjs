@@ -8,6 +8,10 @@ const others = async () => (await api["POST /native/running"]({ apps: {} })).oth
   const t = Date.now(); await api["POST /wine/setup"]();
   const j = await until(async () => { const r = await api["GET /wine"](); return r.ready ? { state: "done" } : r.job && r.job.state === "failed" ? r.job : null; }, 900);
   if (!ok(j && j.state === "done", "Windows programs are set up (" + Math.round((Date.now() - t) / 1000) + " s) " + ((j && j.msg) || ""))) process.exit(1);
+  let opened = ""; api["POST /browser/open"] = async (b) => { opened = b.url; return { ok: true }; };
+  // a link and a folder that an app in its own box opens come to Nebulux OS
+  console.log((await run("flatpak", ["run", "--user", "--command=xdg-open", "org.winehq.Wine", "https://example.com/from-an-app"], 30000)).err); ok(await until(async () => opened === "https://example.com/from-an-app", 15), "a web link in a real app opens in Nebulux OS's browser: " + opened);
+  await run("flatpak", ["run", "--user", "--command=xdg-open", "org.winehq.Wine", path.join(HOME, "Documents")], 30000); const fo = await until(async () => ((await api["POST /native/running"]({ apps: {} })).open || [])[0], 15); ok(fo && fo.dir && fo.name === "Documents", "a folder a real app opens shows in File Explorer: " + JSON.stringify(fo));
   for (const n of ["Hello 64.exe", "Hello 32.exe"]) {
     const r = await api["POST /wine/open"]({ path: path.join(D, n) }); const w = await until(async () => (await others()).find((o) => o.key === r.wm), 120); await shot(n.replace(/\W/g, "-"));
     ok(w && w.name === "Hello Nebulux" && w.exe, n + " opens, and has a place on the taskbar: " + JSON.stringify(w));

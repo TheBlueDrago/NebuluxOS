@@ -43,6 +43,8 @@ systemctl mask getty@tty1.service 2>/dev/null || true
 systemctl mask NetworkManager-wait-online.service 2>/dev/null || true
 for t in apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer e2scrub_reap.service fstrim.timer logrotate.timer dpkg-db-backup.timer; do systemctl mask "$t" 2>/dev/null || true; done
 systemctl enable NetworkManager.service bluetooth.service systemd-timesyncd.service udisks2.service 2>/dev/null || true
+# game controllers work in Steam and other games (4.8.8)
+if apt-cache show steam-devices >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends steam-devices >/dev/null 2>&1 && echo "controllers: added" || echo "controllers: skipped"; fi
 # printing starts when something prints, and printers on the network and on USB are found (4.8.8)
 systemctl enable cups.socket cups.path avahi-daemon.service 2>/dev/null || true
 systemctl disable cups.service 2>/dev/null || true

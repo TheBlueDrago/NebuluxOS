@@ -2,7 +2,7 @@
 // real apps from the Store. Wine is free and runs many Windows programs, not all of them. It isn't part of the USB: it
 // is set up the first time someone opens a Windows program.
 "use strict";
-const fs = require("fs"), path = require("path");
+const fs = require("fs"), path = require("path"), os = require("os");
 const { spawn } = require("child_process");
 const WINE = "org.winehq.Wine";
 // the name a window gets on the taskbar when it doesn't belong to an app the OS knows ("setup.exe" -> "xw-setup-exe")
@@ -33,13 +33,17 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
     return v[v.length - 1] || "";
   }
   const okExe = (p) => /\.(exe|msi)$/i.test(p);
-  const start = (args, dir) => {
+  const start = async (args, dir) => {
     // Windows programs see Documents, Downloads, Desktop, Pictures, Music and Videos (Wine's own rule), and the USB drive
     // the program is on. The rest of the home folder, where the web browser keeps its things, stays out of their reach.
     const root = rootOf(dir), extra = root && root !== HOME ? ["--filesystem=" + root] : [];
-    const p = spawn("flatpak", ["run", "--user", ...extra, "--cwd=" + dir, WINE, ...args], { detached: true, stdio: "ignore", cwd: dir }); p.on("error", () => {}); p.unref();
+    const LOG = path.join(os.tmpdir(), "nebulux-windows-program.log"), log = fs.openSync(LOG, "w");
+    const p = spawn("flatpak", ["run", "--user", ...extra, "--cwd=" + dir, WINE, ...args], { detached: true, stdio: ["ignore", "ignore", log], cwd: dir }); let gone = null; p.on("error", () => { gone = 127; }); p.on("exit", (c) => { gone = c || 0; }); p.unref(); fs.closeSync(log);
     // its window comes to the front when it shows up (an installer can take a while the first time)
     (async () => { const had = new Set((await windows()).map((x) => x.id)); for (let k = 0; k < 240; k++) { await new Promise((ok) => setTimeout(ok, 250)); const w = (await windows()).filter((x) => x.exe && !had.has(x.id) && x.title); if (w.length) { await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); return; } } })().catch(() => {});
+    // a program that can't start at all says so right away
+    for (let k = 0; k < 12 && gone === null; k++) await new Promise((ok) => setTimeout(ok, 100));
+    if (gone) { let t = ""; try { t = fs.readFileSync(LOG, "utf8"); } catch (e) { /* nothing written */ } if (/^(error|bwrap):/m.test(t)) throw new Error("That program couldn't be opened: " + (/^(?:error|bwrap): (.*)$/m.exec(t) || [])[1].slice(0, 160)); }
   };
   // the Windows programs someone installed: Wine makes a menu entry for each one, like the Windows Start menu
   async function programs() {
@@ -61,7 +65,7 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
     const p = safe(b.path); if (!okExe(p)) throw new Error("That isn't a Windows program."); if (!fs.statSync(p).isFile()) throw new Error("That's a folder.");
     if (!(await ready())) throw new Error("Windows programs aren't set up yet.");
     if (FAKE) { fake.opened.push(path.basename(p)); return { ok: true }; }
-    start(/\.msi$/i.test(p) ? ["msiexec", "/i", "Z:" + p.replace(/\//g, "\\")] : [p], path.dirname(p)); return { ok: true, wm: keyOf(path.basename(p)) };
+    await start(/\.msi$/i.test(p) ? ["msiexec", "/i", "Z:" + p.replace(/\//g, "\\")] : [p], path.dirname(p)); return { ok: true, wm: keyOf(path.basename(p)) };
   };
   api["POST /wine/program"] = async (b) => {
     const P = (await programs()).find((x) => x.file === b.file); if (!P) throw new Error("That program isn't here any more.");
@@ -69,10 +73,10 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
     // what the menu entry runs: wine "C:\\ProgramData\\...\\Name.lnk" (a .desktop file writes each \ as \\\\, and a space as "\\ ")
     const ex = (/^Exec=(.*)$/m.exec(fs.readFileSync(path.join(MENU, P.file), "utf8")) || [])[1] || "", at = ex.search(/[A-Z]:\\/i);
     if (at < 0) throw new Error("That program couldn't be opened."); const win = ex.slice(at).replace(/\\\\/g, "\\").replace(/\\\\/g, "\\").replace(/\\ /g, " ").trim().replace(/^"|"$/g, "");
-    start(["start", win], path.join(HOME, "Documents")); return { ok: true };
+    await start(["start", win], path.join(HOME, "Documents")); return { ok: true };
   };
   // the settings where Windows programs are removed ("Add or remove programs")
-  api["POST /wine/manage"] = async () => { if (!(await ready())) throw new Error("Windows programs aren't set up yet."); if (FAKE) { fake.opened.push("uninstaller"); return { ok: true }; } start(["uninstaller"], path.join(HOME, "Documents")); return { ok: true }; };
+  api["POST /wine/manage"] = async () => { if (!(await ready())) throw new Error("Windows programs aren't set up yet."); if (FAKE) { fake.opened.push("uninstaller"); return { ok: true }; } await start(["uninstaller"], path.join(HOME, "Documents")); return { ok: true }; };
   if (FAKE) api["POST /fake/wine"] = async (b) => { if ("ready" in b) fake.ready = !!b.ready; if (b.programs) fake.programs = b.programs; if (b.clear) fake.opened = []; return fake; };
 
   // ---------- updates for the real apps ----------

@@ -11,6 +11,7 @@ const [part, parts, only] = [+process.argv[2] || 0, +process.argv[3] || 1, (proc
     const done = await until(async () => { const r = await api["GET /native"](); const j = (r.jobs || {})[app] || {}; return (r.installed || []).includes(app) ? { ok: 1 } : j.state === "failed" ? j : null; }, 900);
     if (!ok(done && done.ok, `${id}: installs (${Math.round((Date.now() - t0) / 1000)} s) ${(done && done.msg) || ""}`)) continue;
     const t1 = Date.now(); await api["POST /native/open"]({ app, wm });
+    if (id === "signal") { await until(async () => /Warning/.test((await run("wmctrl", ["-l"])).out), 40); await wait(1500); await run("xdotool", ["key", "alt+y"]); } if (id === "steam") { await until(async () => /Missing/.test((await run("wmctrl", ["-l"])).out), 40); await wait(1000); await run("xdotool", ["key", "Return"]); } // each app's own first question
     const seen = await until(async () => { const r = await api["POST /native/running"]({ apps: { [id]: wm } }); return r.running.includes(id) ? r : null; }, 75);
     await wait(5000); const raw = (await run("wmctrl", ["-lx"])).out.trim(); await run("scrot", ["-o", "out/" + id + ".png"]);
     const r2 = await api["POST /native/running"]({ apps: { [id]: wm } });
