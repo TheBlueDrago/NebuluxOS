@@ -858,6 +858,16 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     ok((await st()).startsWith("details") && await p.evaluate(() => NX.data("fx-view", "") === "list"), "and below Small icons comes Details (" + (await st()) + ")");
     await p.evaluate(() => { const w = NX.wins.get("files"); if (w && NX.winZoom) { NX.winZoom(w, -1); } NX.setData("fx-isz", "m"); NX.setData("fx-view", "grid"); NX.closeAll(); }); await wait(200);
   }
+  // 4.8.7: the arrow after a folder in the address bar lists the folders inside it, and picking one goes there
+  {
+    const res = await p.evaluate(async () => { const doc = await NX.folder("Documents"); await NX.fs.create(doc, "Projects", true).catch(() => {}); NX.closeAll(); NX.open("files", { path: doc }); await new Promise((r) => setTimeout(r, 900));
+      const w = document.querySelector(".win[data-app=files]"), out = []; w.querySelectorAll(".fx-crumbs [data-sub]")[0].click(); await new Promise((r) => setTimeout(r, 300));
+      out.push([...document.querySelectorAll("#ctx button")].map((b) => b.textContent.trim()).join(",")); NX.shell.closeFlyouts && NX.shell.closeFlyouts(); document.body.click(); await new Promise((r) => setTimeout(r, 150));
+      w.querySelectorAll(".fx-crumbs [data-sub]")[1].click(); await new Promise((r) => setTimeout(r, 300)); const pj = [...document.querySelectorAll("#ctx button")].find((b) => b.textContent.trim() === "Projects"); if (!pj) return out.join("|") + "|no Projects";
+      pj.click(); await new Promise((r) => setTimeout(r, 600)); out.push([...w.querySelectorAll(".fx-crumbs .fx-cr")].map((b) => b.textContent.trim()).join(">"));
+      await NX.fs.remove([doc + "/Projects"]).catch(() => {}); NX.closeAll(); return out.join("|"); });
+    ok(res === "Desktop,Documents,Downloads,Music,Pictures,Videos|Home>Documents>Projects", "the address bar's arrows list the folders inside, and picking one goes there (" + res + ")");
+  }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);

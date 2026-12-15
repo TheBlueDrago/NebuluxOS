@@ -2106,3 +2106,7 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .fx-list.grid[data-isz=xl]{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 .fx-list.grid[data-isz=xl] .fx-item>.ico,.fx-list.grid[data-isz=xl] .fx-thumb>.ico{width:128px;height:128px}
 .fx-list.grid[data-isz=xl] .fx-thumb{width:168px;height:128px}
+/* 4.8.7: the arrows in File Explorer's address bar open a list of the folders inside */
+.fx-crumbs button.fx-crs{padding:3px 2px;border-radius:4px;color:var(--sub);display:inline-flex;align-items:center;flex:none}
+.fx-crumbs button.fx-crs:hover{background:var(--hover);color:var(--txt)}
+.fx-crumbs button.fx-crs:last-child{margin-right:4px}

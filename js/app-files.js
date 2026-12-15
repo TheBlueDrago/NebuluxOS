@@ -396,8 +396,12 @@
           parts.push([drive ? root : HOME, label]);
           let acc = root; for (const seg of cur.slice(root.length).split(S).filter(Boolean)) { acc = NX.fs.join(acc, seg); parts.push([acc, seg]); }
         } else parts.push([cur, NX.fs.base(cur) || cur]);
-        c.innerHTML = parts.map(([p, n], i) => `<button class="fx-cr" data-go="${NX.esc(p)}">${i === 0 ? NX.icon(drive ? "usb" : "home", 14) : ""}${NX.esc(n)}</button>`).join(`<span class="fx-crs">${NX.icon("chevron", 10)}</span>`);
+        // 4.8.7: the arrow after each folder lists the folders inside it, like Windows; pick one to go there
+        c.innerHTML = parts.map(([p, n], i) => { const lp = i === 0 && root ? root : p; return `<button class="fx-cr" data-go="${NX.esc(p)}">${i === 0 ? NX.icon(drive ? "usb" : "home", 14) : ""}${NX.esc(n)}</button><button class="fx-crs" data-sub="${NX.esc(lp)}" aria-haspopup="menu" aria-label="Folders in ${NX.esc(n)}" title="Folders in ${NX.esc(n)}">${NX.icon("chevron", 10)}</button>`; }).join("");
         c.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => go(b.dataset.go)));
+        c.querySelectorAll("[data-sub]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); let ents = [];
+          try { ents = ((await NX.fs.list(b.dataset.sub)).entries || []).filter((x) => x.dir && !x.name.startsWith(".")); } catch (er) { /* a folder that can't be read lists nothing */ }
+          const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, ents.length ? ents.slice(0, 40).map((x) => [x.name, () => go(x.path), "folder"]) : [["No folders inside", null]]); }));
       }
       // type a place: click the empty part of the address bar, or press Ctrl + L, Alt + D or F4, like Windows
       function editPath() {
