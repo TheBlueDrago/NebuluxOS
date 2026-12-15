@@ -55,6 +55,9 @@
   NX.webOpened = new Set();
   const webWm = (id) => "nebuluxapp-" + id;
   const nativeMap = () => { const m = {}; for (const [id, a] of Object.entries(NX.apps)) if (a.native && NX.nativeInstalled.has(a.native.flatpak)) m[id] = a.native.wm; for (const id of NX.webOpened) if (!m[id]) m[id] = webWm(id); return m; };
+  const wmOf = (id) => { const a = NX.apps[id]; return a && (a.transient || NX.isNative(id)) ? a.native.wm : webWm(id); };
+  // the window names of everything open, the windows of no known app too (so Start and the OS's windows can tuck them away)
+  const allMap = () => { const m = nativeMap(); for (const id of NX.nativeRunning) if (NX.apps[id] && NX.apps[id].transient) m[id] = NX.apps[id].native.wm; return m; };
   NX.isNative = (id) => { const a = NX.apps[id]; return !!(a && a.native && NX.nativeInstalled.has(a.native.flatpak)); };
   const nativeState = () => NX.api("GET", "/native").then((r) => { NX.nativeOK = !!r.available; NX.nativeInstalled = new Set(r.installed || []); return r; });
   nativeState().catch(() => {});
@@ -93,17 +96,19 @@
     }, 1000));
     return close;
   };
-  NX.openNative = (id) => { const a = NX.apps[id]; if (NX.browserHide) NX.browserHide(); NX.nativeRunning.add(id); NX.shell && NX.shell.taskbar(); const close = NX.launchCard(id, a.native.wm); return NX.api("POST", "/native/open", { app: a.native.flatpak, wm: a.native.wm }).then((r) => { if (r && r.shown && close) close(); return r; }).catch((e) => { if (close) close(); NX.toast(e.message); }); };
-  NX.nativeClose = (id) => { const a = NX.apps[id]; return NX.api("POST", "/native/close", { wm: NX.isNative(id) ? a.native.wm : webWm(id) }).then(() => { NX.webOpened.delete(id); setTimeout(nativeRunning, 400); }).catch((e) => NX.toast(e.message)); };
-  NX.nativeToggle = (id) => { const a = NX.apps[id]; return NX.api("POST", "/native/toggle", { wm: NX.isNative(id) ? a.native.wm : webWm(id) }).then(() => setTimeout(nativeRunning, 300)).catch(() => {}); };
+  NX.openNative = (id) => { const a = NX.apps[id];
+    if (id === "wine") { NX.toast("Windows programs are ready. Double-click an .exe or .msi file to open it."); NX.open("files"); return Promise.resolve(); } if (NX.browserHide) NX.browserHide(); NX.nativeRunning.add(id); NX.shell && NX.shell.taskbar(); const close = NX.launchCard(id, a.native.wm); return NX.api("POST", "/native/open", { app: a.native.flatpak, wm: a.native.wm }).then((r) => { if (r && r.shown && close) close(); return r; }).catch((e) => { if (close) close(); NX.toast(e.message); }); };
+  NX.nativeClose = (id) => { return NX.api("POST", "/native/close", { wm: wmOf(id) }).then(() => { NX.webOpened.delete(id); setTimeout(nativeRunning, 400); }).catch((e) => NX.toast(e.message)); };
+  NX.nativeToggle = (id) => NX.api("POST", "/native/toggle", { wm: wmOf(id) }).then(() => setTimeout(nativeRunning, 300)).catch(() => {});
+  NX.nativeShow = (id) => (NX.nativeActive.has(id) ? Promise.resolve() : NX.nativeToggle(id));
   // a web app that's stuck (a white page, half loaded): load it again, like pressing F5 in it
   NX.webAppReload = (id) => NX.api("POST", "/webapp/reload", { wm: webWm(id) }).then((r) => { if (!r || !r.ok) NX.toast("Couldn't reload " + NX.apps[id].name + ". Try closing it and opening it again."); }).catch((e) => NX.toast(e.message));
   // Start, the desktop and the OS's own windows need the keyboard: the app window in front steps aside. Asked whenever an
   // app is running (not only when the last check saw one in front: a window that just opened may not have been seen yet)
-  NX.nativeHideActive = () => { if (NX.nativeActive.size || NX.nativeRunning.size || (NX.webOpened && NX.webOpened.size)) NX.api("POST", "/native/hide", { apps: nativeMap() }).catch(() => {}); };
+  NX.nativeHideActive = () => { if (NX.nativeActive.size || NX.nativeRunning.size || (NX.webOpened && NX.webOpened.size)) NX.api("POST", "/native/hide", { apps: allMap() }).catch(() => {}); };
   async function nativeRunning() {
-    const m = nativeMap(); if (!Object.keys(m).length) { if (NX.nativeRunning.size) { NX.nativeRunning.clear(); NX.shell && NX.shell.taskbar(); } return; }
-    try { const r = await NX.api("POST", "/native/running", { apps: m }); const s = new Set(r.running || []), a = new Set(r.active || []); const changed = [...s].join() !== [...NX.nativeRunning].join() || [...a].join() !== [...NX.nativeActive].join(); NX.nativeRunning = s; NX.nativeActive = a; if (changed && NX.shell) NX.shell.taskbar(); } catch (e) { /* next time */ }
+    const m = nativeMap(); if (!Object.keys(m).length && !NX.xwatch) { if (NX.nativeRunning.size) { NX.nativeRunning.clear(); NX.shell && NX.shell.taskbar(); } return; }
+    try { const r = await NX.api("POST", "/native/running", { apps: m }); const s = new Set(r.running || []), a = new Set(r.active || []); const names = (NX.othersKey || ""); if (NX.othersSeen) { NX.othersSeen(r.others); for (const o of r.others || []) { s.add(o.key); if (o.active) a.add(o.key); } } NX.othersKey = (r.others || []).map((o) => o.key + o.name).join("|"); const changed = names !== NX.othersKey || [...s].join() !== [...NX.nativeRunning].join() || [...a].join() !== [...NX.nativeActive].join(); NX.nativeRunning = s; NX.nativeActive = a; if (changed && NX.shell) NX.shell.taskbar(); } catch (e) { /* next time */ }
   }
   setInterval(() => { if (NX.me) nativeRunning(); }, 3000);
 
@@ -156,7 +161,7 @@
       // 4.8.5: a download from the web browser finished: say so, and the message opens it
       const dls = ch.downloads || [];
       if (lastDl === null) lastDl = dls.reduce((m, x) => Math.max(m, x.seq), 0);
-      else for (const x of dls) if (x.seq > lastDl) { lastDl = x.seq; const f = { name: x.name, path: x.path, dir: false }; NX.toast("Downloaded " + x.name + ". Click here to open it.", () => (/\.(zip|tar|gz|tgz|xz|bz2|7z|rar|exe|msi|deb|rpm|appimage|iso|img|bin|dmg|apk|jar)$/i.test(x.name) ? NX.open("files", { path: x.path.slice(0, x.path.length - x.name.length - 1) }) : NX.openFile(f))); document.dispatchEvent(new CustomEvent("nx:download", { detail: f })); }
+      else for (const x of dls) if (x.seq > lastDl) { lastDl = x.seq; const f = { name: x.name, path: x.path, dir: false }; NX.toast("Downloaded " + x.name + ". Click here to open it.", () => (/\.(zip|tar|gz|tgz|xz|bz2|7z|rar|deb|rpm|appimage|iso|img|bin|dmg|apk|jar)$/i.test(x.name) ? NX.open("files", { path: x.path.slice(0, x.path.length - x.name.length - 1) }) : NX.openFile(f))); document.dispatchEvent(new CustomEvent("nx:download", { detail: f })); }
       const d = await NX.api("POST", "/display/get", { probe: false });
       const ext = d.ext || null;
       if (lastExt !== null || ext) {

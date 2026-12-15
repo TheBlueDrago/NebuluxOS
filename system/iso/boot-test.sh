@@ -72,6 +72,10 @@ boot() { # BIOS or UEFI
   if grep -aq "NEBULUX-HW extract: 1" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): a .tar.gz on the USB stick extracts"; else echo "FAIL ($MODE): Extract all didn't work ($(grep -a "NEBULUX-HW extract" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
   if grep -aq "NEBULUX-HW heic: ok" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): iPhone photos (.heic) can be shown"; else echo "FAIL ($MODE): the .heic converter is missing"; FAILS=$((FAILS + 1)); fi
   if grep -aq "NEBULUX-HW player: ok" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): the video player is installed"; else echo "FAIL ($MODE): the video player is missing ($(grep -a "NEBULUX-HW player" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
+  for _ in $(seq 1 20); do grep -aq "NEBULUX-HW printing" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
+  for P in "printing: ok|printing is ready" "zram: ok|part of the memory is compressed" "earlyoom and avahi: active active|the memory guard and the printer finder run"; do
+    if grep -aqF "NEBULUX-HW ${P%%|*}" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): ${P##*|}"; else echo "FAIL ($MODE): ${P##*|} ($(grep -a "NEBULUX-HW ${P%%:*}" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
+  done
   # the mouse: one click on the Settings icon on the desktop opens Settings
   click 52 145; sleep 6; shot 4b-click
   click 430 776; sleep 2; shot 4c-start-click; keys esc; sleep 1

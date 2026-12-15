@@ -6,7 +6,7 @@
   const PAGES = [
     { id: "home", name: "Home", icon: "home" },
     { id: "system", name: "System", icon: "display", keys: "display brightness night light scale screen tv sound volume chime notification storage clean up disk space defrag optimize drives back up backup usb battery power sleep clipboard focus screen time troubleshoot" },
-    { id: "devices", name: "Bluetooth & devices", icon: "bt", keys: "bluetooth mouse pointer speed printer devices touchpad scroll keyboard" },
+    { id: "devices", name: "Bluetooth & devices", icon: "bt", keys: "bluetooth mouse pointer speed printer printers print scanner test page devices touchpad scroll keyboard" },
     { id: "network", name: "Network & internet", icon: "wifi", keys: "wi-fi wifi internet hotspot airplane ethernet vpn" },
     { id: "personal", name: "Personalization", icon: "brush", keys: "background wallpaper themes theme dark light mode accent color colour corners glass transparency window buttons dots lock screen picture screen saver taskbar floating search widgets task view app names stage hot corners desktop widgets snap assist shake living stars daily start fit" },
     { id: "apps", name: "Apps", icon: "apps", keys: "apps startup default uninstall install" },
@@ -118,7 +118,7 @@
           ${NX.native ? `<h3>Known networks</h3><div class="s-card s-hw" id="s-known"><p class="s-note">Checking...</p></div>
           <div class="s-card s-hw"><div class="s-bth"><span class="s-hwt">${NX.icon("wifi", 20)}<b>Join a hidden network</b></span><span class="s-hwc"><button class="btn" id="s-hidgo">Join</button></span></div><form class="s-hidf" id="s-hidf" hidden><input name="ssid" maxlength="32" placeholder="Network name" aria-label="Network name" autocomplete="off"><input name="pw" type="password" maxlength="63" placeholder="Password (leave empty if it has none)" aria-label="Password" autocomplete="off"><button class="btn primary" type="submit">Connect</button><p class="s-msg" id="s-hidmsg"></p></form></div>` : ""}
           ${NX.native ? `<h3>Troubleshoot</h3><div class="s-card s-hw" id="s-trouble"><div class="s-bth"><span class="s-hwt">${NX.icon("wifi", 20)}<b>Network troubleshooter</b></span><span class="s-hwc"><button class="btn primary" id="s-diag">Run</button></span></div><p class="s-note">Checks the Wi-Fi chip, its driver, the Wi-Fi switch, the connection and the internet, and says what's wrong.</p><div id="s-diagout"></div></div>` : ""}`;
-        if (pg === "devices") return devicesMouse(p) + textRepl(p) + `<h3>Bluetooth</h3>${NX.native ? nativeBt(p) : `${row("bt", "Bluetooth", p.airplane ? "Airplane mode is on" : p.bt ? (navigator.bluetooth ? "On. Add a device to connect it." : "This browser can't reach Bluetooth devices. Try Edge or Chrome on a computer.") : "Off", toggle("bt", p.bt && !p.airplane))}
+        if (pg === "devices") return (NX.native ? `<h3>Printers</h3><div class="s-card" id="s-plist"><p class="s-note">Looking for printers...</p></div>` : "") + devicesMouse(p) + textRepl(p) + `<h3>Bluetooth</h3>${NX.native ? nativeBt(p) : `${row("bt", "Bluetooth", p.airplane ? "Airplane mode is on" : p.bt ? (navigator.bluetooth ? "On. Add a device to connect it." : "This browser can't reach Bluetooth devices. Try Edge or Chrome on a computer.") : "Off", toggle("bt", p.bt && !p.airplane))}
           ${p.bt && !p.airplane ? `<div class="s-card"><div class="s-bth"><b>Bluetooth devices</b><button class="btn primary" id="s-btadd" ${navigator.bluetooth ? "" : "disabled"}>Add device</button></div>${(NX.data("bt-devices", []).length ? NX.data("bt-devices", []).map((d, i) => `<div class="s-user">${NX.icon("bt", 20)}<b>${NX.esc(d.name)}</b><span class="s-tag">${d.at}</span><button class="btn" data-btrm="${i}">Remove</button></div>`).join("") : `<p class="s-note">No devices yet. Add device opens your browser's Bluetooth list, where you pick a device near you.</p>`)}<p class="s-msg" id="s-btmsg"></p></div>` : ""}`}`;
         if (pg === "personal") return `<div class="s-preview" style="background-image:url(${NX.wallpaperURL(p.wallpaper, 560, 315)})"><div class="s-pv-task"><i></i><i></i><i></i><i></i><i></i></div><div class="s-pv-win ${p.theme}"><div class="pv-bar"><span></span><span></span><span></span></div><div class="pv-body"><div class="pv-side"><i></i><i></i><i></i><i></i></div><div class="pv-main"><b></b><i></i><i></i><em></em></div></div></div></div>
           <h3>Themes</h3><div class="s-themes">${NX.looks40.map((t, i) => `<button class="s-theme ${NX.lookOn40(t) ? "on" : ""}" data-look="${i}" aria-label="${t.name}"><span class="s-th-pic" style="background-image:url(${NX.wallpaperURL(t.wall, 192, 108)})"><i class="s-th-win ${t.theme}" style="--c:${t.accent}"><b></b><b></b></i></span><span class="s-th-n"><i style="background:${t.accent}"></i>${t.name}</span></button>`).join("")}</div>
@@ -147,8 +147,9 @@
           const startable = all.filter(([id, a]) => !a.url && !a.browser && !a.webapp && id !== "settings").slice(0, 30), su = p.startup || [];
           return `<h3>Startup apps</h3>${row("restart", "Reopen my apps when I sign in", "The apps you had open come back after you sign out, restart or turn the computer off", toggle("reopenApps", !!p.reopenApps))}<p class="s-note">These open by themselves when you sign in. You can also change them in <button class="s-tmlink" data-tmstart>Task Manager</button>.</p><div class="s-card s-startup">${startable.map(([id, a]) => `<label class="s-su"><input type="checkbox" data-su="${id}" ${su.includes(id) ? "checked" : ""}>${NX.icon(a.icon || id, 22)}<span>${NX.esc(a.name)}</span></label>`).join("")}</div>
           ${NX.defaultAppsHTML ? NX.defaultAppsHTML(row) : ""}
-          <h3>Installed apps</h3><input class="s-appq" type="search" placeholder="Search your apps" aria-label="Search your apps"><p class="s-note">${all.length} apps. Get more in the Nebulux Store.</p>${all.map(([id, a]) => row(null, `<span class="s-appname">${NX.icon(a.icon || id, 28)}${NX.esc(a.name)}</span>`, a.builtIn ? "Part of Nebulux OS" : (a.size || "1 MB") + " · " + (a.url ? "Opens on the web" : "Runs on this PC"),
-            a.builtIn ? `<span class="s-tag">System app</span>` : `<button class="btn" data-uninstall="${id}">Uninstall</button>`).replace("<div class=\"s-row","<div data-appn=\"" + NX.esc(a.name.toLowerCase()) + "\" class=\"s-row")).join("")}
+          ${NX.wineSettings ? NX.wineSettings(row) : ""}
+          <h3>Installed apps</h3><input class="s-appq" type="search" placeholder="Search your apps" aria-label="Search your apps"><p class="s-note">${all.length} apps. Get more in the Nebulux Store.</p>${all.map(([id, a]) => row(null, `<span class="s-appname">${NX.icon(a.icon || id, 28)}${NX.esc(a.name)}</span>`, a.winprog ? "Windows program" : a.builtIn ? "Part of Nebulux OS" : (a.size || "1 MB") + " · " + (NX.isNative && NX.isNative(id) ? "Real app on this PC" : a.url ? "Online app" : "Runs on this PC"),
+            a.winprog ? `<button class="btn" data-wman2>Uninstall</button>` : a.builtIn ? `<span class="s-tag">System app</span>` : `<button class="btn" data-uninstall="${id}">Uninstall</button>`).replace("<div class=\"s-row","<div data-appn=\"" + NX.esc(a.name.toLowerCase()) + "\" class=\"s-row")).join("")}
             <div class="s-row s-link" data-openstore="1"><span class="s-ri">${NX.icon("store", 20)}</span><div class="s-rt"><b>Nebulux Store</b><small>Find new apps and games</small></div><div class="s-rc">${NX.icon("chevron", 16)}</div></div>`;
         }
         if (pg === "accounts") {
@@ -364,6 +365,20 @@
           };
         }));
       }
+      // printers: they show up by themselves; pick the one to use, print a test page, stop a print
+      let prT = 0;
+      async function fillPrinters() {
+        clearTimeout(prT); if (!q$("#s-plist")) return;
+        let s; try { s = await NX.api("GET", "/printers"); } catch (e) { s = { available: true, printers: [], jobs: [], error: e.message }; }
+        const b = q$("#s-plist"); if (!b) return;
+        if (!s.available) { b.innerHTML = `<p class="s-note">Printing came with Nebulux OS 4.8.8 and needs parts that an update can't add. Download the newest Nebulux OS and write it to your USB again to use printers.</p>`; return; }
+        b.innerHTML = (s.printers.length ? s.printers.map((x) => `<div class="s-net"><span class="s-sig">${NX.icon("printer", 20)}</span><span class="s-nn"><b>${NX.esc(x.label)}</b><small>${[x.def ? "Used when you print" : "", x.how].filter(Boolean).join(" · ") || "Ready"}</small></span>${x.def ? "" : `<button class="btn" data-pdef="${NX.esc(x.name)}">Use this one</button>`}<button class="btn" data-ptest="${NX.esc(x.name)}">Print a test page</button></div>`).join("")
+          : `<p class="s-note">No printers found yet. Turn your printer on, and connect it to the same Wi-Fi as this computer or plug in its USB cable. It shows up here by itself. Printers made since about 2013 work without a driver.</p>`)
+          + (s.jobs.length ? `<h4 class="s-sub">Printing now</h4>` + s.jobs.map((j) => `<div class="s-net"><span class="s-sig">${NX.icon("fpdf", 20)}</span><span class="s-nn"><b>${NX.esc(j.printer)}</b><small>${NX.esc(j.when)}</small></span><button class="btn" data-pcan="${NX.esc(j.id)}">Cancel</button></div>`).join("") : "");
+        const on = (a, u, key, msg) => b.querySelectorAll("[" + a + "]").forEach((x) => (x.onclick = async () => { x.disabled = true; try { await NX.api("POST", u, { [key]: x.getAttribute(a) }); NX.toast(msg); } catch (e) { NX.toast(e.message); } fillPrinters(); }));
+        on("data-pdef", "/printers/default", "name", "This printer is used when you print."); on("data-ptest", "/printers/test", "name", "A test page is on its way to the printer."); on("data-pcan", "/printers/cancel", "id", "That print is cancelled.");
+        prT = setTimeout(fillPrinters, s.jobs.length ? 4000 : 10000); // new printers and finished prints show up while the page is open
+      }
       async function fillBt(found) {
         if (!q$("#s-blist")) return;
         let s; try { s = await NX.api("GET", "/bt"); } catch (e) { const b0 = q$("#s-blist"); if (b0) b0.innerHTML = `<p class="s-note">${NX.esc(e.message)}</p>`; return; }
@@ -452,7 +467,8 @@
         body.querySelectorAll("[data-acc]").forEach((b) => (b.onclick = () => { NX.setPref("accent", b.dataset.acc); draw(); }));
         body.querySelectorAll("[data-layout]").forEach((x) => (x.onclick = () => { NX.setPref("layout", x.dataset.layout); if (x.dataset.layout === "mac") NX.setPref("magnify", true); draw(); }));
         body.querySelectorAll("[data-align]").forEach((b) => (b.onclick = () => { NX.setPref("align", b.dataset.align); draw(); }));
-        body.querySelectorAll("[data-uninstall]").forEach((b) => (b.onclick = () => { NX.uninstall(b.dataset.uninstall); draw(); }));
+        body.querySelectorAll("[data-uninstall]").forEach((b) => (b.onclick = async () => { const id = b.dataset.uninstall; if (NX.isNative && NX.isNative(id)) { b.disabled = true; b.textContent = "Removing..."; try { await NX.uninstallNative(id); } catch (er) { NX.toast(er.message); } } NX.uninstall(id); draw(); })); // 4.8.8: a real app's files are removed too
+        body.querySelectorAll("[data-wman2]").forEach((b) => (b.onclick = () => NX.wineManage())); if (NX.wineSettingsWire && page === "apps") NX.wineSettingsWire(body, draw);
         body.querySelectorAll("[data-look]").forEach((b) => (b.onclick = () => { const t = NX.looks40[+b.dataset.look]; NX.setPref("wallpaper", t.wall); NX.setPref("theme", t.theme); NX.setPref("accent", t.accent); NX.setPref("corners40", t.corners); NX.setPref("glass", t.glass); draw(); }));
         const lps = body.querySelector("[data-lockpic]"); if (lps) lps.onchange = () => NX.setPref("lockPic", lps.value === "match" || lps.value === "show" || lps.value === "potd" ? lps.value : +lps.value);
         body.querySelectorAll("button[data-wbtn]").forEach((b) => (b.onclick = () => { NX.setPref("wbtn", b.dataset.wbtn); draw(); }));
@@ -484,7 +500,7 @@
         };
         body.querySelectorAll("[data-btrm]").forEach((b) => (b.onclick = () => { const L = NX.data("bt-devices", []); L.splice(+b.dataset.btrm, 1); NX.setData("bt-devices", L); draw(); }));
         if (NX.native && page === "network") { fillWifi(); wireTrouble(); fillKnown(); wireHidden(); fillHot(); }
-        if (NX.native && page === "devices") fillBt();
+        if (NX.native && page === "devices") { fillBt(); fillPrinters(); }
         if (page === "update" && NX.update) NX.update.fillSettings(q$);
         const cc = q$("#s-clipclear"); if (cc) cc.onclick = () => { NX.setData("clip-history", NX.data("clip-history", []).filter((x) => x.pin)); NX.toast("Clipboard history cleared. Pinned items stay."); draw(); };
         if (page === "system") fillScreenTime();

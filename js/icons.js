@@ -172,6 +172,11 @@
     fimage: () => { const g = "im" + ++gid; return page(`<defs><linearGradient id="${g}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7dd3fc"/><stop offset="1" stop-color="#bae6fd"/></linearGradient></defs><rect x="13" y="14" width="22" height="18" rx="2.5" fill="url(#${g})"/><path d="M13 29l6.5-7 5 5 3-3 7.5 7.5V30a2 2 0 01-2 2H15a2 2 0 01-2-2z" fill="#16a34a"/><circle cx="29.5" cy="19" r="2.6" fill="#facc15"/>`, "IMG", "#0284c7"); },
     fvideo: () => page(`<rect x="13" y="13" width="22" height="16" rx="3" fill="#1e1b4b"/><path d="M13 16h22M13 26h22" stroke="#4338ca" stroke-width="1.2" stroke-dasharray="2 2"/><path d="M21.5 17.5v7l6-3.5z" fill="#f472b6"/>`, "MP4", "#7c3aed"),
     // other video kinds (AVI, WMV, MPEG...) that open in the video player (4.8.3)
+    // a Windows program: a small window with a play mark, on a file page
+    fexe: () => page(`<rect x="13" y="13" width="22" height="16" rx="2.5" fill="#e0ecff"/><path d="M13 15.5a2.5 2.5 0 012.5-2.5h17a2.5 2.5 0 012.5 2.5V17H13z" fill="#2563eb"/><circle cx="16" cy="15" r=".9" fill="#fff"/><circle cx="18.8" cy="15" r=".9" fill="#fff"/><path d="M22 19.5v6.6l5.6-3.3z" fill="#2563eb"/>`, "EXE", "#2563eb"),
+    printer: () => `<path d="M14 18V8h20v10" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/><rect x="7" y="18" width="34" height="16" rx="3" fill="none" stroke="currentColor" stroke-width="3"/><rect x="14" y="27" width="20" height="13" rx="1.5" fill="var(--bg2,#1b1730)" stroke="currentColor" stroke-width="3"/><circle cx="35" cy="23" r="1.6" fill="currentColor"/>`,
+    // a window that belongs to no app the OS knows
+    window: () => tile("#94a3b8", "#475569", "#1e293b", `<rect x="9" y="12" width="30" height="24" rx="3" fill="#f1f5f9"/><path d="M9 15a3 3 0 013-3h24a3 3 0 013 3v3H9z" fill="#cbd5e1"/><circle cx="13" cy="15" r="1.1" fill="#475569"/><circle cx="16.6" cy="15" r="1.1" fill="#475569"/><path d="M14 23h20M14 28h13" stroke="#94a3b8" stroke-width="2" stroke-linecap="round"/>`),
     fvideo2: () => page(`<rect x="13" y="13" width="22" height="16" rx="3" fill="#1e1b4b"/><path d="M13 16h22M13 26h22" stroke="#4338ca" stroke-width="1.2" stroke-dasharray="2 2"/><path d="M21.5 17.5v7l6-3.5z" fill="#f472b6"/>`, "VID", "#7c3aed"),
     faudio: () => page(`<path d="M27 12.5v10.8a3.8 3.8 0 11-2.2-3.4V15l6.6-1.8v3.6z" fill="#7c3aed" transform="translate(-3.5 1.5)"/>`, "MP3", "#9333ea"),
     faudio2: () => page(`<path d="M27 12.5v10.8a3.8 3.8 0 11-2.2-3.4V15l6.6-1.8v3.6z" fill="#7c3aed" transform="translate(-3.5 1.5)"/>`, "AUD", "#9333ea"),
@@ -223,5 +228,7 @@
     const pad = kind === "f" ? 6 : 8, sz = 48 - pad * 2;
     return `<g class="lg-t" style="display:none">${tile}</g><defs><clipPath id="${id}"><rect x="2" y="2" width="44" height="44" rx="11"/></clipPath><linearGradient id="${id}g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#eceef3"/></linearGradient></defs><rect class="lg-w" x="2" y="2" width="44" height="44" rx="11" fill="url(#${id}g)" stroke="#00000014"/><image href="${u}" x="${pad}" y="${pad}" width="${sz}" height="${sz}" clip-path="url(#${id})" onerror="${swap}"/>`;
   };
-  NX.icon = (name, size) => `<svg class="ico" viewBox="0 0 48 48" width="${size || 20}" height="${size || 20}" aria-hidden="true">${String(name).startsWith("brand:") ? logo(name) : (I[name] || I.apps)()}</svg>`;
+  // a Windows program's own picture, on the same light tile as the other logos
+  const picture = (u) => { const id = "p" + ++gid; return `<defs><clipPath id="${id}"><rect x="2" y="2" width="44" height="44" rx="11"/></clipPath></defs><rect x="2" y="2" width="44" height="44" rx="11" fill="#f4f6fa" stroke="#00000014"/><image href="${u}" x="8" y="8" width="32" height="32" clip-path="url(#${id})"/>`; };
+  NX.icon = (name, size) => `<svg class="ico" viewBox="0 0 48 48" width="${size || 20}" height="${size || 20}" aria-hidden="true">${String(name).startsWith("brand:") ? logo(name) : /^img:data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(name) ? picture(String(name).slice(4)) : (I[name] || I.apps)()}</svg>`;
 })();

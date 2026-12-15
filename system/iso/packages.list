@@ -111,3 +111,17 @@ espeak-ng
 xprintidle
 tesseract-ocr
 tesseract-ocr-eng
+
+# printers (4.8.8): found by themselves on the network (avahi) and on USB (ipp-usb), and printed to without a driver
+cups
+cups-client
+cups-filters
+cups-ipp-utils
+avahi-daemon
+libnss-mdns
+ipp-usb
+
+# a computer that runs low on memory stays usable (4.8.8): part of the memory is compressed (zram), and the biggest
+# app is closed before the whole computer freezes (earlyoom)
+zram-tools
+earlyoom

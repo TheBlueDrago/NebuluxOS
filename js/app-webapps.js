@@ -104,7 +104,7 @@
     ["onlyoffice", "ONLYOFFICE", "Productivity", "#ff6f3d,#446995", "OO", "#fff", "Ascensio System", "4.7", "Documents, spreadsheets and presentations with the familiar tabs at the top. Opens and saves docx, xlsx and pptx files, with no internet needed.", "org.onlyoffice.desktopeditors", "ONLYOFFICE"],
     ["obsidian", "Obsidian", "Productivity", "#7c3aed,#4c1d95", "Ob", "#fff", "Obsidian", "4.8", "Notes that link to each other, kept as plain files on this computer.", "md.obsidian.Obsidian", "obsidian"],
     ["todoist", "Todoist", "Productivity", "#e44332,#b3261e", "To", "#fff", "Doist", "4.6", "To-do lists and reminders that stay the same on your phone.", "com.todoist.Todoist", "todoist"],
-    ["githubdesktop", "GitHub Desktop", "Productivity", "#8957e5,#4c2889", "GH", "#fff", "GitHub, kept up for this system by its community", "4.5", "Your code projects and their changes, without typing commands.", "io.github.shiftey.Desktop", "github-desktop"],
+    ["githubdesktop", "GitHub Desktop", "Productivity", "#8957e5,#4c2889", "GH", "#fff", "GitHub, kept up for this system by its community", "4.5", "Your code projects and their changes, without typing commands.", "io.github.shiftey.Desktop", "github desktop"],
     ["postman", "Postman", "Productivity", "#ff6c37,#c94a1c", "Pm", "#fff", "Postman", "4.4", "Build and test web services.", "com.getpostman.Postman", "postman"],
     ["calibre", "calibre", "Productivity", "#8b5a2b,#5b3716", "Ca", "#fff", "Kovid Goyal", "4.6", "Your e-book library: read, sort and change books from one format to another.", "com.calibre_ebook.calibre", "calibre-gui"],
     ["dropbox", "Dropbox", "Productivity", "#0061ff,#003d99", "Db", "#fff", "Dropbox", "4.4", "Keeps a folder on this computer the same as your Dropbox.", "com.dropbox.Client", "dropbox"],
@@ -119,8 +119,8 @@
     ["godot", "Godot", "Creativity", "#478cbf,#274f6f", "Go", "#fff", "Godot Engine", "4.8", "Make your own 2D and 3D games.", "org.godotengine.Godot", "godot"],
     ["heroic", "Heroic Games Launcher", "Games", "#1f2937,#0f766e", "He", "#fff", "Heroic Games Launcher", "4.6", "Your Epic Games, GOG and Amazon games in one app. Many Windows games play through it.", "com.heroicgameslauncher.hgl", "heroic"],
     ["lutris", "Lutris", "Games", "#f59e0b,#92400e", "Lu", "#fff", "Lutris", "4.4", "Installs and starts games from many stores, Windows games included.", "net.lutris.Lutris", "lutris"],
-    ["roblox", "Roblox (with Sober)", "Games", "#111827,#374151", "Ro", "#fff", "VinegarHQ (not made by Roblox)", "4.5", "Play Roblox with your own account. Sober is a separate app by VinegarHQ that runs Roblox on this system.", "org.vinegarhq.Sober", "sober"],
-    ["greenlight", "Greenlight for Xbox", "Games", "#107c10,#063906", "Gl", "#fff", "UnknownSKL (not made by Microsoft)", "4.3", "Stream games from your own Xbox, or from the cloud with Game Pass.", "io.github.unknownskl.greenlight", "greenlight"],
+    ["roblox", "Roblox (with Sober)", "Games", "#111827,#374151", "Ro", "#fff", "VinegarHQ (not made by Roblox)", "4.5", "Play Roblox with your own account. Sober is a separate app by VinegarHQ that runs Roblox on this system.", "org.vinegarhq.Sober", "sober_services"],
+    ["greenlight", "Greenlight for Xbox", "Games", "#107c10,#063906", "Gl", "#fff", "UnknownSKL (not made by Microsoft)", "4.3", "Stream games from your own Xbox, or from the cloud with Game Pass.", "io.github.unknownskl.greenlight", "greenlight-desktop"],
     ["retroarch", "RetroArch", "Games", "#111827,#4b5563", "RA", "#fff", "Libretro", "4.4", "One app for the classic consoles, for game files you own.", "org.libretro.RetroArch", "retroarch"],
     ["supertuxkart", "SuperTuxKart", "Games", "#2563eb,#f97316", "STK", "#fff", "SuperTuxKart", "4.6", "A free 3D kart racing game, alone or with friends.", "net.supertuxkart.SuperTuxKart", "supertuxkart"],
     ["plex", "Plex", "Entertainment", "#e5a00d,#282a2d", "Px", "#fff", "Plex", "4.4", "Free movies and shows, and the videos on your own Plex server.", "tv.plex.PlexDesktop", "plex"],
@@ -128,10 +128,9 @@
     ["teamsapp", "Portal for Teams", "Productivity", "#5059c9,#2f3580", "PT", "#fff", "Ismael Martinez (not made by Microsoft)", "4.3", "Microsoft Teams chats and meetings in their own app, with your work or school account.", "com.github.IsmaelMartinez.teams_for_linux", "teams-for-linux"],
     ["viber", "Viber", "Social", "#7360f2,#4a3bb3", "Vb", "#fff", "Rakuten Viber", "4.2", "Messages and calls, linked with Viber on your phone.", "com.viber.Viber", "viberpc"],
     ["bitwarden", "Bitwarden", "Utilities", "#175ddc,#0b3580", "Bw", "#fff", "Bitwarden", "4.7", "Keeps your passwords safe and the same on every device.", "com.bitwarden.desktop", "bitwarden"],
-    ["onepassword", "1Password", "Utilities", "#0572ec,#013d82", "1P", "#fff", "1Password", "4.6", "Your 1Password vaults as an app.", "com.onepassword.OnePassword", "1password"],
+    ["onepassword", "1Password", "Utilities", "#0572ec,#013d82", "1P", "#fff", "1Password", "4.6", "Your 1Password vaults as an app.", "com.onepassword.OnePassword", "com.onepassword.onepassword"],
     ["remmina", "Remmina Remote Desktop", "Utilities", "#2d7dd2,#153e6b", "Re", "#fff", "Remmina", "4.5", "Connect to a Windows computer with Remote Desktop, or to others with VNC.", "org.remmina.Remmina", "org.remmina.Remmina"],
     ["rustdesk", "RustDesk", "Utilities", "#0071ff,#003e8c", "Rd", "#fff", "RustDesk", "4.5", "See and control another computer, or let someone help you with yours.", "com.rustdesk.RustDesk", "rustdesk"],
-    ["anydesk", "AnyDesk", "Utilities", "#ef443b,#9b1c16", "AD", "#fff", "AnyDesk", "4.3", "Control another computer from this one.", "com.anydesk.Anydesk", "anydesk"],
     ["brave", "Brave", "Utilities", "#fb542b,#a3270d", "Br", "#fff", "Brave Software", "4.6", "A web browser that blocks ads and trackers.", "com.brave.Browser", "brave-browser"],
     ["opera", "Opera", "Utilities", "#ff1b2d,#a70014", "Op", "#fff", "Opera", "4.4", "A web browser with a sidebar for chats and music.", "com.opera.Opera", "opera"],
     ["scanner", "Document Scanner", "Utilities", "#4a86cf,#1c4f8c", "Sc", "#fff", "The GNOME Project", "4.3", "Scan photos and papers with a scanner, and save them as a PDF.", "org.gnome.SimpleScan", "simple-scan"],
@@ -150,6 +149,13 @@
     if (id === "mcclassic") NX.apps[id].icon = "mcclassic"; // drawn sharp in icons.js (4.8.3)
     if (ALSO[id]) NX.apps[id].native = { flatpak: ALSO[id][0], wm: ALSO[id][1] };
   }
+  // a website's app page also shows the real apps that do the same job on this PC
+  NX.realFor = { whatsapp: ["whatsappapp"], teams: ["teamsapp", "zoom"], m365: ["onlyoffice", "libreoffice"], word: ["onlyoffice", "libreoffice"], excel: ["onlyoffice", "libreoffice"], powerpoint: ["onlyoffice", "libreoffice"], gdocs: ["onlyoffice", "libreoffice"], gsheets: ["onlyoffice", "libreoffice"], gslides: ["onlyoffice", "libreoffice"],
+    outlook: ["thunderbird"], gmail: ["thunderbird"], gcalendar: ["thunderbird"], onedrive: ["dropbox"], gdrive: ["dropbox"], notion: ["obsidian", "todoist"], trello: ["todoist", "obsidian"], canva: ["inkscape", "gimp"], figma: ["inkscape"], photopea: ["gimp", "krita"], capcut: ["kdenlive"], gphotos: ["darktable"], xboxcloud: ["greenlight", "steam"], mcclassic: ["minecraft"], poki: ["supertuxkart", "steam"], netflix: ["plex"], tubi: ["plex"] };
+  NX.apps.wine = { name: "Windows programs", category: "Utilities", rating: "4.4", publisher: "Wine, from WineHQ", size: "About 1 GB to download", native: { flatpak: "org.winehq.Wine", wm: "xw-none" }, icon: "fexe", desc: "Opens Windows programs (.exe and .msi files) with Wine, a free app. Install it, then double-click a program in File Explorer. Many programs work, but not all of them." };
+  // how much each real app downloads, in MB (from Flathub; the first app also brings shared parts)
+  const MB = Object.fromEntries("spotify:153 discord:241 telegram:121 zoom:297 slack:228 steam:34 minecraft:34 vlc:55 obs:214 gimp:98 krita:257 blender:485 libreoffice:320 firefox:127 chrome:154 vscode:259 signal:150 audacity:46 edge:206 thunderbird:129 onlyoffice:397 obsidian:227 todoist:117 githubdesktop:174 postman:220 calibre:351 dropbox:85 kdenlive:105 inkscape:94 handbrake:42 darktable:79 musescore:104 lmms:46 freecad:361 cura:350 godot:85 heroic:309 lutris:319 roblox:14 greenlight:332 retroarch:397 supertuxkart:707 plex:144 whatsappapp:138 teamsapp:140 viber:145 bitwarden:205 onepassword:235 remmina:13 rustdesk:36 brave:226 opera:194 scanner:19 geogebra:109 scratch:237 stellarium:462".split(" ").map((x) => x.split(":")));
+  for (const id of Object.keys(ALSO)) NX.apps[id].realSize = MB[id] + " MB to download";
   for (const [id, name, category, cols, text, fg, publisher, rating, desc, flatpak, wm] of NATIVE)
-    NX.apps[id] = { name, category, rating, publisher, desc, native: { flatpak, wm }, size: "App", icon: "brand:" + cols + ":" + text + ":" + fg + "|f:" + id };
+    NX.apps[id] = { name, category, rating, publisher, desc, native: { flatpak, wm }, size: MB[id] ? MB[id] + " MB to download" : "App", icon: "brand:" + cols + ":" + text + ":" + fg + "|f:" + id };
 })();

@@ -43,6 +43,15 @@ systemctl mask getty@tty1.service 2>/dev/null || true
 systemctl mask NetworkManager-wait-online.service 2>/dev/null || true
 for t in apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer e2scrub_reap.service fstrim.timer logrotate.timer dpkg-db-backup.timer; do systemctl mask "$t" 2>/dev/null || true; done
 systemctl enable NetworkManager.service bluetooth.service systemd-timesyncd.service udisks2.service 2>/dev/null || true
+# printing starts when something prints, and printers on the network and on USB are found (4.8.8)
+systemctl enable cups.socket cups.path avahi-daemon.service 2>/dev/null || true
+systemctl disable cups.service 2>/dev/null || true
+# half as much again as the memory, compressed with zstd: laptops with 4 GB have room for more apps
+printf 'ALGO=zstd\nPERCENT=50\nPRIORITY=100\n' > /etc/default/zramswap
+printf 'vm.swappiness=100\nvm.page-cluster=0\nvm.dirty_background_bytes=33554432\nvm.dirty_bytes=134217728\n' > /etc/sysctl.d/90-nebulux.conf
+# when memory is nearly gone, the biggest app closes instead of everything freezing; never the screen, the helper or the network
+printf 'EARLYOOM_ARGS="-r 0 -m 4 -s 8 --avoid ^(Xorg|openbox|node|systemd|dbus-daemon|NetworkManager|pipewire|wireplumber|nebulux-session)$"\n' > /etc/default/earlyoom
+systemctl enable zramswap.service earlyoom.service 2>/dev/null || true
 # a short journal kept in memory
 mkdir -p /etc/systemd/journald.conf.d; printf '[Journal]\nStorage=volatile\nRuntimeMaxUse=32M\n' > /etc/systemd/journald.conf.d/nebulux.conf
 

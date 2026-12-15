@@ -10,9 +10,13 @@ const keyOf = (cls) => "xw-" + String(cls || "").toLowerCase().replace(/[^a-z0-9
 
 // wmctrl -lx lines: "0x00a00001  0 hello 64.exe.hello 64.exe  computer Window title". A Windows program's class can have
 // spaces in it, so the two equal halves are matched first.
+const HOST = require("os").hostname().replace(/[^a-z0-9]/gi, "\\$&");
 function parseWindow(l) {
   const w = /^(0x[0-9a-f]+)\s+(-?\d+)\s+(.+\.(?:exe|tmp|com|scr))\.\3\s+(\S+)\s?(.*)$/i.exec(l);
   if (w) return { id: w[1], desk: +w[2], cls: w[3].toLowerCase(), exe: true, title: w[5].trim(), rest: "" };
+  // "github desktop.GitHub Desktop  nebulux-os GitHub Desktop": a class can have spaces; the computer's own name ends it
+  const h = new RegExp("^(0x[0-9a-f]+)\\s+(-?\\d+)\\s+(\\S.*?)\\s+" + HOST + "(?:\\s(.*))?$", "i").exec(l);
+  if (h) return { id: h[1], desk: +h[2], cls: h[3].toLowerCase(), rest: " " + String(h[4] || "").trim().toLowerCase(), title: String(h[4] || "").trim() };
   const m = /^(0x[0-9a-f]+)\s+(-?\d+)\s+(\S+ \([^)]*\)\S*|\S+)(.*)$/i.exec(l); if (!m) return null;
   return { id: m[1], desk: +m[2], cls: m[3].toLowerCase(), rest: (m[4] || "").toLowerCase(), title: String(m[4] || "").trim().replace(/^\S+\s*/, "") };
 }
@@ -34,6 +38,8 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
     // the program is on. The rest of the home folder, where the web browser keeps its things, stays out of their reach.
     const root = rootOf(dir), extra = root && root !== HOME ? ["--filesystem=" + root] : [];
     const p = spawn("flatpak", ["run", "--user", ...extra, "--cwd=" + dir, WINE, ...args], { detached: true, stdio: "ignore", cwd: dir }); p.on("error", () => {}); p.unref();
+    // its window comes to the front when it shows up (an installer can take a while the first time)
+    (async () => { const had = new Set((await windows()).map((x) => x.id)); for (let k = 0; k < 240; k++) { await new Promise((ok) => setTimeout(ok, 250)); const w = (await windows()).filter((x) => x.exe && !had.has(x.id) && x.title); if (w.length) { await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); return; } } })().catch(() => {});
   };
   // the Windows programs someone installed: Wine makes a menu entry for each one, like the Windows Start menu
   async function programs() {

@@ -710,7 +710,7 @@ module.exports = function more({ api, run, FAKE }) {
   // ---------- real apps (from Flathub, the Linux app store) ----------
   // Installed for this person (flatpak --user), started with flatpak run, and found on screen by their window class.
   const okApp = (s) => typeof s === "string" && /^[A-Za-z0-9_-]+(\.[A-Za-z0-9_-]+){2,}$/.test(s) && s.length < 120;
-  const okWm = (s) => typeof s === "string" && /^[A-Za-z0-9._-]{1,60}$/.test(s);
+  const okWm = (s) => typeof s === "string" && /^[A-Za-z0-9._-]([A-Za-z0-9 ._-]{0,58}[A-Za-z0-9._-])?$/.test(s);
   const FLATHUB = "https://dl.flathub.org/repo/flathub.flatpakrepo";
   let jobs = {}, fakeNative = new Set(), fakeRunning = new Set(), fakeWebApps = [];
   if (FAKE) api["GET /fake/webapps"] = async () => ({ opened: fakeWebApps });
@@ -736,7 +736,7 @@ module.exports = function more({ api, run, FAKE }) {
     })();
     return jobs[b.app];
   };
-  api["POST /native/install"] = async (b) => { if (!okApp(b.app)) throw new Error("That app name doesn't look right."); return installApp(b.app); };
+  api["POST /native/install"] = async (b) => { if (!okApp(b.app)) throw new Error("That app name doesn't look right."); return b.app === "org.winehq.Wine" ? api["POST /wine/setup"]() : installApp(b.app); };
   api["POST /native/uninstall"] = async (b) => {
     if (!okApp(b.app)) throw new Error("That app name doesn't look right.");
     if (FAKE) { fakeNative.delete(b.app); fakeRunning.delete(b.app); return { ok: true }; }
@@ -749,6 +749,7 @@ module.exports = function more({ api, run, FAKE }) {
   const windows = async () => FAKE ? [] : (await run("wmctrl", ["-lx"], 4000)).out.split("\n").map(parseWindow).filter(Boolean);
   // a class with dots in it ("org.remmina.Remmina.org.remmina.Remmina") is matched whole as well as by its parts
   const mineOf = (all, wm) => { const w = String(wm || "").toLowerCase(); if (!w) return []; if (w.startsWith("xw-")) return all.filter((x) => keyOf(x.cls) === w);
+    if (w === "sober_services") return all.filter((x) => /(^|\.)sober(_services)?(\.|$)/.test(x.cls)); // Sober's own window, and the game it opens
     const near = new RegExp("(^|[.\\s)])" + w.replace(/[^a-z0-9]/g, "\\$&") + "(\\s|$)");
     return all.filter((x) => x.cls.split(".").includes(w) || (w.includes(".") && (x.cls === w || x.cls.startsWith(w + ".") || x.cls.endsWith("." + w))) || (/^nebuluxapp-/.test(w) && near.test(x.cls + " " + x.rest))); };
   // windows that belong to no app the OS knows (a Windows program, a game Steam started, the video player): they get a
@@ -768,6 +769,7 @@ module.exports = function more({ api, run, FAKE }) {
     const p = spawn("flatpak", ["run", b.app], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
     return { ok: true, started: true };
   };
+  require("./printers.js")({ api, run, FAKE, HOME });
   require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null });
   // which real apps have windows open (for the taskbar), and showing or hiding them from the taskbar
   api["POST /native/running"] = async (b) => {

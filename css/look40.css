@@ -2117,3 +2117,11 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .fx-vbtns button{width:28px;height:22px;border-radius:4px;display:grid;place-items:center;color:var(--sub)}
 .fx-vbtns button:hover{background:var(--hover);color:var(--txt)}
 .fx-vbtns button.on{background:var(--hover);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line)}
+
+/* 4.8.8: setting up Windows programs, and app updates in the Store */
+.wp-pop .wp-bar{width:100%;height:6px;margin:2px 0}
+.st-upd{margin-bottom:10px;border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}.st-upd .ico{color:var(--accent)}
+@media (max-width:700px){.st-upd{flex-wrap:wrap}.st-upd small{flex-basis:100%;order:3}}
+/* 4.8.8: the Store scrolls in one place (its side list scrolls on its own, without a second bar), and Library stays in view at the bottom */
+.win-body.store{overflow:hidden}.st-side{overflow-y:auto;scrollbar-width:none}.st-side::-webkit-scrollbar{display:none}.st-side .st-nav{flex:none}
+.st-side .st-nav.lib{position:sticky;bottom:-10px;margin-top:auto;background:var(--bg2);z-index:1;box-shadow:0 -10px 12px -6px var(--bg2)}

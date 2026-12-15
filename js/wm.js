@@ -80,6 +80,8 @@
   };
   NX.open = (id, opts) => {
     const app = NX.apps[id]; if (!app) return null;
+    if (app.winprog && NX.openWinprog) { NX.openWinprog(id); NX.shell && NX.shell.recent(id); return null; }
+    if (app.transient) { if (app.again) app.again(); else NX.nativeShow && NX.nativeShow(id); return null; } // a window of no known app: bring it forward
     if (NX.isNative && NX.isNative(id)) { NX.openNative(id); NX.shell && NX.shell.recent(id); return null; }
     if (NX.native && !NX.online() && (app.url || app.browser)) { NX.toast("You're not connected to the internet. Pick a Wi-Fi network first."); NX.shell && NX.shell.openWifi && NX.shell.openWifi(); return null; }
     // on the USB, websites from the Store, YouTube and Google open as their own apps (no browser around them)

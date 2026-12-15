@@ -23,7 +23,7 @@
   const wallFrom = async (it) => { try { const blob = await (await fetch(await NX.fs.url(it.path))).blob(); const ext = (it.name.split(".").pop() || "").toLowerCase(); await NX.setWallpaperFile(new File([blob], it.name, { type: blob.type && blob.type.startsWith("image/") ? blob.type : "image/" + (ext === "jpg" ? "jpeg" : ext || "jpeg") })); } catch (er) { NX.toast(er.message || "That picture couldn't be used."); } };
   const kindOf = (n, dir) => dir ? "folder" : Object.keys(KINDS).find((k) => KINDS[k].test(n)) || "file";
   const FOLD = { Desktop: "fdesk", Documents: "fdocs", Downloads: "fdl", Pictures: "fpics", Music: "fmusic", Videos: "fvids" };
-  const iconOf = (e) => (e.dir && FOLD[e.name]) || (!e.dir && /\.(webm|mkv|mov|ogv)$/i.test(e.name || "") && "fvideo2") || (!e.dir && /\.(wav|ogg|oga|m4a|flac|aac|opus|weba)$/i.test(e.name || "") && "faudio2") || (!e.dir && /\.(wma|aiff?|amr|ac3|dts|mka)$/i.test(e.name || "") && "faudio2") || (!e.dir && /\.(avi|wmv|asf|flv|mpe?g|mpe|m2v|3gp|3g2|mts|m2ts|vob|divx|rmvb?)$/i.test(e.name || "") && "fvideo2") || (!e.dir && (/\.zip$/i.test(e.name || "") || ARCHIVES.test(e.name || "")) && "fzip") || (!e.dir && NX.apps.write && /\.(html?|docx?)$/i.test(e.name || "") && "write") || (!e.dir && NX.apps.sheets && /\.(csv|tsv|xlsx)$/i.test(e.name || "") && "sheets") || (!e.dir && NX.apps.slides && /\.(slides|pptx)$/i.test(e.name || "") && "slides") || ICON[e.kind] || "file"; // documents show the app that opens them
+  const iconOf = (e) => (e.dir && FOLD[e.name]) || (!e.dir && /\.(exe|msi)$/i.test(e.name || "") && "fexe") || (!e.dir && /\.(webm|mkv|mov|ogv)$/i.test(e.name || "") && "fvideo2") || (!e.dir && /\.(wav|ogg|oga|m4a|flac|aac|opus|weba)$/i.test(e.name || "") && "faudio2") || (!e.dir && /\.(wma|aiff?|amr|ac3|dts|mka)$/i.test(e.name || "") && "faudio2") || (!e.dir && /\.(avi|wmv|asf|flv|mpe?g|mpe|m2v|3gp|3g2|mts|m2ts|vob|divx|rmvb?)$/i.test(e.name || "") && "fvideo2") || (!e.dir && (/\.zip$/i.test(e.name || "") || ARCHIVES.test(e.name || "")) && "fzip") || (!e.dir && NX.apps.write && /\.(html?|docx?)$/i.test(e.name || "") && "write") || (!e.dir && NX.apps.sheets && /\.(csv|tsv|xlsx)$/i.test(e.name || "") && "sheets") || (!e.dir && NX.apps.slides && /\.(slides|pptx)$/i.test(e.name || "") && "slides") || ICON[e.kind] || "file"; // documents show the app that opens them
   const ICON = { folder: "folder", image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf", file: "file" };
   const size = (b) => b == null ? "" : b < 1024 ? b + " bytes" : b < 1048576 ? (b / 1024).toFixed(b < 10240 ? 1 : 0) + " KB" : b < 1073741824 ? (b / 1048576).toFixed(1) + " MB" : (b / 1073741824).toFixed(2) + " GB";
   const when = (t) => t ? new Date(t).toLocaleString([], { year: "numeric", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "";
@@ -286,12 +286,13 @@
     if (/\.pptx$/i.test(e.name) && NX.apps.slides) O.push(["Nebulux Slides", () => NX.open("slides", { file: e.path }), "slides"]);
     if (/\.(xlsx|csv|tsv)$/i.test(e.name) && NX.apps.sheets) O.push(["Nebulux Sheets", () => NX.open("sheets", { file: e.path }), "sheets"]);
     if (/\.(docx|doc|html?|txt|md)$/i.test(e.name) && NX.apps.write) O.push(["Nebulux Write", () => NX.open("write", { file: e.path }), "write"]);
+    if (NX.isExe && NX.isExe(e.name)) { O.push(["Windows programs", () => NX.openExe(e.path), "fexe"]); return O; }
     if (k !== "image" && k !== "video" && k !== "audio") O.push(["Notepad", () => NX.open("notepad", { file: e.path }), "notepad"]);
     return O;
   };
   // 4.8.3: videos and songs the web engine can't play open in the system video player (on the real system)
   const OTHER_MEDIA = /\.(avi|wmv|asf|flv|mpe?g|mpe|m2v|3gp|3g2|mts|m2ts|vob|divx|rmvb?|wma|aiff?|amr|ac3|dts|mka)$/i;
-  NX.playOther = async (p) => { try { await NX.api("POST", "/files/play", { path: p }); NX.toast("Opening " + NX.fs.base(p) + " in the video player."); return true; } catch (er) { NX.toast(er.message || "That file couldn't be played."); return false; } };
+  NX.playOther = async (p) => { NX.xwatch = true; try { await NX.api("POST", "/files/play", { path: p }); NX.toast("Opening " + NX.fs.base(p) + " in the video player."); return true; } catch (er) { NX.toast(er.message || "That file couldn't be played."); return false; } };
   NX.openFile = (e, list) => {
     if (e.dir) return NX.open("files", { path: e.path });
     const rf = NX.data("recent-files", []).filter((x) => x.path !== e.path); rf.unshift({ name: e.name, path: e.path, kind: e.kind || kindOf(e.name, false), at: Date.now() }); NX.setData("recent-files", rf.slice(0, 8));
@@ -301,6 +302,7 @@
     if (k === "text") return NX.open("notepad", { file: e.path });
     if (k === "pdf" && NX.apps.pdf) return NX.open("pdf", { path: e.path });
     if (NX.native && OTHER_MEDIA.test(e.name)) return NX.playOther(e.path);
+    if (NX.isExe && NX.isExe(e.name)) return NX.openExe(e.path);
     if (/\.(docx|doc|html?)$/i.test(e.name) && NX.apps.write) return NX.open("write", { file: e.path });
     if (/\.xlsx$/i.test(e.name) && NX.apps.sheets) return NX.open("sheets", { file: e.path });
     if (/\.pptx$/i.test(e.name) && NX.apps.slides) return NX.open("slides", { file: e.path });
@@ -325,7 +327,7 @@
   NX.fxProps = async (e) => {
     if (!e.dir && (e.size == null || !e.mtime)) { try { const r = await NX.fs.list(NX.fs.parent(e.path)); const f = r.entries.find((x) => x.path === e.path); if (f) e = Object.assign({}, e, f); } catch (er) { /* show what we have */ } }
     const d = document.createElement("div"); d.className = "nx-pop fx-props"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", e.name + " properties");
-    const t = NX.data("file-tags", {})[e.path], typ = e.dir ? "Folder" : e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1));
+    const t = NX.data("file-tags", {})[e.path], typ = e.dir ? "Folder" : /\.(exe|msi)$/i.test(e.name) ? "Windows program" : e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1));
     const rows = [["Type", typ], ...(e.dir ? [] : [["Size", size(e.size) + (e.size > 1023 ? " (" + Number(e.size).toLocaleString() + " bytes)" : "")]]), ["Location", NX.fs.parent(e.path) || ""], ["Changed", e.mtime ? new Date(e.mtime).toLocaleString() : ""], ["Tag", t && TAGS[t.c] ? TAGS[t.c][0] : "None"]];
     d.innerHTML = `<div class="nx-pcard"><div class="nx-ph">${NX.icon(iconOf(e), 40)}<div><b>${NX.esc(e.name)}</b><small>${NX.esc(typ)}</small></div></div><dl class="fx-pl">${rows.filter((r) => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${NX.esc(v)}</dd>`).join("")}</dl><div class="nx-pbtns"><button class="btn primary" data-pok>OK</button></div></div>`;
     document.body.appendChild(d); const ok = d.querySelector("[data-pok]"); ok.onclick = () => d.remove(); ok.focus(); d.onkeydown = (ev) => { if (ev.key === "Escape") d.remove(); };
