@@ -831,6 +831,13 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     const g3 = await g(); ok(g3.c[0] === g0.c[0] && await p.evaluate(() => NX.data("fx-cols", null) === null), "double-clicking the edge goes back to the usual widths (" + g3.c[0] + ")");
     await p.evaluate(() => { NX.setData("fx-view", "grid"); NX.closeAll(); });
   }
+  // 4.8.7: View > Show desktop icons hides every desktop icon and brings them back (remembered)
+  if (W >= 700) {
+    const res = await p.evaluate(async () => { NX.closeAll(); NX.shell.closeFlyouts(); const D = document.querySelector("#desktop");
+      const pick = async () => { D.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 700, clientY: 300 })); await new Promise((r) => setTimeout(r, 200)); document.querySelector("#ctx [data-sub]").click(); await new Promise((r) => setTimeout(r, 250)); [...document.querySelectorAll("#ctx .ctx-sub button")].find((x) => x.textContent.trim() === "Show desktop icons").click(); await new Promise((r) => setTimeout(r, 250)); return getComputedStyle(document.querySelector("#icons")).visibility + (NX.prefs().deskIcons === false ? ",off" : ",on"); };
+      const a1 = await pick(), a2 = await pick(); return a1 + "|" + a2; });
+    ok(res === "hidden,off|visible,on", "View > Show desktop icons hides the desktop icons and shows them again (" + res + ")");
+  }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);

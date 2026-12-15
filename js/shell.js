@@ -212,6 +212,7 @@
   function icons() {
     if (!NX.me) return; const box = $("#icons"), p = NX.prefs(), list = p.desktop.filter((id) => NX.apps[id] && (NX.apps[id].builtIn || p.installed.includes(id)));
     const isz = ["small", "large"].includes(p.iconSize) ? p.iconSize : "medium"; box.dataset.size = isz;
+    box.style.visibility = p.deskIcons === false ? "hidden" : ""; // 4.8.7: View > Show desktop icons can hide them all (they keep their places)
     const rows = Math.max(1, Math.floor((box.clientHeight || innerHeight - 60) / ({ small: 80, medium: 96, large: 124 }[isz])));
     const bin = p.deskBin !== false, nb = list.length;
     box.dataset.apps = nb + (bin ? 1 : 0); box.dataset.rows = rows;
@@ -824,7 +825,7 @@
       if (e.target.closest(".win") || e.target.closest("#taskbar") || e.target.closest(".dicon") || e.target.closest("#start,#qs,#cal")) return;
       e.preventDefault();
       // 4.8.6: laid out like Windows 11, with View, Sort by and New opening their own menus
-      menu(e.clientX, e.clientY, [["View", [...[["large", "Large icons"], ["medium", "Medium icons"], ["small", "Small icons"]].map(([k, t]) => [t, () => { NX.setPref("iconSize", k); icons(); }, (NX.prefs().iconSize || "medium") === k ? "check" : "blank"]), ["", null], [NX.prefs().stacks ? "Stop using stacks" : "Use stacks", () => NX.setPref("stacks", !NX.prefs().stacks), "blank"]], "grid"],
+      menu(e.clientX, e.clientY, [["View", [...[["large", "Large icons"], ["medium", "Medium icons"], ["small", "Small icons"]].map(([k, t]) => [t, () => { NX.setPref("iconSize", k); icons(); }, (NX.prefs().iconSize || "medium") === k ? "check" : "blank"]), ["", null], [NX.prefs().stacks ? "Stop using stacks" : "Use stacks", () => NX.setPref("stacks", !NX.prefs().stacks), "blank"], ["", null], ["Show desktop icons", () => { NX.setPref("deskIcons", NX.prefs().deskIcons === false); icons(); }, NX.prefs().deskIcons === false ? "blank" : "check"]], "grid"],
         ["Sort by", [["Name", () => { const P = NX.prefs(); NX.setPref("desktop", [...P.desktop].sort((x, y) => (NX.apps[x] ? NX.apps[x].name : x).localeCompare(NX.apps[y] ? NX.apps[y].name : y))); icons(); }, "listv"]], "listv"],
         ["Refresh", () => { icons(); }],
         // 4.8.7: something cut or copied (in File Explorer or from a desktop file) pastes onto the desktop
