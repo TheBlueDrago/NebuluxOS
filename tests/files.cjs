@@ -909,6 +909,27 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     ok(/props-me\.txt.*Size 11 bytes/.test(dlg) && alt, "a desktop file's Properties opens from its menu and with Alt + Enter (" + dlg.slice(0, 60) + "|" + alt + ")");
     await p.evaluate(async () => { document.querySelectorAll(".fx-props").forEach((x) => x.remove()); NX.closeAll(); const d = await NX.folder("Desktop"); await NX.fs.remove([d + "/props-me.txt"], true).catch(() => {}); NX.filesChanged(); }); await wait(300);
   }
+  // desktop files selected with the box: Delete, Ctrl + Z, F2, Ctrl + C and Ctrl + V on the desktop, like Windows; the same keys in an app leave them alone
+  if (W >= 700) {
+    const names = () => p.evaluate(async () => ((await NX.fs.list(await NX.folder("Desktop"))).entries || []).map((e) => e.name).filter((n) => /^dk/.test(n)).sort().join());
+    const at = (n) => p.evaluate((n) => { const b = [...document.querySelectorAll("#icons .dicon")].find((x) => x.textContent.trim() === n); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2, l: r.left, t: r.top, r: r.right, b: r.bottom }; }, n);
+    const pick = async (n) => { const q = await at(n); if (!q) return ""; await p.mouse.click(700, 300); await wait(100); await p.mouse.move(q.r + 40, q.b - 5); await p.mouse.down(); await p.mouse.move(q.x, q.y, { steps: 6 }); await p.mouse.move(q.l + 5, q.t + 5, { steps: 4 }); await p.mouse.up(); await wait(200); return p.evaluate(() => [...document.querySelectorAll("#icons .dicon.sel")].map((x) => x.textContent.trim()).join()); };
+    const key = async (k, ctrl) => { if (ctrl) await p.keyboard.down("Control"); await p.keyboard.press(k); if (ctrl) await p.keyboard.up("Control"); await wait(900); };
+    await p.evaluate(async () => { NX.closeAll(); NX.fsClip = null; NX.fxUndo = null; const d = await NX.folder("Desktop"); await NX.fs.write(d + "/dk1.txt", "a"); await NX.fs.write(d + "/dk2.txt", "b"); NX.filesChanged(); }); await wait(900);
+    const r = [];
+    r.push(await pick("dk1.txt")); await key("Delete"); r.push(await names());
+    await p.mouse.click(700, 300); await key("z", true); r.push(await names());
+    r.push(await pick("dk2.txt")); await p.keyboard.press("F2"); await wait(400);
+    if (await p.evaluate(() => [...document.querySelectorAll("input")].some((x) => x.value === "dk2.txt"))) { await key("a", true); await p.keyboard.type("dk3.txt"); await key("Enter"); }
+    r.push(await names());
+    await pick("dk3.txt"); await key("c", true); await p.mouse.click(700, 300); await key("v", true); r.push(await names());
+    ok(r.join("|") === "dk1.txt|dk2.txt|dk1.txt,dk2.txt|dk2.txt|dk1.txt,dk3.txt|dk1.txt,dk3 (2).txt,dk3.txt", "desktop files picked with the box: Delete, Ctrl + Z, F2 and Ctrl + C, Ctrl + V work on the desktop (" + r.join("|") + ")");
+    await p.evaluate(() => { NX.fsClip = null; NX.fxUndo = null; NX.open("notepad"); }); await wait(800);
+    const np = await p.evaluate(() => { const e = document.querySelector(".win[data-app=notepad] textarea, .win[data-app=notepad] [contenteditable]"); const q = e.getBoundingClientRect(); return { x: q.x + 50, y: q.y + 30 }; });
+    await pick("dk1.txt"); await p.mouse.click(np.x, np.y); await p.keyboard.type("hi"); await key("a", true); await key("c", true); await p.keyboard.press("Delete"); await key("x", true); await key("v", true);
+    ok(await p.evaluate(() => NX.fsClip === null) && (await names()) === "dk1.txt,dk3 (2).txt,dk3.txt", "and the same keys inside an app leave the desktop files alone (" + (await names()) + ")");
+    await p.evaluate(async () => { NX.closeAll(); NX.fsClip = null; NX.fxUndo = null; const d = await NX.folder("Desktop"); for (const e of ((await NX.fs.list(d)).entries || [])) if (/^dk/.test(e.name)) await NX.fs.remove([e.path], true).catch(() => {}); NX.filesChanged(); }); await wait(300);
+  }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);
