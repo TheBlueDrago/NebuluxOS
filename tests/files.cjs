@@ -792,6 +792,20 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
       const gone = !ic(), there = [...w.querySelectorAll(".fx-item")].some((e) => /cutme/.test(e.textContent)); await NX.fs.remove([doc + "/cutme.txt"]).catch(() => {}); NX.closeAll(); return faded + "," + gone + "," + there; });
     ok(res === "true,true,true", "a cut desktop file fades, and after Paste in File Explorer it leaves the desktop at once (" + res + ")");
   }
+  // 4.8.7: search finds things by the words people use: habit words for apps, and settings word by word
+  {
+    const res = await p.evaluate(async () => { NX.closeAll(); NX.shell.closeFlyouts(); document.querySelector("#tb-start").click(); await new Promise((r) => setTimeout(r, 400)); const out = {};
+      for (const q of ["cmd", "control panel", "screenshot", "word", "excel", "dark mode", "change password", "mouse speed", "font size", "keyboard layout"]) { const si = document.querySelector(".sm-search input"); si.value = q; si.oninput(); await new Promise((r) => setTimeout(r, 120));
+        out[q] = [...document.querySelectorAll("#start .sm-results .sm-res")].map((e) => (e.querySelector("b") || e).textContent.trim()).slice(0, 3).join("|"); }
+      return out; });
+    const first = (q) => (res[q] || "").split("|")[0], has = (q, t) => (res[q] || "").split("|").includes(t);
+    ok(first("cmd") === "Terminal" && first("control panel") === "Settings" && first("screenshot") === "Snipping Tool", "Start finds Terminal for cmd, Settings for control panel and Snipping Tool for screenshot (" + [res.cmd, res["control panel"], res.screenshot].join(" / ") + ")");
+    ok(first("word") === "Nebulux Write" && first("excel") === "Nebulux Sheets", "word finds Nebulux Write first and excel finds Nebulux Sheets (" + res.word + " / " + res.excel + ")");
+    ok(has("dark mode", "Personalization") && first("change password") === "Accounts" && has("mouse speed", "Bluetooth & devices") && has("font size", "Accessibility") && has("keyboard layout", "Time & language"), "settings are found word by word (" + ["dark mode", "change password", "mouse speed", "font size", "keyboard layout"].map((q) => res[q]).join(" / ") + ")");
+    await p.evaluate(() => { const si = document.querySelector(".sm-search input"); si.value = "cmd"; si.oninput(); }); await wait(150); await p.keyboard.press("Enter"); await wait(700);
+    ok(await p.evaluate(() => NX.wins.has("terminal")), "and Enter after cmd opens Terminal");
+    await p.evaluate(() => { NX.closeAll(); NX.shell.closeFlyouts(); }); await wait(200);
+  }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);
