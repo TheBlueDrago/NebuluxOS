@@ -2080,3 +2080,7 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .win.closing{transform:scale(.96);opacity:0;transition:transform .14s ease-in,opacity .12s ease-in}
 /* 4.8.6: Task View like Windows: the windows themselves step away while their cards are shown, leaving the dimmed background */
 #desktop:has(> #taskview:not([hidden])) #windows,#desktop:has(> #taskview:not([hidden])) #icons{opacity:0;transition:opacity .12s}
+/* 4.8.7: a row of icon buttons at the top of a menu (Cut, Copy, Rename, Delete) */
+.ctx-row{display:flex;gap:2px;padding:2px}
+.ctx .ctx-row>button{width:40px;height:36px;padding:0;justify-content:center;flex:none}
+.ctx-vh{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}

@@ -737,6 +737,17 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     ok(sr.open && sr.right <= W && sr.right <= nb.x + 16 && sr.items === "Folder,Text document", "pointing at New opens its menu, on the left when there's no room on the right (" + sr.items + " " + [sr.open, Math.round(sr.left), Math.round(sr.right), Math.round(nb.x)] + ")");
     await p.keyboard.press("Escape"); await wait(100); await p.keyboard.press("Escape"); await wait(150);
   }
+  // 4.8.7: a file's right-click menu starts with a row of icons: Cut, Copy, Rename, Delete (their names on hover)
+  if (W >= 700) {
+    await p.evaluate(async () => { NX.closeAll(); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(800);
+    await p.evaluate(() => { const it = [...document.querySelectorAll(".win[data-app=files] .fx-item")].find((e) => /Welcome/.test(e.textContent)), r = it.getBoundingClientRect(); it.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 30, clientY: r.y + 30 })); }); await wait(250);
+    const row = await p.evaluate(() => { const r = document.querySelector("#ctx > .ctx-row"); return r ? [...r.querySelectorAll("button")].map((b) => b.getAttribute("aria-label") + (b.title === b.getAttribute("aria-label") ? "" : "!")).join() : ""; });
+    ok(row === "Cut,Copy,Rename,Delete", "a file's right-click menu starts with Cut, Copy, Rename and Delete as icons (" + row + ")");
+    await p.keyboard.press("ArrowDown"); await wait(80);
+    ok(await p.evaluate(() => document.activeElement.getAttribute("aria-label") === "Copy"), "and the arrow keys move through them");
+    await p.keyboard.press("Escape"); await wait(150);
+    await p.evaluate(() => NX.closeAll());
+  }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);

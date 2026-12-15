@@ -237,9 +237,13 @@
     [/unpin|pin to|quick access|taskbar/i, "pin"], [/^close/i, "close"], [/^minimize/i, "min"], [/^maximize|^restore/i, "max"], [/on top/i, "up"], [/uninstall/i, "trash"], [/settings/i, "settings"], [/desktop/i, "display"]];
   const micon = (t) => { const m = MICON.find(([re]) => re.test(t)); return m ? NX.icon(m[1], 15) : `<span class="ctx-sp"></span>`; };
   // 4.8.6: an item can open a submenu, like Windows (View, Sort by, New): [label, [items], icon]
-  const menuItems = (items, pre) => items.map(([t, fn, ic], i) => fn === null ? (t ? `<div class="ctx-h">${NX.esc(t)}</div>` : `<i class="ctx-sep"></i>`)
+  const menuOne = ([t, fn, ic], i, pre) => fn === null ? (t ? `<div class="ctx-h">${NX.esc(t)}</div>` : `<i class="ctx-sep"></i>`)
     : Array.isArray(fn) ? `<div class="ctx-subw"><button data-sub="${pre}${i}" aria-haspopup="menu" aria-expanded="false">${ic ? NX.icon(ic, 16) : micon(t)}<span>${NX.esc(t)}</span><i class="ctx-more">${NX.icon("chevron", 12)}</i></button><div class="ctx ctx-sub" role="menu" hidden>${menuItems(fn, pre + i + ".")}</div></div>`
-    : `<button data-i="${pre}${i}">${ic ? NX.icon(ic, 16) : micon(t)}<span>${NX.esc(t)}</span></button>`).join("");
+    : `<button data-i="${pre}${i}">${ic ? NX.icon(ic, 16) : micon(t)}<span>${NX.esc(t)}</span></button>`;
+  // 4.8.7: items marked "row" (Cut, Copy, Rename, Delete) sit together as a row of icons at the top; their names show on hover
+  const menuItems = (items, pre) => { let h = "", row = ""; const flush = () => { if (row) { h += `<div class="ctx-row" role="group">${row}</div><i class="ctx-sep"></i>`; row = ""; } };
+    items.forEach((it, i) => { if (it[3] === "row" && typeof it[1] === "function") { row += `<button data-i="${pre}${i}" title="${NX.esc(it[0])}" aria-label="${NX.esc(it[0])}">${NX.icon(it[2] || "blank", 17)}<span class="ctx-vh">${NX.esc(it[0])}</span></button>`; return; } flush(); h += menuOne(it, i, pre); });
+    flush(); return h; };
   // the room above the taskbar
   const menuFloor = () => { const tb = document.getElementById("taskbar"); const r = tb && !tb.hidden ? tb.getBoundingClientRect() : null; return r && r.height && r.top > innerHeight / 2 ? r.top : innerHeight; };
   function subOpen(b, focus) {
@@ -276,7 +280,7 @@
   addEventListener("keydown", (e) => {
     const m = document.getElementById("ctx"); if (!m || m.hidden) return;
     const lvl = document.activeElement && m.contains(document.activeElement) ? document.activeElement.closest(".ctx") : m;
-    const L = [...lvl.querySelectorAll(":scope > button, :scope > .ctx-subw > button")], i = L.indexOf(document.activeElement);
+    const L = [...lvl.querySelectorAll(":scope > button, :scope > .ctx-subw > button, :scope > .ctx-row > button")], i = L.indexOf(document.activeElement);
     if (e.key === "ArrowRight" && document.activeElement && document.activeElement.dataset.sub) { e.preventDefault(); e.stopPropagation(); subOpen(document.activeElement, true); return; }
     if ((e.key === "ArrowLeft" || e.key === "Escape") && lvl !== m) { e.preventDefault(); e.stopPropagation(); const b = lvl.previousElementSibling; subClose(lvl); b.focus(); return; }
     if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); e.stopPropagation(); const n = L.length; if (n) L[((i < 0 ? (e.key === "ArrowDown" ? -1 : 0) : i) + (e.key === "ArrowDown" ? 1 : -1) + n) % n].focus(); }
