@@ -1,8 +1,18 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.8.7";
+  NX.version = "4.8.8";
   NX.whatsNew = [
+    ["Windows programs open", "Double-click an .exe or .msi in File Explorer. The first time, Nebulux OS offers to set Windows programs up (about 1 GB, once). Programs you install show in Start with their own icons, and Settings > Apps removes them. Many programs work, but not all of them."],
+    ["Many more real apps", "The Store has about 37 more apps that run on this computer in their own windows, not as websites. Real apps come first, each one shows its true size, and a website always says that it's a website. Taking an app off frees its space."],
+    ["Apps stay up to date", "Apps from the Store update by themselves once a day. To do it right away, open the Store's Library and press Update all."],
+    ["Every window on the taskbar", "Any window a program opens now has a place on the taskbar and in Task Manager, even when Nebulux OS doesn't know the program. Links open in the Nebulux OS browser, Show in folder opens File Explorer, and apps can save to Downloads, Documents and Pictures."],
+    ["Printers", "Settings > Bluetooth & devices finds printers on your network or on a USB cable. Pick your usual one, print a test page, or stop what's printing. This needs a USB stick written with 4.8.8 or newer."],
+    ["Four new tools", "System Information shows what's in this computer, Device Manager lists every device and says which one has no driver, Disk Cleanup frees up space, and Character Map has accents and symbols to copy."],
+    ["Desktop keys and Properties", "Click a desktop icon and use Delete, F2, Ctrl + C, X, V, A and Z, or Escape, the same as in File Explorer. Right-click a file and pick Properties, or press Alt + Enter."],
+    ["Google, everywhere", "Every search goes to Google: from Start, the address bar, the taskbar and the Nebulux OS browser."],
+    ["Steadier with less memory", "Memory is compressed, so more apps fit at once, and if it ever runs out, the heaviest app closes instead of the whole computer freezing. Game controllers work in Steam. This needs a USB stick written with 4.8.8 or newer."],
+    ["Fixes", "File Explorer's address bar always keeps the folder you're in on screen. The Store scrolls in one place. Pictures of the .ico kind show in folders, and shortcuts from Windows programs open their program."],
     ["Search that knows what you mean", "Start finds things by the words you already use: cmd opens Terminal, control panel opens Settings, screenshot finds Snipping Tool, and spreadsheet or presentation find Nebulux Sheets and Slides. Settings are found word by word, in Start and in Settings, so dark mode, change password, mouse speed or font size go straight to the right page."],
     ["Draw a box to select", "In File Explorer, drag on an empty part of a folder to draw a box. Everything it touches is selected, and the folder scrolls when you reach its edge. Hold Ctrl to add to what's already selected."],
     ["Quicker right-click menus", "Right-click a file in File Explorer or on the desktop: Cut, Copy, Rename and Delete sit in a row of icons at the top, and Tag with a color opens its own menu. After you copy something, right-click the desktop to paste it there."],
@@ -416,6 +426,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "A faster Start"); // what came before 4.8.7 (4.8.6 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Search that knows what you mean"); // what came before 4.8.8 (4.8.7 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
