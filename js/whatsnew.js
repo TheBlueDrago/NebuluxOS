@@ -9,6 +9,7 @@
     ["Columns you can resize", "In File Explorer's Details view, drag the edge of a column heading to make it wider or narrower. File Explorer remembers it, and a double-click on the edge goes back to the usual widths."],
     ["Pick your icon size", "File Explorer's View menu has Extra large, Large, Medium and Small icons. Hold Ctrl and turn the mouse wheel over a folder to step through them, down to Details. Over the rest of a window, Ctrl and the wheel still zoom the whole window."],
     ["Jump through folders", "In File Explorer's address bar, click the arrow after a folder to see the folders inside it, then pick one to go straight there."],
+    ["Undo, on the desktop too", "Deleted, moved or renamed something by mistake? Right-click File Explorer or the desktop and pick Undo, or press Ctrl + Z. It now works for files on the desktop as well."],
     ["Show or hide desktop icons", "Right-click the desktop and pick View > Show desktop icons for a clean desktop. Pick it again to bring them back."],
     ["Fixes", "A file cut from the desktop fades until you paste it, and leaves the desktop the moment it's pasted somewhere else. Changes made in File Explorer show up at once on the desktop and in other File Explorer windows. Undoing a rename updates them too."],
     ["A faster Start", "Pinned shows one page at a time, with dots at the side. Scroll the mouse wheel or click a dot to turn the page. Recommended is always in view, Start stays the same size whatever it shows, and it opens faster."],

@@ -182,10 +182,10 @@
       b.innerHTML = `${f.kind === "image" ? `<span class="d-thumb">${NX.icon("fimage", 40)}</span>` : NX.icon(FICON[f.kind] || "file", 40)}<span>${NX.esc(f.name)}</span>`;
       b.onclick = (e) => { e.stopPropagation(); box.querySelectorAll(".dicon").forEach((x) => x.classList.toggle("sel", x === b)); NX.openFile(f, list); };
       b.onkeydown = (e) => { if (e.key === "Enter") NX.openFile(f, list); };
-      b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const del = async () => { try { await NX.fs.remove([f.path]); NX.toast("Moved to the Recycle Bin."); NX.filesChanged(); } catch (er) { NX.toast(er.message); } };
+      b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const del = async () => { try { const before = NX.fxTrashIds ? await NX.fxTrashIds() : null; await NX.fs.remove([f.path]); if (before) await NX.fxNoteDelete(before); NX.toast("Moved to the Recycle Bin. Press Ctrl + Z to undo."); NX.filesChanged(); } catch (er) { NX.toast(er.message); } };
         const cutMark = (on) => box.querySelectorAll(".dfile").forEach((x) => x.classList.toggle("cutting", on && x === b));
         NX.menu(e.clientX, e.clientY, [["Cut", () => { NX.fsClip = { move: true, paths: [f.path] }; cutMark(true); NX.toast("Cut 1 item."); }, "cut", "row"], ["Copy", () => { NX.fsClip = { move: false, paths: [f.path] }; cutMark(false); NX.toast("Copied 1 item."); }, "copy", "row"],
-          ["Rename", async () => { const h = document.createElement("div"); h.style.cssText = "position:fixed;inset:0;z-index:99990"; document.body.appendChild(h); const n = await NX.ask(h, { title: "Rename", input: true, value: f.name, ok: "Rename" }); h.remove(); if (!n || typeof n !== "string" || n === f.name) return; try { await NX.fs.rename(f.path, n.trim()); NX.filesChanged(); } catch (er) { NX.toast(er.message); } }, "rename", "row"], ["Delete", del, "trash", "row"],
+          ["Rename", async () => { const h = document.createElement("div"); h.style.cssText = "position:fixed;inset:0;z-index:99990"; document.body.appendChild(h); const n = await NX.ask(h, { title: "Rename", input: true, value: f.name, ok: "Rename" }); h.remove(); if (!n || typeof n !== "string" || n === f.name) return; try { const r = await NX.fs.rename(f.path, n.trim()); NX.fxUndo = { renames: [[(r && r.path) || NX.fs.join(NX.fs.parent(f.path), n.trim()), f.name]] }; NX.filesChanged(); } catch (er) { NX.toast(er.message); } }, "rename", "row"], ["Delete", del, "trash", "row"],
           ["Open", () => NX.openFile(f, list)], ["Show in File Explorer", () => NX.open("files", { place: "Desktop" })]]); };
       box.appendChild(b);
       if (f.kind === "image") NX.fs.url(f.path).then((u) => { const t = b.querySelector(".d-thumb"); if (t) t.innerHTML = `<img src="${NX.esc(u)}" alt="">`; }).catch(() => {});
@@ -205,6 +205,14 @@
   }
   document.addEventListener("pointerdown", (e) => { const o = document.getElementById("nx-stack"); if (o && !e.target.closest("#nx-stack, .dstack")) o.remove(); });
   addEventListener("keydown", (e) => { if (e.key === "Escape") { const o = document.getElementById("nx-stack"); if (o) o.remove(); } }, true);
+  // 4.8.7: Ctrl + Z on the desktop undoes the last delete, move or rename, like Windows (only when the desktop was the last thing clicked)
+  let onDesk = false;
+  document.addEventListener("pointerdown", (e) => { onDesk = !!(e.target.closest && e.target.closest("#desktop") && !e.target.closest(".win, #taskbar, .ctx, #ctx, .flyout, #taskview")); }, true);
+  addEventListener("keydown", (e) => {
+    if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || (e.key !== "z" && e.key !== "Z") || !NX.fxUndo || !NX.fxUndoRun) return;
+    const a = document.activeElement; if (!onDesk || (a && a !== document.body && !(a.closest && a.closest("#icons")))) return;
+    e.preventDefault(); NX.fxUndoRun();
+  });
   document.addEventListener("nx:prefs", (e) => { if (e.detail === "stacks") { const o = document.getElementById("nx-stack"); if (o) o.remove(); deskFiles(); } });
   document.addEventListener("nx:icons", deskFiles);
   document.addEventListener("nx:files", () => { if (NX.me) deskFiles(); });

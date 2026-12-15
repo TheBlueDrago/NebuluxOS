@@ -4,6 +4,18 @@
 // file store kept with your account in this browser.
 "use strict";
 (function () {
+  // 4.8.7: one undo for File Explorer and the desktop (Ctrl + Z, or Undo in their right-click menus): puts back a delete, a move or a rename
+  NX.fxUndoName = () => { const u = NX.fxUndo; return !u ? "" : u.moves ? "Undo move" : u.renames ? "Undo rename" : "Undo delete"; };
+  NX.fxUndoRun = async () => {
+    const u = NX.fxUndo; if (!u) return false; NX.fxUndo = null;
+    if (u.moves) { for (const [p2, dir] of u.moves) { try { await NX.fs.copy([p2], dir, true, "both"); } catch (er) { NX.toast(er.message); } } NX.toast("Moved back."); }
+    else if (u.renames) { for (const [p2, old] of u.renames) { try { await NX.fs.rename(p2, old); } catch (er) { NX.toast(er.message); } } NX.toast("Renamed back."); }
+    else { try { await NX.fs.restore(u); NX.toast("Put back."); } catch (er) { NX.toast(er.message); } }
+    NX.filesChanged && NX.filesChanged(); return true;
+  };
+  // what a delete sent to the Recycle Bin, so it can be put back
+  NX.fxTrashIds = async () => new Set(((await NX.fs.trash().catch(() => ({ entries: [] }))).entries || []).map((x) => x.id));
+  NX.fxNoteDelete = async (before) => { const after = [...(await NX.fxTrashIds())].filter((id) => !before.has(id)); NX.fxUndo = after.length ? after : null; };
   const A = NX.apps, FOLDERS = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
   const KINDS = { image: /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico|heic|heif)$/i, video: /\.(mp4|webm|mkv|mov|m4v|ogv)$/i, audio: /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|weba)$/i, text: /\.(txt|md|csv|json|log|ini|cfg|conf|xml|html?|css|js|py|sh|yml|yaml|srt|vtt)$/i, pdf: /\.pdf$/i };
   const ARCHIVES = /\.(rar|7z|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz|zst)|cab)$/i; // extracted by the system on the real Nebulux OS (4.8.3)
@@ -695,7 +707,9 @@
           M.push(["View", viewItems(), "grid"]);
           M.push(["Sort by", [["name", "Name"], ["date", "Date changed"], ["type", "Type"], ["size", "Size"]].map(([k, t]) => [t, () => { if (sort.k !== k) setSort(k); }, sort.k === k ? "check" : "blank"]), "listv"]);
           M.push(["Refresh", () => load()]);
-          if (NX.fsClip) M.push(["", null], ["Paste", () => act("paste")]);
+          if (NX.fsClip || NX.fxUndo) M.push(["", null]);
+          if (NX.fsClip) M.push(["Paste", () => act("paste")]);
+          if (NX.fxUndo) M.push([NX.fxUndoName(), () => NX.fxUndoRun().then(() => load())]);
           M.push(["", null], ["New", [["Folder", () => act("newfolder"), "folder"], ["", null], ["Text document", () => act("newtext"), "file"], ...(NX.apps.write ? [["Document", () => act("newdoc"), "write"], ["Spreadsheet", () => act("newsheet"), "sheets"], ["Presentation", () => act("newslides"), "slides"]] : [])], "plus"]);
           M.push(["", null]);
           if (!isTrash() && !isTag() && !isRecent() && !isGal() && cur) M.push(["Properties", () => props({ name: NX.fs.base(cur) || cur, path: cur, dir: true, kind: "folder" })]);
@@ -728,9 +742,7 @@
           marks(); next.focus({ preventScroll: true }); next.scrollIntoView({ block: "nearest" }); return;
         }
         if (k === "Delete") { ev.preventDefault(); act(isTrash() ? "purge" : ev.shiftKey ? "delforever" : "delete"); }
-        else if (c && (k === "z" || k === "Z") && NX.fxUndo && NX.fxUndo.moves) { ev.preventDefault(); const L = NX.fxUndo.moves; NX.fxUndo = null; (async () => { for (const [p2, dir] of L) { try { await NX.fs.copy([p2], dir, true, "both"); } catch (er) { NX.toast(er.message); } } NX.toast("Moved back."); load(); document.dispatchEvent(new CustomEvent("nx:files")); })(); }
-        else if (c && (k === "z" || k === "Z") && NX.fxUndo && NX.fxUndo.renames) { ev.preventDefault(); const L = NX.fxUndo.renames; NX.fxUndo = null; (async () => { for (const [p2, old] of L) { try { await NX.fs.rename(p2, old); } catch (er) { NX.toast(er.message); } } NX.toast("Renamed back."); load(); NX.filesChanged(); })(); }
-        else if (c && (k === "z" || k === "Z") && NX.fxUndo) { ev.preventDefault(); const ids = NX.fxUndo; NX.fxUndo = null; NX.fs.restore(ids).then(() => { NX.toast("Put back."); NX.filesChanged && NX.filesChanged(); load(); }).catch((er) => NX.toast(er.message)); }
+        else if (c && (k === "z" || k === "Z") && NX.fxUndo) { ev.preventDefault(); NX.fxUndoRun().then(() => load()); }
         else if (k === " " && sel.size === 1 && NX.peekFile && !isTrash()) { const e1 = all().find((x) => (x.path || x.id) === [...sel][0]); if (e1 && !e1.dir) { ev.preventDefault(); NX.peekFile(e1, items.filter((x) => !x.dir)); } }
         else if (k === "F2" && sel.size >= 1) { ev.preventDefault(); act("rename"); }
         else if (c && ev.shiftKey && /^n$/i.test(k) && !isHome() && !isTrash()) { ev.preventDefault(); act("newfolder"); } // Ctrl + Shift + N, like Windows

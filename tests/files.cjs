@@ -722,7 +722,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   // 4.8.6: the desktop menu is laid out like Windows 11, with View, Sort by and New opening beside it, and it never goes under the taskbar
   if (W >= 700) {
     const dm = (x, y) => p.evaluate((x, y) => document.querySelector("#desktop").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y })), x, y);
-    await p.evaluate(() => { NX.fsClip = null; }); // nothing copied, so no Paste (that has its own check)
+    await p.evaluate(() => { NX.fsClip = null; NX.fxUndo = null; }); // nothing copied or to undo, so no Paste or Undo (they have their own checks)
     await dm(W / 2, H - 70); await wait(250);
     const mb = await p.evaluate(() => { const m = document.querySelector("#ctx"), t = document.querySelector("#taskbar"); return { bottom: m.getBoundingClientRect().bottom, tb: t.getBoundingClientRect().top, top: [...m.querySelectorAll(":scope > button, :scope > .ctx-subw > button")].slice(0, 4).map((b) => b.textContent.trim()).join() }; });
     ok(mb.bottom <= mb.tb && mb.top === "View,Sort by,Refresh,New", "the desktop menu starts with View, Sort by, Refresh and New, and stays above the taskbar (" + mb.top + ")");
@@ -867,6 +867,24 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
       pj.click(); await new Promise((r) => setTimeout(r, 600)); out.push([...w.querySelectorAll(".fx-crumbs .fx-cr")].map((b) => b.textContent.trim()).join(">"));
       await NX.fs.remove([doc + "/Projects"]).catch(() => {}); NX.closeAll(); return out.join("|"); });
     ok(res === "Desktop,Documents,Downloads,Music,Pictures,Videos|Home>Documents>Projects", "the address bar's arrows list the folders inside, and picking one goes there (" + res + ")");
+  }
+  // 4.8.7: a desktop file deleted from its menu comes back with Undo delete on the desktop menu or Ctrl + Z on the desktop; Ctrl + Z in an app leaves it alone
+  if (W >= 700) {
+    const names = () => p.evaluate(async () => ((await NX.fs.list(await NX.folder("Desktop"))).entries || []).map((e) => e.name).filter((n) => /^undo-me/.test(n)).sort().join());
+    await p.evaluate(async () => { NX.closeAll(); NX.fxUndo = null; const d = await NX.folder("Desktop"); await NX.fs.write(d + "/undo-me.txt", "hi"); NX.filesChanged(); }); await wait(800);
+    const ic = await p.evaluate(() => { const b = [...document.querySelectorAll("#icons .dicon")].find((x) => x.textContent.includes("undo-me.txt")); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    if (ic) { await p.mouse.click(ic.x, ic.y, { button: "right" }); await wait(250); await p.evaluate(() => [...document.querySelectorAll("#ctx .ctx-row button")].find((b) => /Delete/.test(b.getAttribute("aria-label") || "")).click()); await wait(900); }
+    const gone = await names();
+    await p.mouse.click(700, 300, { button: "right" }); await wait(250);
+    const dm = await p.evaluate(() => [...document.querySelectorAll("#ctx > button")].map((b) => b.textContent.trim()).includes("Undo delete")); await p.keyboard.press("Escape"); await wait(150);
+    await p.mouse.click(700, 300); await wait(150); await p.keyboard.down("Control"); await p.keyboard.press("z"); await p.keyboard.up("Control"); await wait(900);
+    const back = await names();
+    ok(ic && gone === "" && dm && back === "undo-me.txt", "a desktop file deleted by mistake comes back: Undo delete on the desktop menu, Ctrl + Z on the desktop (" + [!!ic, gone, dm, back].join("|") + ")");
+    await p.evaluate(async () => { const d = await NX.folder("Desktop"); const r = await NX.fs.rename(d + "/undo-me.txt", "undo-me2.txt"); NX.fxUndo = { renames: [[r.path, "undo-me.txt"]] }; NX.filesChanged(); NX.open("notepad"); }); await wait(800);
+    const np = await p.evaluate(() => { const r = document.querySelector(".win[data-app=notepad]").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await p.mouse.click(np.x, np.y); await p.keyboard.down("Control"); await p.keyboard.press("z"); await p.keyboard.up("Control"); await wait(600);
+    ok(await names() === "undo-me2.txt", "and Ctrl + Z inside an app doesn't undo something on the desktop (" + (await names()) + ")");
+    await p.evaluate(async () => { NX.fxUndo = null; NX.closeAll(); const d = await NX.folder("Desktop"); await NX.fs.remove([d + "/undo-me2.txt"], true).catch(() => {}); NX.filesChanged(); }); await wait(300);
   }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {

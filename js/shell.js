@@ -828,6 +828,8 @@
       menu(e.clientX, e.clientY, [["View", [...[["large", "Large icons"], ["medium", "Medium icons"], ["small", "Small icons"]].map(([k, t]) => [t, () => { NX.setPref("iconSize", k); icons(); }, (NX.prefs().iconSize || "medium") === k ? "check" : "blank"]), ["", null], [NX.prefs().stacks ? "Stop using stacks" : "Use stacks", () => NX.setPref("stacks", !NX.prefs().stacks), "blank"], ["", null], ["Show desktop icons", () => { NX.setPref("deskIcons", NX.prefs().deskIcons === false); icons(); }, NX.prefs().deskIcons === false ? "blank" : "check"]], "grid"],
         ["Sort by", [["Name", () => { const P = NX.prefs(); NX.setPref("desktop", [...P.desktop].sort((x, y) => (NX.apps[x] ? NX.apps[x].name : x).localeCompare(NX.apps[y] ? NX.apps[y].name : y))); icons(); }, "listv"]], "listv"],
         ["Refresh", () => { icons(); }],
+        // 4.8.7: undo the last delete, move or rename (also Ctrl + Z on the desktop)
+        ...(NX.fxUndo && NX.fxUndoRun ? [[NX.fxUndoName(), () => NX.fxUndoRun()]] : []),
         // 4.8.7: something cut or copied (in File Explorer or from a desktop file) pastes onto the desktop
         ...(NX.fsClip && NX.fsClip.paths && NX.fsClip.paths.length && NX.folder ? [["Paste", async () => { const c = NX.fsClip; try { const d = await NX.folder("Desktop"); await NX.fs.copy(c.paths, d, c.move); if (c.move) NX.fsClip = null; NX.filesChanged && NX.filesChanged(); } catch (er) { NX.toast(er.message); } }, "paste"]] : []),
         ["", null],
