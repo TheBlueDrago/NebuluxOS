@@ -751,6 +751,11 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     await p.keyboard.press("Escape"); await wait(250);
     await p.click("#tb-start"); await wait(300);
     ok(await p.evaluate(() => document.querySelector("#start .sm-dot").classList.contains("on")), "Start opens at the first page again");
+    const h1 = await p.evaluate(() => Math.round(document.querySelector("#start").getBoundingClientRect().height));
+    await p.evaluate(() => document.querySelector("#start [data-allapps]").click()); await wait(250);
+    const aa = await p.evaluate(() => { const b = document.querySelector("#start .sm-body"), t0 = b.scrollTop; b.scrollTop = 400; const moved = b.scrollTop > t0; b.scrollTop = 0; return { moved, h: Math.round(document.querySelector("#start").getBoundingClientRect().height) }; });
+    ok(aa.moved, "All apps scrolls");
+    ok(Math.abs(aa.h - h1) <= 1, "and Start keeps the same height in All apps, like Windows (" + h1 + ", " + aa.h + ")");
     await p.keyboard.press("Escape"); await wait(250);
   }
   await p.click("#tb-start"); await wait(300); await p.evaluate(() => document.querySelector("#start .sm-tile").focus());
