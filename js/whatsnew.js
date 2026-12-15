@@ -1,8 +1,14 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.8.6";
+  NX.version = "4.8.7";
   NX.whatsNew = [
+    ["Search that knows what you mean", "Start finds things by the words you already use: cmd opens Terminal, control panel opens Settings, screenshot finds Snipping Tool, and spreadsheet or presentation find Nebulux Sheets and Slides. Settings are found word by word, in Start and in Settings, so dark mode, change password, mouse speed or font size go straight to the right page."],
+    ["Draw a box to select", "In File Explorer, drag on an empty part of a folder to draw a box. Everything it touches is selected, and the folder scrolls when you reach its edge. Hold Ctrl to add to what's already selected."],
+    ["Quicker right-click menus", "Right-click a file in File Explorer or on the desktop: Cut, Copy, Rename and Delete sit in a row of icons at the top, and Tag with a color opens its own menu. After you copy something, right-click the desktop to paste it there."],
+    ["Columns you can resize", "In File Explorer's Details view, drag the edge of a column heading to make it wider or narrower. File Explorer remembers it, and a double-click on the edge goes back to the usual widths."],
+    ["Show or hide desktop icons", "Right-click the desktop and pick View > Show desktop icons for a clean desktop. Pick it again to bring them back."],
+    ["Fixes", "A file cut from the desktop fades until you paste it, and leaves the desktop the moment it's pasted somewhere else. Changes made in File Explorer show up at once on the desktop and in other File Explorer windows. Undoing a rename updates them too."],
     ["A faster Start", "Pinned shows one page at a time, with dots at the side. Scroll the mouse wheel or click a dot to turn the page. Recommended is always in view, Start stays the same size whatever it shows, and it opens faster."],
     ["Menus inside menus", "Right-click the desktop or a folder: View, Sort by and New open their own menus beside them, and so does Open with on a file. The arrow keys go in and out. A menu near the bottom of the screen opens upward, so it never hides behind the taskbar."],
     ["A cleaner File Explorer bar", "New is one button with a menu for a folder, a text document, a document, a spreadsheet or a presentation. Cut, copy, paste, rename and delete are icons that show their names when you point at them. Sort and View open menus with checks, and Sort can go ascending or descending."],
@@ -407,6 +413,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Task Manager, upgraded"); // what came before 4.8.6 (4.8.5 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "A faster Start"); // what came before 4.8.7 (4.8.6 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
