@@ -416,6 +416,8 @@
         c.querySelectorAll("[data-sub]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); let ents = [];
           try { ents = ((await NX.fs.list(b.dataset.sub)).entries || []).filter((x) => x.dir && !x.name.startsWith(".")); } catch (er) { /* a folder that can't be read lists nothing */ }
           const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, ents.length ? ents.slice(0, 40).map((x) => [x.name, () => go(x.path), "folder"]) : [["No folders inside", null]]); }));
+        // when the address bar is too narrow (phones, small windows), it shows the end, so the folder you're in stays in view
+        requestAnimationFrame(() => { c.scrollLeft = c.scrollWidth; });
       }
       // type a place: click the empty part of the address bar, or press Ctrl + L, Alt + D or F4, like Windows
       function editPath() {
