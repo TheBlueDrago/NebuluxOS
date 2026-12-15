@@ -815,7 +815,10 @@
       // 4.8.6: laid out like Windows 11, with View, Sort by and New opening their own menus
       menu(e.clientX, e.clientY, [["View", [...[["large", "Large icons"], ["medium", "Medium icons"], ["small", "Small icons"]].map(([k, t]) => [t, () => { NX.setPref("iconSize", k); icons(); }, (NX.prefs().iconSize || "medium") === k ? "check" : "blank"]), ["", null], [NX.prefs().stacks ? "Stop using stacks" : "Use stacks", () => NX.setPref("stacks", !NX.prefs().stacks), "blank"]], "grid"],
         ["Sort by", [["Name", () => { const P = NX.prefs(); NX.setPref("desktop", [...P.desktop].sort((x, y) => (NX.apps[x] ? NX.apps[x].name : x).localeCompare(NX.apps[y] ? NX.apps[y].name : y))); icons(); }, "listv"]], "listv"],
-        ["Refresh", () => { icons(); }], ["", null],
+        ["Refresh", () => { icons(); }],
+        // 4.8.7: something cut or copied (in File Explorer or from a desktop file) pastes onto the desktop
+        ...(NX.fsClip && NX.fsClip.paths && NX.fsClip.paths.length && NX.folder ? [["Paste", async () => { const c = NX.fsClip; try { const d = await NX.folder("Desktop"); await NX.fs.copy(c.paths, d, c.move); if (c.move) NX.fsClip = null; NX.filesChanged && NX.filesChanged(); } catch (er) { NX.toast(er.message); } }, "paste"]] : []),
+        ["", null],
         ["New", [["Folder", () => NX.desktopNew && NX.desktopNew(true), "folder"], ["", null], ["Text document", () => NX.desktopNew && NX.desktopNew(false), "file"], ...(NX.desktopNewDoc && NX.apps.write ? [["Document", () => NX.desktopNewDoc("doc"), "write"], ["Spreadsheet", () => NX.desktopNewDoc("sheet"), "sheets"], ["Presentation", () => NX.desktopNewDoc("slides"), "slides"]] : [])], "plus"],
         ["", null], ["Desktop widgets", () => NX.open("settings", { page: "personal" })], ["Next background", () => { const p = NX.prefs(), n = NX.wallpapers.length, cur = typeof p.wallpaper === "number" ? p.wallpaper : -1; NX.setPref("wallpaper", (cur + 1) % n); NX.toast(NX.wallpapers[(cur + 1) % n].name + "."); }], ["Display settings", () => NX.open("settings", { page: "system" })], ["Personalize", () => NX.open("settings", { page: "personal" })], ["Open in File Explorer", () => NX.open("files", { place: "Desktop" })]]);
     });

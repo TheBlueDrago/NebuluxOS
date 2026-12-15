@@ -528,7 +528,10 @@
       }
       function go(p, noHist) { if (p === cur) return load(); if (cur && !noHist) { back.push(cur); fwd = []; } cur = p; sel.clear(); q = ""; $(".fx-search input").value = ""; load(); }
       const here = () => isHome() || isTrash() || isTag() || isRecent() || isGal() ? null : cur;
-      async function act(k) {
+      // 4.8.7: after anything that changes files, tell the rest of Nebulux OS (the desktop, other File Explorer windows); this window already reloaded itself
+      let selfFs = false;
+      async function act(k) { await act0(k); if (/^(delete|delforever|restore|purge|empty|paste|zip|unzip|rename|new[a-z]+)$/.test(k)) { selfFs = true; try { NX.filesChanged(); } finally { selfFs = false; } } }
+      async function act0(k) {
         const s = selected();
         try {
           if (k === "view") { view = view === "grid" ? "list" : view === "list" ? "cols" : "grid"; NX.setData("fx-view", view); render(); return; }
@@ -622,6 +625,30 @@
         [listEl, $(".fx-side")].forEach((el) => { el.addEventListener("dragover", onOver); el.addEventListener("drop", onDrop); el.addEventListener("dragleave", (ev) => { if (over && !over.contains(ev.relatedTarget)) unmark(); }); });
         listEl.addEventListener("dragend", unmark);
       }
+      // 4.8.7: drag on an empty part of a folder to draw a box: everything it touches is selected (Ctrl adds to what's already selected)
+      { let L = null, drew = false;
+        const toC = (ev, r) => ({ x: ev.clientX - r.left + listEl.scrollLeft, y: ev.clientY - r.top + listEl.scrollTop });
+        const end = () => { if (!L) return; if (L.box) { L.box.remove(); drew = true; } L = null; };
+        listEl.addEventListener("pointerdown", (ev) => { drew = false;
+          if (ev.button !== 0 || ev.pointerType !== "mouse" || ev.target.closest(".fx-item, button, input, a, [data-sort]")) return;
+          L = { a: toC(ev, listEl.getBoundingClientRect()), base: ev.ctrlKey || ev.metaKey ? new Set(sel) : new Set(), box: null, id: ev.pointerId }; });
+        listEl.addEventListener("pointermove", (ev) => {
+          if (!L || ev.pointerId !== L.id) return; if (!(ev.buttons & 1)) { end(); return; }
+          const r = listEl.getBoundingClientRect();
+          if (L.box) { if (ev.clientY > r.bottom - 24) listEl.scrollTop += 14; else if (ev.clientY < r.top + 24) listEl.scrollTop -= 14; }
+          const b = toC(ev, r), x1 = Math.min(L.a.x, b.x), y1 = Math.min(L.a.y, b.y), x2 = Math.max(L.a.x, b.x), y2 = Math.max(L.a.y, b.y);
+          if (!L.box) { if (x2 - x1 < 5 && y2 - y1 < 5) return; L.box = document.createElement("div"); L.box.className = "fx-lasso"; document.body.appendChild(L.box); try { listEl.setPointerCapture(ev.pointerId); } catch (er) {} }
+          const ox = r.left - listEl.scrollLeft, oy = r.top - listEl.scrollTop, next = new Set(L.base);
+          // read every item's place first, then change the page once (no back-and-forth layout work while dragging)
+          listEl.querySelectorAll(".fx-item").forEach((it) => { const q = it.getBoundingClientRect(), ix = q.left - ox, iy = q.top - oy; if (ix < x2 && ix + q.width > x1 && iy < y2 && iy + q.height > y1) next.add(it.dataset.k); });
+          if (next.size !== sel.size || [...next].some((k) => !sel.has(k))) { sel = next; marks(); }
+          const bx = Math.max(x1 + ox, r.left), by = Math.max(y1 + oy, r.top);
+          Object.assign(L.box.style, { left: bx + "px", top: by + "px", width: Math.max(0, Math.min(x2 + ox, r.right) - bx) + "px", height: Math.max(0, Math.min(y2 + oy, r.bottom) - by) + "px" });
+        });
+        listEl.addEventListener("pointerup", end); listEl.addEventListener("pointercancel", end); listEl.addEventListener("lostpointercapture", end);
+        // the click that ends a drawn box mustn't clear what it just selected
+        listEl.addEventListener("click", (ev) => { if (drew) { drew = false; ev.stopImmediatePropagation(); } }, true);
+      }
       listEl.addEventListener("click", (ev) => {
         const sb = ev.target.closest("[data-sort]"); if (sb) { setSort(sb.dataset.sort); return; }
         const b = ev.target.closest(".fx-item"); if (!b) { if (ev.target === listEl || ev.target.closest(".fx-empty")) { sel.clear(); marks(); } return; }
@@ -679,7 +706,7 @@
         }
         if (k === "Delete") { ev.preventDefault(); act(isTrash() ? "purge" : ev.shiftKey ? "delforever" : "delete"); }
         else if (c && (k === "z" || k === "Z") && NX.fxUndo && NX.fxUndo.moves) { ev.preventDefault(); const L = NX.fxUndo.moves; NX.fxUndo = null; (async () => { for (const [p2, dir] of L) { try { await NX.fs.copy([p2], dir, true, "both"); } catch (er) { NX.toast(er.message); } } NX.toast("Moved back."); load(); document.dispatchEvent(new CustomEvent("nx:files")); })(); }
-        else if (c && (k === "z" || k === "Z") && NX.fxUndo && NX.fxUndo.renames) { ev.preventDefault(); const L = NX.fxUndo.renames; NX.fxUndo = null; (async () => { for (const [p2, old] of L) { try { await NX.fs.rename(p2, old); } catch (er) { NX.toast(er.message); } } NX.toast("Renamed back."); load(); })(); }
+        else if (c && (k === "z" || k === "Z") && NX.fxUndo && NX.fxUndo.renames) { ev.preventDefault(); const L = NX.fxUndo.renames; NX.fxUndo = null; (async () => { for (const [p2, old] of L) { try { await NX.fs.rename(p2, old); } catch (er) { NX.toast(er.message); } } NX.toast("Renamed back."); load(); NX.filesChanged(); })(); }
         else if (c && (k === "z" || k === "Z") && NX.fxUndo) { ev.preventDefault(); const ids = NX.fxUndo; NX.fxUndo = null; NX.fs.restore(ids).then(() => { NX.toast("Put back."); NX.filesChanged && NX.filesChanged(); load(); }).catch((er) => NX.toast(er.message)); }
         else if (k === " " && sel.size === 1 && NX.peekFile && !isTrash()) { const e1 = all().find((x) => (x.path || x.id) === [...sel][0]); if (e1 && !e1.dir) { ev.preventDefault(); NX.peekFile(e1, items.filter((x) => !x.dir)); } }
         else if (k === "F2" && sel.size >= 1) { ev.preventDefault(); act("rename"); }
@@ -706,7 +733,7 @@
         findT = setTimeout(async () => { let r; try { r = await NX.fs.find(at, q0); } catch (er) { return; } if (q !== q0 || here() !== at) return; deep = r.filter((x) => NX.fs.parent(x.path) !== at).map((x) => ({ ...x, inDir: NX.fs.base(NX.fs.parent(x.path)) })); if (deep.length) render(); }, 280);
       };
       const onDr = () => side(); document.addEventListener("nx:drives", onDr);
-      const onFs = () => { if (!loading) load(); }; document.addEventListener("nx:files", onFs);
+      const onFs = () => { if (!loading && !selfFs) load(); }; document.addEventListener("nx:files", onFs);
       win.onclose = () => { document.removeEventListener("nx:drives", onDr); document.removeEventListener("nx:files", onFs); };
       win.onopts = (o) => { if (o.path) go(o.path); else if (o.place) NX.folder(o.place).then(go); };
       win.tabs = { list: () => tabs.map((t, i) => ({ name: tabName(i === ti ? cur : t.cur), on: i === ti })), add: (p) => tabNew(p), to: tabTo, close: (i) => tabClose(i == null ? ti : i),

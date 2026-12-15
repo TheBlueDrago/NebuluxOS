@@ -722,6 +722,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   // 4.8.6: the desktop menu is laid out like Windows 11, with View, Sort by and New opening beside it, and it never goes under the taskbar
   if (W >= 700) {
     const dm = (x, y) => p.evaluate((x, y) => document.querySelector("#desktop").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: x, clientY: y })), x, y);
+    await p.evaluate(() => { NX.fsClip = null; }); // nothing copied, so no Paste (that has its own check)
     await dm(W / 2, H - 70); await wait(250);
     const mb = await p.evaluate(() => { const m = document.querySelector("#ctx"), t = document.querySelector("#taskbar"); return { bottom: m.getBoundingClientRect().bottom, tb: t.getBoundingClientRect().top, top: [...m.querySelectorAll(":scope > button, :scope > .ctx-subw > button")].slice(0, 4).map((b) => b.textContent.trim()).join() }; });
     ok(mb.bottom <= mb.tb && mb.top === "View,Sort by,Refresh,New", "the desktop menu starts with View, Sort by, Refresh and New, and stays above the taskbar (" + mb.top + ")");
@@ -758,13 +759,46 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
       const after = [...document.querySelectorAll("#icons .dicon")].map((e) => e.textContent.trim()).filter((t) => /plan/.test(t)).join(); await NX.fs.remove([d + "/plan2.txt"]).catch(() => {}); NX.filesChanged(); return row + "|" + top + "|" + after; });
     ok(res === "Cut,Copy,Rename,Delete|true|plan2.txt", "a file on the desktop has Cut, Copy, Rename and Delete icons, and Rename works (" + res + ")");
   }
+  // 4.8.7: after Copy, the desktop's right-click menu has Paste, and it puts the file on the desktop
+  if (W >= 700) {
+    const res = await p.evaluate(async () => { const doc = await NX.folder("Documents"); await NX.fs.write(doc + "/pasteme.txt", "x"); NX.fsClip = { move: false, paths: [doc + "/pasteme.txt"] };
+      document.querySelector("#desktop").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 700, clientY: 300 })); await new Promise((r) => setTimeout(r, 200));
+      const b = [...document.querySelectorAll("#ctx > button")].find((x) => x.textContent.trim() === "Paste"); if (!b) return "no Paste"; b.click(); await new Promise((r) => setTimeout(r, 900));
+      const on = [...document.querySelectorAll("#icons .dicon")].some((e) => /pasteme\.txt/.test(e.textContent)); NX.fsClip = null; const d = await NX.folder("Desktop"); await NX.fs.remove([d + "/pasteme.txt", doc + "/pasteme.txt"]).catch(() => {}); NX.filesChanged(); return on ? "ok" : "not on the desktop"; });
+    ok(res === "ok", "after Copy, Paste on the desktop's menu puts the file on the desktop (" + res + ")");
+  }
+  // 4.8.7: drag on an empty part of a folder to draw a box that selects what it touches; letting go keeps them, a click on empty space clears
+  if (W >= 700) {
+    await p.evaluate(async () => { const d = await NX.folder("Documents"); for (let i = 0; i < 12; i++) await NX.fs.write(d + "/lz" + String(i).padStart(2, "0") + ".txt", "x"); NX.closeAll(); NX.open("files", { path: d }); }); await wait(900);
+    const L = await p.evaluate(() => { const r = document.querySelector(".win[data-app=files] .fx-list").getBoundingClientRect(), its = [...document.querySelectorAll(".win[data-app=files] .fx-item")].map((e) => e.getBoundingClientRect()); return { x: r.x, y: r.y, tx: its[2].x + its[2].width / 2, ty: its[2].y + its[2].height / 2 }; });
+    await p.mouse.move(L.x + 4, L.y + 4); await p.mouse.down(); await p.mouse.move(L.x + 40, L.y + 40, { steps: 4 }); await p.mouse.move(L.tx, L.ty + 110, { steps: 8 });
+    const mid = await p.evaluate(() => (document.querySelector(".fx-lasso") ? "box " : "no box ") + document.querySelectorAll(".win[data-app=files] .fx-item.sel").length);
+    await p.mouse.up(); await wait(150);
+    const kept = await p.evaluate(() => (document.querySelector(".fx-lasso") ? "box " : "") + document.querySelectorAll(".win[data-app=files] .fx-item.sel").length);
+    ok(/^box [4-9]$/.test(mid) && kept === mid.slice(4), "dragging in a folder draws a box that selects what it touches, and letting go keeps them (" + mid + " -> " + kept + ")");
+    await p.mouse.click(L.x + 4, L.y + 4); await wait(150);
+    ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=files] .fx-item.sel").length === 0), "and a click on empty space clears the selection");
+    await p.evaluate(async () => { const d = await NX.folder("Documents"); await NX.fs.remove([...Array(12)].map((_, i) => d + "/lz" + String(i).padStart(2, "0") + ".txt")).catch(() => {}); NX.closeAll(); });
+  }
+  // 4.8.7: Cut a file on the desktop (it fades), Paste it in File Explorer, and it leaves the desktop right away
+  if (W >= 700) {
+    const res = await p.evaluate(async () => { const d = await NX.folder("Desktop"), doc = await NX.folder("Documents"); await NX.fs.write(d + "/cutme.txt", "x"); NX.closeAll(); NX.filesChanged(); await new Promise((r) => setTimeout(r, 700));
+      const ic = () => [...document.querySelectorAll("#icons .dicon")].find((e) => /cutme/.test(e.textContent)); if (!ic()) return "no icon"; const r = ic().getBoundingClientRect();
+      ic().dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 20, clientY: r.y + 20 })); await new Promise((r) => setTimeout(r, 200));
+      document.querySelector("#ctx .ctx-row button[aria-label=Cut]").click(); await new Promise((r) => setTimeout(r, 100)); const faded = getComputedStyle(ic()).opacity === "0.5";
+      NX.open("files", { path: doc }); await new Promise((r) => setTimeout(r, 900)); const w = document.querySelector(".win[data-app=files]"), wr = w.querySelector(".fx-list").getBoundingClientRect();
+      w.querySelector(".fx-list").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: wr.right - 30, clientY: wr.bottom - 20 })); await new Promise((r) => setTimeout(r, 200));
+      const ps = [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.trim() === "Paste"); if (!ps) return "no Paste"; ps.click(); await new Promise((r) => setTimeout(r, 1000));
+      const gone = !ic(), there = [...w.querySelectorAll(".fx-item")].some((e) => /cutme/.test(e.textContent)); await NX.fs.remove([doc + "/cutme.txt"]).catch(() => {}); NX.closeAll(); return faded + "," + gone + "," + there; });
+    ok(res === "true,true,true", "a cut desktop file fades, and after Paste in File Explorer it leaves the desktop at once (" + res + ")");
+  }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);
-    await p.evaluate(() => NX.taskView()); await wait(300);
-    const tvOn = await p.evaluate(() => getComputedStyle(document.querySelector("#windows")).opacity);
-    await p.evaluate(() => NX.taskView()); await wait(300);
-    const tvOff = await p.evaluate(() => getComputedStyle(document.querySelector("#windows")).opacity);
+    // the windows fade, so wait for the fade to finish (a busy computer can take longer than 300 ms)
+    const opAt = (want) => p.evaluate(async (want) => { let o = ""; for (let i = 0; i < 40; i++) { o = getComputedStyle(document.querySelector("#windows")).opacity; if (o === want) break; await new Promise((r) => setTimeout(r, 50)); } return o; }, want);
+    await p.evaluate(() => NX.taskView()); const tvOn = await opAt("0");
+    await p.evaluate(() => NX.taskView()); const tvOff = await opAt("1");
     ok(tvOn === "0" && tvOff === "1", "Task View hides the windows behind its cards, and they're back after (" + tvOn + ", " + tvOff + ")");
     await p.evaluate(() => NX.closeAll());
   }

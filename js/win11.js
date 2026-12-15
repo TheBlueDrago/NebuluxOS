@@ -178,11 +178,13 @@
     list.slice(0, 60).forEach((f, j) => {
       const i = used + j, b = document.createElement("button");
       b.className = "dicon dfile"; b.style.gridRow = (i % rows) + 1; b.style.gridColumn = Math.floor(i / rows) + 1; b.title = f.name;
+      if (NX.fsClip && NX.fsClip.move && NX.fsClip.paths.includes(f.path)) b.classList.add("cutting"); // cut and not pasted yet: faded, like in File Explorer
       b.innerHTML = `${f.kind === "image" ? `<span class="d-thumb">${NX.icon("fimage", 40)}</span>` : NX.icon(FICON[f.kind] || "file", 40)}<span>${NX.esc(f.name)}</span>`;
       b.onclick = (e) => { e.stopPropagation(); box.querySelectorAll(".dicon").forEach((x) => x.classList.toggle("sel", x === b)); NX.openFile(f, list); };
       b.onkeydown = (e) => { if (e.key === "Enter") NX.openFile(f, list); };
       b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const del = async () => { try { await NX.fs.remove([f.path]); NX.toast("Moved to the Recycle Bin."); NX.filesChanged(); } catch (er) { NX.toast(er.message); } };
-        NX.menu(e.clientX, e.clientY, [["Cut", () => { NX.fsClip = { move: true, paths: [f.path] }; NX.toast("Cut 1 item."); }, "cut", "row"], ["Copy", () => { NX.fsClip = { move: false, paths: [f.path] }; NX.toast("Copied 1 item."); }, "copy", "row"],
+        const cutMark = (on) => box.querySelectorAll(".dfile").forEach((x) => x.classList.toggle("cutting", on && x === b));
+        NX.menu(e.clientX, e.clientY, [["Cut", () => { NX.fsClip = { move: true, paths: [f.path] }; cutMark(true); NX.toast("Cut 1 item."); }, "cut", "row"], ["Copy", () => { NX.fsClip = { move: false, paths: [f.path] }; cutMark(false); NX.toast("Copied 1 item."); }, "copy", "row"],
           ["Rename", async () => { const h = document.createElement("div"); h.style.cssText = "position:fixed;inset:0;z-index:99990"; document.body.appendChild(h); const n = await NX.ask(h, { title: "Rename", input: true, value: f.name, ok: "Rename" }); h.remove(); if (!n || typeof n !== "string" || n === f.name) return; try { await NX.fs.rename(f.path, n.trim()); NX.filesChanged(); } catch (er) { NX.toast(er.message); } }, "rename", "row"], ["Delete", del, "trash", "row"],
           ["Open", () => NX.openFile(f, list)], ["Show in File Explorer", () => NX.open("files", { place: "Desktop" })]]); };
       box.appendChild(b);
