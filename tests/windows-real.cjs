@@ -11,6 +11,7 @@ const near = (g, x, y, w, h, s) => Math.abs(g.x - x) < 4 && Math.abs(g.y - y) < 
 const at = (x, y) => { sh(`xdotool mousemove ${x} ${y}`); return +(/window:(\d+)/.exec(sh("xdotool getmouselocation")) || [])[1]; };
 (async () => {
   const b = await puppeteer.connect({ browserURL: "http://127.0.0.1:9333", defaultViewport: null }), p = (await b.pages()).find((x) => /7777/.test(x.url())), errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  await until(() => p.evaluate(() => !!document.querySelector("#oobe .ob-guestset, #oobe input[name=n]")), 15000); await p.evaluate(() => { const g = document.querySelector("#oobe .ob-guestset"); if (g) g.click(); }); await wait(300); // (this computer keeps nothing, as on a USB stick without room to save)
   await require("./setup.cjs")(p, "Ada", "nebula1"); await wait(2500); const ev = (f, ...a) => p.evaluate(f, ...a), api = (m, u, x) => ev((m, u, x) => NX.api(m, u, x), m, u, x);
   const S = +sh("xdotool search --onlyvisible --class NebuluxShell | tail -1"); shot("1-desktop"); ok(/FULLSCREEN/.test(state(S)), "Nebulux OS fills the screen");
   const one = await term("one", "70x18+300+200"); ok(await until(() => ev(() => NX.xwins.some((x) => x.title === "one")), 1500), "a new app window is known at once"); ok(await until(() => ev((id) => NX.xfront === id, one), 2500), "and that it's in front", [await ev(() => NX.xfront), one]);
@@ -48,4 +49,4 @@ const at = (x, y) => { sh(`xdotool mousemove ${x} ${y}`); return +(/window:(\d+)
   key("super+l"); ok(await until(() => /HIDDEN/.test(state(two))), "locking clears the second screen too"); await wait(500); shot("13-lock-two"); sh("xdotool key Return"); await wait(700); await ev(() => { const i = document.querySelector("#lock input"); if (i) i.focus(); }); sh("xdotool type nebula1"); sh("xdotool key Return"); await until(() => !/HIDDEN/.test(state(two))); await wait(800);
   await api("POST", "/display/set", { mode: "internal" }); await wait(2500); ok(!sh("xdotool search --name '^Nebulux OS second screen$'"), "back to one screen: the second one's window is gone"); ok(geo(two).x < I.w, "and its apps come back", geo(two)); ok(/FULLSCREEN/.test(state(S)) || (await ev(() => NX.paired)), "Nebulux OS fills the screen again", state(S)); shot("14-one-again");
   ok(errs.length === 0, "no errors", errs.slice(0, 3)); console.log(failed ? failed + " failed" : "all ok"); process.exit(0);
-})().catch((e) => { console.log("FAIL", e.stack); process.exit(0); });
+})().catch((e) => { console.log("FAIL", e.stack); shot("0-stopped"); process.exit(0); });
