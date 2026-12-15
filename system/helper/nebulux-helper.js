@@ -386,7 +386,9 @@ const server = http.createServer((req, res) => {
   if (url.pathname === "/local/key" && req.method === "POST") {
     if (req.headers["x-nx-local"] !== LOCALKEY) return send(res, 403, "");
     const k = url.searchParams.get("k") || "";
-    if (k === "close") { extra.closeActive().then((done) => { if (!done) pushEvent({ key: "close" }); }).catch(() => pushEvent({ key: "close" })); return send(res, 200, '{"ok":true}'); }
+    if (k === "close") { extra.wins.shortcut(); extra.closeActive().then((done) => { if (!done) pushEvent({ key: "close" }); }).catch(() => pushEvent({ key: "close" })); return send(res, 200, '{"ok":true}'); }
+    if (k === "start") { extra.wins.alone().catch(() => true).then((yes) => { if (yes) pushEvent({ key: "start" }); }); return send(res, 200, '{"ok":true}'); }
+    extra.wins.shortcut();
     if (k === "drag") { extra.wins.drag().catch(() => {}); return send(res, 200, '{"ok":true}'); }
     // the window in front is a real app: it snaps, grows or goes to the other screen here (4.8.9)
     if (/^[a-z0-9-]{2,12}$/.test(k)) extra.wins.key(k).catch(() => false).then((done) => { if (!done) pushEvent({ key: k }); });

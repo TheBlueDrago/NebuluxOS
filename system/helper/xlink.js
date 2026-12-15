@@ -24,16 +24,19 @@ module.exports = function xlink({ onWindows, onMove }) {
     }
     while (buf.length >= 32) {
       const k = buf[0] & 127, n = k === 1 ? 32 + buf.readUInt32LE(4) * 4 : 32; if (buf.length < n) return; const m = buf.subarray(0, n); buf = buf.subarray(n);
-      if (k === 1) { const w = waiting.shift(); if (w) w({ x: m.readInt16LE(16), y: m.readInt16LE(18), mask: m.readUInt16LE(24) }); }
+      if (k === 1) { const w = waiting.shift(); if (w) w(m); }
       else if (k === 28 && m.readUInt32LE(4) === root) onWindows && onWindows();
       else if (k === 22) onMove && onMove(m.readUInt32LE(8), m.readUInt16LE(20), m.readUInt16LE(22));
       else if (k === 17) watched.delete(m.readUInt32LE(8)); // the window is gone
     }
   }
+  const ask = (r, f) => new Promise((ok) => { if (!ready) return ok(null); const t = setTimeout(() => ok(null), 800); waiting.push((m) => { clearTimeout(t); ok(m && f(m)); }); sock.write(r); });
   open();
   return { ok: () => ready,
-    // where the pointer is, the left button, and Alt (null when the link isn't there)
-    pointer: () => new Promise((ok) => { if (!ready) return ok(null); const r = Buffer.alloc(8); r[0] = 38; r.writeUInt16LE(2, 2); r.writeUInt32LE(root, 4); const t = setTimeout(() => ok(null), 800); waiting.push((p) => { clearTimeout(t); ok(p && { x: p.x, y: p.y, down: !!(p.mask & 0x100), alt: !!(p.mask & 8) }); }); sock.write(r); }),
+    // where the pointer is, the left button, Alt and the Nebulux key (null when the link isn't there)
+    pointer: () => { const r = Buffer.alloc(8); r[0] = 38; r.writeUInt16LE(2, 2); r.writeUInt32LE(root, 4); return ask(r, (m) => { const k = m.readUInt16LE(24); return { x: m.readInt16LE(16), y: m.readInt16LE(18), down: !!(k & 0x100), alt: !!(k & 8), neb: !!(k & 0x40) }; }); },
+    // how many keys are held down right now
+    held: () => { const r = Buffer.alloc(4); r[0] = 44; r.writeUInt16LE(1, 2); return ask(r, (m) => { let n = 0; for (let i = 8; i < 40; i++) for (let b = m[i]; b; b &= b - 1) n++; return n; }); },
     watch: (id) => { if (ready && !watched.has(id)) { watched.add(id); want(id, 0x20000); } } };
 };
 module.exports.cookieOf = cookieOf;

@@ -463,8 +463,11 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (mode === "internal") args = ["--output", d.inner, "--auto", "--scale", "1x1", "--pos", "0x0", "--primary", "--output", d.ext, "--off"];
     if (mode === "external") args = ["--output", d.ext, "--auto", "--scale", "1x1", "--pos", "0x0", "--primary", "--output", d.inner, "--off"];
     const X = d.outputs.find((o) => o.name === d.ext), xw = X.best.w || 1920;
-    if (mode === "extend") args = ["--output", d.inner, "--auto", "--scale", "1x1", "--pos", (left ? xw : 0) + "x0", "--primary", "--output", d.ext, "--auto", "--scale", "1x1", "--pos", (left ? 0 : bw) + "x0"];
-    const r = await run("xrandr", args, 15000); if (!r.ok) throw new Error("The screens couldn't be changed. " + (r.err.split("\n")[0] || ""));
+    // (each screen's own size is named: "auto" picks another one when a screen doesn't say which it likes best)
+    if (mode === "extend") args = ["--output", d.inner, "--mode", bw + "x" + bh, "--scale", "1x1", "--pos", (left ? xw : 0) + "x0", "--primary", "--output", d.ext, "--mode", xw + "x" + (X.best.h || 1080), "--scale", "1x1", "--pos", (left ? 0 : bw) + "x0"];
+    let r = await run("xrandr", args, 15000);
+    if (!r.ok && mode === "extend") r = await run("xrandr", ["--output", d.inner, "--auto", "--primary", "--output", d.ext, "--auto", left ? "--left-of" : "--right-of", d.inner], 15000);
+    if (!r.ok) throw new Error("The screens couldn't be changed. " + (r.err.split("\n")[0] || ""));
     await new Promise((ok) => setTimeout(ok, 700)); await fitBrowser(); if (mode !== "extend") await gather();
     return displays();
   };
