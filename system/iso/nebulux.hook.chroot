@@ -46,8 +46,9 @@ systemctl enable NetworkManager.service bluetooth.service systemd-timesyncd.serv
 # game controllers work in Steam and other games (4.8.8)
 if apt-cache show steam-devices >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends steam-devices >/dev/null 2>&1 && echo "controllers: added" || echo "controllers: skipped"; fi
 # printing starts when something prints, and printers on the network and on USB are found (4.8.8)
-systemctl enable cups.socket cups.path avahi-daemon.service 2>/dev/null || true
+# (the service itself is switched off first: switching it off also switches off the two that start it when needed)
 systemctl disable cups.service 2>/dev/null || true
+systemctl enable cups.socket cups.path avahi-daemon.service 2>/dev/null || true
 # half as much again as the memory, compressed with zstd: laptops with 4 GB have room for more apps
 printf 'ALGO=zstd\nPERCENT=50\nPRIORITY=100\n' > /etc/default/zramswap
 printf 'vm.swappiness=100\nvm.page-cluster=0\nvm.dirty_background_bytes=33554432\nvm.dirty_bytes=134217728\n' > /etc/sysctl.d/90-nebulux.conf

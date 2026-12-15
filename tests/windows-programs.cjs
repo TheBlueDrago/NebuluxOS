@@ -22,12 +22,13 @@ const others = async () => (await api["POST /native/running"]({ apps: {} })).oth
   for (const f of ["7z.exe", "7z.msi", "npp.exe"]) console.log(f, fs.existsSync(path.join(D, f)) ? fs.statSync(path.join(D, f)).size : "missing");
   // a real installer, clicked through like a person would
   await api["POST /wine/open"]({ path: path.join(D, "7z.exe") }); let w = await until(async () => (await others()).find((o) => /7-zip/i.test(o.name)), 90); await wait(1500); await shot("7z-setup"); console.log(JSON.stringify(w));
-  ok(w, "the 7-Zip installer opens"); await run("xdotool", ["key", "Return"]); await wait(12000); await shot("7z-done"); await run("xdotool", ["key", "Return"]); await wait(3000);
+  ok(w, "the 7-Zip installer opens"); await run("xdotool", ["mousemove", "620", "478", "click", "1"]); await wait(12000); await shot("7z-done"); await run("xdotool", ["key", "Return"]); await wait(3000);
   let P = (await api["GET /wine"]()).programs; console.log(JSON.stringify(P.map((x) => [x.name, x.file, x.icon.length])));
   await api["POST /wine/open"]({ path: path.join(D, "npp.exe") }); w = await until(async () => (await others()).find((o) => /install|notepad|select/i.test(o.name)), 90); await wait(2000); await shot("npp-setup"); console.log(JSON.stringify(await others()));
   for (let i = 0; i < 9; i++) { await run("xdotool", ["key", "Return"]); await wait(2500); await shot("npp-" + i); }
   await wait(6000); P = (await api["GET /wine"]()).programs; console.log(JSON.stringify(P.map((x) => [x.name, x.file, x.icon.length])));
   const M = path.join(HOME, ".var/app/org.winehq.Wine/data/applications"); console.log((await run("find", [M, "-name", "*.desktop"])).out); for (const f of (await run("find", [M, "-name", "*.desktop"])).out.trim().split("\n").slice(0, 4)) if (f) console.log(fs.readFileSync(f, "utf8"));
+  console.log((await run("find", [path.join(HOME, "Desktop"), path.join(HOME, ".var/app/org.winehq.Wine/data/wine/drive_c"), "-name", "*.lnk"])).out);
   for (const o of await others()) await api["POST /native/close"]({ wm: o.key }); await wait(3000);
   const seven = P.find((x) => /7-Zip/.test(x.name)); if (ok(seven, "7-Zip is listed for Start, with its icon: " + !!(seven && seven.icon))) { await api["POST /wine/program"]({ file: seven.file }); w = await until(async () => (await others()).find((o) => /7zfm|7-zip/i.test(o.cls + o.name)), 60); await wait(1500); await shot("7z-open"); ok(w, "and opens from Start: " + JSON.stringify(w)); if (w) await api["POST /native/close"]({ wm: w.key }); }
   // the .msi kind

@@ -3,7 +3,7 @@
 // is set up the first time someone opens a Windows program.
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os");
-const { spawn } = require("child_process");
+const { spawn } = require("child_process"), { lnkTarget, exeIcon } = require("./winfiles.js");
 const WINE = "org.winehq.Wine";
 // the name a window gets on the taskbar when it doesn't belong to an app the OS knows ("setup.exe" -> "xw-setup-exe")
 const keyOf = (cls) => "xw-" + String(cls || "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
@@ -32,7 +32,7 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
     const v = r.out.split("\n").map((l) => l.trim().split(/\s+/)).filter((x) => x[0] === WINE && /^stable-[\d.]+$/.test(x[1] || "")).map((x) => x[1]).sort();
     return v[v.length - 1] || "";
   }
-  const okExe = (p) => /\.(exe|msi)$/i.test(p);
+  const okExe = (p) => /\.(exe|msi|lnk)$/i.test(p);
   const start = async (args, dir) => {
     // Windows programs see Documents, Downloads, Desktop, Pictures, Music and Videos (Wine's own rule), and the USB drive
     // the program is on. The rest of the home folder, where the web browser keeps its things, stays out of their reach.
@@ -45,7 +45,18 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
     for (let k = 0; k < 12 && gone === null; k++) await new Promise((ok) => setTimeout(ok, 100));
     if (gone) { let t = ""; try { t = fs.readFileSync(LOG, "utf8"); } catch (e) { /* nothing written */ } if (/^(error|bwrap):/m.test(t)) throw new Error("That program couldn't be opened: " + (/^(?:error|bwrap): (.*)$/m.exec(t) || [])[1].slice(0, 160)); }
   };
-  // the Windows programs someone installed: Wine makes a menu entry for each one, like the Windows Start menu
+  // "C:\\Program Files\\App\\app.exe" as a place in Wine's own C: drive (Windows doesn't mind capital letters, this system does)
+  const DRIVE = path.join(DATA, "wine", "drive_c"), icons = new Map();
+  const inDrive = (w) => { const m = /^c:\\(.*)$/i.exec(w || ""); if (!m) return ""; let p = DRIVE; for (const part of m[1].split("\\").filter(Boolean)) { if (part === "..") return ""; let q = path.join(p, part); if (!fs.existsSync(q)) { let L = []; try { L = fs.readdirSync(p); } catch (e) { return ""; } const n = L.find((x) => x.toLowerCase() === part.toLowerCase()); if (!n) return ""; q = path.join(p, n); } p = q; } return p; };
+  const iconFor = (exe) => { let st; try { st = fs.statSync(exe); } catch (e) { return ""; } const k = exe + ":" + st.mtimeMs; if (!icons.has(k)) { const i = exeIcon(exe); icons.set(k, i ? "data:image/x-icon;base64," + i.toString("base64") : ""); } return icons.get(k); };
+  // what installers put in the Windows Start menu
+  function shortcuts(out, seen) {
+    const places = [path.join(DRIVE, "ProgramData", "Microsoft", "Windows", "Start Menu", "Programs")]; try { for (const u of fs.readdirSync(path.join(DRIVE, "users"))) places.push(path.join(DRIVE, "users", u, "AppData", "Roaming", "Microsoft", "Windows", "Start Menu", "Programs")); } catch (e) { /* no people yet */ }
+    const walk = (d, deep) => { let L = []; try { L = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; } for (const x of L) { const p = path.join(d, x.name); if (x.isDirectory()) { if (deep < 5) walk(p, deep + 1); continue; } if (!/\.lnk$/i.test(x.name)) continue;
+      const name = x.name.slice(0, -4), win = lnkTarget(p), exe = inDrive(win); if (!exe || !/\.exe$/i.test(exe) || /uninst|remove |readme|manual|website|documentation/i.test(name + " " + path.basename(exe)) || seen.has(name)) continue; seen.add(name); out.push({ name, file: "lnk:" + path.relative(DRIVE, p), exe: keyOf(path.basename(exe)), icon: iconFor(exe) }); } };
+    for (const d of places) walk(d, 0);
+  }
+  // the Windows programs someone installed, like the Windows Start menu
   async function programs() {
     if (FAKE) return fake.programs;
     const out = [], seen = new Set();
@@ -53,7 +64,7 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
     const icon = (n) => { const base = path.join(DATA, "icons", "hicolor"); for (const s of ["256x256", "128x128", "64x64", "48x48", "32x32"]) { const f = path.join(base, s, "apps", n + ".png"); if (fs.existsSync(f)) { try { if (fs.statSync(f).size < 200000) return "data:image/png;base64," + fs.readFileSync(f).toString("base64"); } catch (e) { /* no picture */ } } } return ""; };
     const one = (p) => { let t = ""; try { t = fs.readFileSync(p, "utf8"); } catch (e) { return; } const g = (k) => ((new RegExp("^" + k + "=(.*)$", "m").exec(t) || [])[1] || "").trim(); const name = g("Name");
       if (!name || /uninstall|readme|help|manual|website|documentation/i.test(name) || seen.has(name)) return; seen.add(name); out.push({ name, file: path.relative(MENU, p), icon: icon(g("Icon")) }); };
-    walk(MENU, 0); return out.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 60);
+    walk(MENU, 0); shortcuts(out, seen); return out.sort((a, b) => a.name.localeCompare(b.name)).slice(0, 60);
   }
   api["GET /wine"] = async () => { const r = await ready(); return { ready: r, available: FAKE || fs.existsSync("/usr/bin/flatpak"), job: jobs()[WINE] || null, free: r ? null : await freeSpace(), programs: r ? await programs() : [] }; };
   api["POST /wine/setup"] = async () => {
@@ -65,11 +76,12 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
     const p = safe(b.path); if (!okExe(p)) throw new Error("That isn't a Windows program."); if (!fs.statSync(p).isFile()) throw new Error("That's a folder.");
     if (!(await ready())) throw new Error("Windows programs aren't set up yet.");
     if (FAKE) { fake.opened.push(path.basename(p)); return { ok: true }; }
-    await start(/\.msi$/i.test(p) ? ["msiexec", "/i", "Z:" + p.replace(/\//g, "\\")] : [p], path.dirname(p)); return { ok: true, wm: keyOf(path.basename(p)) };
+    await start(/\.lnk$/i.test(p) ? ["start", "/unix", p] : /\.msi$/i.test(p) ? ["msiexec", "/i", "Z:" + p.replace(/\//g, "\\")] : [p], path.dirname(p)); return { ok: true, wm: keyOf(path.basename(p)) };
   };
   api["POST /wine/program"] = async (b) => {
     const P = (await programs()).find((x) => x.file === b.file); if (!P) throw new Error("That program isn't here any more.");
     if (FAKE) { fake.opened.push(P.name); return { ok: true }; }
+    if (P.file.startsWith("lnk:")) { await start(["start", "C:\\" + P.file.slice(4).replace(/\//g, "\\")], path.join(HOME, "Documents")); return { ok: true, wm: P.exe }; }
     // what the menu entry runs: wine "C:\\ProgramData\\...\\Name.lnk" (a .desktop file writes each \ as \\\\, and a space as "\\ ")
     const ex = (/^Exec=(.*)$/m.exec(fs.readFileSync(path.join(MENU, P.file), "utf8")) || [])[1] || "", at = ex.search(/[A-Z]:\\/i);
     if (at < 0) throw new Error("That program couldn't be opened."); const win = ex.slice(at).replace(/\\\\/g, "\\").replace(/\\\\/g, "\\").replace(/\\ /g, " ").trim().replace(/^"|"$/g, "");

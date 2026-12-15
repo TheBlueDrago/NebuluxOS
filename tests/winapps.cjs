@@ -25,7 +25,7 @@ const W = +process.argv[2] || 1366, H = +process.argv[3] || 768; let failed = 0;
   // its window gets a place on the taskbar
   await api("POST", "/fake/others", { others: [{ key: "xw-setup-game-exe", name: "Setup Game", cls: "setup game.exe", exe: true, active: true }] });
   ok(await until(() => p.evaluate(() => !!document.querySelector("#tb-apps [data-app=xw-setup-game-exe]"))), "the Windows program's window is on the taskbar"); await wait(600); await shot("taskbar");
-  ok(await p.evaluate(() => !document.querySelector(".nl-card:not(.out)")), "the Opening card goes away when the window is there");
+  ok(await until(() => p.evaluate(() => !document.querySelector(".nl-card:not(.out)")), 4000), "the Opening card goes away when the window is there");
   await p.evaluate(() => NX.open("taskmgr")); await wait(700); ok(/Setup Game/.test(await p.evaluate(() => document.querySelector(".win[data-app=taskmgr]").innerText)), "Task Manager lists it"); await p.evaluate(() => NX.close("taskmgr"));
   ok(await p.evaluate(() => { NX.open("store"); return !document.querySelector(".win[data-app=store] [data-app^=xw-]"); }), "the Store doesn't list it"); await p.evaluate(() => NX.close("store"));
   // the installer added a program: it shows in Start, and opens from there

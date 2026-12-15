@@ -230,5 +230,5 @@
   };
   // a Windows program's own picture, on the same light tile as the other logos
   const picture = (u) => { const id = "p" + ++gid; return `<defs><clipPath id="${id}"><rect x="2" y="2" width="44" height="44" rx="11"/></clipPath></defs><rect x="2" y="2" width="44" height="44" rx="11" fill="#f4f6fa" stroke="#00000014"/><image href="${u}" x="8" y="8" width="32" height="32" clip-path="url(#${id})"/>`; };
-  NX.icon = (name, size) => `<svg class="ico" viewBox="0 0 48 48" width="${size || 20}" height="${size || 20}" aria-hidden="true">${String(name).startsWith("brand:") ? logo(name) : /^img:data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(name) ? picture(String(name).slice(4)) : (I[name] || I.apps)()}</svg>`;
+  NX.icon = (name, size) => `<svg class="ico" viewBox="0 0 48 48" width="${size || 20}" height="${size || 20}" aria-hidden="true">${String(name).startsWith("brand:") ? logo(name) : /^img:data:image\/(png|x-icon);base64,[A-Za-z0-9+/=]+$/.test(name) ? picture(String(name).slice(4)) : (I[name] || I.apps)()}</svg>`;
 })();

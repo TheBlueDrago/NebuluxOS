@@ -3,9 +3,10 @@
 // own place in Start, and every open window gets a place on the taskbar.
 "use strict";
 (function () {
-  const isExe = (n) => /\.(exe|msi)$/i.test(n || "");
+  const isExe = (n) => /\.(exe|msi|lnk)$/i.test(n || "");
   NX.isExe = isExe;
   NX.wine = { ready: false, programs: [] };
+  NX.lnkIcon = (n) => { const a = /\.lnk$/i.test(n) && NX.apps["wp-" + slug(n.slice(0, -4))]; return a ? a.icon : ""; }; // a shortcut an installer put on the desktop looks like its program
   const host = () => { const t = NX.topWin && NX.topWin(); return (t && t.id === "files" && t.el && t.el.querySelector(".win-body")) || document.body; };
   const slug = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40);
 
@@ -16,7 +17,7 @@
     NX.wine = r; const now = new Set(); let changed = false;
     for (const g of r.programs || []) {
       const id = "wp-" + slug(g.name); now.add(id); if (known.has(id) && NX.apps[id]) continue; changed = true; known.add(id);
-      NX.apps[id] = { name: g.name, builtIn: true, winprog: g.file, category: "Windows programs", publisher: "Windows program", desc: "A Windows program on this computer.", icon: g.icon ? "img:" + g.icon : "fexe" };
+      NX.apps[id] = { name: g.name, builtIn: true, winprog: g.file, winexe: g.exe, category: "Windows programs", publisher: "Windows program", desc: "A Windows program on this computer.", icon: g.icon ? "img:" + g.icon : "fexe" };
     }
     for (const id of [...known]) if (!now.has(id)) { known.delete(id); delete NX.apps[id]; changed = true; }
     if (changed) { NX.shell && NX.me && NX.shell.refresh(); document.dispatchEvent(new CustomEvent("nx:wine")); }
@@ -55,6 +56,7 @@
   NX.openExe = async (p) => {
     const name = p.split(/[\\/]/).pop();
     if (!NX.native) { NX.toast("Windows programs open on the real Nebulux OS, started from the USB."); return; }
+    if (/\.lnk$/i.test(name)) { const id = "wp-" + slug(name.slice(0, -4)); await NX.wineRefresh(); if (NX.apps[id]) return NX.openWinprog(id); } // a shortcut to a program that's installed
     const okd = NX.data("exe-ok", []);
     if (!okd.includes(p)) {
       const y = await NX.ask(host(), { title: "Open this Windows program?", text: `${name} didn't come from the Nebulux Store, so nobody has checked it. It can read and change your Documents, Downloads, Desktop, Pictures, Music and Videos. Only open programs you trust.`, ok: "Open", cancel: "Don't open" });
@@ -62,19 +64,19 @@
     }
     if (!(await NX.wineRefresh()).ready && !(await NX.wineSetup(true))) return;
     NX.setData("exe-ok", [p, ...okd.filter((x) => x !== p)].slice(0, 60));
-    try { const r = await NX.api("POST", "/wine/open", { path: p }); started(name.replace(/\.(exe|msi)$/i, ""), r.wm, () => NX.openExe(p)); } catch (e) { NX.toast(e.message); }
+    try { const r = await NX.api("POST", "/wine/open", { path: p }); started(name.replace(/\.(exe|msi|lnk)$/i, ""), r.wm, () => NX.openExe(p)); } catch (e) { NX.toast(e.message); }
   };
   // the first one after turning the computer on takes a moment: the launch card shows until its window is there
   const started = (name, wm, again) => { NX.xwatch = true; const id = "xw-opening"; NX.apps[id] = { name, icon: "fexe", transient: true, again, native: { wm: wm || "xw-opening" } }; const close = NX.launchCard ? NX.launchCard(id, wm || "xw-opening") : null; const had = new Set(Object.keys(NX.apps).filter((k) => k.startsWith("xw-")));
     // an installer often opens its window under another name: any new window counts
     let n = 0; const t = setInterval(() => { if (++n > 60 || Object.keys(NX.apps).some((k) => k.startsWith("xw-") && !had.has(k)) || [...NX.nativeActive].some((k) => k.startsWith("xw-"))) { clearInterval(t); if (close) close(); NX.wineRefresh(); } }, 1000); };
-  NX.openWinprog = async (id) => { const a = NX.apps[id]; try { await NX.api("POST", "/wine/program", { file: a.winprog }); started(a.name, "", () => NX.openWinprog(id)); } catch (e) { NX.toast(e.message); } };
+  NX.openWinprog = async (id) => { const a = NX.apps[id]; try { const r = await NX.api("POST", "/wine/program", { file: a.winprog }); started(a.name, r.wm || "", () => NX.openWinprog(id)); } catch (e) { NX.toast(e.message); } };
   NX.wineManage = async () => { try { await NX.api("POST", "/wine/manage"); started("Add or remove programs", "xw-uninstaller-exe", NX.wineManage); } catch (e) { NX.toast(e.message); } };
 
   // windows of no app the OS knows: a place on the taskbar while they're open (native.js asks which there are)
   NX.othersSeen = (L) => {
     const now = new Set((L || []).map((o) => o.key));
-    for (const o of L || []) { const a = NX.apps[o.key], name = o.name || o.cls; if (a) { a.name = name; continue; } const pr = Object.keys(NX.apps).find((k) => NX.apps[k].winprog && NX.apps[k].name.toLowerCase() === name.toLowerCase()); NX.apps[o.key] = { name, icon: pr ? NX.apps[pr].icon : o.exe ? "fexe" : "window", transient: true, native: { wm: o.key } }; }
+    for (const o of L || []) { const a = NX.apps[o.key], name = o.name || o.cls; if (a) { a.name = name; continue; } const pr = Object.keys(NX.apps).find((k) => NX.apps[k].winprog && (NX.apps[k].winexe === o.key || NX.apps[k].name.toLowerCase() === name.toLowerCase())); NX.apps[o.key] = { name, icon: pr ? NX.apps[pr].icon : o.exe ? "fexe" : "window", transient: true, native: { wm: o.key } }; }
     for (const id of Object.keys(NX.apps)) if (id.startsWith("xw-") && id !== "xw-opening" && !now.has(id)) { delete NX.apps[id]; if (o2.has(id)) NX.wineRefresh(); }
     o2.clear(); for (const o of L || []) if (o.exe) o2.add(o.key); // a Windows program closed: an installer may have added something to Start
     if (!now.size && NX.xwatch) { if (++quiet > 20) { NX.xwatch = false; quiet = 0; } } else quiet = 0;
