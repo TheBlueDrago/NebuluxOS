@@ -716,8 +716,8 @@ module.exports = function more({ api, run, FAKE }) {
   if (FAKE) api["GET /fake/webapps"] = async () => ({ opened: fakeWebApps });
   const nativeList = async () => FAKE ? [...fakeNative] : (await run("flatpak", ["list", "--user", "--app", "--columns=application"], 15000)).out.split("\n").map((x) => x.trim()).filter(okApp);
   api["GET /native"] = async () => ({ available: FAKE || fs.existsSync("/usr/bin/flatpak"), installed: await nativeList(), jobs });
-  api["POST /native/install"] = async (b) => {
-    if (!okApp(b.app)) throw new Error("That app name doesn't look right.");
+  // branch: asks which one to take, for apps that Flathub has in more than one (Wine)
+  const installApp = async (app, branch) => { const b = { app };
     if (jobs[b.app] && jobs[b.app].state === "installing") return jobs[b.app];
     jobs[b.app] = { state: "installing", started: Date.now(), msg: "Getting ready..." };
     if (FAKE) { setTimeout(() => { fakeNative.add(b.app); jobs[b.app] = { state: "done" }; }, 1500); return jobs[b.app]; }
@@ -726,7 +726,8 @@ module.exports = function more({ api, run, FAKE }) {
       const add = await run("flatpak", ["remote-add", "--user", "--if-not-exists", "flathub", FLATHUB], 60000);
       if (!add.ok) { jobs[b.app] = { state: "failed", msg: "Flathub couldn't be reached. Check the internet connection." }; return; }
       jobs[b.app].msg = "Downloading. The first app also downloads shared parts, so it can take a few minutes.";
-      const p = spawn("flatpak", ["install", "--user", "-y", "--noninteractive", "flathub", b.app], { stdio: ["ignore", "pipe", "pipe"] });
+      const br = branch ? await branch() : ""; if (branch && !br) { jobs[b.app] = { state: "failed", msg: "Flathub couldn't be reached. Check the internet connection." }; return; }
+      const p = spawn("flatpak", ["install", "--user", "-y", "--noninteractive", "flathub", b.app + (br ? "//" + br : "")], { stdio: ["ignore", "pipe", "pipe"] });
       let tail = "";
       const take = (d) => { tail = (tail + d).slice(-2000); const m = /(\d{1,3})%/.exec(String(d)); if (m && jobs[b.app]) jobs[b.app].pct = Math.min(100, +m[1]); };
       p.stdout.on("data", take); p.stderr.on("data", take);
@@ -735,6 +736,7 @@ module.exports = function more({ api, run, FAKE }) {
     })();
     return jobs[b.app];
   };
+  api["POST /native/install"] = async (b) => { if (!okApp(b.app)) throw new Error("That app name doesn't look right."); return installApp(b.app); };
   api["POST /native/uninstall"] = async (b) => {
     if (!okApp(b.app)) throw new Error("That app name doesn't look right.");
     if (FAKE) { fakeNative.delete(b.app); fakeRunning.delete(b.app); return { ok: true }; }
@@ -743,9 +745,18 @@ module.exports = function more({ api, run, FAKE }) {
   // the windows on screen with their class (one quick wmctrl call); a window id like 0x03a00004
   // a full browser window with its own profile can name itself with a space ("chromium (/home/.../google).NebuluxApp-google"),
   // so the class is read past the brackets, and the rest of the line is kept for a second look
-  const windows = async () => FAKE ? [] : (await run("wmctrl", ["-lx"], 4000)).out.split("\n").map((l) => { const m = /^(0x[0-9a-f]+)\s+-?\d+\s+(\S+ \([^)]*\)\S*|\S+)(.*)$/i.exec(l); return m ? { id: m[1], cls: m[2].toLowerCase(), rest: (m[3] || "").toLowerCase() } : null; }).filter(Boolean);
-  const mineOf = (all, wm) => { const w = String(wm || "").toLowerCase(); if (!w) return []; const near = new RegExp("(^|[.\\s)])" + w.replace(/[^a-z0-9]/g, "\\$&") + "(\\s|$)");
-    return all.filter((x) => x.cls.split(".").includes(w) || (/^nebuluxapp-/.test(w) && near.test(x.cls + " " + x.rest))); };
+  const { keyOf, parseWindow } = require("./winapps.js");
+  const windows = async () => FAKE ? [] : (await run("wmctrl", ["-lx"], 4000)).out.split("\n").map(parseWindow).filter(Boolean);
+  // a class with dots in it ("org.remmina.Remmina.org.remmina.Remmina") is matched whole as well as by its parts
+  const mineOf = (all, wm) => { const w = String(wm || "").toLowerCase(); if (!w) return []; if (w.startsWith("xw-")) return all.filter((x) => keyOf(x.cls) === w);
+    const near = new RegExp("(^|[.\\s)])" + w.replace(/[^a-z0-9]/g, "\\$&") + "(\\s|$)");
+    return all.filter((x) => x.cls.split(".").includes(w) || (w.includes(".") && (x.cls === w || x.cls.startsWith(w + ".") || x.cls.endsWith("." + w))) || (/^nebuluxapp-/.test(w) && near.test(x.cls + " " + x.rest))); };
+  // windows that belong to no app the OS knows (a Windows program, a game Steam started, the video player): they get a
+  // place on the taskbar too, so they can always be found again. The OS's own screen, its web windows and bars are left out.
+  const othersOf = (all, apps) => { const known = new Set(), out = new Map(); for (const wm of Object.values(apps)) if (okWm(wm) && !String(wm).startsWith("xw-")) for (const x of mineOf(all, wm)) known.add(x.id);
+    for (const x of all) { if (x.desk < 0 || known.has(x.id) || /nebulux(app|shell|web)/.test(x.cls + " " + x.rest) || (x.exe && /^(explorer|winedevice|services|plugplay|svchost|rpcss)\.exe$/.test(x.cls))) continue; if (!x.title && !x.exe) continue;
+      const k = keyOf(x.cls), o = out.get(k) || { key: k, name: "", exe: !!x.exe, cls: x.cls, ids: [] }; o.ids.push(x.id); o.name = x.title || x.cls; out.set(k, o); }
+    return [...out.values()].slice(0, 20); };
   const activeId = async () => +(await run("xdotool", ["getactivewindow"], 3000)).out.trim() || 0;
   // the class of the window in front, straight from the window manager (a second way to know which app it is)
   const activeCls = async (act) => (act ? (await run("xdotool", ["getwindowclassname", String(act)], 3000)).out.trim().toLowerCase() : "");
@@ -757,14 +768,17 @@ module.exports = function more({ api, run, FAKE }) {
     const p = spawn("flatpak", ["run", b.app], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
     return { ok: true, started: true };
   };
+  require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null });
   // which real apps have windows open (for the taskbar), and showing or hiding them from the taskbar
   api["POST /native/running"] = async (b) => {
-    if (FAKE) return { running: Object.entries(b.apps || {}).filter(([, wm]) => fakeRunning.has(wm)).map(([app]) => app), active: [] };
+    if (FAKE) return { running: Object.entries(b.apps || {}).filter(([, wm]) => fakeRunning.has(wm)).map(([app]) => app), active: [], others: fakeOthers };
     const all = await windows(), act = await activeId(), running = [], active = [];
     for (const [app, wm] of Object.entries(b.apps || {}).slice(0, 60)) { if (!okWm(wm)) continue; const mine = mineOf(all, wm); if (mine.length) { running.push(app); if (mine.some((x) => parseInt(x.id, 16) === act)) active.push(app); } }
     if (!active.length && act) { const c = await activeCls(act); for (const [app, wm] of Object.entries(b.apps || {}).slice(0, 60)) if (okWm(wm) && c && c === String(wm).toLowerCase()) { active.push(app); if (!running.includes(app)) running.push(app); } }
-    return { running, active };
+    const others = othersOf(all, b.apps || {}).map((o) => ({ key: o.key, name: o.name.slice(0, 80), exe: o.exe, cls: o.cls, active: o.ids.some((id) => parseInt(id, 16) === act) }));
+    return { running, active, others };
   };
+  let fakeOthers = []; if (FAKE) api["POST /fake/others"] = async (b) => { fakeOthers = b.others || []; return { ok: true }; };
   api["POST /native/toggle"] = async (b) => {
     if (FAKE) return { ok: true };
     if (!okWm(b.wm)) throw new Error("That app name doesn't look right.");
@@ -776,7 +790,7 @@ module.exports = function more({ api, run, FAKE }) {
   // closing a real app or web app from the taskbar: its windows are asked to close (wmctrl -c), like pressing its X
   api["POST /native/close"] = async (b) => {
     if (!okWm(b.wm)) throw new Error("That app name doesn't look right.");
-    if (FAKE) { fakeRunning.delete(b.wm); return { ok: true }; }
+    if (FAKE) { fakeRunning.delete(b.wm); fakeOthers = fakeOthers.filter((o) => o.key !== b.wm); return { ok: true }; }
     const gen = appShownGen; for (const x of mineOf(await windows(), b.wm)) await run("wmctrl", ["-i", "-c", x.id], 4000);
     // another app opened while this one was closing: leave that app in front (raising the OS screen hid it)
     if (gen === appShownGen) await shellFocus(); return { ok: true };
