@@ -19,6 +19,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   const pick = async (n) => { const at = await item(n); await p.mouse.click(at.x, at.y); await wait(120); };
   const dbl = async (n) => { const at = await item(n); await p.mouse.click(at.x, at.y, { clickCount: 2 }); await wait(400); };
   const tool = async (t) => { await p.click(`.win[data-app=files] [data-t=${t}]`); await wait(250); };
+  // 4.8.6: New, Sort and View are buttons with a menu, like Windows 11
+  const fxPick = async (t, item) => { await tool(t); await p.evaluate((item) => [...document.querySelectorAll("#ctx button")].find((b) => b.textContent.trim() === item).click(), item); await wait(250); };
   const answer = async (v) => { if (v != null) { await p.evaluate(() => { document.querySelector(".nx-ask input").value = ""; }); await p.type(".nx-ask input", v); } await p.click(".nx-ask [type=submit]"); await wait(400); };
 
   // sign up
@@ -41,9 +43,9 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(JSON.stringify(await names()) === JSON.stringify(["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"]), "File Explorer opens Home with your folders (" + (await names()) + ")");
   await dbl("Documents");
   ok((await names()).includes("Welcome.txt"), "Documents has a welcome file");
-  await tool("newfolder"); await answer("Trips");
+  await fxPick("new", "Folder"); await answer("Trips");
   ok((await names()).includes("Trips"), "New folder makes a folder");
-  await tool("newtext"); await answer("Shopping list.txt");
+  await fxPick("new", "Text document"); await answer("Shopping list.txt");
   ok((await names()).includes("Shopping list.txt"), "New text file makes a text file");
   await pick("Shopping list.txt"); await tool("rename"); await answer("Groceries.txt");
   ok((await names()).includes("Groceries.txt") && !(await names()).includes("Shopping list.txt"), "Rename renames it");
@@ -79,7 +81,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => document.querySelector(".nx-ask [type=submit]").click()); await wait(400);
   ok(await p.evaluate(async () => !(await NX.fs.list("/Documents")).entries.some((e) => e.name === "Gone.txt") && !(await NX.fs.trash()).entries.some((e) => e.name === "Gone.txt")), "and the file is gone without going to the Recycle Bin");
   await p.evaluate(() => { const i = document.querySelector(".win[data-app=files] .fx-search input"); i.value = "groc"; i.dispatchEvent(new Event("input")); }); await wait(200);
-  await tool("view"); ok(await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-list").classList.contains("list")), "Details view lists files with dates and sizes");
+  await fxPick("view", "Details"); ok(await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-list").classList.contains("list")), "Details view lists files with dates and sizes");
   await shot("explorer");
 
   // Notepad: Save to Documents

@@ -2060,3 +2060,8 @@ button.s-str{all:unset;box-sizing:border-box;display:grid;grid-template-columns:
 .ctx-subw>button .ctx-more{margin-left:auto;display:flex;opacity:.7}
 .ctx-subw>button.open{background:color-mix(in srgb,var(--accent) 18%,transparent)}
 .ctx.ctx-sub{position:absolute;min-width:190px;z-index:1;animation:ctx40 .12s var(--ease-out)}
+/* 4.8.6: File Explorer's command bar like Windows 11: New with a menu, square icon buttons, Sort and View with a little arrow */
+.fx-t.fx-ic{width:36px;padding:0;justify-content:center}
+.fx-t.fx-dd .fx-ddc{display:flex;opacity:.65;margin-left:-2px}
+.fx-t.fx-dd .fx-ddc .ico{transform:rotate(90deg)}
+.fx-t[data-t=new]{font-weight:600}
