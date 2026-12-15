@@ -483,7 +483,7 @@
         listEl.className = "fx-list " + view; tools(); status();
         if (!shown.length) { listEl.innerHTML = `<div class="fx-empty">${NX.icon(isTrash() ? "binempty" : isRecent() ? "frecent" : isGal() ? "fimage" : "folder", 64)}<p>${q ? "Nothing here matches." : isTrash() ? "The Recycle Bin is empty." : isGal() ? "No pictures yet. Pictures in Pictures, Desktop and Downloads show here." : "This folder is empty."}</p></div>`; return; }
         listEl.classList.toggle("fx-gal", isGal());
-        listEl.innerHTML = (view === "list" ? `<div class="fx-head"><button data-sort="name">Name${arrow("name")}</button><button data-sort="date">${isTrash() ? "Deleted" : "Date changed"}${arrow("date")}</button><button data-sort="type">Type${arrow("type")}</button><button data-sort="size">Size${arrow("size")}</button></div>` : "") + shown.map((e) => { const key = e.path || e.id;
+        listEl.innerHTML = (view === "list" ? `<div class="fx-head"><button data-sort="name">Name${arrow("name")}<i class="fx-colr" data-c="0" title="Drag to resize. Double-click to reset."></i></button><button data-sort="date">${isTrash() ? "Deleted" : "Date changed"}${arrow("date")}<i class="fx-colr" data-c="1" title="Drag to resize. Double-click to reset."></i></button><button data-sort="type">Type${arrow("type")}<i class="fx-colr" data-c="2" title="Drag to resize. Double-click to reset."></i></button><button data-sort="size">Size${arrow("size")}<i class="fx-colr" data-c="3" title="Drag to resize. Double-click to reset."></i></button></div>` : "") + shown.map((e) => { const key = e.path || e.id;
           return `<button draggable="true" class="fx-item ${sel.has(key) ? "sel" : ""} ${NX.fsClip && NX.fsClip.move && NX.fsClip.paths.includes(e.path) ? "cutting" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name + (e.inDir ? " (in " + e.inDir + ")" : ""))}">${e.kind === "image" && view === "grid" && !isTrash() ? `<span class="fx-thumb" data-thumb="${NX.esc(e.path)}">${NX.icon("fimage", 56)}</span>` : NX.icon(iconOf(e), view === "grid" ? 56 : 20)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}${e.inDir ? `<small class="fx-in">in ${NX.esc(e.inDir)}</small>` : ""}${!e.dir && /\.(crdownload|part)$/i.test(e.name) ? `<small class="fx-in fx-dling">Downloading...</small>` : ""}</span>${view === "list" ? `<span class="fx-d">${NX.esc(isTrash() ? (e.deleted || "").replace("T", " ") : when(e.mtime))}</span><span class="fx-d">${e.dir ? "Folder" : (e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1)))}</span><span class="fx-d">${e.dir ? "" : size(e.size)}</span>` : ""}</button>`; }).join("");
         listEl.querySelectorAll("[data-thumb]").forEach(async (t) => { try { const u = await NX.fs.url(t.dataset.thumb); const im = new Image(); im.alt = ""; im.onload = () => { if (t.isConnected) { t.textContent = ""; t.appendChild(im); } }; im.src = u; } catch (e) { /* keep the icon */ } });
         homeDrives();
@@ -649,7 +649,18 @@
         // the click that ends a drawn box mustn't clear what it just selected
         listEl.addEventListener("click", (ev) => { if (drew) { drew = false; ev.stopImmediatePropagation(); } }, true);
       }
+      // 4.8.7: Details view: drag the edge of a column heading to resize it (remembered), double-click the edge to go back to the usual widths
+      { const C0 = NX.data("fx-cols", null); if (Array.isArray(C0) && C0.length === 4 && C0.every((n) => n > 0)) listEl.style.setProperty("--fx-cols", C0.map((n) => n + "px").join(" "));
+        let cr = null;
+        listEl.addEventListener("pointerdown", (ev) => { const h = ev.target.closest(".fx-colr"); if (!h || ev.button !== 0) return; ev.preventDefault(); ev.stopPropagation();
+          cr = { c: +h.dataset.c, x: ev.clientX, w: getComputedStyle(h.closest(".fx-head")).gridTemplateColumns.split(" ").map(parseFloat), id: ev.pointerId }; try { h.setPointerCapture(ev.pointerId); } catch (er) {} });
+        listEl.addEventListener("pointermove", (ev) => { if (!cr || ev.pointerId !== cr.id || cr.w.length !== 4) return; const w = cr.w.slice(); w[cr.c] = Math.max(cr.c === 0 ? 120 : 60, Math.round(w[cr.c] + ev.clientX - cr.x)); cr.now = w.map(Math.round); listEl.style.setProperty("--fx-cols", cr.now.map((n) => n + "px").join(" ")); });
+        const crEnd = () => { if (!cr) return; if (cr.now) NX.setData("fx-cols", cr.now); cr = null; };
+        listEl.addEventListener("pointerup", crEnd); listEl.addEventListener("pointercancel", crEnd);
+        listEl.addEventListener("dblclick", (ev) => { if (!ev.target.closest(".fx-colr")) return; ev.stopPropagation(); listEl.style.removeProperty("--fx-cols"); NX.setData("fx-cols", null); }, true);
+      }
       listEl.addEventListener("click", (ev) => {
+        if (ev.target.closest(".fx-colr")) return; // letting go of a column edge doesn't sort
         const sb = ev.target.closest("[data-sort]"); if (sb) { setSort(sb.dataset.sort); return; }
         const b = ev.target.closest(".fx-item"); if (!b) { if (ev.target === listEl || ev.target.closest(".fx-empty")) { sel.clear(); marks(); } return; }
         const k = b.dataset.k, e = all().find((x) => (x.path || x.id) === k);

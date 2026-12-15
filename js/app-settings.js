@@ -18,6 +18,15 @@
     { id: "about", name: "About", icon: "info", under: "system" },
   ];
   NX.settingsPages = PAGES;
+  // 4.8.7: how well a settings page matches a search, word by word, skipping words like "change", "how to" or "turn on" (lower is better, 9 is no match).
+  // Start and Settings' own Find a setting both use it, so "dark mode", "change password" and "mouse speed" find their page in both
+  const STOP = new Set(["change", "how", "to", "do", "i", "can", "my", "the", "a", "an", "set", "setting", "settings", "open", "adjust", "make", "turn", "on", "off", "up", "find", "where", "is", "edit", "manage", "show", "of", "in", "for"]);
+  NX.settingsScore = (pg, q) => { const ql = String(q || "").trim().toLowerCase(); if (!ql) return 0; const main = (pg.name + " " + (pg.keys || "")).toLowerCase(), h = main + " " + ((NX.settingsWords || {})[pg.id] || "").toLowerCase();
+    if (pg.name.toLowerCase().includes(ql)) return 0; if (h.includes(ql)) return 1; const qw = ql.split(/\s+/).filter((w) => w && !STOP.has(w));
+    if (!qw.length || !qw.every((w) => h.includes(w))) return 9; return qw.every((w) => main.includes(w)) ? 2 : 2.5; };
+  // the pages that match, best first; when some page has the whole phrase, pages that only have the words apart are left out
+  NX.settingsFind = (pages, q) => { const sc = pages.map((pg, i) => [pg, NX.settingsScore(pg, q), i]).filter((x) => x[1] < 9), best = Math.min(9, ...sc.map((x) => x[1]));
+    return sc.filter((x) => best > 1 || x[1] <= 1).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map((x) => x[0]); };
   // your account picture: a square from the middle of the picture, 192 pixels
   NX.setPicFile = (file) => new Promise((done, fail) => {
     if (!String(file.type || "").startsWith("image/")) { fail(new Error("Pick a picture (JPG, PNG, WebP or GIF).")); return; }
@@ -63,7 +72,7 @@
       const draw = () => {
         if (!PAGES.some((x) => x.id === page)) page = "home"; // a page that doesn't exist (an old link, a typo) opens Home instead of failing
         const p = NX.prefs(), me = NX.me;
-        const nav = PAGES.filter((x) => !x.under && (!q || x.name.toLowerCase().includes(q) || (x.keys || "").includes(q) || ((NX.settingsWords || {})[x.id] || "").includes(q))).map((x) => `<button class="s-nav ${x.id === page || (PAGES.find((y) => y.id === page) || {}).under === x.id ? "on" : ""}" data-p="${x.id}"><span class="s-ri s-ni" data-ri="${x.icon}">${NX.icon(x.icon, 15)}</span><span>${x.name}</span></button>`).join("");
+        const nav = (q ? NX.settingsFind(PAGES.filter((x) => !x.under), q) : PAGES.filter((x) => !x.under)).map((x) => `<button class="s-nav ${x.id === page || (PAGES.find((y) => y.id === page) || {}).under === x.id ? "on" : ""}" data-p="${x.id}"><span class="s-ri s-ni" data-ri="${x.icon}">${NX.icon(x.icon, 15)}</span><span>${x.name}</span></button>`).join("");
         body.innerHTML = `<aside class="s-side"><div class="s-me" data-p="accounts">${NX.avatar(me, "av")}<span><b>${NX.esc(me.name)}</b><small>Local account</small></span></div>
           <label class="s-search">${NX.icon("search", 16)}<input placeholder="Find a setting" value="${NX.esc(qRaw)}" aria-label="Find a setting"></label><nav>${nav || `<p class="s-none">No settings match.</p>`}</nav></aside>
           <section class="s-main"><h1>${(() => { const pg = PAGES.find((x) => x.id === page); return pg.under ? `<button class="s-crumb" data-p="${pg.under}">${PAGES.find((x) => x.id === pg.under).name}</button><span class="s-crumbsep">${NX.icon("chevron", 14)}</span>${pg.name}` : pg.name; })()}</h1>${pageHTML(page, p, me)}</section>`;

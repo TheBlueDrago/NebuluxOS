@@ -581,10 +581,7 @@
         box.querySelectorAll("[data-snote]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.open("notebook"); setTimeout(() => { const w = NX.wins.get("notebook"); if (w && w.notebook) w.notebook.pick(b.dataset.snote); }, 200); })); }
     }
     // 4.8.7: settings match word by word, and words like "change", "how to" or "turn on" are skipped ("change password", "dark mode", "mouse speed")
-    const STOP = new Set(["change", "how", "to", "do", "i", "can", "my", "the", "a", "an", "set", "setting", "settings", "open", "adjust", "make", "turn", "on", "off", "up", "find", "where", "is", "edit", "manage", "show", "of", "in", "for"]);
-    const qw = ql.trim().split(/\s+/).filter((w) => w && !STOP.has(w)), hay = (pg) => (pg.name + " " + ((NX.settingsWords || {})[pg.id] || "") + " " + (pg.keys || "")).toLowerCase();
-    const pScore = (pg) => { const h = hay(pg); return pg.name.toLowerCase().includes(ql.trim()) ? 0 : h.includes(ql.trim()) ? 1 : !qw.length || !qw.every((w) => h.includes(w)) ? 9 : qw.every((w) => (pg.name + " " + (pg.keys || "")).toLowerCase().includes(w)) ? 2 : 2.5; };
-    const pages = (NX.settingsPages || []).filter((pg) => pg.id !== "home").map((pg) => [pg, pScore(pg)]).filter((x) => x[1] < 9).sort((a, b) => a[1] - b[1]).map((x) => x[0]).slice(0, 3);
+    const pages = NX.settingsFind ? NX.settingsFind((NX.settingsPages || []).filter((pg) => pg.id !== "home"), ql).slice(0, 3) : [];
     if (pages.length) { web.insertAdjacentHTML("beforebegin", `<h4 class="sm-sub">Settings</h4>` + pages.map((pg) => `<button class="sm-res" data-spage="${pg.id}"><span class="s-ri sr-sri" data-ri="${pg.icon}">${NX.icon(pg.icon, 18)}</span><span><b>${NX.esc(pg.name)}</b><small>Settings</small></span></button>`).join(""));
       box.querySelectorAll("[data-spage]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.open("settings", { page: b.dataset.spage, find: ql }); })); }
     if (!NX.fs || ql.length < 2) return;

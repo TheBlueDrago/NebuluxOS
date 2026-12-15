@@ -806,6 +806,31 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     ok(await p.evaluate(() => NX.wins.has("terminal")), "and Enter after cmd opens Terminal");
     await p.evaluate(() => { NX.closeAll(); NX.shell.closeFlyouts(); }); await wait(200);
   }
+  // 4.8.7: Settings' own Find a setting matches word by word too, and Enter opens the best page
+  {
+    const res = await p.evaluate(async () => { NX.closeAll(); NX.open("settings"); await new Promise((r) => setTimeout(r, 700)); const w = document.querySelector(".win[data-app=settings]"), out = [];
+      for (const q of ["dark mode", "change password", "mouse speed", "font size", "xyzzy"]) { const i = w.querySelector(".s-search input"); i.value = q; i.oninput(); await new Promise((r) => setTimeout(r, 150)); out.push((w.querySelector(".s-side nav [data-p]") || w.querySelector(".s-none") || {}).textContent.trim()); }
+      const i = w.querySelector(".s-search input"); i.value = "change password"; i.oninput(); await new Promise((r) => setTimeout(r, 150)); w.querySelector(".s-search input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true })); await new Promise((r) => setTimeout(r, 300));
+      out.push((w.querySelector(".s-nav.on") || {}).textContent.trim()); NX.closeAll(); return out.join("|"); });
+    ok(res === "Personalization|Accounts|Bluetooth & devices|Accessibility|No settings match.|Accounts", "Find a setting in Settings finds dark mode, change password, mouse speed and font size, and Enter opens the page (" + res + ")");
+  }
+  // 4.8.7: Details view: drag a column heading's edge to resize it (heading and rows together, no sorting), it's remembered, double-click resets
+  if (W >= 700) {
+    await p.evaluate(async () => { NX.setData("fx-cols", null); NX.setData("fx-view", "list"); NX.closeAll(); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(900);
+    const crumbsOk = await p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-crumbs .fx-cr")].map((b) => b.getBoundingClientRect().width > 20 && b.textContent.trim()).join());
+    ok(crumbsOk === "Home,Documents", "the address bar shows Home and Documents (" + crumbsOk + ")");
+    const g = () => p.evaluate(() => { const h = document.querySelector(".win[data-app=files] .fx-head"), it = document.querySelector(".win[data-app=files] .fx-list.list .fx-item"); return { c: getComputedStyle(h).gridTemplateColumns.split(" ").map((x) => Math.round(parseFloat(x))), d: Math.round(it.children[2].getBoundingClientRect().x - h.children[1].getBoundingClientRect().x), sort: h.textContent }; });
+    const g0 = await g(), e = await p.evaluate(() => { const r = document.querySelector(".win[data-app=files] .fx-colr[data-c='0']").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await p.mouse.move(e.x, e.y); await p.mouse.down(); await p.mouse.move(e.x + 60, e.y, { steps: 6 }); await p.mouse.up(); await wait(200);
+    const g1 = await g();
+    ok(Math.abs(g1.c[0] - g0.c[0] - 60) <= 2 && Math.abs(g1.d - g0.d) <= 1 && g1.sort === g0.sort, "dragging the Name column's edge widens it, the rows follow, and it doesn't sort (" + JSON.stringify(g0) + " -> " + JSON.stringify(g1) + ")");
+    await p.evaluate(async () => { NX.closeAll(); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(900);
+    const g2 = await g(); ok(g2.c[0] === g1.c[0], "the width is remembered when File Explorer opens again (" + g2.c[0] + ")");
+    const e2 = await p.evaluate(() => { const r = document.querySelector(".win[data-app=files] .fx-colr[data-c='0']").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await p.mouse.click(e2.x, e2.y, { clickCount: 2 }); await wait(200);
+    const g3 = await g(); ok(g3.c[0] === g0.c[0] && await p.evaluate(() => NX.data("fx-cols", null) === null), "double-clicking the edge goes back to the usual widths (" + g3.c[0] + ")");
+    await p.evaluate(() => { NX.setData("fx-view", "grid"); NX.closeAll(); });
+  }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);
