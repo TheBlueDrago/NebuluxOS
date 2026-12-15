@@ -1,8 +1,14 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.8.5";
+  NX.version = "4.8.6";
   NX.whatsNew = [
+    ["A faster Start", "Pinned shows one page at a time, with dots at the side. Scroll the mouse wheel or click a dot to turn the page. Recommended is always in view, Start stays the same size whatever it shows, and it opens faster."],
+    ["Menus inside menus", "Right-click the desktop or a folder: View, Sort by and New open their own menus beside them, and so does Open with on a file. The arrow keys go in and out. A menu near the bottom of the screen opens upward, so it never hides behind the taskbar."],
+    ["A cleaner File Explorer bar", "New is one button with a menu for a folder, a text document, a document, a spreadsheet or a presentation. Cut, copy, paste, rename and delete are icons that show their names when you point at them. Sort and View open menus with checks, and Sort can go ascending or descending."],
+    ["Runs lighter", "Nebulux OS uses much less of the computer while you're not doing anything. The twinkling living background starts off on computers without a graphics chip, and elsewhere it twinkles with far less work and rests when a window covers the screen. The Store only draws the rows you can see, so it opens faster."],
+    ["A sharper look", "The taskbar sits along the bottom edge of the screen (Settings > Personalization > Floating taskbar brings back the floating one). Windows, panels and menus have tighter rounded corners and open and close faster, and the close button turns red when you point at it. Task View shows only the cards, with the windows themselves out of the way."],
+    ["Fixes", "An app taken out of a Start folder stays next to it instead of jumping to the end. On phones, Task Manager's columns line up and app names have room."],
     ["Task Manager, upgraded","A new Startup tab turns apps on or off for when you sign in. Processes has a search box, sorts by Name, CPU or Memory when you click them, and marks the ones that keep Nebulux OS running. Performance also shows the network speed, how full the USB is and the battery. The Apps tab lists apps in their own windows too, and clicking an app switches to it. Left and Right move between the tabs."],
     ["Downloads say so","When something finishes downloading in the web browser, a message says Downloaded with its name, and clicking it opens the file. Downloads shows the newest file first, updates by itself, and a file still downloading says so."],
     ["See how much room is left","File Explorer's Home shows this computer and each USB drive with a bar for how full it is. Click one to open it, or right-click a USB drive to eject it. In Settings > System > Storage, click a folder to see what takes up the room."],
@@ -401,6 +407,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Narrator stays off"); // what came before 4.8.5 (4.8.4 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Task Manager, upgraded"); // what came before 4.8.6 (4.8.5 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
