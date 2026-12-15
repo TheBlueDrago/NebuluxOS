@@ -7,7 +7,7 @@
 const fs = require("fs"), path = require("path"), os = require("os");
 const { spawn } = require("child_process");
 
-module.exports = function more({ api, run, FAKE }) {
+module.exports = function more({ api, run, FAKE, event }) {
   // ---------- where files may live ----------
   const HOME = FAKE ? path.join(os.tmpdir(), "nx-fake-home") : os.homedir();
   const MEDIA = FAKE ? path.join(os.tmpdir(), "nx-fake-media") : path.join("/media", os.userInfo().username);
@@ -400,7 +400,7 @@ module.exports = function more({ api, run, FAKE }) {
     if (FAKE) {
       const o = [{ name: "eDP-1", label: "Built-in screen", builtIn: true, active: fakeDisp.mode !== "external", w: 1920, h: 1080 }];
       if (fakeDisp.tv) o.push({ name: "HDMI-1", label: "TV or monitor (HDMI-1)", builtIn: false, active: fakeDisp.mode !== "internal", w: 3840, h: 2160 });
-      return { outputs: o, mode: fakeDisp.tv ? fakeDisp.mode : "single", inner: "eDP-1", ext: fakeDisp.tv ? "HDMI-1" : undefined };
+      return { outputs: o, mode: fakeDisp.tv ? fakeDisp.mode : "single", side: fakeDisp.mode === "extend" ? fakeDisp.side : undefined, inner: "eDP-1", ext: fakeDisp.tv ? "HDMI-1" : undefined };
     }
     const r = await run("xrandr", probe ? ["--query"] : ["--current"], 8000); if (!r.ok) return { outputs: [], mode: "single", error: "Display control isn't available." };
     const { outs } = parseXrandr(r.out); const con = outs.filter((o) => o.connected);
@@ -408,28 +408,64 @@ module.exports = function more({ api, run, FAKE }) {
     const label = (o) => o === inner ? (isBuiltIn(o.name) ? "Built-in screen" : "Main screen (" + o.name + ")") : "TV or monitor (" + o.name + ")";
     let mode = "single";
     if (inner && ext) mode = !ext.active ? "internal" : !inner.active ? "external" : (ext.x === inner.x && ext.y === inner.y ? "mirror" : "extend");
-    return { outputs: con.map((o) => ({ name: o.name, label: label(o), builtIn: o === inner, active: o.active, w: o.w, h: o.h, best: (o.modes.find((m) => m.preferred) || o.modes[0] || {}) })), mode, inner: inner && inner.name, ext: ext && ext.name };
+    const side = mode === "extend" ? (ext.x < inner.x ? "left" : "right") : undefined;
+    return { side, outputs: con.map((o) => ({ name: o.name, label: label(o), builtIn: o === inner, active: o.active, w: o.w, h: o.h, best: (o.modes.find((m) => m.preferred) || o.modes[0] || {}) })), mode, inner: inner && inner.name, ext: ext && ext.name };
   }
+  // 4.8.9: Extend. This computer's screen stays the main one, and the second screen is extra room beside it: a window of
+  // its own (second.html: the background and a taskbar) lies at the bottom of it, and app windows can be moved there.
+  const idsOf = (o) => (o.out || "").split("\n").map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
+  const secondIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS second screen$"], 5000));
+  const shellIds = async (vis) => { const all = idsOf(await run("xdotool", ["search", ...(vis ? ["--onlyvisible"] : []), "--class", "NebuluxShell"], 5000)), two = all.length > 1 ? await secondIds() : []; return all.filter((x) => !two.includes(x)); };
+  const geo = async () => { const on = parseXrandr((await run("xrandr", ["--current"], 6000)).out || "").outs.filter((o) => o.connected && o.active), main = on.find((o) => o.primary) || on[0]; return { main, ext: on.find((o) => o !== main && main && (o.x !== main.x || o.y !== main.y)) }; };
+  const place = async (id, o, full) => {
+    // While both screens are used, the window manager must not count these two as full screen (it would put them in front
+    // of the apps whenever the other screen is in use): so without that mark, and one pixel taller than the screen.
+    await run("wmctrl", ["-i", "-r", "0x" + (+id).toString(16), "-b", (full ? "add" : "remove") + ",fullscreen"], 4000);
+    await run("wmctrl", ["-i", "-r", "0x" + (+id).toString(16), "-e", "1," + [o.x, o.y, o.w, o.h + (full ? 0 : 1)].join(",")], 4000);
+  };
+  const screens = async () => parseXrandr((await run("xrandr", ["--current"], 6000)).out || "").outs.filter((o) => o.connected && o.active).filter((o, i, L) => L.findIndex((x) => x.x === o.x && x.y === o.y) === i);
+  // the same while app windows sit side by side (wins.js)
+  const loosen = async (on) => { const { main, ext } = await geo(); if (!main || (!on && ext)) return; let L = await shellIds(true); if (!L.length) L = await shellIds(); for (const id of L) await place(id, main, !on); };
   async function fitBrowser() {
-    // there is no window manager, so the browser is moved and sized to the new screen by hand
-    const r = await run("xrandr", ["--current"], 6000); const sc = parseXrandr(r.out).screen; if (!sc) return;
-    const ids = (await run("xdotool", ["search", "--class", "NebuluxShell"], 5000)).out.split("\n").filter((x) => /^\d+$/.test(x.trim()));
-    for (const id of ids) { await run("xdotool", ["windowmove", id, "0", "0"], 4000); await run("xdotool", ["windowsize", id, String(sc.w), String(sc.h)], 4000); }
+    const { main, ext } = await geo(); if (!main) return;
+    for (const id of await shellIds()) await place(id, main, !ext);
+    if (ext) await second(ext); else for (const id of await secondIds()) await run("wmctrl", ["-i", "-c", "0x" + (+id).toString(16)], 4000);
+  }
+  async function second(o) {
+    let ids = await secondIds();
+    if (!ids.length) { // another window of the same browser that shows Nebulux OS, so it costs little memory
+      const line = (await run("pgrep", ["-af", "class=NebuluxShell"], 4000)).out.split("\n").find((l) => !/--type=/.test(l)) || "", dir = (/--user-data-dir=(\S+)/.exec(line) || [])[1], bin = (/^\d+ (\S+)/.exec(line) || [])[1];
+      if (!dir || !bin) return;
+      const p = spawn(/^\//.test(bin) && fs.existsSync(bin) ? bin : "chromium", ["--user-data-dir=" + dir, "--class=NebuluxShell", "--app=http://127.0.0.1:" + (+process.env.NX_PORT || 7777) + "/second.html"], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
+      for (let k = 0; k < 25 && !ids.length; k++) { await new Promise((ok) => setTimeout(ok, 200)); ids = await secondIds(); }
+      await new Promise((ok) => setTimeout(ok, 300));
+    }
+    for (const id of ids) { await place(id, o, false); await run("wmctrl", ["-i", "-r", "0x" + (+id).toString(16), "-b", "add,below"], 4000); }
+    const s = (await shellIds(true))[0]; if (s) await run("xdotool", ["windowfocus", s], 4000);
+  }
+  // when the second screen goes away, the windows that were on it come back to this one
+  async function gather() {
+    const { main } = await geo(); if (!main) return; const keep = [...(await shellIds()), ...(await secondIds())].map(Number);
+    for (const l of (await run("wmctrl", ["-lG"], 4000)).out.split("\n")) { const m = /^(0x[0-9a-f]+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)/.exec(l); if (!m || +m[2] < 0 || keep.includes(parseInt(m[1], 16))) continue;
+      const cx = +m[3] + m[5] / 2, cy = +m[4] + 10; if (cx >= main.x && cx < main.x + main.w && cy >= main.y && cy < main.y + main.h) continue;
+      await run("xdotool", ["windowmove", String(parseInt(m[1], 16)), String(main.x + 60), String(main.y + 60)], 4000); }
   }
   api["POST /display/get"] = async (b) => displays(!!b.probe);
   api["POST /display/set"] = async (b) => {
-    const mode = b.mode; if (!["mirror", "internal", "external"].includes(mode)) throw new Error("Pick how to use the screens.");
-    if (FAKE) { if (!fakeDisp.tv) { if (mode === "internal") return displays(); throw new Error("No TV or monitor is plugged in. Plug it into the HDMI port and press Detect."); } fakeDisp.mode = mode; return displays(); }
+    const mode = b.mode; if (!["mirror", "extend", "internal", "external"].includes(mode)) throw new Error("Pick how to use the screens."); const left = b.side === "left";
+    if (FAKE) { if (!fakeDisp.tv) { if (mode === "internal") return displays(); throw new Error("No TV or monitor is plugged in. Plug it into the HDMI port and press Detect."); } fakeDisp.mode = mode; fakeDisp.side = left ? "left" : "right"; return displays(); }
     const d = await displays(true);
-    if (!d.ext && mode === "internal" && d.inner) { await run("xrandr", ["--output", d.inner, "--auto", "--pos", "0x0", "--primary"], 15000); await fitBrowser(); return displays(); } // the TV was unplugged
+    if (!d.ext && mode === "internal" && d.inner) { await run("xrandr", ["--output", d.inner, "--auto", "--scale", "1x1", "--pos", "0x0", "--primary"], 15000); await fitBrowser(); await gather(); return displays(); } // the TV was unplugged
     if (!d.inner || !d.ext) throw new Error("No TV or monitor is plugged in. Plug it into the HDMI port and press Detect.");
     const I = d.outputs.find((o) => o.name === d.inner), bw = I.best.w || I.w || 1920, bh = I.best.h || I.h || 1080;
     let args;
     if (mode === "mirror") args = ["--output", d.inner, "--auto", "--pos", "0x0", "--primary", "--output", d.ext, "--auto", "--same-as", d.inner, "--scale-from", bw + "x" + bh];
-    if (mode === "internal") args = ["--output", d.inner, "--auto", "--pos", "0x0", "--primary", "--output", d.ext, "--off"];
-    if (mode === "external") args = ["--output", d.ext, "--auto", "--pos", "0x0", "--primary", "--output", d.inner, "--off"];
+    if (mode === "internal") args = ["--output", d.inner, "--auto", "--scale", "1x1", "--pos", "0x0", "--primary", "--output", d.ext, "--off"];
+    if (mode === "external") args = ["--output", d.ext, "--auto", "--scale", "1x1", "--pos", "0x0", "--primary", "--output", d.inner, "--off"];
+    const X = d.outputs.find((o) => o.name === d.ext), xw = X.best.w || 1920;
+    if (mode === "extend") args = ["--output", d.inner, "--auto", "--scale", "1x1", "--pos", (left ? xw : 0) + "x0", "--primary", "--output", d.ext, "--auto", "--scale", "1x1", "--pos", (left ? 0 : bw) + "x0"];
     const r = await run("xrandr", args, 15000); if (!r.ok) throw new Error("The screens couldn't be changed. " + (r.err.split("\n")[0] || ""));
-    await new Promise((ok) => setTimeout(ok, 700)); await fitBrowser();
+    await new Promise((ok) => setTimeout(ok, 700)); await fitBrowser(); if (mode !== "extend") await gather();
     return displays();
   };
   api["POST /fake/tv"] = async (b) => { if (!FAKE) throw new Error("Not found"); fakeDisp.tv = !!b.on; if (!b.on) fakeDisp.mode = "internal"; return { ok: true }; };
@@ -693,17 +729,16 @@ module.exports = function more({ api, run, FAKE }) {
   // (only the visible window: Chromium also makes hidden windows with the same name, and focusing one of those last
   // left the keyboard nowhere)
   const shellFocus = async () => {
-    const ids = async (vis) => (await run("xdotool", ["search", ...(vis ? ["--onlyvisible"] : []), "--class", "NebuluxShell"], 4000)).out.split("\n").map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
-    let s2 = await ids(true); if (!s2.length) s2 = await ids(false);
+    let s2 = await shellIds(true); if (!s2.length) s2 = await shellIds(false);
     // raised as well as focused, so an app window can never stay drawn over Start or the OS's own windows
     for (const id of s2) { await run("xdotool", ["windowactivate", "--sync", id], 4000); await run("xdotool", ["windowraise", id], 3000); await run("xdotool", ["windowfocus", id], 3000); }
   };
   api["POST /browser/show"] = async () => { const w = await webWins(); for (const id of w) { await run("xdotool", ["windowactivate", id], 4000); await run("xdotool", ["windowraise", id], 3000); } return { shown: w.length }; };
   api["POST /browser/hide"] = async () => { if (!(web && web.exitCode == null)) return { hidden: 0 }; const w = await webWins(); for (const id of w) await run("xdotool", ["windowminimize", id], 4000); await shellFocus(); return { hidden: w.length }; };
-  api["POST /browser/toggle"] = async () => {
+  api["POST /browser/toggle"] = async (b) => {
     const w = await webWins(); if (!w.length) return { running: false };
-    const act = (await run("xdotool", ["getactivewindow"], 3000)).out.trim();
-    if (w.includes(act)) { for (const id of w) await run("xdotool", ["windowminimize", id], 4000); await shellFocus(); return { running: true, shown: false }; }
+    const act = (await run("xdotool", ["getactivewindow"], 3000)).out.trim(), was = b && b.was ? String(b.was) : ""; // was: in front until the click on the taskbar
+    if (w.includes(act) || w.includes(was)) { for (const id of w) await run("xdotool", ["windowminimize", id], 4000); await shellFocus(); return { running: true, shown: false }; }
     for (const id of w) await run("xdotool", ["windowactivate", id], 4000); return { running: true, shown: true };
   };
 
@@ -773,6 +808,7 @@ module.exports = function more({ api, run, FAKE }) {
   const links = require("./links.js")({ api, run, FAKE, HOME, safe, openWeb: (url) => api["POST /browser/open"]({ url }), front: () => shellFocus() });
   require("./devices.js")({ api, run, FAKE });
   require("./printers.js")({ api, run, FAKE, HOME });
+  const wins = require("./wins.js")({ api, run, FAKE, event: event || (() => {}), windows, mineOf, shellIds, secondIds, shellFocus: () => shellFocus(), activeId, loosen, screens });
   require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null });
   // which real apps have windows open (for the taskbar), and showing or hiding them from the taskbar
   api["POST /native/running"] = async (b) => {
@@ -789,7 +825,7 @@ module.exports = function more({ api, run, FAKE }) {
     if (!okWm(b.wm)) throw new Error("That app name doesn't look right.");
     const w = mineOf(await windows(), b.wm); if (!w.length) return { running: false };
     const act = await activeId();
-    if (w.some((x) => parseInt(x.id, 16) === act)) { for (const x of w) await run("xdotool", ["windowminimize", String(parseInt(x.id, 16))], 4000); await shellFocus(); return { running: true, shown: false }; }
+    if (w.some((x) => parseInt(x.id, 16) === act || (b.was && parseInt(x.id, 16) === +b.was))) { for (const x of w) await run("xdotool", ["windowminimize", String(parseInt(x.id, 16))], 4000); await shellFocus(); return { running: true, shown: false }; }
     for (const x of w) await run("wmctrl", ["-i", "-a", x.id], 4000); return { running: true, shown: true };
   };
   // closing a real app or web app from the taskbar: its windows are asked to close (wmctrl -c), like pressing its X
@@ -1131,12 +1167,18 @@ module.exports = function more({ api, run, FAKE }) {
   const closeActive = async () => { if (FAKE) return false; const id = await activeId(); if (!id) return false; const cls = (await run("xdotool", ["getwindowclassname", String(id)], 3000)).out.trim(); if (!cls || /NebuluxShell/i.test(cls)) return false; await run("wmctrl", ["-i", "-c", "0x" + id.toString(16).padStart(8, "0")], 4000); return true; };
   // An update brings its own window-manager setup (the keyboard shortcuts that work over every app), so a USB made with an
   // older Nebulux OS gets new shortcuts too: the window manager is started again with the update's copy.
-  if (!FAKE) setTimeout(async () => {
+  // And the room kept free for the taskbar: 48 pixels were set for every screen, so at 150 or 200 percent a maximized app
+  // covered part of the taskbar. Nebulux OS says how much its bars take up (4.8.9).
+  const MARGF = path.join(HOME, ".config", "nebulux-margins.json"), okPx = (v) => Number.isInteger(v) && v >= 0 && v <= 400; let margins = { top: 0, bottom: 48 };
+  try { const m = JSON.parse(fs.readFileSync(MARGF, "utf8")); if (okPx(m.top) && okPx(m.bottom)) margins = { top: m.top, bottom: m.bottom }; } catch (e) { /* the usual taskbar */ } wins.setMargins(margins);
+  api["POST /windows/margins"] = async (b) => { const m = { top: Math.round(+b.top), bottom: Math.round(+b.bottom) }; if (!okPx(m.top) || !okPx(m.bottom)) throw new Error("That size doesn't look right."); if (m.top === margins.top && m.bottom === margins.bottom) return { ok: true, margins }; margins = m; wins.setMargins(m); if (!FAKE) { fs.mkdirSync(path.dirname(MARGF), { recursive: true }); fs.writeFileSync(MARGF, JSON.stringify(m)); await applyWm(); } return { ok: true, changed: true, margins }; };
+  if (!FAKE) setTimeout(() => applyWm(), 4000);
+  async function applyWm() {
     try {
-      const base = path.resolve(__dirname, ".."), src = path.join(base, "wm", "openbox.xml"), key = path.join(base, "wm", "nebulux-key");
-      if (!/nebulux-update/.test(base) || !fs.existsSync(src) || !fs.existsSync(key)) return;
-      fs.chmodSync(key, 0o755);
-      const cfg = path.join(HOME, ".config", "nebulux-openbox.xml"), xml = fs.readFileSync(src, "utf8").split("/usr/local/bin/nebulux-key").join(key);
+      const base = path.resolve(__dirname, ".."), upd = /nebulux-update/.test(base), usual = margins.top === 0 && margins.bottom === 48, src = upd ? path.join(base, "wm", "openbox.xml") : process.env.NX_WM || "/etc/nebulux/openbox.xml", key = upd ? path.join(base, "wm", "nebulux-key") : "/usr/local/bin/nebulux-key";
+      const cfg = path.join(HOME, ".config", "nebulux-openbox.xml"); if (!fs.existsSync(src) || (upd && !fs.existsSync(key)) || (!upd && usual && !(await run("pgrep", ["-af", "openbox"], 3000)).out.includes(cfg))) return;
+      if (upd) fs.chmodSync(key, 0o755);
+      const xml = fs.readFileSync(src, "utf8").split("/usr/local/bin/nebulux-key").join(key).replace(/<margins><top>0<\/top><bottom>48<\/bottom>/, "<margins><top>" + margins.top + "</top><bottom>" + margins.bottom + "</bottom>");
       if (!/<openbox_config/.test(xml)) return;
       // the update's title bar look goes in ~/.themes (found before the USB's own copy)
       let themeNew = false; const tsrc = path.join(base, "wm", "themes", "Nebulux", "openbox-3");
@@ -1145,9 +1187,9 @@ module.exports = function more({ api, run, FAKE }) {
       const same = !themeNew && fs.existsSync(cfg) && fs.readFileSync(cfg, "utf8") === xml;
       fs.mkdirSync(path.dirname(cfg), { recursive: true }); fs.writeFileSync(cfg, xml);
       const ps = await run("pgrep", ["-af", "openbox"], 3000);
-      if (same && ps.out.includes(cfg)) return;
+      if (ps.out.includes(cfg)) { if (!same) await run("pkill", ["-USR2", "-x", "openbox"], 3000); return; } // it reads its settings again
       const p = spawn("openbox", ["--replace", "--config-file", cfg], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
     } catch (e) { /* the USB's own setup stays */ }
-  }, 4000);
-  return { rawFile, upload, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
+  }
+  return { wins, rawFile, upload, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
 };

@@ -912,11 +912,12 @@ NX.noteIcon = (text) => {
   document.addEventListener("nx:snapped", (e) => {
     close(); if (innerWidth < 700 || (NX.me && NX.prefs().snapAssist === false)) return;
     const { id, side } = e.detail || {}; if (side !== "left" && side !== "right") return;
-    const others = [...NX.wins.values()].filter((w) => w.id !== id && !w.min && !w.el.classList.contains("offdesk") && !(w.snap && w.snap !== "zone" && w.snap !== side));
-    if (!others.length) return;
+    const others = [...NX.wins.values()].filter((w) => w.id !== id && !w.min && !w.el.classList.contains("offdesk") && !(w.snap && w.snap !== "zone" && w.snap !== side)), real = NX.allWins ? NX.allWins().filter((x) => x.x && !x.min && x.key !== id) : [];
+    if (!others.length && !real.length) return;
     const host = document.getElementById("windows"); if (!host) return;
     const o = document.createElement("div"); o.id = "nx-assist"; o.className = side === "left" ? "right" : "left";
-    o.innerHTML = `<div class="as-grid">${others.map((w) => `<button class="as-card" data-as="${w.id}"><span class="as-top">${NX.icon(w.app.icon || w.id, 18)}<b>${NX.esc(w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : w.app.name)}</b></span><span class="as-face">${NX.icon(w.app.icon || w.id, 56)}</span></button>`).join("")}</div>`;
+    o.innerHTML = `<div class="as-grid">${others.map((w) => `<button class="as-card" data-as="${w.id}"><span class="as-top">${NX.icon(w.app.icon || w.id, 18)}<b>${NX.esc(w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : w.app.name)}</b></span><span class="as-face">${NX.icon(w.app.icon || w.id, 56)}</span></button>`).join("")}${real.map((x) => `<button class="as-card" data-ar="${x.x}"><span class="as-top">${NX.icon(x.icon, 18)}<b>${NX.esc(x.title)}</b></span><span class="as-face">${NX.icon(x.icon, 56)}</span></button>`).join("")}</div>`;
+    o.querySelectorAll("[data-ar]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); close(); NX.realSnap(+b.dataset.ar, side === "left" ? "right" : "left"); }));
     host.appendChild(o);
     o.querySelectorAll("[data-as]").forEach((b) => winPic(NX.wins.get(b.dataset.as), b.querySelector(".as-face")));
     o.querySelectorAll("[data-as]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const oid = b.dataset.as; close(); NX.snapRect(oid, side === "left" ? .5 : 0, 0, .5, 1); const w2 = NX.wins.get(oid); if (w2) w2.snap = side === "left" ? "right" : "left"; }));

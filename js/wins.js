@@ -1,0 +1,100 @@
+// Every window works the same (4.8.9): the windows of real apps (the web browser, Store apps, Windows programs, games) are
+// in Alt + Tab, Task View, Show desktop and snapping, next to Nebulux OS's own windows. The system helper (wins.js there)
+// does the moving; this part knows which windows there are, and brings Nebulux OS in front when it's needed.
+"use strict";
+(function () {
+  const $ = (id) => document.getElementById(id), stamp = new Map(); let t = 1, left = { id: 0, at: 0 }, busy = false, again = false;
+  NX.xwins = []; NX.xfront = 0; NX.paired = false;
+  const api = (p, b) => (NX.native ? NX.api("POST", p, b || {}).catch(() => ({})) : Promise.resolve({}));
+  const touch = (k) => stamp.set(k, ++t);
+  // the real window in front, or the one that was until a moment ago (a click on the taskbar takes the front from it)
+  const frontNow = () => NX.xfront || (Date.now() - left.at < 700 ? left.id : 0);
+  NX.realRefresh = async () => {
+    if (!NX.native || !NX.me) return; if (busy) { again = true; return; } busy = true;
+    try { const r = await NX.api("POST", "/windows/list", { apps: NX.nativeWm ? NX.nativeWm() : {} }); NX.xwins = r.windows || []; front(NX.xwins.some((x) => x.id === r.active) ? r.active : 0);
+      for (const x of NX.xwins) if (!stamp.has("x:" + x.id)) touch("x:" + x.id); if (NX.xfront) touch("x:" + NX.xfront);
+      const s = NX.xwins.some((x) => x.id === NX.xfront && x.app === "google"); if (s !== !!NX.browserShown && NX.browserOK) { NX.browserShown = s; NX.shell && NX.shell.taskbar(); }
+    } catch (e) { /* the next change asks again */ } finally { busy = false; if (again) { again = false; NX.realRefresh(); } }
+  };
+  const front = (id) => { if (NX.xfront && !id) left = { id: NX.xfront, at: Date.now() }; NX.xfront = id || 0; };
+  // all windows on this desktop, the one used last first
+  NX.allWins = () => {
+    const own = [...NX.wins.values()].filter((w) => !w.desk || !NX.desks || w.desk === NX.desks.current()).map((w) => ({ key: w.id, w, icon: w.app.icon || w.id, name: w.app.name, title: w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : w.app.name, min: w.min, t: stamp.get("w:" + w.id) || 0, z: +w.el.style.zIndex || 0 }));
+    const real = NX.xwins.map((x) => { const a = NX.apps[x.app]; return { key: "x:" + x.id, x: x.id, icon: a ? a.icon || x.app : "window", name: a ? a.name : x.title || "Window", title: x.title || (a && a.name) || "Window", min: !!x.hidden, t: stamp.get("x:" + x.id) || 0, z: 0 }; });
+    return [...own, ...real].sort((a, b) => (a.min - b.min) || (b.t - a.t) || (b.z - a.z));
+  };
+  NX.realWas = frontNow;
+  NX.frontKey = () => { if (NX.xfront) return "x:" + NX.xfront; const w = NX.topWin(); return w ? w.id : ""; };
+  NX.goWin = (it) => { if (it.x) NX.realFocus(it.x); else NX.focus(it.w.id); };
+  NX.realFocus = (id) => { went = Date.now(); touch("x:" + id); return api("/windows/focus", { id }); };
+  NX.realSnap = (id, zone) => { went = Date.now(); return api("/windows/snap", { id, zone }); };
+  NX.realClose = (id) => api("/windows/close", { id });
+
+  // Nebulux OS comes in front of the app that was there, and the app comes back when the menu closes without a choice
+  let went = 0, open = false, since = 0, was = 0;
+  let upAt = 0; NX.shellUp = () => { if (NX.native && NX.me && (frontNow() || NX.paired) && Date.now() - upAt > 200) { upAt = Date.now(); api("/shell/up"); } };
+  NX.shellBack = (id) => api("/shell/down", { to: id || 0 });
+  if (NX.native) { NX.browserHide = NX.shellUp; NX.nativeHideActive = NX.shellUp; }
+  const FLY = ["start", "qs", "cal", "ctx", "widgets", "snapfly", "clip", "taskview", "switcher"];
+  const check = () => {
+    const now = NX.me && (FLY.some((id) => $(id) && !$(id).hidden) || !!$("nx-proj") || !!$("nx-run")); if (!!now === open) return; open = !!now;
+    if (open) { since = Date.now(); was = frontNow(); NX.shellUp(); }
+    else setTimeout(() => { if (open || !NX.me) return; const back = went < since ? was : 0; if (back || NX.paired) NX.shellBack(back); was = 0; }, 140);
+  };
+  if (NX.native) { const o = new MutationObserver(check); for (const id of FLY) if ($(id)) o.observe($(id), { attributes: true, attributeFilter: ["hidden"] }); new MutationObserver(check).observe(document.body, { childList: true }); }
+
+  // choosing something while a menu is open means: stay here
+  for (const k of ["open", "nativeToggle", "browserToggle", "browserOpen", "webAppOpen", "openNative", "openFile", "runBox"]) { const f = NX[k]; if (typeof f === "function") NX[k] = function (...a) { went = Date.now(); return f.apply(this, a); }; }
+  const focus = NX.focus;
+  NX.focus = (id) => { went = Date.now(); touch("w:" + id); focus(id); const w = NX.wins.get(id); if (w && NX.paired && NX.native) setTimeout(() => beside(w), 60); };
+  // Nebulux OS's own window and real ones side by side: they all stay, unless this one would be behind them
+  const beside = (w) => { if (!NX.wins.has(w.id) || w.min) return; const r = w.el.getBoundingClientRect(), k = devicePixelRatio || 1; api("/windows/beside", { x: r.left * k, y: r.top * k, w: r.width * k, h: r.height * k }); };
+  document.addEventListener("nx:snapped", (e) => { const w = NX.wins.get(e.detail && e.detail.id); if (w && NX.paired) beside(w); });
+
+  // Show desktop, Nebulux + M and Nebulux + Shift + M: all windows
+  let hid = null; const showing = () => NX.xwins.some((x) => !x.hidden), ownUp = () => [...NX.wins.values()].some((w) => !w.min);
+  const hideReal = () => api("/windows/hide-all").then((r) => { if (r.ids && r.ids.length) hid = r.ids; }), showReal = () => { const L = hid; hid = null; if (L && L.length) api("/windows/show", { ids: L }); };
+  const desk = NX.showDesktop; NX.showDesktop = () => { went = Date.now(); if (showing()) { hideReal(); if (ownUp()) desk(); return; } const own = ownUp(); desk(); if (!own) showReal(); };
+  const minAll = NX.minAll, restoreAll = NX.restoreAll;
+  if (minAll) NX.minAll = () => { minAll(); if (showing()) hideReal(); }; if (restoreAll) NX.restoreAll = () => { showReal(); restoreAll(); };
+
+  // Locking: the windows of real apps go away too, so nobody can use or read them without signing in
+  const L = $("lock"); let locked = false;
+  const lockNow = () => { const on = !NX.me; if (on === locked) return; locked = on; if (on) { NX.xwins = []; front(0); NX.paired = false; api("/windows/lock", { on: true }); } };
+  if (NX.native && L) { new MutationObserver(lockNow).observe(L, { attributes: true, attributeFilter: ["hidden", "class"] }); }
+  document.addEventListener("nx:signin", (e) => { locked = false; api("/windows/lock", { on: false, back: !!(e.detail && e.detail.back) }).then(() => NX.realRefresh()); setTimeout(margins, 400); setTimeout(tell, 500); });
+
+  // the room maximized apps leave for the taskbar (it's bigger at 150 or 200 percent)
+  function margins() {
+    if (!NX.native || !NX.me) return; const d = $("desktop"), w = $("windows"); if (!d || !w || d.hidden || innerWidth < 600) return; const r = w.getBoundingClientRect(), k = devicePixelRatio || 1, tb = parseFloat(getComputedStyle(d).getPropertyValue("--tb")) || 48;
+    const bottom = Math.max(0, innerHeight - r.bottom, d.classList.contains("tb-auto") ? tb : 0) * k, top = Math.max(0, r.top) * k; if (!r.height) return; api("/windows/margins", { top: Math.round(top), bottom: Math.round(bottom) });
+  }
+  let mt = 0; const soon = () => { clearTimeout(mt); mt = setTimeout(() => { margins(); tell(); }, 500); };
+  addEventListener("resize", soon); document.addEventListener("nx:prefs", soon);
+
+  // what the helper tells
+  document.addEventListener("nx:sys", (e) => { const d = e.detail || {};
+    if (d.windows) { if (NX.me) { const id = d.active || 0; if (id !== NX.xfront) { front(id); if (id) touch("x:" + id); } NX.realRefresh(); NX.nativeCheck && NX.nativeCheck(); } }
+    if ("paired" in d) NX.paired = !!d.paired;
+    if ("hint" in d) { const h = $("snaphint"); if (h) h.className = d.hint && NX.me ? "show " + d.hint : ""; }
+    if (d.snapped && NX.me) document.dispatchEvent(new CustomEvent("nx:snapped", { detail: { id: "x:" + NX.xfront, real: NX.xfront, side: d.snapped } }));
+  });
+
+  // ---------- the second screen (Extend): its background and taskbar are a page of their own (second.html) ----------
+  let ch = null, last = {}, st = 0; NX.second = false;
+  function tell() {
+    if (!ch || !NX.second) return; const D = $("desktop"), root = document.documentElement, cs = getComputedStyle(D);
+    const look = JSON.stringify({ theme: root.dataset.theme, cls: root.className.replace(/\bnx-drag\b/g, ""), css: root.style.cssText, desk: D.className.replace(/\bnx-arrive\b/g, ""), dcss: D.style.cssText, bg: NX.me ? cs.backgroundImage : "none", k: devicePixelRatio || 1 });
+    const bar = NX.me ? $("tb-apps").innerHTML : "", time = $("tb-time").textContent, date = $("tb-date").textContent, m = { locked: !NX.me };
+    if (look !== last.look) m.look = JSON.parse((last.look = look)); if (bar !== last.bar) m.bar = last.bar = bar; m.time = time; m.date = date; ch.postMessage(m);
+  }
+  if (NX.native && typeof BroadcastChannel === "function") {
+    ch = new BroadcastChannel("nx-second");
+    ch.onmessage = (e) => { const d = e.data || {}; if (d.hello) { NX.second = true; last = {}; tell(); } if (d.bye) NX.second = false; if (!NX.me) return;
+      if (typeof d.app === "string") { const b = [...document.querySelectorAll("#tb-apps [data-app]")].find((x) => x.dataset.app === d.app); if (b) b.click(); }
+      if (d.start) $("tb-start").click(); if (d.clock) $("tb-clock").click(); if (d.desk) NX.showDesktop(); };
+    const later = () => { if (NX.second) { clearTimeout(st); st = setTimeout(tell, 80); } };
+    new MutationObserver(later).observe($("tb-apps"), { childList: true, subtree: true, attributes: true }); new MutationObserver(later).observe($("tb-time"), { childList: true, characterData: true, subtree: true });
+    if (L) new MutationObserver(tell).observe(L, { attributes: true, attributeFilter: ["hidden"] }); new MutationObserver(later).observe($("desktop"), { attributes: true, attributeFilter: ["class", "style"] });
+  }
+})();

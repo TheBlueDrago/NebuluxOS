@@ -6,7 +6,7 @@
   <resistance><strength>10</strength><screen_edge_strength>20</screen_edge_strength></resistance>
   <focus><focusNew>yes</focusNew><followMouse>no</followMouse><raiseOnFocus>no</raiseOnFocus></focus>
   <placement><policy>Smart</policy><center>yes</center></placement>
-  <theme><name>Nebulux</name><titleLayout>NLIMC</titleLayout><keepBorder>yes</keepBorder><animateIconify>no</animateIconify>
+  <theme><name>Nebulux</name><titleLayout>NLIMC</titleLayout><keepBorder>no</keepBorder><animateIconify>no</animateIconify>
     <font place="ActiveWindow"><name>Inter</name><size>10</size><weight>Normal</weight></font>
     <font place="InactiveWindow"><name>Inter</name><size>10</size><weight>Normal</weight></font></theme>
   <desktops><number>1</number><firstdesk>1</firstdesk><popupTime>0</popupTime></desktops>
@@ -32,6 +32,10 @@
     <keybind key="W-l"><action name="Execute"><command>/usr/local/bin/nebulux-key lock</command></action></keybind>
     <keybind key="C-A-S-F12"><action name="Execute"><command>/usr/local/bin/nebulux-key appsweep</command></action></keybind>
     <keybind key="W-Tab"><action name="Execute"><command>/usr/local/bin/nebulux-key tview</command></action></keybind>
+    <keybind key="A-Tab"><action name="Execute"><command>/usr/local/bin/nebulux-key alttab</command></action></keybind>
+    <keybind key="A-S-Tab"><action name="Execute"><command>/usr/local/bin/nebulux-key altback</command></action></keybind>
+    <keybind key="W-S-Left"><action name="Execute"><command>/usr/local/bin/nebulux-key other-left</command></action></keybind>
+    <keybind key="W-S-Right"><action name="Execute"><command>/usr/local/bin/nebulux-key other-right</command></action></keybind>
     <keybind key="W-v"><action name="Execute"><command>/usr/local/bin/nebulux-key clip</command></action></keybind>
     <keybind key="C-W-Left"><action name="Execute"><command>/usr/local/bin/nebulux-key desk-prev</command></action></keybind>
     <keybind key="C-W-Right"><action name="Execute"><command>/usr/local/bin/nebulux-key desk-next</command></action></keybind>
@@ -84,7 +88,7 @@
   <mouse>
     <dragThreshold>4</dragThreshold><doubleClickTime>500</doubleClickTime>
     <context name="Client"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Right" action="Press"><action name="Focus"/></mousebind></context>
-    <context name="Titlebar"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Left" action="Drag"><action name="Move"/></mousebind><mousebind button="Left" action="DoubleClick"><action name="ToggleMaximize"/></mousebind></context>
+    <context name="Titlebar"><mousebind button="Left" action="Press"><action name="Focus"/><action name="Raise"/></mousebind><mousebind button="Left" action="Drag"><action name="Execute"><command>/usr/local/bin/nebulux-key drag</command></action><action name="Move"/></mousebind><mousebind button="Left" action="DoubleClick"><action name="ToggleMaximize"/></mousebind></context>
     <context name="Iconify"><mousebind button="Left" action="Click"><action name="Iconify"/></mousebind></context>
     <context name="Maximize"><mousebind button="Left" action="Click"><action name="ToggleMaximize"/></mousebind></context>
     <context name="Close"><mousebind button="Left" action="Click"><action name="Close"/></mousebind></context>

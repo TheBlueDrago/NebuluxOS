@@ -190,14 +190,15 @@
         const b = q$("#s-dlist"); if (!b) return;
         const outs = d.outputs || [];
         b.innerHTML = outs.map((o) => `<div class="s-net"><span class="s-sig">${NX.icon(o.builtIn ? "display" : "tv", 20)}</span><span class="s-nn"><b>${NX.esc(o.label)}</b><small>${o.active ? (o.w ? o.w + " x " + o.h : "On") : "Off"}</small></span></div>`).join("") +
-          (d.ext ? `<h4 class="s-sub">How to use the TV or monitor</h4><div class="seg s-dmode">${[["mirror", "Duplicate"], ["external", "Second screen only"], ["internal", "This screen only"]].map(([k, l]) => `<button data-dm="${k}" class="${d.mode === k ? "on" : ""}">${l}</button>`).join("")}</div><p class="s-msg" id="s-dmsg"></p>`
+          (d.ext ? `<h4 class="s-sub">How to use the TV or monitor</h4><div class="seg s-dmode">${[["mirror", "Duplicate"], ["extend", "Extend"], ["external", "Second screen only"], ["internal", "This screen only"]].map(([k, l]) => `<button data-dm="${k}" class="${d.mode === k ? "on" : ""}">${l}</button>`).join("")}</div>${d.mode === "extend" ? `<h4 class="s-sub">Where the second screen is</h4><div class="seg s-dside">${[["left", "On the left"], ["right", "On the right"]].map(([k, l]) => `<button data-ds="${k}" class="${(d.side || "right") === k ? "on" : ""}">${l}</button>`).join("")}</div><p class="s-note">App windows (the web browser, Store apps and Windows programs) can be dragged to the second screen, or moved there with Nebulux + Shift + Left or Right. Windows of Nebulux OS's own apps stay on this screen.</p>` : ""}<p class="s-msg" id="s-dmsg"></p>`
             : `<p class="s-note">To show Nebulux OS on a TV, plug it into this computer's HDMI port (with an HDMI cable), turn the TV to that HDMI input, then press Detect.</p>`);
         b.querySelectorAll("[data-dm]").forEach((x) => (x.onclick = async () => {
           b.querySelectorAll("[data-dm]").forEach((y) => (y.disabled = true)); const m = q$("#s-dmsg"); if (m) m.textContent = "Changing the screens...";
-          try { await NX.api("POST", "/display/set", { mode: x.dataset.dm }); NX.setData("tv-mode", x.dataset.dm); NX.toast(x.dataset.dm === "mirror" ? "The TV shows the same picture." : x.dataset.dm === "external" ? "Nebulux OS shows on the TV only." : "Nebulux OS shows on this screen only."); }
+          try { await NX.api("POST", "/display/set", { mode: x.dataset.dm, side: NX.data("tv-side", "right") }); NX.setData("tv-mode", x.dataset.dm); NX.toast(x.dataset.dm === "extend" ? "The second screen gives you extra room." : x.dataset.dm === "mirror" ? "The TV shows the same picture." : x.dataset.dm === "external" ? "Nebulux OS shows on the TV only." : "Nebulux OS shows on this screen only."); }
           catch (e) { NX.toast(e.message); }
           fillScreens(); fillAudio();
         }));
+        b.querySelectorAll("[data-ds]").forEach((x) => (x.onclick = async () => { b.querySelectorAll("button").forEach((y) => (y.disabled = true)); NX.setData("tv-side", x.dataset.ds); try { await NX.api("POST", "/display/set", { mode: "extend", side: x.dataset.ds }); } catch (e) { NX.toast(e.message); } fillScreens(); }));
       }
       // a QR code phones scan to join a Wi-Fi network (the standard WIFI: format; qrcode-generator, MIT, in js/vendor)
       const hotQR = (name, pw) => {

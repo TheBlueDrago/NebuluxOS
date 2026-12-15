@@ -738,8 +738,9 @@
     const swDraw = () => { const el = document.getElementById("switcher");
       if (el.dataset.n !== String(sw.list.length) || el.hidden) {
         el.dataset.n = sw.list.length;
-        el.innerHTML = sw.list.map((w, i) => `<button class="sw-item" data-i="${i}"><span class="sw-pic"></span><span class="sw-name">${NX.icon(w.app.icon || w.id, 18)}<span>${NX.esc(w.app.name)}</span></span></button>`).join("");
-        el.querySelectorAll(".sw-item").forEach((b, i) => { const w = sw.list[i], pic = b.querySelector(".sw-pic");
+        el.innerHTML = sw.list.map((w, i) => `<button class="sw-item" data-i="${i}" title="${NX.esc(w.title)}"><span class="sw-pic"></span><span class="sw-name">${NX.icon(w.icon, 18)}<span>${NX.esc(w.x ? w.title : w.name)}</span></span></button>`).join("");
+        el.querySelectorAll(".sw-item").forEach((b, i) => { const w = sw.list[i].w, pic = b.querySelector(".sw-pic");
+          if (!w) { pic.innerHTML = NX.icon(sw.list[i].icon, 64); return; } // a real app's window: its icon
           if (!w.el || w.el.querySelector("iframe") || !w.el.offsetWidth) { pic.innerHTML = NX.icon(w.app.icon || w.id, 48); return; }
           const r = { width: w.el.offsetWidth, height: w.el.offsetHeight }, PW = 200, PH = 124, k = Math.min(PW / r.width, PH / r.height), c = w.el.cloneNode(true);
           c.removeAttribute("id"); c.removeAttribute("data-app"); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.classList.remove("opening", "closing", "minimized", "offdesk", "maxed");
@@ -748,8 +749,17 @@
         el.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { sw.i = +b.dataset.i; swEnd(); }));
       }
       el.querySelectorAll(".sw-item").forEach((b, i) => b.classList.toggle("on", i === sw.i)); el.hidden = false; };
-    const swEnd = () => { const el = document.getElementById("switcher"); if (!sw) return; const w = sw.list[sw.i]; sw = null; el.hidden = true; if (w) NX.focus(w.id); };
+    const swEnd = (cancel) => { const el = document.getElementById("switcher"); if (!sw) return; const w = sw.list[sw.i]; sw = null; if (w && cancel !== true) NX.goWin(w); el.hidden = true; };
+    const swStep = (d, key) => {
+      if (sw) { sw.i = (sw.i + d + sw.list.length) % sw.list.length; swDraw(); return; }
+      const list = NX.allWins(); if (!list.length) return; const cur = NX.frontKey(), at = list.findIndex((x) => x.key === cur && !x.min);
+      sw = { list, i: at < 0 ? 0 : d < 0 ? list.length - 1 : Math.min(1, list.length - 1), key }; swDraw(); if (key) swWatch(sw);
+    };
+    // caught by the window manager (so it works over every app): the keyboard may still be with the app, so ask whether Alt is down
+    let swKeys = 0; const swKey = async (d) => { if (sw) { swStep(d, true); return; } if (swKeys) { swKeys += d; return; } swKeys = d; if (NX.realRefresh) await Promise.race([NX.realRefresh(), new Promise((ok) => setTimeout(ok, 250))]); let n = swKeys; swKeys = 0; if (!n || !NX.me) return; const s = Math.sign(n); for (; n; n -= s) swStep(s, true); };
+    const swWatch = async (mine) => { while (sw === mine) { let r = null; try { r = await NX.api("GET", "/alt"); } catch (e) { r = null; } if (sw !== mine) return; if (!r || !r.down) { swEnd(); return; } await new Promise((ok) => setTimeout(ok, 45)); } };
     const winKeys = (key) => {
+      if (key === "alttab") swKey(1); if (key === "altback") swKey(-1);
       if (key === "desk") NX.showDesktop(); if (key === "lock") lockKeep(); if (key === "files") NX.open("files");
       if (key === "shot" && NX.screenshot) NX.screenshot().catch((er) => NX.toast(er.message));
       if (key === "snip" && NX.snipArea) NX.snipArea();
@@ -791,15 +801,16 @@
       else if (e.metaKey && !e.ctrlKey && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) { e.preventDefault(); winKeys("snap-" + { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "max", ArrowDown: "down" }[e.key]); }
       if (e.ctrlKey && e.shiftKey && e.key === "Escape") { e.preventDefault(); winKeys("tm"); }
       if (e.altKey && e.key === "Tab") {
-        e.preventDefault(); const list = [...NX.wins.values()].filter(((w) => !w.desk || !NX.desks || w.desk === NX.desks.current())).sort((a, b) => (a.min - b.min) || ((+b.el.style.zIndex) - (+a.el.style.zIndex)));
-        if (!list.length) return; if (!sw) sw = { list, i: Math.min(1, list.length - 1) }; else sw.i = (sw.i + (e.shiftKey ? -1 : 1) + sw.list.length) % sw.list.length; swDraw();
+        e.preventDefault(); swStep(e.shiftKey ? -1 : 1);
       }
+      if (sw && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); swStep(e.key === "ArrowLeft" ? -1 : 1); }
+      if (sw && e.key === "Escape") { e.preventDefault(); swEnd(true); }
     });
     addEventListener("keyup", (e) => { if (e.key === "Alt" && sw) swEnd(); });
-    addEventListener("blur", () => { if (sw && document.activeElement && document.activeElement.tagName !== "IFRAME") swEnd(); });
+    addEventListener("blur", () => { if (sw && !sw.key && document.activeElement && document.activeElement.tagName !== "IFRAME") swEnd(); });
     addEventListener("keyup", (e) => { if ((e.key === "Meta" || e.key === "OS") && winAlone && NX.me) { e.preventDefault(); toggleStart(true); } if (e.key === "Meta" || e.key === "OS") winAlone = false; });
     // shortcuts from the window manager on the real computer
-    document.addEventListener("nx:key", (e) => { if (!NX.me) return; const k = e.detail; if (k === "start") toggleStart(true); else { if (k !== "shot" && k !== "clip") closeFlyouts(); if (k === "desk" && NX.browserHide) NX.browserHide(); winKeys(k); } });
+    document.addEventListener("nx:key", (e) => { if (!NX.me) return; const k = e.detail; if (k === "start") toggleStart(true); else { if (k !== "shot" && k !== "clip" && k !== "alttab" && k !== "altback") closeFlyouts(); winKeys(k); } });
     // the same keys pressed while a website in a window has the keyboard
     addEventListener("message", (e) => { const d = e.data; if (!d || d.nx !== "key" || !NX.me || ![...document.querySelectorAll("iframe")].some((f) => f.contentWindow === e.source)) return;
       if (d.key === "start") toggleStart(true); else if (typeof d.key === "string") winKeys(d.key); });
@@ -809,7 +820,7 @@
     addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest("#tb-peek")) peekHide(); }, true);
     addEventListener("keydown", () => peekHide(), true);
     document.addEventListener("nx:winopen", () => peekHide());
-    $("#tb-showdesk").onclick = () => { closeFlyouts(); if (NX.browserHide) NX.browserHide(); NX.showDesktop(); };
+    $("#tb-showdesk").onclick = () => { closeFlyouts(); NX.showDesktop(); };
     $("#lk-power").onclick = (e) => { e.stopPropagation(); const m = $("#lk-pmenu"); m.hidden = !m.hidden; };
     $("#lk-pmenu").addEventListener("click", (e) => { const b = e.target.closest("[data-pw]"); if (!b) return; $("#lk-pmenu").hidden = true; power(b.dataset.pw === "restart" ? "restart" : "off"); });
     $("#tb-start").onclick = (e) => { e.stopPropagation(); toggleStart(false); };

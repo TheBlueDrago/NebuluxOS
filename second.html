@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<style>html,body{background:#0b0620;margin:0}</style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulux OS second screen</title>
+<link rel="icon" href="img/nebulux-64.png">
+<link rel="stylesheet" href="css/os.css">
+<link rel="stylesheet" href="css/look40.css">
+</head>
+<body>
+<!-- the second screen when Extend is on: the background and a taskbar. js/wins.js on the main screen says what to show. -->
+<div id="desktop">
+  <nav id="taskbar" aria-label="Taskbar on the second screen" hidden>
+    <div class="tb-center">
+      <button id="tb-start" class="tb-btn" aria-label="Start" title="Start"><img class="tb-neb" src="img/nebulux-64.png" alt="" width="26" height="26"></button>
+      <div id="tb-apps"></div>
+    </div>
+    <div class="tb-right">
+      <button id="tb-clock" class="tb-pill tb-clock" aria-label="Date and time"><span id="tb-time"></span><span id="tb-date"></span></button>
+      <button id="tb-showdesk" aria-label="Show desktop" title="Show desktop"></button>
+    </div>
+  </nav>
+</div>
+<script src="js/second.js"></script>
+</body>
+</html>

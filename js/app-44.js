@@ -252,7 +252,7 @@
 
 // ---------- Project (Nebulux + P): pick how a plugged-in TV or monitor is used, like Windows ----------
 (function () {
-  const MODES = [["internal", "This screen only", "display"], ["mirror", "Duplicate", "cast"], ["external", "Second screen only", "tv"]];
+  const MODES = [["internal", "This screen only", "display"], ["mirror", "Duplicate", "cast"], ["extend", "Extend", "extend"], ["external", "Second screen only", "tv"]];
   NX.project = async () => {
     if (!NX.me) return; let o = document.getElementById("nx-proj"); if (o) { o.remove(); return; }
     o = document.createElement("div"); o.id = "nx-proj";
@@ -271,7 +271,7 @@
       list.innerHTML = MODES.map(([k, l, ic]) => `<button class="nx-proj-m ${d.mode === k ? "on" : ""}" data-m="${k}" type="button" aria-pressed="${d.mode === k}">${NX.icon(ic, 22)}<span>${l}</span></button>`).join("");
       list.querySelectorAll("[data-m]").forEach((b) => (b.onclick = async () => {
         list.querySelectorAll("button").forEach((x) => (x.disabled = true));
-        try { const r = await NX.api("POST", "/display/set", { mode: b.dataset.m }); NX.setData("tv-mode", b.dataset.m); close(); NX.toast(b.dataset.m === "mirror" ? "The TV shows the same picture." : b.dataset.m === "external" ? "Nebulux OS shows on the TV only." : "Nebulux OS shows on this screen only."); return r; }
+        try { const r = await NX.api("POST", "/display/set", { mode: b.dataset.m, side: NX.data("tv-side", "right") }); NX.setData("tv-mode", b.dataset.m); close(); NX.toast(b.dataset.m === "extend" ? "The second screen gives you extra room. Nebulux + Shift + Left or Right moves an app there." : b.dataset.m === "mirror" ? "The TV shows the same picture." : b.dataset.m === "external" ? "Nebulux OS shows on the TV only." : "Nebulux OS shows on this screen only."); return r; }
         catch (e) { NX.toast(e.message); list.querySelectorAll("button").forEach((x) => (x.disabled = false)); }
       }));
       (list.querySelector(".on") || list.querySelector("button")).focus();

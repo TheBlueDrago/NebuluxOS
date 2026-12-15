@@ -99,7 +99,7 @@
   NX.openNative = (id) => { const a = NX.apps[id];
     if (id === "wine") { NX.toast("Windows programs are ready. Double-click an .exe or .msi file to open it."); NX.open("files"); return Promise.resolve(); } if (NX.browserHide) NX.browserHide(); NX.nativeRunning.add(id); NX.shell && NX.shell.taskbar(); const close = NX.launchCard(id, a.native.wm); return NX.api("POST", "/native/open", { app: a.native.flatpak, wm: a.native.wm }).then((r) => { if (r && r.shown && close) close(); return r; }).catch((e) => { if (close) close(); NX.toast(e.message); }); };
   NX.nativeClose = (id) => { return NX.api("POST", "/native/close", { wm: wmOf(id) }).then(() => { NX.webOpened.delete(id); setTimeout(nativeRunning, 400); }).catch((e) => NX.toast(e.message)); };
-  NX.nativeToggle = (id) => NX.api("POST", "/native/toggle", { wm: wmOf(id) }).then(() => setTimeout(nativeRunning, 300)).catch(() => {});
+  NX.nativeToggle = (id) => NX.api("POST", "/native/toggle", { wm: wmOf(id), was: NX.realWas ? NX.realWas() : 0 }).then(() => setTimeout(nativeRunning, 300)).catch(() => {});
   NX.nativeShow = (id) => (NX.nativeActive.has(id) ? Promise.resolve() : NX.nativeToggle(id));
   // a web app that's stuck (a white page, half loaded): load it again, like pressing F5 in it
   NX.webAppReload = (id) => NX.api("POST", "/webapp/reload", { wm: webWm(id) }).then((r) => { if (!r || !r.ok) NX.toast("Couldn't reload " + NX.apps[id].name + ". Try closing it and opening it again."); }).catch((e) => NX.toast(e.message));
@@ -113,6 +113,7 @@
     try { const r = await NX.api("POST", "/native/running", { apps: m }); openQueued(r); const s = new Set(r.running || []), a = new Set(r.active || []); const names = (NX.othersKey || ""); if (NX.othersSeen) { NX.othersSeen(r.others); for (const o of r.others || []) { s.add(o.key); if (o.active) a.add(o.key); } } NX.othersKey = (r.others || []).map((o) => o.key + o.name).join("|"); const changed = names !== NX.othersKey || [...s].join() !== [...NX.nativeRunning].join() || [...a].join() !== [...NX.nativeActive].join(); NX.nativeRunning = s; NX.nativeActive = a; if (changed && NX.shell) NX.shell.taskbar(); } catch (e) { /* next time */ }
   }
   setInterval(() => { if (NX.me) nativeRunning(); }, 3000);
+  NX.nativeCheck = () => nativeRunning(); NX.nativeWm = allMap; // (js/wins.js)
 
   // Apps from the web (Netflix, Poki, YouTube, Google...) open as their own apps: their own window, no tabs and no
   // address bar. Streaming apps need protected video, so the first one sets that up once (the Google Chrome engine,
@@ -137,11 +138,11 @@
     setTimeout(nativeRunning, 1500);
   };
   // shortcuts caught by the window manager (so they work over the web browser too) come in here
-  try { const es = new EventSource("/api/events?k=" + encodeURIComponent(N.token)); es.onmessage = (e) => { let d = {}; try { d = JSON.parse(e.data); } catch (er) { return; } if (d.key) document.dispatchEvent(new CustomEvent("nx:key", { detail: d.key })); if (d.resumed) document.dispatchEvent(new CustomEvent("nx:resumed", { detail: d.resumed })); }; } catch (e) { /* no event stream */ }
+  try { const es = new EventSource("/api/events?k=" + encodeURIComponent(N.token)); es.onmessage = (e) => { let d = {}; try { d = JSON.parse(e.data); } catch (er) { return; } if (d.key) document.dispatchEvent(new CustomEvent("nx:key", { detail: d.key })); if (d.resumed) document.dispatchEvent(new CustomEvent("nx:resumed", { detail: d.resumed })); if (!d.key && !d.resumed) document.dispatchEvent(new CustomEvent("nx:sys", { detail: d })); }; } catch (e) { /* no event stream */ }
   // the real web browser (on the USB system): Google, YouTube and websites open in it, with tabs and Google sign-in
   NX.browserOpen = (url, app) => { NX.browserShown = true; NX.browserRunning = true; NX.shell && NX.shell.taskbar(); return NX.api("POST", "/browser/open", { url, app: !!app }).catch((e) => NX.toast(e.message)); };
   NX.browserHide = () => { if (!NX.browserRunning || NX.browserShown === false) return; NX.browserShown = false; NX.api("POST", "/browser/hide").catch(() => {}); };
-  NX.browserToggle = () => NX.api("POST", "/browser/toggle").then((r) => { NX.browserShown = !!r.shown; NX.browserRunning = !!r.running; NX.shell && NX.shell.taskbar(); }).catch(() => {});
+  NX.browserToggle = () => NX.api("POST", "/browser/toggle", { was: NX.realWas ? NX.realWas() : 0 }).then((r) => { NX.browserShown = !!r.shown; NX.browserRunning = !!r.running; NX.shell && NX.shell.taskbar(); }).catch(() => {});
   const browserState = () => NX.api("GET", "/browser").then((b) => { const was = NX.browserRunning; NX.browserOK = !!b.available; NX.browserRunning = !!b.running; if (!b.running) NX.browserShown = false; if (was !== NX.browserRunning && NX.shell) NX.shell.taskbar(); }).catch(() => {});
   browserState(); setInterval(() => { if (NX.me && NX.browserOK) browserState(); }, 3000);
   // a file's own address, for pictures, music and videos (the key rides along, as they can't send headers)
@@ -169,7 +170,7 @@
       if (lastExt !== null || ext) {
         if (ext && ext !== lastExt && d.mode === "internal") { // your last choice, or the same picture on both (like Windows)
           const m = NX.data("tv-mode", "mirror");
-          try { await NX.api("POST", "/display/set", { mode: m }); NX.toast(m === "external" ? "A TV or monitor is connected, and Nebulux OS shows on it only." : "A TV or monitor is connected and shows the same picture. Change it in Settings > System."); } catch (e) { NX.toast(e.message); }
+          try { await NX.api("POST", "/display/set", { mode: m, side: NX.data("tv-side", "right") }); NX.toast(m === "extend" ? "A TV or monitor is connected and gives you extra room. Nebulux + Shift + Left or Right moves an app there." : m === "external" ? "A TV or monitor is connected, and Nebulux OS shows on it only." : "A TV or monitor is connected and shows the same picture. Change it in Settings > System."); } catch (e) { NX.toast(e.message); }
         } else if (ext && ext !== lastExt) NX.toast("A TV or monitor is connected. Choose how to use it in Settings > System.");
         if (!ext && lastExt) { NX.toast("The TV or monitor was unplugged."); NX.api("POST", "/display/set", { mode: "internal" }).catch(() => {}); }
         if (ext !== lastExt) document.dispatchEvent(new CustomEvent("nx:display"));

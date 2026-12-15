@@ -8,8 +8,8 @@
   NX.taskView = () => {
     const tv = $("#taskview"); if (!tv.hidden) { tv.hidden = true; return; }
     NX.shell.closeFlyouts();
-    const list = [...NX.wins.values()].filter(((w) => !w.desk || !NX.desks || w.desk === NX.desks.current())).sort((a, b) => (+b.el.style.zIndex) - (+a.el.style.zIndex));
-    tv.innerHTML = `<div class="tv-grid">${list.length ? list.map((w) => `<div class="tv-card" data-id="${w.id}" tabindex="0" role="button" aria-label="${NX.esc(w.app.name)}"><div class="tv-top">${NX.icon(w.app.icon || w.id, 18)}<span>${NX.esc(w.el.querySelector(".wt-name").textContent)}</span><button class="tv-x" data-x="${w.id}" aria-label="Close ${NX.esc(w.app.name)}">${NX.icon("close", 14)}</button></div><div class="tv-face">${NX.icon(w.app.icon || w.id, 64)}</div></div>`).join("") : `<p class="tv-none">No windows are open.</p>`}</div><div class="tv-desk"><span>${NX.icon("display", 16)}Desktop</span></div>`;
+    const list = NX.allWins(); // (js/wins.js: real apps' windows too)
+    tv.innerHTML = `<div class="tv-grid">${list.length ? list.map((w) => `<div class="tv-card" data-id="${w.key}" tabindex="0" role="button" aria-label="${NX.esc(w.name)}"><div class="tv-top">${NX.icon(w.icon, 18)}<span>${NX.esc(w.title)}</span><button class="tv-x" data-x="${w.key}" aria-label="Close ${NX.esc(w.name)}">${NX.icon("close", 14)}</button></div><div class="tv-face">${NX.icon(w.icon, 64)}</div></div>`).join("") : `<p class="tv-none">No windows are open.</p>`}</div><div class="tv-desk"><span>${NX.icon("display", 16)}Desktop</span></div>`;
     tv.hidden = false;
     // 4.0: each card shows a live miniature of its window (apps with a website inside keep their icon)
     tv.querySelectorAll(".tv-card").forEach((card) => {
@@ -21,8 +21,8 @@
       c.setAttribute("aria-hidden", "true"); c.inert = true; face.innerHTML = ""; face.classList.add("tv-live"); face.appendChild(c);
     });
     if (NX.desks) NX.desks.strip(tv, () => { tv.hidden = true; NX.taskView(); });
-    tv.querySelectorAll("[data-id]").forEach((c) => { c.onclick = (e) => { if (e.target.closest("[data-x]")) return; tv.hidden = true; NX.focus(c.dataset.id); }; c.onkeydown = (e) => { if (e.key === "Enter") c.click(); }; });
-    tv.querySelectorAll("[data-x]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); NX.close(b.dataset.x); tv.hidden = true; NX.taskView(); }));
+    tv.querySelectorAll("[data-id]").forEach((c) => { c.onclick = (e) => { if (e.target.closest("[data-x]")) return; const it = list.find((x) => x.key === c.dataset.id); if (it) NX.goWin(it); tv.hidden = true; }; c.onkeydown = (e) => { if (e.key === "Enter") c.click(); }; });
+    tv.querySelectorAll("[data-x]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const it = list.find((x) => x.key === b.dataset.x); if (it && it.x) { NX.realClose(it.x); NX.xwins = NX.xwins.filter((x) => x.id !== it.x); b.closest(".tv-card").remove(); return; } NX.close(b.dataset.x); tv.hidden = true; NX.taskView(); }));
     tv.onclick = (e) => { if (e.target === tv || (e.target.closest(".tv-desk") && !e.target.closest(".tv-desks"))) tv.hidden = true; };
     const first = tv.querySelector(".tv-card"); if (first) first.focus();
   };
@@ -142,7 +142,12 @@
       s.querySelectorAll(".sf-zone").forEach((z) => (z.onclick = (ev) => { ev.stopPropagation(); const zz = LAYOUTS[+z.dataset.l][+z.dataset.z]; hideFly(); NX.snapRect(id, ...zz); }));
     }
   }
-  NX.snapLayoutsKey = () => { const w = NX.topWin && NX.topWin(); if (!w || innerWidth < 700) return; const b = w.el.querySelector(".wb-max"); if (b) { showFly(b, w.el); const z = $("#snapfly .sf-zone"); if (z) z.focus(); } };
+  // the same for the window of a real app: in the middle at the top, as Nebulux OS doesn't draw that window
+  const realFly = (id) => { const s = $("#snapfly"); if (!s) return; fly = "x";
+    s.innerHTML = layouts().map((L, i) => `<div class="sf-lay">${L.map((z, k) => `<button class="sf-zone" data-l="${i}" data-z="${k}" style="left:${z[0] * 100}%;top:${z[1] * 100}%;width:${z[2] * 100}%;height:${z[3] * 100}%" aria-label="Snap here"></button>`).join("")}</div>`).join("");
+    s.hidden = false; const sr = s.getBoundingClientRect(); s.style.left = Math.round((innerWidth - sr.width) / 2) + "px"; s.style.top = "40px";
+    s.querySelectorAll(".sf-zone").forEach((z) => (z.onclick = (ev) => { ev.stopPropagation(); const zz = LAYOUTS[+z.dataset.l][+z.dataset.z]; NX.realSnap(id, zz); hideFly(); })); s.querySelector(".sf-zone").focus(); };
+  NX.snapLayoutsKey = () => { if (NX.realWas && NX.realWas() && innerWidth >= 700) { realFly(NX.realWas()); return; } const w = NX.topWin && NX.topWin(); if (!w || innerWidth < 700) return; const b = w.el.querySelector(".wb-max"); if (b) { showFly(b, w.el); const z = $("#snapfly .sf-zone"); if (z) z.focus(); } };
   document.addEventListener("nx:key", (e) => { if (e.detail === "snapz" && NX.me) setTimeout(NX.snapLayoutsKey, 0); }); // after the shell closes its menus for the key
   addEventListener("keydown", (e) => { if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "z" || e.key === "Z")) { e.preventDefault(); NX.snapLayoutsKey(); } }, true);
   document.addEventListener("pointerout", (e) => {
