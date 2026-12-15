@@ -400,7 +400,7 @@
   let auraFor = null;
   const auraApply = () => {
     const root = document.documentElement, d = document.getElementById("desktop");
-    if (d) d.classList.toggle("tb-float", !NX.me || NX.prefs().tbFloat !== false);
+    if (d) d.classList.toggle("tb-float", NX.me && NX.prefs().tbFloat === true);
     if (d) d.classList.toggle("tb-labels", !!(NX.me && NX.prefs().tbLabels));
     if (d) d.classList.toggle("accent-bars", !!(NX.me && NX.prefs().accentBars));
     if (d) d.dataset.wfit = NX.me && NX.prefs().wallpaper === "custom" ? NX.prefs().wallFit || "fill" : "fill";
