@@ -319,6 +319,8 @@
     setTimeout(() => { if (i) { i.focus(); const dot = i.value.lastIndexOf("."); i.setSelectionRange(0, dot > 0 ? dot : i.value.length); } else f.querySelector("[type=submit]").focus(); }, 30);
   });
 
+  // the tag colors (File Explorer's Tag with a color, and Properties)
+  const TAGS = { red: ["Red", "#ef4444"], orange: ["Orange", "#f97316"], yellow: ["Yellow", "#eab308"], green: ["Green", "#22c55e"], blue: ["Blue", "#3b82f6"], purple: ["Purple", "#a855f7"] };
   // a file's or folder's Properties (File Explorer, and the desktop since 4.8.7)
   NX.fxProps = async (e) => {
     if (!e.dir && (e.size == null || !e.mtime)) { try { const r = await NX.fs.list(NX.fs.parent(e.path)); const f = r.entries.find((x) => x.path === e.path); if (f) e = Object.assign({}, e, f); } catch (er) { /* show what we have */ } }
@@ -376,7 +378,6 @@
       }
       const isTrash = () => cur === TRASH, isHome = () => cur === HOME, isTag = () => String(cur).startsWith("::tag:"), isRecent = () => cur === "::recent", isGal = () => cur === "::gallery";
       // color tags: mark any file or folder Red, Orange, Yellow, Green, Blue or Purple; the sidebar lists everything with a tag
-      const TAGS = { red: ["Red", "#ef4444"], orange: ["Orange", "#f97316"], yellow: ["Yellow", "#eab308"], green: ["Green", "#22c55e"], blue: ["Blue", "#3b82f6"], purple: ["Purple", "#a855f7"] };
       // read once per redraw, not once per file (4.8.3: big folders stuttered)
       let tagC = null; const tags = () => { if (!tagC) { tagC = NX.data("file-tags", {}); queueMicrotask(() => (tagC = null)); } return tagC; };
       const tagDot = (e) => { const t = e.path && tags()[e.path]; return t && TAGS[t.c] ? `<i class="fx-tag" style="background:${TAGS[t.c][1]}" title="${TAGS[t.c][0]}"></i>` : ""; };

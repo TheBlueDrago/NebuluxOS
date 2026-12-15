@@ -895,7 +895,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   }
   // desktop files have Properties too (right-click, or Alt + Enter), the same window File Explorer shows
   if (W >= 700) {
-    await p.evaluate(async () => { NX.closeAll(); const d = await NX.folder("Desktop"); await NX.fs.write(d + "/props-me.txt", "hello there"); NX.filesChanged(); }); await wait(800);
+    await p.evaluate(async () => { NX.closeAll(); const d = await NX.folder("Desktop"); await NX.fs.write(d + "/props-me.txt", "hello there"); NX.setData("file-tags", Object.assign({}, NX.data("file-tags", {}), { [d + "/props-me.txt"]: { c: "red", name: "props-me.txt", dir: false, kind: "file" } })); NX.filesChanged(); }); await wait(800);
     const ic = await p.evaluate(() => { const b = [...document.querySelectorAll("#icons .dicon")].find((x) => x.textContent.includes("props-me.txt")); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     let dlg = "no icon", alt = false;
     if (ic) {
@@ -906,8 +906,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
       await p.evaluate(() => [...document.querySelectorAll("#icons .dicon")].find((x) => x.textContent.includes("props-me.txt")).focus()); await p.keyboard.down("Alt"); await p.keyboard.press("Enter"); await p.keyboard.up("Alt"); await wait(500);
       alt = await p.evaluate(() => !!document.querySelector(".fx-props") && !document.querySelector(".win[data-app=notepad]"));
     }
-    ok(/props-me\.txt.*Size 11 bytes/.test(dlg) && alt, "a desktop file's Properties opens from its menu and with Alt + Enter (" + dlg.slice(0, 60) + "|" + alt + ")");
-    await p.evaluate(async () => { document.querySelectorAll(".fx-props").forEach((x) => x.remove()); NX.closeAll(); const d = await NX.folder("Desktop"); await NX.fs.remove([d + "/props-me.txt"], true).catch(() => {}); NX.filesChanged(); }); await wait(300);
+    ok(/props-me\.txt.*Size 11 bytes.*Tag Red/.test(dlg) && alt, "a desktop file's Properties (with its tag) opens from its menu and with Alt + Enter (" + dlg.slice(0, 60) + "|" + alt + ")");
+    await p.evaluate(async () => { document.querySelectorAll(".fx-props").forEach((x) => x.remove()); NX.closeAll(); const d = await NX.folder("Desktop"); await NX.fs.remove([d + "/props-me.txt"], true).catch(() => {}); const T = Object.assign({}, NX.data("file-tags", {})); delete T[d + "/props-me.txt"]; NX.setData("file-tags", T); NX.filesChanged(); }); await wait(300);
   }
   // desktop files selected with the box: Delete, Ctrl + Z, F2, Ctrl + C and Ctrl + V on the desktop, like Windows; the same keys in an app leave them alone
   if (W >= 700) {
