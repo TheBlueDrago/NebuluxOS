@@ -2070,3 +2070,10 @@ button.s-str{all:unset;box-sizing:border-box;display:grid;grid-template-columns:
 .wb-close:hover{background:#c42b1c;color:#fff}
 html:not([data-wbtn=dots]):not(.macl) .wb-close:active{background:#c42b1ccc}
 html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border-top-right-radius:var(--r-win,8px)}
+/* 4.8.6: Windows 11's shapes and motion: 8 px corners on windows, panels and menus, and windows open in 0.2 s, easing out */
+:root{--r-win:8px;--r-menu:8px;--ease-win:cubic-bezier(.1,.9,.2,1)}
+[data-corners=square]{--r-win:4px;--r-menu:6px}[data-corners=xround]{--r-win:22px;--r-menu:24px}
+.ctx{border-radius:var(--r-menu)}.ctx button{border-radius:4px}
+.win{transition:transform .2s var(--ease-win),opacity .15s ease,box-shadow .2s}
+.win.opening{transform:translateY(12px) scale(.96);opacity:0}
+.win.closing{transform:scale(.96);opacity:0;transition:transform .14s ease-in,opacity .12s ease-in}
