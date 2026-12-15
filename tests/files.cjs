@@ -748,6 +748,16 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     await p.keyboard.press("Escape"); await wait(150);
     await p.evaluate(() => NX.closeAll());
   }
+  // 4.8.7: a file on the desktop has the same icon row, and Rename there works
+  if (W >= 700) {
+    const res = await p.evaluate(async () => { const d = await NX.folder("Desktop"); await NX.fs.write(d + "/plan.txt", "hi"); NX.filesChanged(); await new Promise((r) => setTimeout(r, 700));
+      const b = [...document.querySelectorAll("#icons .dicon")].find((e) => /plan\.txt/.test(e.textContent)); if (!b) return "no icon"; const r = b.getBoundingClientRect();
+      b.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 20, clientY: r.y + 20 })); await new Promise((r) => setTimeout(r, 200));
+      const row = [...document.querySelectorAll("#ctx > .ctx-row button")].map((x) => x.getAttribute("aria-label")).join(); document.querySelector("#ctx .ctx-row button[aria-label=Rename]").click(); await new Promise((r) => setTimeout(r, 300));
+      const i = document.querySelector(".nx-ask input"); if (!i) return row + " no dialog"; const ir = i.getBoundingClientRect(); const top = document.elementFromPoint(ir.x + 5, ir.y + 5) === i; i.value = "plan2.txt"; i.form.requestSubmit(); await new Promise((r) => setTimeout(r, 900));
+      const after = [...document.querySelectorAll("#icons .dicon")].map((e) => e.textContent.trim()).filter((t) => /plan/.test(t)).join(); await NX.fs.remove([d + "/plan2.txt"]).catch(() => {}); NX.filesChanged(); return row + "|" + top + "|" + after; });
+    ok(res === "Cut,Copy,Rename,Delete|true|plan2.txt", "a file on the desktop has Cut, Copy, Rename and Delete icons, and Rename works (" + res + ")");
+  }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);
