@@ -220,7 +220,7 @@
   // 4.8.7: keys on the desktop, like Windows (only when the desktop was the last thing clicked): Ctrl + Z undoes the last delete, move or rename,
   // Ctrl + V pastes, and Delete, F2, Ctrl + C and Ctrl + X work on the desktop files selected with the box
   let onDesk = false;
-  document.addEventListener("pointerdown", (e) => { onDesk = !!(e.target.closest && e.target.closest("#desktop") && !e.target.closest(".win, #taskbar, .ctx, #ctx, .flyout, #taskview")); }, true);
+  document.addEventListener("pointerdown", (e) => { onDesk = !!(e.target.closest && e.target.closest("#desktop") && !e.target.closest(".win, #taskbar, .ctx, #ctx, .flyout, #taskview, #snapfly")); }, true);
   addEventListener("keydown", (e) => {
     const a = document.activeElement; if (!onDesk || e.altKey || e.metaKey || (a && a !== document.body && !(a.closest && a.closest("#icons")))) return;
     const k = (e.key || "").toLowerCase(), c = e.ctrlKey && !e.shiftKey;
