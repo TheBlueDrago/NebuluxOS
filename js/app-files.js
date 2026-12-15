@@ -777,7 +777,9 @@
       };
       const onDr = () => side(); document.addEventListener("nx:drives", onDr);
       const onFs = () => { if (!loading && !selfFs) load(); }; document.addEventListener("nx:files", onFs);
-      win.onclose = () => { document.removeEventListener("nx:drives", onDr); document.removeEventListener("nx:files", onFs); };
+      // a window made narrower keeps the current folder in view in the address bar (not while a place is being typed)
+      const crumbRO = new ResizeObserver(() => { const c = $(".fx-crumbs"); if (c && !c.querySelector(".fx-pathin")) c.scrollLeft = c.scrollWidth; }); crumbRO.observe($(".fx-crumbs"));
+      win.onclose = () => { document.removeEventListener("nx:drives", onDr); document.removeEventListener("nx:files", onFs); crumbRO.disconnect(); };
       win.onopts = (o) => { if (o.path) go(o.path); else if (o.place) NX.folder(o.place).then(go); };
       win.tabs = { list: () => tabs.map((t, i) => ({ name: tabName(i === ti ? cur : t.cur), on: i === ti })), add: (p) => tabNew(p), to: tabTo, close: (i) => tabClose(i == null ? ti : i),
         // for the keyboard shortcuts (js/keys.js): Ctrl + Tab, 1 to 9, Shift + T

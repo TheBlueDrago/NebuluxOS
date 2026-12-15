@@ -620,6 +620,8 @@ module.exports = function more({ api, run, FAKE }) {
       for (const n of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) { try { fs.unlinkSync(path.join(dir, n)); } catch (e) { /* not there */ } }
     } catch (e) { /* the engine copes on its own */ }
   };
+  // Google as the search engine (search.js), written only while no engine has the profile open
+  const useGoogle = async (dir) => { try { const ps = await run("pgrep", ["-f", "--", "--user-data-dir=" + dir], 3000); if (!ps.out.trim()) require("./search.js").googleSearch(dir); } catch (e) { /* the window opens either way */ } };
   // counts app windows brought forward: a close that finishes after another app has opened must not cover that app
   let appShownGen = 0;
   // graphics chip for apps (see /webapp/open): known-good drivers only; GPU_BAD remembers a chip that didn't work
@@ -653,6 +655,7 @@ module.exports = function more({ api, run, FAKE }) {
     const drm = !!b.drm && await hasChrome();
     let p;
     await clearStaleLock(path.join(drm ? CHROMEDIR : APPDIR, b.id));
+    if (b.bar) await useGoogle(path.join(APPDIR, b.id)); // only Google's window has an address bar to search from
     if (drm) { fs.mkdirSync(CHROMEDIR, { recursive: true }); p = spawn("flatpak", ["run", "com.google.Chrome", "--user-data-dir=" + path.join(CHROMEDIR, b.id), ...common], { detached: true, stdio: "ignore" }); }
     else {
       // the app-window add-on keeps the app's own links inside its window (no browser windows with an address bar)
@@ -680,7 +683,7 @@ module.exports = function more({ api, run, FAKE }) {
     if (!browserOK()) throw new Error("The web browser isn't available here.");
     const flags = (process.env.NX_BROWSER_FLAGS || "").split(" ").filter(Boolean);
     const sc = readScale(); if (sc !== "1") flags.push("--force-device-scale-factor=" + sc); // the same display scale as Nebulux OS
-    await clearStaleLock(WEBDIR);
+    await clearStaleLock(WEBDIR); await useGoogle(WEBDIR);
     const p = spawn("chromium", ["--user-data-dir=" + WEBDIR, "--class=NebuluxWeb", "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--password-store=basic", ...flags, b.app ? "--app=" + url : url], { detached: true, stdio: "ignore" });
     p.unref(); if (!(web && web.exitCode == null)) { web = p; p.on("exit", () => { if (web === p) web = null; }); }
     for (let k = 0; k < 15; k++) { await new Promise((ok) => setTimeout(ok, 300)); const w = await webWins(); if (w.length) { await run("xdotool", ["windowactivate", w[w.length - 1]], 4000); break; } }

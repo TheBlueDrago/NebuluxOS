@@ -1,0 +1,15 @@
+# Checks that the address bar searches with Google in the real browser engine Nebulux OS uses (Debian's Chromium),
+# both on a USB that updated itself (no system rule, only system/helper/search.js) and on a newly written one.
+name: Search engine check
+on:
+  workflow_dispatch:
+  push:
+    paths: ["system/helper/search.js", "system/iso/root/etc/chromium/**", "tests/search-engine.sh", ".github/workflows/search.yml"]
+jobs:
+  search:
+    runs-on: ubuntu-latest
+    container: debian:bookworm
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update -qq && apt-get install -y -qq --no-install-recommends chromium nodejs xvfb xdotool openbox ca-certificates procps >/dev/null
+      - run: bash tests/search-engine.sh

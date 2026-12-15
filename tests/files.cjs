@@ -893,6 +893,13 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
       const o = [st()]; w.querySelector("[data-vb=list]").click(); await new Promise((r) => setTimeout(r, 300)); o.push(st()); w.querySelector("[data-vb=grid]").click(); await new Promise((r) => setTimeout(r, 300)); o.push(st()); NX.closeAll(); return o.join("|"); });
     ok(vb === "list,grid*:false|list*,grid:true|list,grid*:false", "the Details and Icons buttons in the status bar switch the layout (" + vb + ")");
   }
+  // making File Explorer narrower keeps the folder you're in in view in the address bar
+  if (W >= 700) {
+    const cr = await p.evaluate(async () => { const pics = await NX.folder("Pictures"), deep = NX.fs.join(pics, "A folder with a rather long name"); await NX.fs.create(pics, "A folder with a rather long name", true).catch(() => {}); NX.closeAll(); NX.open("files", { path: deep }); await new Promise((r) => setTimeout(r, 900));
+      const w = document.querySelector(".win[data-app=files]"); w.style.width = "480px"; await new Promise((r) => setTimeout(r, 500)); const c = w.querySelector(".fx-crumbs"), l = [...c.querySelectorAll(".fx-cr")].pop(), a = c.getBoundingClientRect(), z = l.getBoundingClientRect();
+      const o = { over: c.scrollWidth > c.clientWidth, end: Math.round(c.scrollLeft + c.clientWidth - c.scrollWidth), right: z.right <= a.right + 1 }; NX.closeAll(); await NX.fs.remove([deep], true).catch(() => {}); return o; });
+    ok(cr.over && Math.abs(cr.end) <= 1 && cr.right, "a narrower File Explorer keeps the current folder in view in the address bar (" + JSON.stringify(cr) + ")");
+  }
   // desktop files have Properties too (right-click, or Alt + Enter), the same window File Explorer shows
   if (W >= 700) {
     await p.evaluate(async () => { NX.closeAll(); const d = await NX.folder("Desktop"); await NX.fs.write(d + "/props-me.txt", "hello there"); NX.setData("file-tags", Object.assign({}, NX.data("file-tags", {}), { [d + "/props-me.txt"]: { c: "red", name: "props-me.txt", dir: false, kind: "file" } })); NX.filesChanged(); }); await wait(800);
