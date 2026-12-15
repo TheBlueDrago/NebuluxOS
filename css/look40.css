@@ -2068,5 +2068,5 @@ button.s-str{all:unset;box-sizing:border-box;display:grid;grid-template-columns:
 /* 4.8.6: caption buttons sized like Windows 11, and close turns its red */
 .wb{width:46px}
 .wb-close:hover{background:#c42b1c;color:#fff}
-.wb-close:active{background:#c42b1ccc}
-.win:not(.maxed) .wt-btns .wb-close{border-top-right-radius:var(--r-win,8px)}
+html:not([data-wbtn=dots]):not(.macl) .wb-close:active{background:#c42b1ccc}
+html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border-top-right-radius:var(--r-win,8px)}
