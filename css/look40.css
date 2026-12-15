@@ -2095,3 +2095,14 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .fx-colr{position:absolute;top:-2px;bottom:-2px;right:-5px;width:8px;cursor:col-resize;z-index:1}
 .fx-colr::after{content:"";position:absolute;left:3.5px;top:3px;bottom:3px;width:1px;background:transparent}
 .fx-head:hover .fx-colr::after{background:var(--line)}
+/* 4.8.7: File Explorer icon sizes */
+.fx-list.grid[data-isz=s]{grid-template-columns:repeat(auto-fill,minmax(84px,1fr))}
+.fx-list.grid[data-isz=s] .fx-item{padding:6px 4px}
+.fx-list.grid[data-isz=s] .fx-item>.ico,.fx-list.grid[data-isz=s] .fx-thumb>.ico{width:32px;height:32px}
+.fx-list.grid[data-isz=s] .fx-thumb{width:42px;height:32px}
+.fx-list.grid[data-isz=l]{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.fx-list.grid[data-isz=l] .fx-item>.ico,.fx-list.grid[data-isz=l] .fx-thumb>.ico{width:88px;height:88px}
+.fx-list.grid[data-isz=l] .fx-thumb{width:116px;height:88px}
+.fx-list.grid[data-isz=xl]{grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
+.fx-list.grid[data-isz=xl] .fx-item>.ico,.fx-list.grid[data-isz=xl] .fx-thumb>.ico{width:128px;height:128px}
+.fx-list.grid[data-isz=xl] .fx-thumb{width:168px;height:128px}

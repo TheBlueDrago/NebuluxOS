@@ -838,6 +838,26 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
       const a1 = await pick(), a2 = await pick(); return a1 + "|" + a2; });
     ok(res === "hidden,off|visible,on", "View > Show desktop icons hides the desktop icons and shows them again (" + res + ")");
   }
+  // 4.8.7: icon sizes: View lists Extra large to Small icons with Details and Columns; Ctrl + wheel over a folder steps through them (below Small is Details),
+  // and doesn't zoom the window (it still does over the side bar)
+  if (W >= 700) {
+    await p.evaluate(async () => { NX.setData("fx-isz", "m"); NX.setData("fx-view", "grid"); NX.closeAll(); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(900);
+    await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-tools [data-t=view]").click()); await wait(200);
+    const vm = await p.evaluate(() => [...document.querySelectorAll("#ctx button")].map((b) => b.textContent.trim()).join());
+    ok(vm === "Extra large icons,Large icons,Medium icons,Small icons,Details,Columns", "View lists the icon sizes, Details and Columns (" + vm + ")");
+    await p.keyboard.press("Escape"); await wait(150);
+    const st = () => p.evaluate(() => { const L = document.querySelector(".win[data-app=files] .fx-list"); return (L.classList.contains("grid") ? L.dataset.isz : L.classList.contains("list") ? "details" : "?") + "@" + (NX.wins.get("files").zoom || 1); });
+    const c = await p.evaluate(() => { const r = document.querySelector(".win[data-app=files] .fx-list").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await p.mouse.move(c.x, c.y); await p.keyboard.down("Control"); const seq = [];
+    for (const d of [-100, -100, 100, 100, 100, -100]) { await p.mouse.wheel({ deltaY: d }); await wait(250); seq.push(await st()); }
+    const sb = await p.evaluate(() => { const r = document.querySelector(".win[data-app=files] .fx-side").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await p.mouse.move(sb.x, sb.y); await p.mouse.wheel({ deltaY: -100 }); await wait(250); await p.keyboard.up("Control"); const side = await st();
+    ok(seq.join() === "l@1,xl@1,l@1,m@1,s@1,m@1", "Ctrl + wheel over a folder steps through the icon sizes without zooming the window (" + seq.join() + ")");
+    ok(/@1\.1$/.test(side), "and over the side bar it still zooms the window (" + side + ")");
+    await p.mouse.move(c.x, c.y); await p.keyboard.down("Control"); for (let i = 0; i < 3; i++) { await p.mouse.wheel({ deltaY: 100 }); await wait(250); } await p.keyboard.up("Control");
+    ok((await st()).startsWith("details") && await p.evaluate(() => NX.data("fx-view", "") === "list"), "and below Small icons comes Details (" + (await st()) + ")");
+    await p.evaluate(() => { const w = NX.wins.get("files"); if (w && NX.winZoom) { NX.winZoom(w, -1); } NX.setData("fx-isz", "m"); NX.setData("fx-view", "grid"); NX.closeAll(); }); await wait(200);
+  }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);
