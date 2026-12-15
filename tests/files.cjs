@@ -924,6 +924,9 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     r.push(await names());
     await pick("dk3.txt"); await key("c", true); await p.mouse.click(700, 300); await key("v", true); r.push(await names());
     ok(r.join("|") === "dk1.txt|dk2.txt|dk1.txt,dk2.txt|dk2.txt|dk1.txt,dk3.txt|dk1.txt,dk3 (2).txt,dk3.txt", "desktop files picked with the box: Delete, Ctrl + Z, F2 and Ctrl + C, Ctrl + V work on the desktop (" + r.join("|") + ")");
+    await p.mouse.click(700, 300); await key("a", true); const sa = await p.evaluate(() => document.querySelectorAll("#icons .dicon.sel").length + "/" + document.querySelectorAll("#icons .dicon").length);
+    await p.keyboard.press("Escape"); await wait(150); const se = await p.evaluate(() => document.querySelectorAll("#icons .dicon.sel").length);
+    ok(sa.split("/")[0] === sa.split("/")[1] && +sa.split("/")[0] > 3 && se === 0, "Ctrl + A on the desktop selects every icon, and Escape lets go (" + sa + ", " + se + ")");
     await p.evaluate(() => { NX.fsClip = null; NX.fxUndo = null; NX.open("notepad"); }); await wait(800);
     const np = await p.evaluate(() => { const e = document.querySelector(".win[data-app=notepad] textarea, .win[data-app=notepad] [contenteditable]"); const q = e.getBoundingClientRect(); return { x: q.x + 50, y: q.y + 30 }; });
     await pick("dk1.txt"); await p.mouse.click(np.x, np.y); await p.keyboard.type("hi"); await key("a", true); await key("c", true); await p.keyboard.press("Delete"); await key("x", true); await key("v", true);

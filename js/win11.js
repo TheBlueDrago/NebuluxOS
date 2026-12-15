@@ -227,6 +227,8 @@
     if (c && k === "z" && NX.fxUndo && NX.fxUndoRun) { e.preventDefault(); NX.fxUndoRun(); }
     else if (c && k === "v" && NX.fsClip && NX.folder) { e.preventDefault(); deskPaste(); }
     else if (c && (k === "c" || k === "x")) { const ps = deskPicked(); if (ps.length) { e.preventDefault(); deskClip(ps, k === "x"); } }
+    else if (c && k === "a") { e.preventDefault(); document.querySelectorAll("#icons .dicon").forEach((x) => x.classList.add("sel")); } // Ctrl + A selects every icon
+    else if (e.key === "Escape") document.querySelectorAll("#icons .dicon.sel").forEach((x) => x.classList.remove("sel"));
     else if (!e.ctrlKey && (e.key === "Delete" || e.key === "F2")) { const ps = deskPicked(); if (!ps.length) return; e.preventDefault(); if (e.key === "Delete") deskDel(ps); else if (ps.length === 1) deskRename({ path: ps[0], name: NX.fs.base(ps[0]) }); }
   });
   document.addEventListener("nx:prefs", (e) => { if (e.detail === "stacks") { const o = document.getElementById("nx-stack"); if (o) o.remove(); deskFiles(); } });
