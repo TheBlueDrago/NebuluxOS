@@ -1,0 +1,18 @@
+# Windows and screens: the real window manager, browser engine and system helper on two (made-up) screens.
+name: Windows and screens check
+on:
+  workflow_dispatch:
+    inputs:
+      test: { description: "which check", default: "screens" }
+jobs:
+  windows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq xserver-xorg-core xserver-xorg-video-dummy x11-xserver-utils x11-utils xinput xdotool wmctrl openbox scrot dbus-x11 xterm fonts-inter xclip >/dev/null
+          mkdir -p out; bash tests/${{ inputs.test }}.sh
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: window-shots, path: out }
