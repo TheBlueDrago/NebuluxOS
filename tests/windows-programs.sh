@@ -9,4 +9,4 @@ C
 x86_64-w64-mingw32-gcc -mwindows /tmp/h.c -o "$HOME/Downloads/Hello 64.exe"; i686-w64-mingw32-gcc -mwindows /tmp/h.c -o "$HOME/Downloads/Hello 32.exe"
 curl -sSL -o ~/Downloads/7z.exe https://www.7-zip.org/a/7z2409-x64.exe; curl -sSL -o ~/Downloads/7z.msi https://www.7-zip.org/a/7z2409-x64.msi
 curl -sSL -o ~/Downloads/npp.exe https://github.com/notepad-plus-plus/notepad-plus-plus/releases/download/v8.7.5/npp.8.7.5.Installer.x64.exe
-dbus-run-session -- node tests/windows-programs.cjs
+dbus-run-session -- node tests/${1:-windows-programs}.cjs

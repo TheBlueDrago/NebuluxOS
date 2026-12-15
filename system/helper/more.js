@@ -750,6 +750,7 @@ module.exports = function more({ api, run, FAKE }) {
   // a class with dots in it ("org.remmina.Remmina.org.remmina.Remmina") is matched whole as well as by its parts
   const mineOf = (all, wm) => { const w = String(wm || "").toLowerCase(); if (!w) return []; if (w.startsWith("xw-")) return all.filter((x) => keyOf(x.cls) === w);
     if (w === "sober_services") return all.filter((x) => /(^|\.)sober(_services)?(\.|$)/.test(x.cls)); // Sober's own window, and the game it opens
+    if (w === "google-chrome") { const first = all.filter((x) => x.cls === "n/a" && /google chrome/i.test(x.title)); if (first.length) return first.concat(all.filter((x) => /(^|\.)google-chrome(\.|$)/.test(x.cls))); } // its welcome questions have no name of their own
     const near = new RegExp("(^|[.\\s)])" + w.replace(/[^a-z0-9]/g, "\\$&") + "(\\s|$)");
     return all.filter((x) => x.cls.split(".").includes(w) || (w.includes(".") && (x.cls === w || x.cls.startsWith(w + ".") || x.cls.endsWith("." + w))) || (/^nebuluxapp-/.test(w) && near.test(x.cls + " " + x.rest))); };
   // windows that belong to no app the OS knows (a Windows program, a game Steam started, the video player): they get a
@@ -770,6 +771,7 @@ module.exports = function more({ api, run, FAKE }) {
     return { ok: true, started: true };
   };
   const links = require("./links.js")({ api, run, FAKE, HOME, safe, openWeb: (url) => api["POST /browser/open"]({ url }), front: () => shellFocus() });
+  require("./devices.js")({ api, run, FAKE });
   require("./printers.js")({ api, run, FAKE, HOME });
   require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null });
   // which real apps have windows open (for the taskbar), and showing or hiding them from the taskbar

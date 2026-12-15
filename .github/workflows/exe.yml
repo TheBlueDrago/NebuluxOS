@@ -2,6 +2,8 @@
 name: Windows programs check
 on:
   workflow_dispatch:
+    inputs:
+      test: { description: "which check", default: "windows-programs" }
 jobs:
   exe:
     runs-on: ubuntu-24.04
@@ -11,7 +13,7 @@ jobs:
       - run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq flatpak xvfb xdotool wmctrl openbox scrot dbus-x11 xdg-desktop-portal xdg-desktop-portal-gtk desktop-file-utils gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 >/dev/null
           df -h / | tail -1
-          bash tests/windows-programs.sh
+          bash tests/windows-programs.sh ${{ inputs.test }}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: exe-shots, path: out }
