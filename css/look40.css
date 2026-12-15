@@ -2110,3 +2110,10 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .fx-crumbs button.fx-crs{padding:3px 2px;border-radius:4px;color:var(--sub);display:inline-flex;align-items:center;flex:none}
 .fx-crumbs button.fx-crs:hover{background:var(--hover);color:var(--txt)}
 .fx-crumbs button.fx-crs:last-child{margin-right:4px}
+/* 4.8.7: File Explorer's status bar with the Details and Icons buttons at the right */
+.fx-sbar{flex:none;display:flex;align-items:center;border-top:1px solid var(--line)}
+.fx-sbar .fx-status{flex:1;min-width:0;border-top:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-vbtns{display:flex;gap:2px;padding:0 8px}
+.fx-vbtns button{width:28px;height:22px;border-radius:4px;display:grid;place-items:center;color:var(--sub)}
+.fx-vbtns button:hover{background:var(--hover);color:var(--txt)}
+.fx-vbtns button.on{background:var(--hover);color:var(--txt);box-shadow:inset 0 0 0 1px var(--line)}

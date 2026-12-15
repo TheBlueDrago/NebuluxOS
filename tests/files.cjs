@@ -886,6 +886,13 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     ok(await names() === "undo-me2.txt", "and Ctrl + Z inside an app doesn't undo something on the desktop (" + (await names()) + ")");
     await p.evaluate(async () => { NX.fxUndo = null; NX.closeAll(); const d = await NX.folder("Desktop"); await NX.fs.remove([d + "/undo-me2.txt"], true).catch(() => {}); NX.filesChanged(); }); await wait(300);
   }
+  // 4.8.7: the Details and Icons buttons at the bottom right of File Explorer switch the layout and show which one is on
+  {
+    const vb = await p.evaluate(async () => { NX.setData("fx-view", "grid"); NX.closeAll(); NX.open("files", { path: await NX.folder("Documents") }); await new Promise((r) => setTimeout(r, 900));
+      const w = document.querySelector(".win[data-app=files]"), st = () => [...w.querySelectorAll("[data-vb]")].map((b) => b.dataset.vb + (b.classList.contains("on") ? "*" : "")).join() + ":" + w.querySelector(".fx-list").classList.contains("list");
+      const o = [st()]; w.querySelector("[data-vb=list]").click(); await new Promise((r) => setTimeout(r, 300)); o.push(st()); w.querySelector("[data-vb=grid]").click(); await new Promise((r) => setTimeout(r, 300)); o.push(st()); NX.closeAll(); return o.join("|"); });
+    ok(vb === "list,grid*:false|list*,grid:true|list,grid*:false", "the Details and Icons buttons in the status bar switch the layout (" + vb + ")");
+  }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);
