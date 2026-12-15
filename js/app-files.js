@@ -319,6 +319,17 @@
     setTimeout(() => { if (i) { i.focus(); const dot = i.value.lastIndexOf("."); i.setSelectionRange(0, dot > 0 ? dot : i.value.length); } else f.querySelector("[type=submit]").focus(); }, 30);
   });
 
+  // a file's or folder's Properties (File Explorer, and the desktop since 4.8.7)
+  NX.fxProps = async (e) => {
+    if (!e.dir && (e.size == null || !e.mtime)) { try { const r = await NX.fs.list(NX.fs.parent(e.path)); const f = r.entries.find((x) => x.path === e.path); if (f) e = Object.assign({}, e, f); } catch (er) { /* show what we have */ } }
+    const d = document.createElement("div"); d.className = "nx-pop fx-props"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", e.name + " properties");
+    const t = NX.data("file-tags", {})[e.path], typ = e.dir ? "Folder" : e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1));
+    const rows = [["Type", typ], ...(e.dir ? [] : [["Size", size(e.size) + (e.size > 1023 ? " (" + Number(e.size).toLocaleString() + " bytes)" : "")]]), ["Location", NX.fs.parent(e.path) || ""], ["Changed", e.mtime ? new Date(e.mtime).toLocaleString() : ""], ["Tag", t && TAGS[t.c] ? TAGS[t.c][0] : "None"]];
+    d.innerHTML = `<div class="nx-pcard"><div class="nx-ph">${NX.icon(iconOf(e), 40)}<div><b>${NX.esc(e.name)}</b><small>${NX.esc(typ)}</small></div></div><dl class="fx-pl">${rows.filter((r) => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${NX.esc(v)}</dd>`).join("")}</dl><div class="nx-pbtns"><button class="btn primary" data-pok>OK</button></div></div>`;
+    document.body.appendChild(d); const ok = d.querySelector("[data-pok]"); ok.onclick = () => d.remove(); ok.focus(); d.onkeydown = (ev) => { if (ev.key === "Escape") d.remove(); };
+    if (e.dir) NX.fs.list(e.path).then((r) => { const dd = document.createElement("dd"), dt = document.createElement("dt"); dt.textContent = "Inside"; const n = r.entries.length; dd.textContent = n === 1 ? "1 item" : n + " items"; d.querySelector(".fx-pl").append(dt, dd); }).catch(() => {});
+  };
+
   // ---------- File Explorer ----------
   A.files = { name: "File Explorer", icon: "files", builtIn: true, w: 1000, h: 620, minW: 380, minH: 340, desc: "Your files and folders, the Recycle Bin and USB drives.",
     open(body, win, opts) {
@@ -370,15 +381,7 @@
       let tagC = null; const tags = () => { if (!tagC) { tagC = NX.data("file-tags", {}); queueMicrotask(() => (tagC = null)); } return tagC; };
       const tagDot = (e) => { const t = e.path && tags()[e.path]; return t && TAGS[t.c] ? `<i class="fx-tag" style="background:${TAGS[t.c][1]}" title="${TAGS[t.c][0]}"></i>` : ""; };
       // Properties: what a file is, how big, where, when it changed, and its tag
-      const props = async (e) => {
-        if (!e.dir && (e.size == null || !e.mtime)) { try { const r = await NX.fs.list(NX.fs.parent(e.path)); const f = r.entries.find((x) => x.path === e.path); if (f) e = Object.assign({}, e, f); } catch (er) { /* show what we have */ } }
-        const d = document.createElement("div"); d.className = "nx-pop fx-props"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", e.name + " properties");
-        const t = tags()[e.path], typ = e.dir ? "Folder" : e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1));
-        const rows = [["Type", typ], ...(e.dir ? [] : [["Size", size(e.size) + (e.size > 1023 ? " (" + Number(e.size).toLocaleString() + " bytes)" : "")]]), ["Location", NX.fs.parent(e.path) || ""], ["Changed", e.mtime ? new Date(e.mtime).toLocaleString() : ""], ["Tag", t && TAGS[t.c] ? TAGS[t.c][0] : "None"]];
-        d.innerHTML = `<div class="nx-pcard"><div class="nx-ph">${NX.icon(iconOf(e), 40)}<div><b>${NX.esc(e.name)}</b><small>${NX.esc(typ)}</small></div></div><dl class="fx-pl">${rows.filter((r) => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${NX.esc(v)}</dd>`).join("")}</dl><div class="nx-pbtns"><button class="btn primary" data-pok>OK</button></div></div>`;
-        document.body.appendChild(d); const ok = d.querySelector("[data-pok]"); ok.onclick = () => d.remove(); ok.focus(); d.onkeydown = (ev) => { if (ev.key === "Escape") d.remove(); };
-        if (e.dir) NX.fs.list(e.path).then((r) => { const dd = document.createElement("dd"), dt = document.createElement("dt"); dt.textContent = "Inside"; const n = r.entries.length; dd.textContent = n === 1 ? "1 item" : n + " items"; d.querySelector(".fx-pl").append(dt, dd); }).catch(() => {});
-      };
+      const props = NX.fxProps;
       const setTag = (list, c) => { const T = Object.assign({}, tags()); for (const e of list) { if (!e.path) continue; if (c) T[e.path] = { c, name: e.name, dir: !!e.dir, kind: e.kind }; else delete T[e.path]; } NX.setData("file-tags", T); tagC = null; side(); render(); };
       const selected = () => all().filter((e) => sel.has(e.path || e.id));
       const err = (e) => NX.toast(e && e.message || String(e));

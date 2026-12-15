@@ -893,6 +893,22 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
       const o = [st()]; w.querySelector("[data-vb=list]").click(); await new Promise((r) => setTimeout(r, 300)); o.push(st()); w.querySelector("[data-vb=grid]").click(); await new Promise((r) => setTimeout(r, 300)); o.push(st()); NX.closeAll(); return o.join("|"); });
     ok(vb === "list,grid*:false|list*,grid:true|list,grid*:false", "the Details and Icons buttons in the status bar switch the layout (" + vb + ")");
   }
+  // desktop files have Properties too (right-click, or Alt + Enter), the same window File Explorer shows
+  if (W >= 700) {
+    await p.evaluate(async () => { NX.closeAll(); const d = await NX.folder("Desktop"); await NX.fs.write(d + "/props-me.txt", "hello there"); NX.filesChanged(); }); await wait(800);
+    const ic = await p.evaluate(() => { const b = [...document.querySelectorAll("#icons .dicon")].find((x) => x.textContent.includes("props-me.txt")); if (!b) return null; const r = b.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    let dlg = "no icon", alt = false;
+    if (ic) {
+      await p.mouse.click(ic.x, ic.y, { button: "right" }); await wait(250);
+      await p.evaluate(() => { const b = [...document.querySelectorAll("#ctx > button")].find((x) => x.textContent.trim() === "Properties"); if (b) b.click(); }); await wait(500);
+      dlg = await p.evaluate(() => { const d = document.querySelector(".fx-props"); return d ? d.innerText.replace(/\s+/g, " ") : "none"; });
+      await p.keyboard.press("Escape"); await wait(200);
+      await p.evaluate(() => [...document.querySelectorAll("#icons .dicon")].find((x) => x.textContent.includes("props-me.txt")).focus()); await p.keyboard.down("Alt"); await p.keyboard.press("Enter"); await p.keyboard.up("Alt"); await wait(500);
+      alt = await p.evaluate(() => !!document.querySelector(".fx-props") && !document.querySelector(".win[data-app=notepad]"));
+    }
+    ok(/props-me\.txt.*Size 11 bytes/.test(dlg) && alt, "a desktop file's Properties opens from its menu and with Alt + Enter (" + dlg.slice(0, 60) + "|" + alt + ")");
+    await p.evaluate(async () => { document.querySelectorAll(".fx-props").forEach((x) => x.remove()); NX.closeAll(); const d = await NX.folder("Desktop"); await NX.fs.remove([d + "/props-me.txt"], true).catch(() => {}); NX.filesChanged(); }); await wait(300);
+  }
   // 4.8.6: Task View hides the windows themselves while their cards show, and brings them back after
   if (W >= 700) {
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(400);
