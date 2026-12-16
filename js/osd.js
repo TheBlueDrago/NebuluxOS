@@ -6,14 +6,14 @@
   // a message instead of a bar (the microphone key)
   function osdText(icon, text) {
     let el = document.getElementById("osd"); if (!el) { el = document.createElement("div"); el.id = "osd"; el.setAttribute("role", "status"); document.body.appendChild(el); }
-    el.innerHTML = `${NX.icon(icon, 20)}<b class="osd-t">${NX.esc(text)}</b>`; el.hidden = false; el.classList.remove("out"); clearTimeout(osdT); osdT = setTimeout(() => { el.classList.add("out"); setTimeout(() => (el.hidden = true), 250); }, 1400);
+    el.innerHTML = `${NX.icon(icon, 20)}<b class="osd-t">${NX.esc(text)}</b>`; el.hidden = false; if (NX.onOsd) NX.onOsd(el); el.classList.remove("out"); clearTimeout(osdT); osdT = setTimeout(() => { el.classList.add("out"); setTimeout(() => (el.hidden = true), 250); }, 1400);
   }
   function osd(kind, value) {
     let el = document.getElementById("osd");
     if (!el) { el = document.createElement("div"); el.id = "osd"; el.setAttribute("role", "status"); document.body.appendChild(el); }
     const icon = kind === "bright" ? "sun" : value === 0 ? "mute" : "volume";
     el.innerHTML = `${NX.icon(icon, 20)}<span class="osd-bar"><i style="width:${Math.max(0, Math.min(100, value))}%"></i></span><b>${Math.round(value)}</b>`;
-    el.hidden = false; el.classList.remove("out"); clearTimeout(osdT); osdT = setTimeout(() => { el.classList.add("out"); setTimeout(() => (el.hidden = true), 250); }, 1400);
+    el.hidden = false; el.classList.remove("out"); if (NX.onOsd) NX.onOsd(el); clearTimeout(osdT); osdT = setTimeout(() => { el.classList.add("out"); setTimeout(() => (el.hidden = true), 250); }, 1400);
   }
   function key(k) {
     if (!NX.me) return; const p = NX.prefs();

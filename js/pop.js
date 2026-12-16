@@ -1,0 +1,9 @@
+// The small window that shows messages, volume and brightness in front of apps: it draws what js/pops.js sends.
+"use strict";
+(function () {
+  const box = document.getElementById("pop"), ch = new BroadcastChannel("nx-pop"); let id = 0;
+  ch.onmessage = (e) => { const d = e.data || {}; if (typeof d.html !== "string") return; const root = document.documentElement, k = d.look || {}; root.dataset.theme = k.theme || "dark"; root.className = k.cls || ""; root.style.cssText = k.css || ""; id = d.id || 0; box.innerHTML = d.html; };
+  document.addEventListener("click", () => { if (id) ch.postMessage({ click: id }); id = 0; });
+  for (const n of ["contextmenu", "dragstart", "keydown"]) addEventListener(n, (e) => e.preventDefault(), true); // nothing to type here, and no key may close or reload it
+  ch.postMessage({ hello: 1 });
+})();

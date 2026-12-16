@@ -415,7 +415,8 @@ module.exports = function more({ api, run, FAKE, event }) {
   // its own (second.html: the background and a taskbar) lies at the bottom of it, and app windows can be moved there.
   const idsOf = (o) => (o.out || "").split("\n").map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
   const secondIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS second screen$"], 5000));
-  const shellIds = async (vis) => { const all = idsOf(await run("xdotool", ["search", ...(vis ? ["--onlyvisible"] : []), "--class", "NebuluxShell"], 5000)), two = all.length > 1 ? await secondIds() : []; return all.filter((x) => !two.includes(x)); };
+  const pageIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS (second screen|messages)$"], 5000)), popIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS messages$"], 5000));
+  const shellIds = async (vis) => { const all = idsOf(await run("xdotool", ["search", ...(vis ? ["--onlyvisible"] : []), "--class", "NebuluxShell"], 5000)), two = all.length > 1 ? await pageIds() : []; return all.filter((x) => !two.includes(x)); };
   const geo = async () => { const on = parseXrandr((await run("xrandr", ["--current"], 6000)).out || "").outs.filter((o) => o.connected && o.active), main = on.find((o) => o.primary) || on[0]; return { main, ext: on.find((o) => o !== main && main && (o.x !== main.x || o.y !== main.y)) }; };
   const place = async (id, o, full) => {
     // While both screens are used, the window manager must not count these two as full screen (it would put them in front
@@ -431,21 +432,34 @@ module.exports = function more({ api, run, FAKE, event }) {
     for (const id of await shellIds()) await place(id, main, !ext);
     if (ext) await second(ext); else for (const id of await secondIds()) await run("wmctrl", ["-i", "-c", "0x" + (+id).toString(16)], 4000);
   }
+  // another window of the same browser that shows Nebulux OS, so it costs little memory
+  async function openPage(file, find) {
+      let ids = []; const line = (await run("pgrep", ["-af", "class=NebuluxShell"], 4000)).out.split("\n").find((l) => !/--type=/.test(l)) || "", dir = (/--user-data-dir=(\S+)/.exec(line) || [])[1], bin = (/^\d+ (\S+)/.exec(line) || [])[1];
+      if (!dir || !bin) return ids;
+      const p = spawn(/^\//.test(bin) && fs.existsSync(bin) ? bin : "chromium", ["--user-data-dir=" + dir, "--class=NebuluxShell", "--app=http://127.0.0.1:" + (+process.env.NX_PORT || 7777) + "/" + file], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
+      for (let k = 0; k < 25 && !ids.length; k++) { await new Promise((ok) => setTimeout(ok, 200)); ids = await find(); }
+      await new Promise((ok) => setTimeout(ok, 300)); return ids;
+  }
   async function second(o) {
-    let ids = await secondIds();
-    if (!ids.length) { // another window of the same browser that shows Nebulux OS, so it costs little memory
-      const line = (await run("pgrep", ["-af", "class=NebuluxShell"], 4000)).out.split("\n").find((l) => !/--type=/.test(l)) || "", dir = (/--user-data-dir=(\S+)/.exec(line) || [])[1], bin = (/^\d+ (\S+)/.exec(line) || [])[1];
-      if (!dir || !bin) return;
-      const p = spawn(/^\//.test(bin) && fs.existsSync(bin) ? bin : "chromium", ["--user-data-dir=" + dir, "--class=NebuluxShell", "--app=http://127.0.0.1:" + (+process.env.NX_PORT || 7777) + "/second.html"], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
-      for (let k = 0; k < 25 && !ids.length; k++) { await new Promise((ok) => setTimeout(ok, 200)); ids = await secondIds(); }
-      await new Promise((ok) => setTimeout(ok, 300));
-    }
+    let ids = await secondIds(); if (!ids.length) ids = await openPage("second.html", secondIds);
     for (const id of ids) { await place(id, o, false); await run("wmctrl", ["-i", "-r", "0x" + (+id).toString(16), "-b", "add,below"], 4000); }
     const s = (await shellIds(true))[0]; if (s) await run("xdotool", ["windowfocus", s], 4000);
   }
+  // Messages, volume and brightness in front of an app: a small window that waits behind everything (pops.js, pop.html)
+  let popId = "", popLog = [], popMaking = null; const hx = (id) => "0x" + (+id).toString(16);
+  const popMake = async () => { const was = await activeId(); let ids = await popIds(); if (!ids.length) ids = await openPage("pop.html", popIds); popId = ids[0] || ""; if (!popId) return; await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,fullscreen"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); const { main } = await geo(); if (main) await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + [main.x + main.w - 400, main.y + main.h - 200, 340, 60].join(",")], 3000); const act = await activeId(); if (was && act === +popId) await run("xdotool", ["windowactivate", String(was)], 3000); };
+  api["POST /pop/ready"] = async () => { if (FAKE) { popLog.push("ready"); return { ok: true }; } popMaking = popMaking || popMake().finally(() => (popMaking = null)); await popMaking; return { ok: !!popId }; };
+  api["POST /pop"] = async (b) => {
+    if (FAKE) { popLog.push(b.on ? b.kind : "off"); return { ok: true }; } if (!popId) return { ok: false };
+    if (!b.on) { await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,above"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); return { ok: true }; }
+    const { main } = await geo(), w = Math.max(120, Math.min(900, Math.round(+b.w) || 340)), h = Math.max(36, Math.min(400, Math.round(+b.h) || 60)); if (!main) return { ok: false };
+    const r = await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + [b.kind === "bar" ? main.x + Math.round((main.w - w) / 2) : main.x + main.w - w - 14, main.y + main.h - margins.bottom - h - (b.kind === "bar" ? 18 : 14), w, h].join(",")], 3000); if (!r.ok) { popId = ""; return { ok: false }; }
+    await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,below"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,above"], 3000); return { ok: true };
+  };
+  if (FAKE) api["POST /fake/pop"] = async () => { const l = popLog; popLog = []; return { log: l }; };
   // when the second screen goes away, the windows that were on it come back to this one
   async function gather() {
-    const { main } = await geo(); if (!main) return; const keep = [...(await shellIds()), ...(await secondIds())].map(Number);
+    const { main } = await geo(); if (!main) return; const keep = [...(await shellIds()), ...(await pageIds())].map(Number);
     for (const l of (await run("wmctrl", ["-lG"], 4000)).out.split("\n")) { const m = /^(0x[0-9a-f]+)\s+(-?\d+)\s+(-?\d+)\s+(-?\d+)\s+(\d+)\s+(\d+)/.exec(l); if (!m || +m[2] < 0 || keep.includes(parseInt(m[1], 16))) continue;
       const cx = +m[3] + m[5] / 2, cy = +m[4] + 10; if (cx >= main.x && cx < main.x + main.w && cy >= main.y && cy < main.y + main.h) continue;
       await run("xdotool", ["windowmove", String(parseInt(m[1], 16)), String(main.x + 60), String(main.y + 60)], 4000); }

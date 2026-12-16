@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nebulux OS messages</title>
+<link rel="icon" href="img/nebulux-64.png">
+<link rel="stylesheet" href="css/os.css">
+<link rel="stylesheet" href="css/look40.css">
+<style>html,body{margin:0;height:100%;overflow:hidden;background:#281938}html[data-theme=light],html[data-theme=light] body{background:#f7f5fc}
+#pop{box-sizing:border-box;width:100vw;height:100vh;display:flex;overflow:hidden;border:1px solid color-mix(in srgb,var(--accent) 45%,transparent)}
+#pop>*{position:static!important;transform:none!important;animation:none!important;opacity:1!important;border-radius:0!important;box-shadow:none!important;background:none!important;backdrop-filter:none!important;width:100%;max-width:none!important;min-width:0!important;margin:0;box-sizing:border-box;justify-content:flex-start}</style>
+</head>
+<body>
+<!-- messages, volume and brightness while an app is in front of Nebulux OS. js/pops.js says what to show. -->
+<div id="pop" role="status"></div>
+<script src="js/pop.js"></script>
+</body>
+</html>

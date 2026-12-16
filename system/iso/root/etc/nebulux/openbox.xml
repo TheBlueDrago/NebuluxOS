@@ -107,5 +107,7 @@
     <application class="NebuluxWeb" name="chromium"><decor>no</decor></application>
     <!-- Nebulux OS itself is on every desktop (the Nebulux desktops are switched with wmctrl by the helper) -->
     <application class="NebuluxShell"><decor>no</decor><fullscreen>yes</fullscreen><desktop>all</desktop></application>
+    <!-- the small window for messages over apps: it starts behind everything and never takes the keyboard -->
+    <application class="NebuluxShell" name="*pop.html*"><fullscreen>no</fullscreen><focus>no</focus><layer>below</layer></application>
   </applications>
 </openbox_config>
