@@ -45,8 +45,11 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   const pair = async (on) => {
     const L = await snappedNow(); if (on && !L.length) on = false; if (on === paired && !on) return; if (on) await loosen(true);
     T("pair", on, L.join()); for (const id of L) { if (on && (await props(id)).hidden) continue; await run("wmctrl", ["-i", "-r", hex(id), "-b", (on ? "add" : "remove") + ",above"], 3000); }
-    paired = on; event({ paired: on }); if (!on) await loosen(false);
+    paired = on; event({ paired: on }); if (on) { loose = true; return; }
+    // (a window that goes back to full screen takes the front, so Nebulux OS waits with that until it's in front itself)
+    const act = await front(); if (act) await run("xdotool", ["windowraise", String(act)], 3000); else await tight();
   };
+  let loose = false; const tight = async () => { if (loose && !paired) { loose = false; await loosen(false); } };
   async function snap(z, id) {
     const p = await props(id); if (p.full) return; const b = await box(id, p), all = await screens(), s = st.get(id) || { at: p.max ? "max" : "", back: null }; let m = monOf(b, all); if (p.max) s.at = "max"; else if (s.at === "max") s.at = "";
     if (!s.at) s.back = b; // the size it goes back to
@@ -75,13 +78,13 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   // Dragging a window to a side, a corner or the top. The link to the display says where the pointer is while it lasts.
   let dragging = false, link = null;
   const drag = async (id) => {
-    if (dragging || locked || !link || !link.ok()) return; dragging = true; let hint = "", z = "";
+    if (dragging || locked || !link || !link.ok()) return; dragging = true; T("drag", id); let hint = "", z = "";
     try {
       const all = await screens(), p0 = await props(id), s0 = st.get(id); let moved = false, first = null; if (p0.full) return;
       for (let i = 0; i < 2400; i++) {
         const p = await link.pointer(); if (!p) break; first = first || p; if (Math.abs(p.x - first.x) + Math.abs(p.y - first.y) > 12) moved = true;
         const m = all.find((s) => p.x >= s.x && p.x < s.x + s.w && p.y >= s.y && p.y < s.y + s.h) || all[0]; z = moved ? dropZone(p, m) : ""; if (z !== hint) { hint = z; event({ hint: z }); }
-        if (!p.down) { if (z) { await sleep(60); if (s0 && s0.at) s0.at = ""; if (z === "max") await snap("max", id); else { const p1 = await props(id); st.set(id, { at: z, back: s0 && s0.back ? s0.back : await box(id, p1) }); await put(id, rectOf(z, m), p1); await pair(true); event({ snapped: z }); } }
+        if (!p.down) { T("let go", z, p.x, p.y); if (z) { await sleep(60); if (s0 && s0.at) s0.at = ""; if (z === "max") await snap("max", id); else { const p1 = await props(id); st.set(id, { at: z, back: s0 && s0.back ? s0.back : await box(id, p1) }); await put(id, rectOf(z, m), p1); await pair(true); event({ snapped: z }); } }
           else if (moved && s0 && s0.at && s0.at !== "max" && s0.back) { st.delete(id); const p1 = await props(id), b = await box(id, p1); await run("wmctrl", ["-i", "-r", hex(id), "-b", "remove,above"], 3000); await put(id, { x: p.x - Math.min(s0.back.w / 2, Math.max(40, p.x - b.x)), y: b.y, w: s0.back.w, h: s0.back.h }, p1); if (paired && !(await snappedNow()).length) await pair(false); }
           break; }
         await sleep(28);
@@ -92,6 +95,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   const sizes = new Map(); const moved = async (id, w, h) => { const was = sizes.get(id); sizes.set(id, w + "x" + h); if (dragging || was !== w + "x" + h) return; const p = await link.pointer(); if (p && p.down) drag(id); };
   let soon = 0, lastAct = 0; const changed = () => { clearTimeout(soon); soon = setTimeout(async () => {
     try { const all = await windows(), act = await activeId(), ax = all.find((w) => parseInt(w.id, 16) === act); if (locked) { if (all.some(mine)) await tuck(); return; } event({ windows: 1, active: ax && mine(ax) ? act : 0 }); for (const x of all) if (mine(x) && /nebulux(web|app)/.test(x.cls + " " + x.rest)) link.watch(parseInt(x.id, 16));
+      if (loose && !paired && act && !(ax && mine(ax)) && (await shellIds(true)).map(Number).includes(act)) await next(tight);
       if (act && act !== lastAct) { T("active", act); lastAct = act; const x = all.find((w) => parseInt(w.id, 16) === act); if (x && mine(x)) { before = act; const L = await snappedNow(); if (L.includes(act)) { if (!paired) { await pair(true); for (const id of L) if (id !== act) await run("xdotool", ["windowraise", String(id)], 3000); } } else if (paired && !(await props(act)).dialog) await pair(false); } }
     } catch (e) { /* the next change asks again */ } }, 90); };
   if (!FAKE) link = require("./xlink.js")({ onWindows: changed, onMove: moved });

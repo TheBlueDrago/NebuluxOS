@@ -455,7 +455,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     const mode = b.mode; if (!["mirror", "extend", "internal", "external"].includes(mode)) throw new Error("Pick how to use the screens."); const left = b.side === "left";
     if (FAKE) { if (!fakeDisp.tv) { if (mode === "internal") return displays(); throw new Error("No TV or monitor is plugged in. Plug it into the HDMI port and press Detect."); } fakeDisp.mode = mode; fakeDisp.side = left ? "left" : "right"; return displays(); }
     const d = await displays(true);
-    if (!d.ext && mode === "internal" && d.inner) { await run("xrandr", ["--output", d.inner, "--auto", "--scale", "1x1", "--pos", "0x0", "--primary"], 15000); await fitBrowser(); await gather(); return displays(); } // the TV was unplugged
+    if (!d.ext && mode === "internal" && d.inner) { const a = ["--output", d.inner, "--auto", "--pos", "0x0", "--primary"]; if (!(await run("xrandr", [...a, "--scale", "1x1"], 15000)).ok) await run("xrandr", a, 15000); await fitBrowser(); await gather(); return displays(); } // the TV was unplugged
     if (!d.inner || !d.ext) throw new Error("No TV or monitor is plugged in. Plug it into the HDMI port and press Detect.");
     const I = d.outputs.find((o) => o.name === d.inner), bw = I.best.w || I.w || 1920, bh = I.best.h || I.h || 1080;
     let args;
@@ -465,7 +465,9 @@ module.exports = function more({ api, run, FAKE, event }) {
     const X = d.outputs.find((o) => o.name === d.ext), xw = X.best.w || 1920;
     // (each screen's own size is named: "auto" picks another one when a screen doesn't say which it likes best)
     if (mode === "extend") args = ["--output", d.inner, "--mode", bw + "x" + bh, "--scale", "1x1", "--pos", (left ? xw : 0) + "x0", "--primary", "--output", d.ext, "--mode", xw + "x" + (X.best.h || 1080), "--scale", "1x1", "--pos", (left ? 0 : bw) + "x0"];
-    let r = await run("xrandr", args, 15000);
+    // (some graphics drivers can't scale a picture and refuse even "no scaling", so the second try leaves that out)
+    const set = async (a) => { const q = await run("xrandr", a, 15000); return q.ok || !a.includes("1x1") ? q : run("xrandr", a.filter((x, i) => !(x === "--scale" && a[i + 1] === "1x1") && !(x === "1x1" && a[i - 1] === "--scale")), 15000); };
+    let r = await set(args);
     if (!r.ok && mode === "extend") r = await run("xrandr", ["--output", d.inner, "--auto", "--primary", "--output", d.ext, "--auto", left ? "--left-of" : "--right-of", d.inner], 15000);
     if (!r.ok) throw new Error("The screens couldn't be changed. " + (r.err.split("\n")[0] || ""));
     await new Promise((ok) => setTimeout(ok, 700)); await fitBrowser(); if (mode !== "extend") await gather();
