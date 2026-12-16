@@ -1059,6 +1059,8 @@ module.exports = function more({ api, run, FAKE, event }) {
   const feedURL = () => readTxt("/opt/nebulux/update-url");
   const ver = (v) => String(v || "0").split(".").map((n) => parseInt(n, 10) || 0);
   const newer = (a, b) => { const x = ver(a), y = ver(b); for (let i = 0; i < Math.max(x.length, y.length); i++) { if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); } return false; };
+  // a USB written with isoFrom or newer already has everything, so only older ones are told to write it again
+  const needsUsb = (f, usb) => (/^\d+(\.\d+)+$/.test(f.isoFrom || "") && usb ? newer(f.isoFrom, usb) : !!f.needsIso);
   let fakeUpd = { current: "3.1", latest: "3.2", installed: false }, updJob = null;
   async function readFeed() {
     const url = feedURL(); if (!/^https:\/\/\S+$/.test(url)) return null;
@@ -1071,7 +1073,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     const current = curVersion(), f = await readFeed();
     if (!f) return { configured: false, current };
     if (f.error) return { configured: true, current, error: f.error, job: updJob };
-    return { configured: true, current, latest: f.version, available: newer(f.version, current), notes: Array.isArray(f.notes) ? f.notes.slice(0, 30).map(String) : [], size: +f.size || 0, needsIso: !!f.needsIso, job: updJob };
+    return { configured: true, current, latest: f.version, available: newer(f.version, current), notes: Array.isArray(f.notes) ? f.notes.slice(0, 30).map(String) : [], size: +f.size || 0, needsIso: needsUsb(f, readTxt("/opt/nebulux/VERSION")), job: updJob };
   };
   if (FAKE) api["POST /fake/update-reset"] = async () => { fakeCache = 3.2e8; fakeUpd = { current: "3.1", latest: "3.2" }; updJob = null; jobs = {}; fakeNative.clear(); fakeRunning.clear(); fakeWebApps = []; return { ok: true }; };
   api["POST /update/install"] = async () => {
