@@ -1260,43 +1260,9 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .pl-op{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--sub)}.pl-op input{flex:1}
 .pl-flip{display:inline-flex;transform:rotate(180deg)}
 
-/* Nebulux Write (4.7.1) */
-.wr{display:flex;flex-direction:column;height:100%;background:var(--bg)}
-.wr-file,.wr-bar{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}.wr-file .btn{flex:none;white-space:nowrap}.wr-sp{flex:1}
-.wr-saved{font-size:12px;color:var(--sub);white-space:nowrap}
-.wr-bar{gap:2px;padding:6px 10px}.wr-sep{width:1px;height:22px;background:var(--line);margin:0 6px;flex:none}
 .wr-b{flex:none;width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:6px;background:none;color:var(--txt);cursor:pointer}.wr-b:hover{background:var(--hover)}.wr-b.on{background:color-mix(in srgb,var(--accent,#7c5cff) 30%,transparent)}
-.wr-sel{flex:none;height:30px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:13px;padding:0 6px;margin-right:4px}
-.wr-col{flex:none;position:relative;width:32px;height:32px;display:grid;place-items:center;border-radius:6px;cursor:pointer;--c:#7c5cff}.wr-col:hover{background:var(--hover)}
-.wr-col span{font-weight:800;font-size:16px;border-bottom:3px solid var(--c);line-height:1.1}.wr-hl{--c:#fde68a}.wr-hl span{background:var(--c);color:#111;border:0;padding:0 3px;border-radius:3px}
-.wr-col input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.wr-scroll{flex:1;min-height:0;overflow:auto;background:color-mix(in srgb,var(--bg) 70%,#000);padding:24px 12px}
-.wr-page{max-width:780px;min-height:calc(100% - 10px);margin:0 auto;padding:56px 64px;background:#fff;color:#1f2937;border-radius:6px;box-shadow:0 6px 30px #0006;outline:0;font:16px/1.6 "Segoe UI","Noto Sans",Arial,sans-serif;box-sizing:border-box}
-.wr-page:empty::before{content:attr(data-ph);color:#9ca3af}
-.wr-page h1{font-size:2em;margin:.3em 0}.wr-page h2{font-size:1.5em;margin:.6em 0 .3em}.wr-page h3{font-size:1.2em}.wr-page blockquote{border-left:4px solid #a78bfa;margin:.6em 0;padding:4px 14px;color:#475569}
-.wr-page img{max-width:100%;border-radius:4px}.wr-page a{color:#2563eb}.wr-page table{border-collapse:collapse;margin:.6em 0;min-width:50%}.wr-page td,.wr-page th{border:1px solid #cbd5e1;padding:6px 10px;min-width:60px}
-.wr-status{display:flex;justify-content:space-between;gap:10px;padding:5px 12px;font-size:12px;color:var(--sub);border-top:1px solid var(--line)}
-@container (max-width:600px){.wr-page{padding:28px 22px}}
-@media (max-width:600px){.wr-page{padding:28px 20px}.wr-scroll{padding:12px 6px}}
 
 /* Nebulux Sheets (4.7.1) */
-.sh{display:flex;flex-direction:column;height:100%;background:var(--bg)}
-.sh-file{display:flex;align-items:center;gap:6px;padding:8px 12px;border-bottom:1px solid var(--line);overflow-x:auto;scrollbar-width:thin}.sh-file>*{flex:none}.sh-sp{flex:1}.sh-sep{width:1px;height:22px;background:var(--line);margin:0 4px}
-.sh-b{width:32px;height:30px;border:0;border-radius:6px;background:none;color:var(--txt);font:inherit;font-size:15px;cursor:pointer}.sh-b:hover{background:var(--hover)}.sh-b.on{background:color-mix(in srgb,var(--accent,#7c5cff) 30%,transparent)}
-.sh-sel{height:30px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:13px;padding:0 6px}
-.sh-fill{position:relative;width:32px;height:30px;display:grid;place-items:center;border-radius:6px;cursor:pointer}.sh-fill:hover{background:var(--hover)}.sh-fill span{width:18px;height:14px;border-radius:3px;background:#fde68a;border:1px solid var(--line)}.sh-fill input{position:absolute;inset:0;opacity:0;cursor:pointer}
-.sh-saved{font-size:12px;color:var(--sub)}
-.sh-fx{display:flex;align-items:center;gap:8px;padding:6px 12px;border-bottom:1px solid var(--line)}.sh-ref{min-width:64px;padding:4px 8px;border-radius:6px;background:var(--card);border:1px solid var(--line);font-size:13px;text-align:center}
-.sh-fxl{color:var(--sub);font-style:italic;font-weight:700}.sh-in{flex:1;min-width:0;padding:6px 8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:13px Consolas,monospace;outline:0}.sh-in:focus{border-color:var(--accent,#7c5cff)}
-.sh-grid{position:relative;flex:1;min-height:0;overflow:auto;outline:0;background:#fff;color:#111827}
-.sh-grid table{border-collapse:separate;border-spacing:0;font:13px "Segoe UI",Arial,sans-serif;user-select:none}
-.sh-grid th{position:sticky;top:0;z-index:2;background:#f1f5f9;color:#475569;font-weight:600;border-right:1px solid #e2e8f0;border-bottom:1px solid #cbd5e1;padding:3px 6px;min-width:96px;width:96px;height:22px}
-.sh-grid tbody th{position:sticky;left:0;z-index:1;min-width:44px;width:44px;text-align:center}.sh-grid .sh-corner{left:0;z-index:3;min-width:44px;width:44px}
-.sh-grid td{border-right:1px solid #e2e8f0;border-bottom:1px solid #e2e8f0;padding:2px 6px;height:22px;max-width:240px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;cursor:cell}
-.sh-grid td.n{text-align:right}.sh-grid td.b{font-weight:700}.sh-grid td.it{font-style:italic}.sh-grid td.al-l{text-align:left}.sh-grid td.al-c{text-align:center}.sh-grid td.al-r{text-align:right}.sh-grid td.err{color:#dc2626}
-.sh-grid td.in{background-image:linear-gradient(#7c5cff1f,#7c5cff1f)}.sh-grid td.sel{outline:2px solid #7c5cff;outline-offset:-2px}
-.sh-edit{position:absolute;z-index:5;box-sizing:border-box;border:2px solid #7c5cff;padding:0 5px;font:13px "Segoe UI",Arial,sans-serif;outline:0;background:#fff;color:#111827}
-.sh-status{display:flex;justify-content:space-between;gap:10px;padding:5px 12px;font-size:12px;color:var(--sub);border-top:1px solid var(--line);white-space:pre}
 
 /* Nebulux Slides (4.7.1) */
 .sld{display:flex;flex-direction:column;height:100%}
@@ -1325,15 +1291,8 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .sl-shownotes{flex:1;color:#cbd5e1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sl-showbar .btn{margin-left:auto}
 @media (max-width:640px){.sl-list{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.sl-main{flex-direction:column}.sl-mini{width:110px;height:61.9px}.sl-mini .sl-slide{transform:scale(.11458)}}
 
-.sh-grid thead th[data-hc]{cursor:default;background-image:linear-gradient(90deg,transparent calc(100% - 5px),#cbd5e1 calc(100% - 5px),#cbd5e1 calc(100% - 4px),transparent calc(100% - 4px))}.sh-grid thead th[data-hc]:hover{background-color:#e2e8f0}
 
-.wr-find{display:flex;align-items:center;gap:6px;padding:6px 12px;border-top:1px solid var(--line);flex-wrap:wrap}.wr-find input{flex:1;min-width:110px;padding:6px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;outline:0}.wr-find input:focus{border-color:var(--accent,#7c5cff)}.wr-fn{font-size:12px;color:var(--sub);min-width:60px}
-.wr-zoom{display:flex;align-items:center;gap:4px;margin-left:auto}.wr-zoom .wv-b{width:24px;height:22px;font-weight:700}.wr-zl{min-width:40px;text-align:center;font-weight:600}.wr-status{align-items:center}
 
-.sh{position:relative}.sh-chart{position:absolute;right:16px;top:110px;z-index:20;width:min(600px,calc(100% - 32px));padding:12px;border-radius:14px;background:#fff;color:#334155;box-shadow:0 18px 50px #0007;border:1px solid #e2e8f0}
-.sh-chhead{display:flex;align-items:center;gap:8px;margin-bottom:6px}.sh-chhead .seg{background:#f1f5f9}.sh-chhead .seg button{color:#334155}.sh-chhead .seg button.on{background:#7c5cff;color:#fff}
-.sh-chsvg{width:100%;height:auto;font:12px "Segoe UI",Arial,sans-serif;fill:#475569}.sh-grid-l{stroke:#e2e8f0}.sh-chnone{padding:20px;text-align:center;color:#64748b}
-.sh-chart .wv-b{color:#334155}.sh-chart .btn{background:#f1f5f9;color:#334155;border-color:#e2e8f0}
 
 .sl-slide{position:relative}.sl-pic{position:absolute;pointer-events:none}
 .sl-l-content.sl-haspic{padding-right:470px}.sl-l-content .sl-pic{right:56px;top:120px;width:380px;height:340px;object-fit:cover;border-radius:16px;box-shadow:0 12px 40px #0006}
@@ -1347,7 +1306,7 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 @media (prefers-reduced-motion:reduce){.sl-tr-fade,.sl-tr-slide,.sl-tr-zoom{animation:none}}
 
 /* templates (4.7.1) */
-.wr,.sld{position:relative}
+.sld{position:relative}
 .tp-pop{position:absolute;inset:0;z-index:40;display:grid;place-items:center;background:#0008;backdrop-filter:blur(4px);animation:fadein .15s}
 .tp-box{width:min(760px,calc(100% - 28px));max-height:calc(100% - 28px);overflow:auto;padding:18px;border-radius:16px;background:var(--bg2,var(--bg));border:1px solid var(--line);box-shadow:0 24px 60px #0009}
 .tp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}.tp-head b{font-size:18px}
@@ -1378,9 +1337,7 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 .cd-status{display:flex;gap:16px;padding:4px 12px;font-size:12px;color:#94a3b8;background:#0f1424;border-top:1px solid #1e293b}
 @media (max-width:700px){.cd-main{flex-direction:column}.cd-run{width:auto;height:45%;border-left:0;border-top:1px solid #1e293b}}
 
-.sh-fh{position:absolute;z-index:4;width:8px;height:8px;background:#7c5cff;border:2px solid #fff;border-radius:2px;cursor:crosshair;box-sizing:content-box}.sh-grid td.fillp{background-image:linear-gradient(#7c5cff26,#7c5cff26);outline:1px dashed #7c5cff;outline-offset:-1px}
 
-.sh-tabs{display:flex;align-items:center;gap:2px;padding:4px 8px 0;background:#f1f5f9;border-top:1px solid #cbd5e1;overflow-x:auto}.sh-tab{padding:5px 14px;border:0;border-radius:0 0 8px 8px;background:transparent;color:#475569;font:13px var(--font, system-ui);cursor:pointer;white-space:nowrap}.sh-tab:hover{background:#e2e8f0}.sh-tab.on{background:#fff;color:#111827;font-weight:600;box-shadow:inset 0 2px 0 #16a34a}.sh-tadd{display:grid;place-items:center;width:26px;height:26px;border:0;border-radius:6px;background:none;color:#475569;cursor:pointer}.sh-tadd:hover{background:#e2e8f0}
 
 /* Nebulux Clips (4.7.1) */
 .clp{display:flex;flex-direction:column;height:100%;background:#0b0820;color:#e2e8f0}

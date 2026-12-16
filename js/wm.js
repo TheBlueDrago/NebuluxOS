@@ -32,8 +32,10 @@
     w.el.querySelector(".wb-max").innerHTML = NX.icon(w.max ? "restore" : "max", 16); w.el.querySelector(".wb-max").title = w.max ? "Restore down" : "Maximize";
     place(w); w.onresize && w.onresize();
   };
-  NX.close = (id) => {
+  NX.close = (id, force) => {
     const w = wins.get(id); if (!w) return;
+    // 4.9.1: an app with changes that aren't in their file yet may ask first (Save, Don't save or Cancel)
+    if (w.mayClose && !force) { if (w.asking) return; w.asking = true; if (w.min || !w.el.classList.contains("active")) NX.focus(id); Promise.resolve().then(() => w.mayClose()).then((ok) => { w.asking = false; if (ok) NX.close(id, true); }, () => { w.asking = false; NX.close(id, true); }); return; }
     try { w.onclose && w.onclose(); } catch (e) { console.error(e); }
     const wasActive = w.el.classList.contains("active");
     w.el.classList.add("closing"); w.el.classList.remove("active"); wins.delete(id);
@@ -41,7 +43,7 @@
     if (wasActive) { const next = NX.topWin(); if (next) NX.focus(next.id); }
     setTimeout(() => w.el.remove(), 140); NX.shell && NX.shell.taskbar();
   };
-  NX.closeAll = () => { for (const id of [...wins.keys()]) NX.close(id); };
+  NX.closeAll = () => { for (const id of [...wins.keys()]) NX.close(id, true); };
   // the window in front (not minimized)
   NX.topWin = () => [...wins.values()].filter((w) => !w.min).sort((a, b) => (+b.el.style.zIndex) - (+a.el.style.zIndex))[0] || null;
   // Nebulux + arrow keys: left or right half, maximize, restore, minimize

@@ -147,8 +147,8 @@
   browserState(); setInterval(() => { if (NX.me && NX.browserOK) browserState(); }, 3000);
   // a file's own address, for pictures, music and videos (the key rides along, as they can't send headers)
   NX.rawURL = (p, dl) => "/api/files/raw?k=" + encodeURIComponent(N.token) + "&path=" + encodeURIComponent(p) + (dl ? "&dl=1" : "");
-  NX.apiUpload = async (dir, name, blob) => {
-    const r = await fetch("/api/files/upload?dir=" + encodeURIComponent(dir) + "&name=" + encodeURIComponent(name), { method: "POST", headers: { "x-nx": N.token }, body: blob });
+  NX.apiUpload = async (dir, name, blob, replace) => {
+    const r = await fetch("/api/files/upload?dir=" + encodeURIComponent(dir) + "&name=" + encodeURIComponent(name) + (replace ? "&replace=1" : ""), { method: "POST", headers: { "x-nx": N.token }, body: blob });
     let j = {}; try { j = await r.json(); } catch (e) { j = {}; }
     if (!r.ok) throw new Error(j.error || "The file couldn't be saved."); return j;
   };

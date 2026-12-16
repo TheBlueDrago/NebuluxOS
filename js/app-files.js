@@ -77,6 +77,11 @@
         const u = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error("The file couldn't be read.")); r.readAsDataURL(blob); });
         const m = map(); need(m, dir, true); const p = uniq(m, dir, name); m[p] = { u, s: blob.size, m: now() }; save(m); return { path: p, name: base(p) };
       },
+      async save(p, blob) { // over the same file (workbooks and documents, 4.9.1)
+        if (blob.size > 3 * 1048576) throw new Error("That's too big to keep in the browser (over 3 MB).");
+        const u = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = () => no(new Error("The file couldn't be read.")); r.readAsDataURL(blob); });
+        const m = map(); need(m, parent(p), true); if (m[p] && m[p].d) throw new Error("There is a folder with that name."); m[p] = { u, s: blob.size, m: now() }; save(m); return { path: p, name: base(p) };
+      },
       // Compress to ZIP file, and Extract all (files kept in the browser are stored as they are, not packed smaller)
       async zip(paths) {
         const m = map(), files = [];
@@ -141,6 +146,25 @@
   }
 
   NX.unzipBytes = unzipBytes;
+  // the same, made as small as a real ZIP file (workbooks, documents and slides, 4.9.1)
+  NX.zipPacked = async (files) => {
+    const parts = [], cen = []; let off = 0; const d = new Date(), tm = (d.getHours() << 11) | (d.getMinutes() << 5) | (d.getSeconds() >> 1), dt = ((d.getFullYear() - 1980) << 9) | ((d.getMonth() + 1) << 5) | d.getDate();
+    for (const f of files) {
+      const raw = typeof f.data === "string" ? new TextEncoder().encode(f.data) : f.data, name = new TextEncoder().encode(f.name), crc = crc32(raw); let body = raw, how = 0;
+      if (raw.length > 120 && !/\.(png|jpe?g|gif|webp|mp4|zip)$/i.test(f.name)) { const z = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream("deflate-raw"))).arrayBuffer()); if (z.length < raw.length) { body = z; how = 8; } }
+      const h = new DataView(new ArrayBuffer(30)); h.setUint32(0, 0x04034b50, true); h.setUint16(4, 20, true); h.setUint16(6, 0x0800, true); h.setUint16(8, how, true); h.setUint16(10, tm, true); h.setUint16(12, dt, true); h.setUint32(14, crc, true); h.setUint32(18, body.length, true); h.setUint32(22, raw.length, true); h.setUint16(26, name.length, true);
+      const c = new DataView(new ArrayBuffer(46)); c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true); c.setUint16(10, how, true); c.setUint16(12, tm, true); c.setUint16(14, dt, true); c.setUint32(16, crc, true); c.setUint32(20, body.length, true); c.setUint32(24, raw.length, true); c.setUint16(28, name.length, true); c.setUint32(42, off, true);
+      parts.push(h, name, body); cen.push(c, name); off += 30 + name.length + body.length;
+    }
+    const size = cen.reduce((s, x) => s + x.byteLength, 0), e = new DataView(new ArrayBuffer(22)); e.setUint32(0, 0x06054b50, true); e.setUint16(8, files.length, true); e.setUint16(10, files.length, true); e.setUint32(12, size, true); e.setUint32(16, off, true);
+    return new Blob([...parts, ...cen, e], { type: "application/zip" });
+  };
+  // things too big for the app's small memory (a huge spreadsheet, pictures in a document), kept per person
+  NX.bigData = (() => {
+    const db = () => new Promise((ok, no) => { const r = indexedDB.open("nebulux-big", 1); r.onupgradeneeded = () => r.result.createObjectStore("d"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); });
+    const run = async (mode, f) => { const d = await db(); try { return await new Promise((ok, no) => { const t = d.transaction("d", mode), q = f(t.objectStore("d")); t.oncomplete = () => ok(q && q.result); t.onerror = t.onabort = () => no(t.error); }); } finally { d.close(); } }, key = (k) => (NX.me ? NX.me.id : "") + ":" + k;
+    return { get: (k) => run("readonly", (s) => s.get(key(k))), set: (k, v) => run("readwrite", (s) => s.put(v, key(k))).catch(() => {}), del: (k) => run("readwrite", (s) => s.delete(key(k))).catch(() => {}) };
+  })();
   // Word documents (.docx, 4.8.3): the words, headings, bold, italic, underline, lists and tables, as a page Nebulux Write can show
   NX.docxToHTML = async (bytes) => {
     const f = (await unzipBytes(bytes, true)).find((x) => x.name === "word/document.xml");
@@ -265,6 +289,7 @@
       find: async (dir, q) => (await NX.api("POST", "/files/find", { dir, q })).entries,
       url: async (p) => NX.rawURL(p),
       upload: (dir, name, blob) => NX.apiUpload(dir, name, blob),
+      save: (p, blob) => NX.apiUpload(parent(p), p.slice(p.lastIndexOf(sep()) + 1), blob, true), // 4.9.1: over the same file
       drives: async () => (await NX.api("GET", "/drives")).drives,
       mount: (dev) => NX.api("POST", "/drives/mount", { dev }),
       eject: (dev) => NX.api("POST", "/drives/eject", { dev }),

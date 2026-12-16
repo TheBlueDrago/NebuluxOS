@@ -392,7 +392,7 @@
     NX.focus = (id) => { focus0(id); stageOrder = [id, ...stageOrder.filter((x) => x !== id)];
       if (stageOn()) { for (const w of NX.wins.values()) if (w.id !== id && !w.min && deskOf(w) && !w.onTop) NX.minimize(w.id); } stageDraw(); };
   }
-  if (NX.close) { const close0 = NX.close; NX.close = (id) => { const r = close0(id); stageOrder = stageOrder.filter((x) => x !== id); setTimeout(stageDraw, 50); return r; }; }
+  if (NX.close) { const close0 = NX.close; NX.close = (id, force) => { const r = close0(id, force); if (NX.wins.has(id)) return r; stageOrder = stageOrder.filter((x) => x !== id); setTimeout(stageDraw, 50); return r; }; }
   document.addEventListener("click", (e) => { const c = e.target.closest && e.target.closest("[data-stage]"); if (c) NX.focus(c.dataset.stage); });
   document.addEventListener("nx:prefs", (e) => { if (e.detail === "stage") { stageDraw(); const t = NX.topWin && NX.topWin(); if (stageOn() && t) NX.focus(t.id); } });
   setInterval(stageDraw, 2000);

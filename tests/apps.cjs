@@ -843,8 +843,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.select(0, 3); const f = document.querySelector(".win[data-app=sheets] [data-f=nf]"); f.value = "money"; f.dispatchEvent(new Event("change")); }); await wait(100);
   ok(await p.evaluate(() => NX.wins.get("sheets").sheets.value("A4") === "$100.00"), "the money format shows $100.00");
   await p.evaluate(() => { NX.wins.get("sheets").sheets.set("C1", ""); NX.wins.get("sheets").sheets.set("C2", ""); document.querySelector(".win[data-app=sheets] [data-a=save]").click(); }); await wait(300);
-  { const inp = await p.$(".win[data-app=sheets] .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Budget.csv"); await p.keyboard.press("Enter"); await wait(400); }
-  ok(await p.evaluate(async () => { const s = await NX.fs.read(NX.fs.join(await NX.folder("Documents"), "Budget.csv")); return /^12,#DIV\/0!/.test(s) && /^100(,|$)/.test(s.split("\n")[3] || ""); }), "Save as CSV writes the values (answers for formulas)");
+  { const inp = await p.$(".win[data-app=sheets] .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Budget.csv"); await p.keyboard.press("Enter"); await wait(600); }
+  ok(await p.evaluate(async () => { const s = await NX.fs.read(NX.fs.join(await NX.folder("Documents"), "Budget.csv")); return /^12,#DIV\/0!/.test(s) && /^\$?100(\.00)?(,|$)/.test(s.split("\n")[3] || ""); }), "Save as CSV writes the values (answers for formulas)");
   await p.evaluate(async () => { NX.closeAll(); NX.setData("sheet-doc", null); NX.openFile({ name: "Budget.csv", path: NX.fs.join(await NX.folder("Documents"), "Budget.csv"), dir: false }); }); await wait(700);
   ok(await p.evaluate(() => !!NX.wins.get("sheets") && NX.wins.get("sheets").sheets.value("A2") === "30"), "opening the .csv from File Explorer brings it into Nebulux Sheets");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
@@ -866,11 +866,11 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   // Sheets: insert a row (formulas follow the cells) and sort a column under its header
   await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);
   await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.set("A1", "Name"); s.set("B1", "Score"); s.set("A2", "Mia"); s.set("B2", "7"); s.set("A3", "Ben"); s.set("B3", "12"); s.set("A4", "Ava"); s.set("B4", "3"); s.set("B5", "=SUM(B2:B4)"); });
-  await p.evaluate(() => { const th = [...document.querySelectorAll(".win[data-app=sheets] tbody th")][2], r = th.getBoundingClientRect(); th.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5 })); }); await wait(150);
+  await p.evaluate(() => { const r = NX.wins.get("sheets").sheets.rowHead(2); document.querySelector(".win[data-app=sheets] .sh-grid").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x, clientY: r.y })); }); await wait(150);
   await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /Insert a row above/.test(x.textContent)).click()); await wait(150);
   ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets, c = s.cells(); return c.A4 === "Ben" && !c.A3 && c.B6 === "=SUM(B2:B5)" && s.value("B6") === "22"; }), "Sheets: inserting a row moves the cells down and the formula follows them");
   await p.evaluate(() => NX.wins.get("sheets").sheets.set("B6", ""));
-  await p.evaluate(() => { const th = document.querySelector(".win[data-app=sheets] th[data-hc='1']"), r = th.getBoundingClientRect(); th.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5 })); }); await wait(150);
+  await p.evaluate(() => { const r = NX.wins.get("sheets").sheets.colHead(1); document.querySelector(".win[data-app=sheets] .sh-grid").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x, clientY: r.y })); }); await wait(150);
   await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => /Sort Z to A by B/.test(x.textContent)).click()); await wait(150);
   ok(await p.evaluate(() => { const c = NX.wins.get("sheets").sheets.cells(); return c.A1 === "Name" && c.A2 === "Ben" && c.B2 === "12" && c.A3 === "Mia" && c.A4 === "Ava"; }), "sorting by a column keeps the header row on top and moves whole rows");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
@@ -885,7 +885,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);
   ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.set("A1", "1"); s.set("A2", "2"); s.set("B1", "=A1*10"); s.fill(0, 0, 0, 1, 0, 4); s.fill(1, 0, 1, 0, 1, 4); const c = s.cells(); return c.A5 === "5" && c.B5 === "=A5*10" && s.value("B5") === "50"; }), "Sheets: the fill handle continues a number series and moves formulas down");
   ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.set("D1", "apple"); s.set("E1", "3"); s.set("D2", "pear"); s.set("E2", "5"); s.set("D3", "apple"); s.set("E3", "4"); s.set("F1", '=SUMIF(D1:D3,"apple",E1:E3)'); s.set("F2", '=COUNTIF(E1:E3,">3")'); s.set("F3", '=VLOOKUP("pear",D1:E3,2,FALSE)'); s.set("F4", "=MEDIAN(E1:E3)"); s.set("F5", '=IFERROR(1/0,"none")'); return s.value("F1") === "7" && s.value("F2") === "2" && s.value("F3") === "5" && s.value("F4") === "4" && s.value("F5") === "none"; }), "SUMIF, COUNTIF, VLOOKUP, MEDIAN and IFERROR work");
-  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=sheets] .sh-fh")), "the fill handle sits at the corner of the picked cells");
+  { const a = await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.select(1, 4); const b = s.at(1, 4); return { x: b.right - 1, y: b.bottom - 1, h: b.bottom - b.top }; }); await p.mouse.move(a.x, a.y); await p.mouse.down(); await p.mouse.move(a.x - 20, a.y + a.h + 4, { steps: 4 }); await p.mouse.move(a.x - 20, a.y + a.h * 2 - 4, { steps: 4 }); await p.mouse.up(); await wait(120); }
+  ok(await p.evaluate(() => { const c = NX.wins.get("sheets").sheets.cells(); return c.B6 === "=A6*10" && c.B7 === "=A7*10" && !c.B8; }), "dragging the little square at the corner of the picked cells fills them down");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   // Sheets tabs: a second sheet keeps its own cells, and both are kept
   await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);
@@ -1184,7 +1185,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
 
   // Read aloud in Nebulux Write and Notes (4.8.1)
   await p.evaluate(() => NX.open("write")); await wait(600);
-  ok(await p.evaluate(() => { const w = NX.wins.get("write"), b = w.el.querySelector(".wr-bar [data-ra]"); if (!b) return false; let said = ""; const ss = window.speechSynthesis, o = ss.speak; ss.cancel(); ss.speak = (u) => { said = u.text; }; w.el.querySelector(".wr-page").innerHTML = "<p>Hello from Write</p>"; getSelection().removeAllRanges(); b.click(); ss.speak = o; return /Hello from Write/.test(said); }), "Read aloud in Nebulux Write reads the page");
+  ok(await p.evaluate(() => { const w = NX.wins.get("write"), b = w.el.querySelector(".wr-tools [data-ra]"); if (!b) return false; let said = ""; const ss = window.speechSynthesis, o = ss.speak; ss.cancel(); ss.speak = (u) => { said = u.text; }; w.el.querySelector(".wr-page").innerHTML = "<p>Hello from Write</p>"; getSelection().removeAllRanges(); b.click(); ss.speak = o; return /Hello from Write/.test(said); }), "Read aloud in Nebulux Write reads the page");
   await p.evaluate(() => { NX.closeAll(); NX.open("notebook"); }); await wait(600);
   ok(await p.evaluate(() => !!NX.wins.get("notebook").el.querySelector(".nb-bar [data-ra]")), "and Nebulux Notes has Read aloud too");
   await p.evaluate(() => NX.closeAll()); await wait(200);

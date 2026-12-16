@@ -405,7 +405,7 @@ const server = http.createServer((req, res) => {
   if (url.pathname.startsWith("/api/")) {
     alive();
     // pictures, music and videos load straight into the page, so for them the key can come in the address
-    if (url.pathname === "/api/files/raw" && (req.method === "GET" || req.method === "HEAD")) { if (url.searchParams.get("k") !== TOKEN && req.headers["x-nx"] !== TOKEN) return send(res, 403, ""); return extra.rawFile(req, res, url); }
+    if (url.pathname === "/api/files/raw" && (req.method === "GET" || req.method === "HEAD")) { if (url.searchParams.get("k") !== TOKEN && req.headers["x-nx"] !== TOKEN) return send(res, 403, ""); if (url.searchParams.has("font")) return extra.fonts.file(res, url.searchParams.get("font")); return extra.rawFile(req, res, url); }
     if (req.headers["x-nx"] !== TOKEN) return send(res, 403, '{"error":"Forbidden"}');
     if (url.pathname === "/api/files/upload" && req.method === "POST") return extra.upload(req, res, url, send);
     const fn = api[req.method + " " + url.pathname.slice(4)]; if (!fn) return send(res, 404, '{"error":"Not found"}');

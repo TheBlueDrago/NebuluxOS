@@ -276,8 +276,9 @@ module.exports = function more({ api, run, FAKE, event }) {
   function upload(req, res, url, send) {
     let dir, name = url.searchParams.get("name") || "";
     try { dir = safe(url.searchParams.get("dir") || ""); if (!okName(name)) throw new Error(nameErr); } catch (e) { return send(res, 400, JSON.stringify({ error: e.message })); }
-    const dest = unique(dir, name), tmp = dest + ".nxpart", w = fs.createWriteStream(tmp); let size = 0, failed = false;
+    const dest = url.searchParams.get("replace") === "1" ? path.join(dir, name) : unique(dir, name), tmp = dest + ".nxpart", w = fs.createWriteStream(tmp); let size = 0, failed = false;
     req.on("data", (c) => { size += c.length; if (size > 500 * 1048576) { failed = true; req.destroy(); w.destroy(); fs.rm(tmp, () => {}); send(res, 413, '{"error":"That file is too big (over 500 MB)."}'); } });
+    try { if (fs.statSync(dest).isDirectory()) { req.destroy(); w.destroy(); fs.rm(tmp, () => {}); return send(res, 400, '{"error":"There is a folder with that name."}'); } } catch (e) { /* new */ }
     req.pipe(w);
     w.on("finish", () => { if (failed) return; try { fs.renameSync(tmp, dest); send(res, 200, JSON.stringify({ path: dest, name: path.basename(dest) })); } catch (e) { send(res, 400, JSON.stringify({ error: e.message })); } });
     w.on("error", (e) => { if (!failed) send(res, 400, JSON.stringify({ error: e.message })); });
@@ -1242,5 +1243,6 @@ module.exports = function more({ api, run, FAKE, event }) {
       const p = spawn("openbox", ["--replace", "--config-file", cfg], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
     } catch (e) { /* the USB's own setup stays */ }
   }
-  return { wins, rawFile, upload, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
+  const fonts = require("./fonts.js")({ api, run, FAKE, HOME, safe });
+  return { wins, fonts, rawFile, upload, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
 };

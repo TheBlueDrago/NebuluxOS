@@ -21,7 +21,7 @@
   };
   NX.uninstall = (id) => {
     if (!NX.apps[id] || NX.apps[id].builtIn) return;
-    NX.close(id); const p = NX.prefs();
+    NX.close(id, true); const p = NX.prefs();
     NX.setPref("installed", p.installed.filter((x) => x !== id)); NX.setPref("pinned", NX.prefs().pinned.filter((x) => x !== id));
     NX.setPref("desktop", NX.prefs().desktop.filter((x) => x !== id)); NX.setPref("recent", NX.prefs().recent.filter((x) => x !== id));
     NX.shell && NX.shell.refresh(); NX.toast(NX.apps[id].name + " was uninstalled.");
