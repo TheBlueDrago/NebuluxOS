@@ -455,7 +455,6 @@ module.exports = function more({ api, run, FAKE, event }) {
   };
   // these two never take the keyboard: not by themselves, and not by a click
   const never = async (id) => { wins.noKeys(id); await run("xprop", ["-id", hx(id), "-remove", "WM_PROTOCOLS"], 3000); };
-  wins.quiet(() => [+popId, +oskId]);
   const popMake = () => quietly(popIds, popSet);
   const popSet = async (ids) => { if (!ids.length) ids = await openPage("pop.html", popIds); popId = ids[0] || ""; if (!popId) return; await never(popId); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,fullscreen"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); const { main } = await geo(); if (main) await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + [main.x + main.w - 400, main.y + main.h - 200, 340, 60].join(",")], 3000); };
   api["POST /pop/ready"] = async () => { if (FAKE) { popLog.push("ready"); return { ok: true }; } popMaking = popMaking || popMake().finally(() => (popMaking = null)); await popMaking; return { ok: !!popId }; };
@@ -854,6 +853,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./devices.js")({ api, run, FAKE });
   require("./printers.js")({ api, run, FAKE, HOME });
   const wins = require("./wins.js")({ api, run, FAKE, event: event || (() => {}), windows, mineOf, shellIds, secondIds, shellFocus: () => shellFocus(), activeId, loosen, screens });
+  wins.quiet(() => [+popId, +oskId]);
   require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null });
   // which real apps have windows open (for the taskbar), and showing or hiding them from the taskbar
   api["POST /native/running"] = async (b) => {
