@@ -80,9 +80,12 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   const drag = async (id) => {
     if (dragging || locked || !link || !link.ok()) return; dragging = true; T("drag", id); let hint = "", z = "";
     try {
-      const all = await screens(), p0 = await props(id), s0 = st.get(id); let moved = false, first = null; if (p0.full) return;
+      const all = await screens(), p0 = await props(id), s0 = st.get(id); let moved = false, first = null, pull = null; if (p0.full) return;
       for (let i = 0; i < 2400; i++) {
         const p = await link.pointer(); if (!p) break; first = first || p; if (Math.abs(p.x - first.x) + Math.abs(p.y - first.y) > 12) moved = true;
+        // pulled down while it fills the screen: it gets its own size back, under the pointer
+        if (p0.max && p.down && !pull && p.y - first.y > 12) { const b = await box(id, p0), o = monOf(b, all), r = (s0 && s0.back) || { w: Math.round(o.w * 0.7), h: Math.round(o.h * 0.7) }; pull = { dx: Math.round(r.w * (first.x - b.x) / Math.max(1, b.w)), dy: Math.max(0, first.y - b.y) }; st.delete(id); await put(id, { x: p.x - pull.dx, y: p.y - pull.dy, w: r.w, h: r.h }, p0); }
+        else if (pull && p.down) await run("wmctrl", ["-i", "-r", hex(id), "-e", "1," + [p.x - pull.dx - p0.g[0], p.y - pull.dy - p0.g[2], -1, -1].join(",")], 3000);
         const m = all.find((s) => p.x >= s.x && p.x < s.x + s.w && p.y >= s.y && p.y < s.y + s.h) || all[0]; z = moved ? dropZone(p, m) : ""; if (z !== hint) { hint = z; event({ hint: z }); }
         if (!p.down) { T("let go", z, p.x, p.y); if (z) { await sleep(60); if (s0 && s0.at) s0.at = ""; if (z === "max") await snap("max", id); else { const p1 = await props(id); st.set(id, { at: z, back: s0 && s0.back ? s0.back : await box(id, p1) }); await put(id, rectOf(z, m), p1); await pair(true); event({ snapped: z }); } }
           else if (moved && s0 && s0.at && s0.at !== "max" && s0.back) { st.delete(id); const p1 = await props(id), b = await box(id, p1); await run("wmctrl", ["-i", "-r", hex(id), "-b", "remove,above"], 3000); await put(id, { x: p.x - Math.min(s0.back.w / 2, Math.max(40, p.x - b.x)), y: b.y, w: s0.back.w, h: s0.back.h }, p1); if (paired && !(await snappedNow()).length) await pair(false); }
@@ -114,9 +117,9 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   api["POST /windows/hide-all"] = async () => { if (FAKE) { fakeLog.push("hide-all"); return { ids: fakeW.filter((x) => !x.hidden).map((x) => x.id) }; } if (paired) await pair(false); const ids = [], cur = curDesk((await run("xprop", ["-root", "_NET_CURRENT_DESKTOP"], 3000)).out || ""); for (const x of (await windows()).filter((w) => mine(w) && w.desk === cur)) { const id = parseInt(x.id, 16); if ((await props(id)).hidden) continue; ids.push(id); await run("xdotool", ["windowminimize", String(id)], 4000); } if (ids.length) await shellFocus(); return { ids }; };
   api["POST /windows/show"] = async (b) => { const L = (Array.isArray(b.ids) ? b.ids : []).filter(okId).slice(0, 60); if (FAKE) { fakeLog.push("show " + L.join()); return { ok: true }; } const open = new Set((await windows()).map((x) => parseInt(x.id, 16))); for (const id of L.reverse()) if (open.has(+id)) await run("wmctrl", ["-i", "-a", hex(id)], 4000); return { ok: true }; };
   // Nebulux OS's own things (Start, Alt + Tab, quick settings, a window of its own) come in front of everything, and go back
-  async function up() { before = (await front()) || before; if (paired) { for (const id of await shellIds(true)) await run("wmctrl", ["-i", "-r", hex(id), "-b", "add,above"], 3000); } await shellFocus(); }
+  async function up(over) { before = (await front()) || before; if (paired && over) { for (const id of await shellIds(true)) await run("wmctrl", ["-i", "-r", hex(id), "-b", "add,above"], 3000); } await shellFocus(); }
   async function down() { if (paired) for (const id of await shellIds(true)) await run("wmctrl", ["-i", "-r", hex(id), "-b", "remove,above"], 3000); }
-  api["POST /shell/up"] = async () => { if (FAKE) { fakeLog.push("up"); return { ok: true }; } T("up"); await next(up, true); return { ok: true }; };
+  api["POST /shell/up"] = async (b) => { if (FAKE) { fakeLog.push("up"); return { ok: true }; } const over = !!(b && b.over); T("up", over); await next(() => up(over), true); return { ok: true }; };
   api["POST /shell/down"] = async (b) => { if (FAKE) { fakeLog.push("down"); return { ok: true }; } T("down", b && b.to); return next(async () => { await down(); if (b && okId(b.to) && !locked && (await windows()).some((x) => parseInt(x.id, 16) === +b.to)) await run("wmctrl", ["-i", "-a", hex(b.to)], 4000); return { ok: true }; }); };
   // Locked: every app window goes away until the same person signs in again, and one that opens meanwhile does too
   let locked = false, lockIds = [];
@@ -127,7 +130,9 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     locked = false; const ids = lockIds; lockIds = []; if (b.back) { const alive = new Set((await windows()).map((x) => parseInt(x.id, 16))); for (const id of ids) if (alive.has(id)) await run("wmctrl", ["-i", "-a", hex(id)], 4000); } return { ok: true };
   };
   // one of Nebulux OS's own windows is in use: windows beside it stay, windows it would be behind make room
-  api["POST /windows/beside"] = async (b) => { if (FAKE) { fakeLog.push("beside"); return { paired: false }; } if (!paired) return { paired: false }; const r = [b.x, b.y, b.w, b.h].map(Number); if (!r.every(Number.isFinite)) return { paired }; for (const id of await snappedNow()) { const p = await props(id); if (p.hidden) continue; const q = await box(id, p); if (Math.min(q.x + q.w, r[0] + r[2]) - Math.max(q.x, r[0]) > 24 && Math.min(q.y + q.h, r[1] + r[3]) - Math.max(q.y, r[1]) > 24) { await pair(false); await shellFocus(); break; } } return { paired }; };
+  api["POST /windows/beside"] = async (b) => { if (FAKE) { fakeLog.push("beside"); return { paired: false }; } if (!paired && !b.snapped) return { paired: false }; const r = [b.x, b.y, b.w, b.h].map(Number); if (!r.every(Number.isFinite)) return { paired };
+    return next(async () => { let over = false, beside = false; for (const id of await snappedNow()) { const p = await props(id); if (p.hidden) continue; const q = await box(id, p); if (Math.min(q.x + q.w, r[0] + r[2]) - Math.max(q.x, r[0]) > 24 && Math.min(q.y + q.h, r[1] + r[3]) - Math.max(q.y, r[1]) > 24) over = true; else beside = true; }
+      T("beside", r.join(), over, beside); if (over && paired) { await pair(false); await shellFocus(); } else if (!over && beside && !paired) await pair(true); return { paired }; }); };
   // is Alt still held? (Alt + Tab ends when it's let go, and Nebulux OS may not have the keyboard yet)
   api["GET /alt"] = async () => { if (FAKE) return { down: alt }; const p = await link.pointer(); return { down: !!(p && p.alt) }; };
   api["POST /windows/drag"] = async () => ({ ok: true });

@@ -32,13 +32,14 @@
 
   // Nebulux OS comes in front of the app that was there, and the app comes back when the menu closes without a choice
   let went = 0, open = false, since = 0, was = 0;
-  let upAt = 0; NX.shellUp = () => { if (NX.native && NX.me && (frontNow() || NX.paired) && Date.now() - upAt > 200) { upAt = Date.now(); api("/shell/up"); } };
+  // (over: a menu or Alt + Tab, in front of windows that sit side by side too; a window of its own goes beside them)
+  let upAt = 0; NX.shellUp = (over) => { over = over === true; if (NX.native && NX.me && (frontNow() || NX.paired) && (over || Date.now() - upAt > 200)) { upAt = Date.now(); api("/shell/up", { over }); } };
   NX.shellBack = (id) => api("/shell/down", { to: id || 0 });
-  if (NX.native) { NX.browserHide = NX.shellUp; NX.nativeHideActive = NX.shellUp; }
+  if (NX.native) NX.browserHide = NX.nativeHideActive = () => NX.shellUp();
   const FLY = ["start", "qs", "cal", "ctx", "widgets", "snapfly", "clip", "taskview", "switcher"];
   const check = () => {
     const now = NX.me && (FLY.some((id) => $(id) && !$(id).hidden) || !!$("nx-proj") || !!$("nx-run")); if (!!now === open) return; open = !!now;
-    if (open) { since = Date.now(); was = frontNow(); NX.shellUp(); }
+    if (open) { since = Date.now(); was = frontNow(); NX.shellUp(true); }
     else setTimeout(() => { if (open || !NX.me) return; const back = went < since ? was : 0; if (back || NX.paired) NX.shellBack(back); was = 0; }, 140);
   };
   if (NX.native) { const o = new MutationObserver(check); for (const id of FLY) if ($(id)) o.observe($(id), { attributes: true, attributeFilter: ["hidden"] }); new MutationObserver(check).observe(document.body, { childList: true }); }
@@ -46,10 +47,11 @@
   // choosing something while a menu is open means: stay here
   for (const k of ["open", "nativeToggle", "browserToggle", "browserOpen", "webAppOpen", "openNative", "openFile", "runBox"]) { const f = NX[k]; if (typeof f === "function") NX[k] = function (...a) { went = Date.now(); return f.apply(this, a); }; }
   const focus = NX.focus;
-  NX.focus = (id) => { went = Date.now(); touch("w:" + id); focus(id); const w = NX.wins.get(id); if (w && NX.paired && NX.native) setTimeout(() => beside(w), 60); };
+  NX.focus = (id) => { went = Date.now(); touch("w:" + id); focus(id); const w = NX.wins.get(id); if (w && NX.paired && NX.native) beside(w); };
   // Nebulux OS's own window and real ones side by side: they all stay, unless this one would be behind them
-  const beside = (w) => { if (!NX.wins.has(w.id) || w.min) return; const r = w.el.getBoundingClientRect(), k = devicePixelRatio || 1; api("/windows/beside", { x: r.left * k, y: r.top * k, w: r.width * k, h: r.height * k }); };
-  document.addEventListener("nx:snapped", (e) => { const w = NX.wins.get(e.detail && e.detail.id); if (w && NX.paired) beside(w); });
+  // (asked once the window has stopped moving)
+  let bt = 0, put = false; const beside = (w, snapped) => { put = put || !!snapped; clearTimeout(bt); bt = setTimeout(() => { const was = put; put = false; if (!NX.me || !NX.wins.has(w.id) || w.min) return; const r = w.el.getBoundingClientRect(), k = devicePixelRatio || 1; api("/windows/beside", { x: r.left * k, y: r.top * k, w: r.width * k, h: r.height * k, snapped: was }); }, 280); };
+  document.addEventListener("nx:snapped", (e) => { const w = NX.wins.get(e.detail && e.detail.id); if (w && NX.native && NX.xwins.length) beside(w, true); });
 
   // Show desktop, Nebulux + M and Nebulux + Shift + M: all windows
   let hid = null; const showing = () => NX.xwins.some((x) => !x.hidden), ownUp = () => [...NX.wins.values()].some((w) => !w.min);
