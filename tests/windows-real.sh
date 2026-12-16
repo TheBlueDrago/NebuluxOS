@@ -32,9 +32,14 @@ E --newmode 1366x768 85.25 1366 1431 1567 1776 768 771 781 798; E --newmode 1920
 for o in DUMMY0 DUMMY1; do E --addmode $o 1366x768; E --addmode $o 1920x1080; done
 xrandr --output DUMMY0 --mode 1366x768 --pos 0x0 --primary --output DUMMY1 --mode 1920x1080 --pos 1366x0; xrandr --listmonitors; xrandr --current | grep -v "^ "
 xrandr --output DUMMY1 --off; xrandr --output DUMMY0 --mode 1366x768 --pos 0x0 --primary
-sudo cp system/iso/root/usr/local/bin/nebulux-key /usr/local/bin/; sudo chmod 755 /usr/local/bin/nebulux-key; sudo mkdir -p /etc/nebulux /usr/share/themes; sudo cp system/iso/root/etc/nebulux/openbox.xml /etc/nebulux/; sudo cp -r system/iso/root/usr/share/themes/Nebulux /usr/share/themes/
+ROOT=. HELPER=system/helper/nebulux-helper.js WM=system/iso/root
+if [ -n "$NX_OLD" ]; then # an older USB that got this version as an update (windows-update.sh)
+  git fetch -q --depth=1 origin "$NX_OLD"; WM=/tmp/old; mkdir -p $WM/usr/local/bin $WM/etc/nebulux; git show "$NX_OLD:system/iso/root/usr/local/bin/nebulux-key" > $WM/usr/local/bin/nebulux-key; git show "$NX_OLD:system/iso/root/etc/nebulux/openbox.xml" > $WM/etc/nebulux/openbox.xml
+  V=$(sed -n 's/.*NX.version = "\([0-9.]*\)".*/\1/p' js/whatsnew.js); bash system/iso/make-update.sh "$V" https://example.com/u.tar.gz /tmp/upd >/dev/null; U=/tmp/nebulux-update/$V; mkdir -p $U; tar -xzf /tmp/upd/nebulux-update.tar.gz -C $U; ROOT=$U/www HELPER=$U/helper/nebulux-helper.js; ls $U $U/helper | tr '\n' ' '; echo
+fi
+sudo cp $WM/usr/local/bin/nebulux-key /usr/local/bin/; sudo chmod 755 /usr/local/bin/nebulux-key; sudo mkdir -p /etc/nebulux /usr/share/themes; sudo cp $WM/etc/nebulux/openbox.xml /etc/nebulux/; sudo cp -r system/iso/root/usr/share/themes/Nebulux /usr/share/themes/
 openbox --config-file /etc/nebulux/openbox.xml >/tmp/ob.log 2>&1 & sleep 1
-NX_TRACE=1 node system/helper/nebulux-helper.js . >"$OUT/helper.log" 2>&1 & sleep 2
+NX_TRACE=1 node $HELPER $ROOT >"$OUT/helper.log" 2>&1 & sleep 2
 mkdir -p /tmp/p/Default; echo '{"browser":{"custom_chrome_frame":false}}' > /tmp/p/Default/Preferences
 google-chrome --user-data-dir=/tmp/p --class=NebuluxShell --no-first-run --no-default-browser-check --password-store=basic --mute-audio --remote-debugging-port=9333 --kiosk --start-fullscreen --window-position=0,0 --window-size=1366,768 "--app=http://127.0.0.1:7777/?fast" >/tmp/c.log 2>&1 &
 for i in $(seq 60); do curl -s http://127.0.0.1:9333/json/version >/dev/null && break; sleep .5; done; sleep 3
