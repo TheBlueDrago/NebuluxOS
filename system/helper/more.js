@@ -448,9 +448,9 @@ module.exports = function more({ api, run, FAKE, event }) {
   // Messages, volume and brightness in front of an app: a small window that waits behind everything (pops.js, pop.html)
   let popId = "", popLog = [], popMaking = null; const hx = (id) => "0x" + (+id).toString(16);
   const popMake = async () => {
-    let was = await activeId(), ids = await popIds(), busy = !ids.length;
-    // a new window of the browser takes the keyboard, so it's handed straight back
-    const guard = (async () => { while (busy) { const a = await activeId(); if (a && a !== was) { if ((await popIds()).map(Number).includes(a)) { if (was) await run("xdotool", ["windowactivate", String(was)], 3000); } else was = a; } await new Promise((ok) => setTimeout(ok, 25)); } })();
+    let was = await activeId(), ids = await popIds(), busy = !ids.length; const own = async () => idsOf(await run("xdotool", ["search", "--class", "NebuluxShell"], 5000)).map(Number), old = await own();
+    // a new window of the browser takes the keyboard, so it's handed straight back (it has no title yet at that moment)
+    const guard = (async () => { while (busy) { const a = await activeId(); if (a && a !== was) { if (!old.includes(a) && (await own()).includes(a)) { if (was) await run("xdotool", ["windowactivate", String(was)], 3000); } else was = a; } await new Promise((ok) => setTimeout(ok, 25)); } })();
     try { await popSet(ids); await new Promise((ok) => setTimeout(ok, busy ? 700 : 0)); } finally { busy = false; await guard; }
   };
   const popSet = async (ids) => { if (!ids.length) ids = await openPage("pop.html", popIds); popId = ids[0] || ""; if (!popId) return; await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,fullscreen"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); const { main } = await geo(); if (main) await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + [main.x + main.w - 400, main.y + main.h - 200, 340, 60].join(",")], 3000); };
