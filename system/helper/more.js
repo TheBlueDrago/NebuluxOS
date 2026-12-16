@@ -447,7 +447,13 @@ module.exports = function more({ api, run, FAKE, event }) {
   }
   // Messages, volume and brightness in front of an app: a small window that waits behind everything (pops.js, pop.html)
   let popId = "", popLog = [], popMaking = null; const hx = (id) => "0x" + (+id).toString(16);
-  const popMake = async () => { const was = await activeId(); let ids = await popIds(); if (!ids.length) ids = await openPage("pop.html", popIds); popId = ids[0] || ""; if (!popId) return; await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,fullscreen"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); const { main } = await geo(); if (main) await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + [main.x + main.w - 400, main.y + main.h - 200, 340, 60].join(",")], 3000); const act = await activeId(); if (was && act === +popId) await run("xdotool", ["windowactivate", String(was)], 3000); };
+  const popMake = async () => {
+    let was = await activeId(), ids = await popIds(), busy = !ids.length;
+    // a new window of the browser takes the keyboard, so it's handed straight back
+    const guard = (async () => { while (busy) { const a = await activeId(); if (a && a !== was) { if ((await popIds()).map(Number).includes(a)) { if (was) await run("xdotool", ["windowactivate", String(was)], 3000); } else was = a; } await new Promise((ok) => setTimeout(ok, 25)); } })();
+    try { await popSet(ids); await new Promise((ok) => setTimeout(ok, busy ? 700 : 0)); } finally { busy = false; await guard; }
+  };
+  const popSet = async (ids) => { if (!ids.length) ids = await openPage("pop.html", popIds); popId = ids[0] || ""; if (!popId) return; await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,fullscreen"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); const { main } = await geo(); if (main) await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + [main.x + main.w - 400, main.y + main.h - 200, 340, 60].join(",")], 3000); };
   api["POST /pop/ready"] = async () => { if (FAKE) { popLog.push("ready"); return { ok: true }; } popMaking = popMaking || popMake().finally(() => (popMaking = null)); await popMaking; return { ok: !!popId }; };
   api["POST /pop"] = async (b) => {
     if (FAKE) { popLog.push(b.on ? b.kind : "off"); return { ok: true }; } if (!popId) return { ok: false };
