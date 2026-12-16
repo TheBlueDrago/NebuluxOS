@@ -104,7 +104,7 @@
   // Show desktop, Nebulux + M and Nebulux + Shift + M: all windows
   let hid = null; const showing = () => NX.xwins.some((x) => !x.hidden), ownUp = () => [...NX.wins.values()].some((w) => !w.min);
   const hideReal = () => api("/windows/hide-all").then((r) => { if (r.ids && r.ids.length) hid = r.ids; }), showReal = () => { const L = hid; hid = null; if (L && L.length) api("/windows/show", { ids: L }); };
-  const desk = NX.showDesktop; NX.showDesktop = () => { went = Date.now(); if (stay) finish(); if (showing()) { hideReal(); if (ownUp()) desk(); return; } const own = ownUp(); desk(); if (!own) showReal(); };
+  const toggleDesk = NX.showDesktop; NX.showDesktop = () => { went = Date.now(); if (stay) finish(); if (showing()) { hideReal(); if (ownUp()) toggleDesk(); return; } const own = ownUp(); toggleDesk(); if (!own) showReal(); };
   const minAll = NX.minAll, restoreAll = NX.restoreAll;
   if (minAll) NX.minAll = () => { if (stay) finish(); minAll(); if (showing()) hideReal(); }; if (restoreAll) NX.restoreAll = () => { showReal(); restoreAll(); };
 
