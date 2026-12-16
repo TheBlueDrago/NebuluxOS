@@ -128,7 +128,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     const R = without([0, 0, g.w, g.h], W.map((w) => [w.x - g.x, w.y - g.y, w.w, w.h])).concat(...L.map(round)); link.shape(s.id, R); link.shape(s.frame, R); if (!cutOn) T("cut", W.length, L.length); if (ex !== lastEx) cutAt = Date.now(); lastEx = ex; cutOn = true; return true;
   };
   // before the window is whole again behind an app: under every app window, so none of them disappears behind it
-  const lower = async () => { if (cutOn && own) await run("xdotool", ["windowlower", String(own.id)], 3000); };
+  const lower = async () => { if (cutOn && own) { link.lower(own.id); await sleep(25); } };
   if (!FAKE) setInterval(() => { if (cutOn && Date.now() - cutAt > 4500) uncut(); }, 1000).unref();
   api["POST /shell/shape"] = async (b) => { if (FAKE) { fakeLog.push(b.rects ? "cut" : "whole"); return { ok: true }; } if (!b.rects) { if (b.low && cutOn) { const g = asks; await next(lower); if (g !== asks) return { ok: true }; } uncut(); return { ok: true }; } asks++; return { ok: await cut(b.rects) }; };
   // type into an app: something picked from the clipboard history or the symbols, or a shortcut of its own
