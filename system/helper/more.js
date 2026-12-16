@@ -415,7 +415,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   // its own (second.html: the background and a taskbar) lies at the bottom of it, and app windows can be moved there.
   const idsOf = (o) => (o.out || "").split("\n").map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
   const secondIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS second screen$"], 5000));
-  const pageIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS (second screen|messages)$"], 5000)), popIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS messages$"], 5000));
+  const pageIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS (second screen|messages|keyboard)$"], 5000)), popIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS messages$"], 5000));
   const shellIds = async (vis) => { const all = idsOf(await run("xdotool", ["search", ...(vis ? ["--onlyvisible"] : []), "--class", "NebuluxShell"], 5000)), two = all.length > 1 ? await pageIds() : []; return all.filter((x) => !two.includes(x)); };
   const geo = async () => { const on = parseXrandr((await run("xrandr", ["--current"], 6000)).out || "").outs.filter((o) => o.connected && o.active), main = on.find((o) => o.primary) || on[0]; return { main, ext: on.find((o) => o !== main && main && (o.x !== main.x || o.y !== main.y)) }; };
   const place = async (id, o, full) => {
@@ -447,12 +447,13 @@ module.exports = function more({ api, run, FAKE, event }) {
   }
   // Messages, volume and brightness in front of an app: a small window that waits behind everything (pops.js, pop.html)
   let popId = "", popLog = [], popMaking = null; const hx = (id) => "0x" + (+id).toString(16);
-  const popMake = async () => {
-    let was = await activeId(), ids = await popIds(), busy = !ids.length; const own = async () => idsOf(await run("xdotool", ["search", "--class", "NebuluxShell"], 5000)).map(Number), old = await own();
+  const quietly = async (find, make) => {
+    let was = await activeId(), ids = await find(), busy = !ids.length; const own = async () => idsOf(await run("xdotool", ["search", "--class", "NebuluxShell"], 5000)).map(Number), old = await own();
     // a new window of the browser takes the keyboard, so it's handed straight back (it has no title yet at that moment)
     const guard = (async () => { while (busy) { const a = await activeId(); if (a && a !== was) { if (!old.includes(a) && (await own()).includes(a)) { if (was) await run("xdotool", ["windowactivate", String(was)], 3000); } else was = a; } await new Promise((ok) => setTimeout(ok, 25)); } })();
-    try { await popSet(ids); await new Promise((ok) => setTimeout(ok, busy ? 700 : 0)); } finally { busy = false; await guard; }
+    try { await make(ids); await new Promise((ok) => setTimeout(ok, busy ? 700 : 0)); } finally { busy = false; await guard; }
   };
+  const popMake = () => quietly(popIds, popSet);
   const popSet = async (ids) => { if (!ids.length) ids = await openPage("pop.html", popIds); popId = ids[0] || ""; if (!popId) return; await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,fullscreen"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); const { main } = await geo(); if (main) await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + [main.x + main.w - 400, main.y + main.h - 200, 340, 60].join(",")], 3000); };
   api["POST /pop/ready"] = async () => { if (FAKE) { popLog.push("ready"); return { ok: true }; } popMaking = popMaking || popMake().finally(() => (popMaking = null)); await popMaking; return { ok: !!popId }; };
   api["POST /pop"] = async (b) => {
@@ -461,6 +462,22 @@ module.exports = function more({ api, run, FAKE, event }) {
     const { main } = await geo(), w = Math.max(120, Math.min(900, Math.round(+b.w) || 340)), h = Math.max(36, Math.min(400, Math.round(+b.h) || 60)); if (!main) return { ok: false };
     const r = await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + [b.kind === "bar" ? main.x + Math.round((main.w - w) / 2) : main.x + main.w - w - 14, main.y + main.h - margins.bottom - h - (b.kind === "bar" ? 18 : 14), w, h].join(",")], 3000); if (!r.ok) { popId = ""; return { ok: false }; }
     await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,below"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,above"], 3000); return { ok: true };
+  };
+  // the on-screen keyboard over apps: a window that never takes the keyboard itself, so what it types goes to the app
+  let oskId = "", oskSeq = Promise.resolve(), oskNow = null; const oskIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS keyboard$"], 5000)), OKEYS = { bs: "BackSpace", enter: "Return", left: "Left", right: "Right", space: "space", tab: "Tab" };
+  const oskShow = async (b) => {
+    await quietly(oskIds, async (ids) => { if (!ids.length) ids = await openPage("osk.html", oskIds); oskId = ids[0] || ""; if (!oskId) return; wins.noKeys(oskId); await run("xprop", ["-id", hx(oskId), "-remove", "WM_PROTOCOLS"], 3000); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "remove,fullscreen"], 3000); });
+    const { main } = await geo(); if (!oskId || !main) throw new Error("The keyboard couldn't open."); const w = Math.max(300, Math.min(main.w, Math.round(+b.w) || 860)), h = Math.max(180, Math.min(Math.round(main.h * 0.6), Math.round(+b.h) || 300));
+    await run("wmctrl", ["-i", "-r", hx(oskId), "-e", "1," + [main.x + Math.round((main.w - w) / 2), main.y + main.h - margins.bottom - h - 10, w, h].join(",")], 3000); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "remove,below"], 3000); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "add,above"], 3000);
+  };
+  api["POST /osk"] = async (b) => {
+    if (FAKE) { popLog.push(b.on ? "osk" : "osk off"); return { ok: true }; }
+    if (b.on) { oskNow = oskNow || oskShow(b).finally(() => (oskNow = null)); await oskNow; return { ok: true }; }
+    const id = oskId || (await oskIds())[0]; oskId = ""; if (id) await run("xdotool", ["windowkill", id], 3000).catch(() => {}); return { ok: true };
+  };
+  api["POST /osk/key"] = async (b) => {
+    const text = typeof b.text === "string" ? [...b.text].slice(0, 2).join("") : "", k = OKEYS[b.key]; if (!text && !k) throw new Error("That key isn't there."); if (FAKE) { popLog.push("osk " + (k || text)); return { ok: true }; } if (wins.isLocked()) return { ok: false };
+    const r = oskSeq.then(() => (text ? run("xdotool", ["type", "--delay", "8", "--", text], 4000) : run("xdotool", ["key", k], 4000))); oskSeq = r.catch(() => {}); return { ok: (await r).ok };
   };
   if (FAKE) api["POST /fake/pop"] = async () => { const l = popLog; popLog = []; return { log: l }; };
   // when the second screen goes away, the windows that were on it come back to this one

@@ -191,7 +191,7 @@
       d.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { const c = b.dataset.c; put(c); NX.setData("sym-recent", [c, ...NX.data("sym-recent", []).filter((x) => x !== c)].slice(0, 24)); }));
       d.querySelector(".sy-x").onclick = () => d.remove();
     };
-    draw(); document.body.appendChild(d); if (NX.overApp && NX.overApp()) d.querySelector("[data-c]").focus({ preventScroll: true });
+    draw(); document.body.appendChild(d); if (NX.xfront) d.querySelector("[data-c]").focus({ preventScroll: true }); // (Escape and the arrow keys work at once)
     // keep the place you were typing in (clicking the panel would otherwise take the focus away)
     d.addEventListener("mousedown", (e) => { if (e.target.closest("[data-c]")) e.preventDefault(); });
     d.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); d.remove(); if (lastEdit) lastEdit.focus(); } });

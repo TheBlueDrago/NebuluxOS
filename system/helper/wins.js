@@ -168,6 +168,6 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   api["GET /alt"] = async () => { if (FAKE) return { down: alt }; const p = await link.pointer(); return { down: !!(p && p.alt) }; };
   api["POST /windows/drag"] = async () => ({ ok: true });
   if (FAKE) { api["POST /fake/windows"] = async (b) => { if (b.windows) fakeW = b.windows; if ("alt" in b) alt = !!b.alt; if (b.event) event(b.event); const l = fakeLog; if (b.clear) fakeLog = []; return { log: l }; }; }
-  return { key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
+  return { noKeys: (id) => link && link.noKeys(+id), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
 };
 Object.assign(module.exports, { nextZone, dropZone, ZONES });

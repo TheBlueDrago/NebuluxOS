@@ -109,5 +109,6 @@
     <application class="NebuluxShell"><decor>no</decor><fullscreen>yes</fullscreen><desktop>all</desktop></application>
     <!-- the small window for messages over apps: it starts behind everything and never takes the keyboard -->
     <application class="NebuluxShell" name="*pop.html*"><fullscreen>no</fullscreen><focus>no</focus><layer>below</layer></application>
+    <application class="NebuluxShell" name="*osk.html*"><fullscreen>no</fullscreen><focus>no</focus><layer>above</layer></application>
   </applications>
 </openbox_config>

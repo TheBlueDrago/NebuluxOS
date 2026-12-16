@@ -14,6 +14,11 @@
   NX.popEl = (el, ms, act) => show(el, "msg", ms, act);
   NX.onOsd = (el) => show(el, "bar", 1400);
   ch.onmessage = (e) => { const d = e.data || {}; if (!d.click) return; hide(); const f = acts.get(d.click); acts.clear(); if (f && NX.me) { try { f(); } catch (x) { /* fine */ } } else if (NX.xfront) NX.realFocus(NX.xfront); };
+  // the on-screen keyboard over an app: a window of its own (osk.html), and what it types goes to the app
+  const kb = new BroadcastChannel("nx-osk"), osk = NX.osk; let kbOn = false; const look = () => { const r = document.documentElement; kb.postMessage({ look: { theme: r.dataset.theme, cls: r.className.replace(/\bnx-float\b/, ""), css: r.style.cssText.replace(/--wall:[^;]*;?/, "") } }); };
+  const kbOff = () => { if (kbOn) { kbOn = false; api("/osk", { on: false }); } };
+  if (osk) NX.osk = (want) => { if (kbOn) { if (want !== true) kbOff(); return; } if (NX.xfront && want !== false) { osk(false); kbOn = true; const k = devicePixelRatio || 1; NX.api("POST", "/osk", { on: true, w: Math.min(860, innerWidth) * k, h: 300 * k }).then(look).catch((e) => { kbOn = false; NX.toast(e.message); }); return; } osk(want); };
+  kb.onmessage = (e) => { const d = e.data || {}; if (d.hello) return look(); if (!kbOn || !NX.me) return; if (d.key === "close") return kbOff(); if (d.key || d.text) api("/osk/key", d.text ? { text: d.text } : { key: d.key }); };
   document.addEventListener("nx:signin", () => setTimeout(() => { if (NX.me) api("/pop/ready"); }, 500)); // (the window is made once, behind everything)
-  const L = document.getElementById("lock"); if (L) new MutationObserver(() => { if (!NX.me) hide(); }).observe(L, { attributes: true, attributeFilter: ["hidden"] });
+  const L = document.getElementById("lock"); if (L) new MutationObserver(() => { if (!NX.me) { hide(); kbOff(); } }).observe(L, { attributes: true, attributeFilter: ["hidden"] });
 })();

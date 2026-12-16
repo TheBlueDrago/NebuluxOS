@@ -2141,3 +2141,4 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .cp-lens canvas{width:132px;height:132px;border-radius:10px;display:block}
 .cp-tip{position:absolute;left:50%;top:18px;transform:translateX(-50%);margin:0;padding:8px 14px;border-radius:10px;background:#150d2ce6;color:#fff;font-size:13px;pointer-events:none;white-space:nowrap}
 @media (max-width:600px){.cp-tip{white-space:normal;width:80vw;text-align:center}}
+.nx-float body>:is(#nx-run,#nx-proj,#nx-qs)>*{background-color:#1d1232!important}.nx-float[data-theme=light] body>:is(#nx-run,#nx-proj,#nx-qs)>*{background-color:#f7f5fc!important}
