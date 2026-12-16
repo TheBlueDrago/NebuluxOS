@@ -44,6 +44,12 @@
   };
   if (NX.native) { const o = new MutationObserver(check); for (const id of FLY) if ($(id)) o.observe($(id), { attributes: true, attributeFilter: ["hidden"] }); new MutationObserver(check).observe(document.body, { childList: true }); }
 
+  // a click on an empty part of the taskbar (nothing opened, nothing chosen): the app that was in front stays there
+  const bar = $("taskbar"); if (NX.native && bar) bar.addEventListener("pointerdown", () => {
+    const id = frontNow(), at = Date.now(); if (!id || !NX.me) return;
+    addEventListener("pointerup", () => setTimeout(() => { if (!open && went < at && NX.me) NX.shellBack(id); }, 220), { once: true });
+  }, true);
+
   // choosing something while a menu is open means: stay here
   for (const k of ["open", "nativeToggle", "browserToggle", "browserOpen", "webAppOpen", "openNative", "openFile", "runBox"]) { const f = NX[k]; if (typeof f === "function") NX[k] = function (...a) { went = Date.now(); return f.apply(this, a); }; }
   const focus = NX.focus;
