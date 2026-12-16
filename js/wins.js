@@ -35,7 +35,7 @@
   // where its menus are (4.9)
   let went = 0, realAt = 0, ownAt = 0, open = false, since = 0, was = 0, barNav = false, float = false, told = "", toldAt = 0, tick = 0, hold = 0;
   // Nebulux OS's own windows float over apps too: "stay" lasts until an app is in front again (base: the app that was)
-  let stay = false, stayAt = 0, base = 0, desk = false, fromStay = false, sending = 0, fast = false;
+  let stay = false, stayAt = 0, base = 0, desk = false, fromStay = false, sending = 0, fast = false, busyAt = 0;
   const enter = () => { if (!NX.native || !NX.me || NX.paired || open || innerWidth < 600) return false; const a = frontNow(); if (!a) return stay; base = a; stay = true; stayAt = Date.now(); desk = false; begin(); return true; };
   // (over: a menu or Alt + Tab, in front of windows that sit side by side too; a window of its own goes beside them)
   let upAt = 0; NX.shellUp = (over) => { over = over === true; if (NX.native && NX.me && (frontNow() || NX.paired) && (over || Date.now() - upAt > 200)) { upAt = Date.now(); const L = over || enter() ? float && spots() : null; if (L) { told = JSON.stringify(L); toldAt = Date.now(); } api("/shell/up", L ? { over, rects: L } : { over }); } };
@@ -55,7 +55,9 @@
   const tell2 = () => { if (!float) return;
     if (stay && !open && Date.now() - stayAt > 900) { if (NX.xfront || NX.paired) return finish(); if (!desk && Date.now() - stayAt > 1100 && !ownSeen()) { const x = NX.xwins.some((w) => w.id === base && !w.hidden), b = base; if (!x) return finish(); finish(true); return NX.shellBack(b); } }
     if (Date.now() - sending < 600) return; const L = NX.me ? spots() : null, s = L ? JSON.stringify(L) : ""; if (s === told && (!s || Date.now() - toldAt < 1400)) return; told = s; toldAt = sending = Date.now(); api("/shell/shape", L ? { rects: L } : {}).then(() => { sending = 0; }); };
-  const begin = (menu) => { clearTimeout(hold); float = true; if (menu) document.documentElement.classList.add("nx-float"); if (!tick) tick = setInterval(() => { tell2(); }, 90); };
+  const begin = (menu) => { clearTimeout(hold); float = true; if (menu) document.documentElement.classList.add("nx-float"); busyAt = Date.now(); if (!tick) tick = setInterval(() => { if (stay && !open && Date.now() - busyAt > 2500 && Date.now() - toldAt < 1400) return; tell2(); }, 90); };
+  // (a window floating over an app that nothing happens to is only told again now and then; any change on the screen wakes it)
+  if (NX.native) { const wake = () => { if (float) busyAt = Date.now(); }, o = new MutationObserver(wake); for (const id of ["windows", "toasts", "taskbar", "osd"]) if ($(id)) o.observe($(id), { attributes: true, childList: true, subtree: id === "toasts" || id === "windows", attributeFilter: ["style", "class", "hidden"] }); addEventListener("pointerdown", wake, true); addEventListener("keydown", wake, true); addEventListener("resize", wake); }
   const finish = (quiet) => { clearTimeout(hold); if (!float) return; float = stay = desk = fromStay = false; clearInterval(tick); tick = 0; document.documentElement.classList.remove("nx-float"); if (told && !quiet) api("/shell/shape", { low: !!NX.xfront }); told = ""; };
   const settle = () => {
     if (open) return; if (!NX.me) return finish(); if (fromStay) { fromStay = false; if (went < since && !NX.xfront) { document.documentElement.classList.remove("nx-float"); return; } }
