@@ -23,8 +23,8 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   // it's a shortcut, so Start stays closed.
   let chord = 0, chordAt = 0; const shortcut = () => { chord++; chordAt = Date.now(); };
   const alone = async () => {
-    if (FAKE || !link || !link.ok()) return true; if (Date.now() - chordAt < 150) return false; const my = chord, from = Date.now();
-    while (Date.now() - from < 3000) { const [p, n] = await Promise.all([link.pointer(), link.held()]); if (!p) return true; if (my !== chord || n > 1) return false; if (!p.neb) { await sleep(40); return my === chord; } await sleep(14); }
+    if (FAKE || !link || !link.ok()) return true; if (Date.now() - chordAt < 150) return false; const my = chord, from = Date.now(); let n0 = 0;
+    while (Date.now() - from < 3000) { const [p, n] = await Promise.all([link.pointer(), link.held()]); if (!p) return true; n0 = n0 || n || 1; if (my !== chord || n > n0) return false; /* (some keyboards report a key that's always down) */ if (!p.neb) { await sleep(40); return my === chord; } await sleep(14); }
     return false;
   };
   const curDesk = (o) => +((/_NET_CURRENT_DESKTOP\(CARDINAL\) = (\d+)/.exec(o) || [])[1] || 0);

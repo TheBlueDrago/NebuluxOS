@@ -1,8 +1,15 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.8.8";
+  NX.version = "4.8.9";
   NX.whatsNew = [
+    ["All your windows in Alt + Tab", "Alt + Tab and Task View show every window: Nebulux OS's own, the web browser, Store apps and Windows programs. Hold Alt, press Tab or the arrow keys, and let go to switch. Esc cancels."],
+    ["Snap any window", "Drag an app to a side, a corner or the top of the screen, or press Nebulux + an arrow key. An outline shows where it goes, then the rest of the screen offers your other windows. Drag it away and it gets its old size back."],
+    ["Side by side", "Put Notepad next to the web browser, or a video next to File Explorer. Both stay in view while you use either one."],
+    ["More room with a second screen", "Plug in a monitor or TV, press Nebulux + P and pick Extend. The second screen gets its own background and taskbar. Drag apps there, or press Nebulux + Shift + Left or Right. Windows of Nebulux OS's own apps stay on the main screen."],
+    ["Start keeps your place", "Open Start, Search or quick settings over an app and close it again: the app is right where you left it. Start opens when you let go of the Nebulux key, so a shortcut never opens it by accident."],
+    ["Safer locking", "Locking the screen puts every app window away until you sign in again. Before, the app in front could stay in view over the lock screen."],
+    ["Fixes", "Click an app on the taskbar while it's in front to put it away. Show desktop (Nebulux + D) works for every window and brings them all back. Full-size apps leave the right room for the taskbar when it's bigger."],
     ["Windows programs open", "Double-click an .exe or .msi in File Explorer. The first time, Nebulux OS offers to set Windows programs up (about 1 GB, once). Programs you install show in Start with their own icons, and Settings > Apps removes them. Many programs work, but not all of them."],
     ["Many more real apps", "The Store has about 37 more apps that run on this computer in their own windows, not as websites. Real apps come first, each one shows its true size, and a website always says that it's a website. Taking an app off frees its space."],
     ["Apps stay up to date", "Apps from the Store update by themselves once a day. To do it right away, open the Store's Library and press Update all."],
@@ -426,6 +433,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Search that knows what you mean"); // what came before 4.8.8 (4.8.7 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Windows programs open"); // what came before 4.8.9 (4.8.8 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
