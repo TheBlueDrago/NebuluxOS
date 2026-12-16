@@ -34,8 +34,11 @@
   // Apps stay in view behind the menu: the helper gives Nebulux OS's window a hole where they are, and this page tells it
   // where its menus are (4.9)
   let went = 0, realAt = 0, ownAt = 0, open = false, since = 0, was = 0, barNav = false, float = false, told = "", toldAt = 0, tick = 0, hold = 0;
+  // Nebulux OS's own windows float over apps too: "stay" lasts until an app is in front again (base: the app that was)
+  let stay = false, stayAt = 0, base = 0, desk = false, fromStay = false, sending = 0, fast = false;
+  const enter = () => { if (!NX.native || !NX.me || NX.paired || open || innerWidth < 600) return false; const a = frontNow(); if (!a) return stay; base = a; stay = true; stayAt = Date.now(); desk = false; begin(); return true; };
   // (over: a menu or Alt + Tab, in front of windows that sit side by side too; a window of its own goes beside them)
-  let upAt = 0; NX.shellUp = (over) => { over = over === true; if (NX.native && NX.me && (frontNow() || NX.paired) && (over || Date.now() - upAt > 200)) { upAt = Date.now(); const L = over && float ? spots() : null; if (L) { told = JSON.stringify(L); toldAt = Date.now(); } api("/shell/up", L ? { over, rects: L } : { over }); } };
+  let upAt = 0; NX.shellUp = (over) => { over = over === true; if (NX.native && NX.me && (frontNow() || NX.paired) && (over || Date.now() - upAt > 200)) { upAt = Date.now(); const L = over || enter() ? float && spots() : null; if (L) { told = JSON.stringify(L); toldAt = Date.now(); } api("/shell/up", L ? { over, rects: L } : { over }); } };
   NX.shellBack = (id) => api("/shell/down", { to: id || 0 });
   if (NX.native) NX.browserHide = NX.nativeHideActive = () => NX.shellUp();
   const FLY = ["start", "qs", "cal", "ctx", "widgets", "snapfly", "clip", "taskview", "switcher"], OVER = ["nx-proj", "nx-run", "nx-snip", "nx-cpick", "nx-qs", "nx-grid", "nx-keys", "nx-sec", "nx-alarm", "nx-saver"];
@@ -45,21 +48,26 @@
     const k = devicePixelRatio || 1, out = [], add = (e) => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) return true; if (r.width * r.height > innerWidth * innerHeight * 0.9) return false; const x = Math.floor(r.left * k), y = Math.floor(r.top * k); out.push([x, y, Math.ceil(r.right * k) - x, Math.ceil(r.bottom * k) - y, Math.round((parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0) * k)]); return true; };
     for (const e of shown()) { if (/^nx-(proj|run|qs|alarm)$/.test(e.id)) { for (const c of e.children) if (!add(c)) return null; } else if (!add(e)) return null; }
     for (const e of document.querySelectorAll("#taskbar, #nx-menubar, #ctx .ctx-sub:not([hidden]), #toasts .toast, #osd:not([hidden]), #nx-launch .nl-card, #nx-shot, body > .nx-hover")) add(e);
-    if (NX.paired) for (const e of document.querySelectorAll("#windows .win:not(.minimized)")) add(e);
+    if (NX.paired || stay) for (const e of document.querySelectorAll("#windows .win:not(.minimized)")) if (!add(e) && stay) return null;
     return out;
   }
-  const tell2 = () => { if (!float) return; const L = NX.me ? spots() : null, s = L ? JSON.stringify(L) : ""; if (s === told && (!s || Date.now() - toldAt < 1400)) return; told = s; toldAt = Date.now(); api("/shell/shape", L ? { rects: L } : {}); };
-  const begin = () => { clearTimeout(hold); float = true; document.documentElement.classList.add("nx-float"); if (!tick) tick = setInterval(() => { tell2(); }, 90); };
-  const finish = (quiet) => { clearTimeout(hold); if (!float) return; float = false; clearInterval(tick); tick = 0; document.documentElement.classList.remove("nx-float"); if (told && !quiet) api("/shell/shape", {}); told = ""; };
+  const ownSeen = () => [...document.querySelectorAll("#windows .win:not(.minimized)")].some((e) => e.getBoundingClientRect().width > 2);
+  const tell2 = () => { if (!float) return;
+    if (stay && !open && Date.now() - stayAt > 400) { if (NX.xfront || NX.paired) return finish(); if (!desk && Date.now() - stayAt > 1100 && !ownSeen()) { const x = NX.xwins.some((w) => w.id === base && !w.hidden), b = base; if (!x) return finish(); finish(true); return NX.shellBack(b); } }
+    if (Date.now() - sending < 600) return; const L = NX.me ? spots() : null, s = L ? JSON.stringify(L) : ""; if (s === told && (!s || Date.now() - toldAt < 1400)) return; told = s; toldAt = sending = Date.now(); api("/shell/shape", L ? { rects: L } : {}).then(() => { sending = 0; }); };
+  const begin = (menu) => { clearTimeout(hold); float = true; if (menu) document.documentElement.classList.add("nx-float"); if (!tick) tick = setInterval(() => { tell2(); }, 90); };
+  const finish = (quiet) => { clearTimeout(hold); if (!float) return; float = stay = desk = fromStay = false; clearInterval(tick); tick = 0; document.documentElement.classList.remove("nx-float"); if (told && !quiet) api("/shell/shape", { low: !!NX.xfront }); told = ""; };
   const settle = () => {
-    if (open) return; if (!NX.me) return finish(); const back = went < since && !NX.xfront ? was : 0; was = 0;
+    if (open) return; if (!NX.me) return finish(); if (fromStay) { fromStay = false; if (went < since && !NX.xfront) { document.documentElement.classList.remove("nx-float"); return; } }
+    if (!NX.xfront && !NX.paired && float && innerWidth >= 600 && ownAt >= since && ownAt > realAt) { base = was || base; was = 0; stay = true; desk = false; stayAt = Date.now(); document.documentElement.classList.remove("nx-float"); return tell2(); } // a window of Nebulux OS's own: over the app
+    const back = went < since && !NX.xfront ? was : 0; was = 0;
     if (back || NX.xfront || NX.paired) { finish(true); NX.shellBack(back); return; } // (the window is whole again once the app is in front)
     if (float && realAt >= since && realAt > ownAt) { clearTimeout(hold); hold = setTimeout(() => finish(), $("nx-launch") && $("nx-launch").children.length ? 12000 : 2500); return; } // an app is on its way: the others stay in view until it's there
     finish();
   };
   const check = () => {
     const now = NX.me && (barNav || shown().length > 0); if (!!now === open) return; open = !!now;
-    if (open) { since = Date.now(); was = frontNow() || (float ? was : 0); if (NX.native && (was || NX.paired)) begin(); NX.shellUp(true); }
+    if (open) { since = Date.now(); const just = since - stayAt < 250; fromStay = stay && !just; was = fromStay ? 0 : stay ? base : frontNow() || (float ? was : 0); if (stay && just) stay = false; if (NX.native && (was || NX.paired || fromStay)) begin(true); NX.shellUp(true); tell2(); }
     else { tell2(); setTimeout(settle, 140); }
   };
   if (NX.native) { const o = new MutationObserver(check); for (const id of FLY) if ($(id)) o.observe($(id), { attributes: true, attributeFilter: ["hidden"] }); new MutationObserver(check).observe(document.body, { childList: true }); }
@@ -71,9 +79,14 @@
 
   // a click on an empty part of the taskbar (nothing opened, nothing chosen): the app that was in front stays there
   const bar = $("taskbar"); if (NX.native && bar) bar.addEventListener("pointerdown", () => {
-    const id = frontNow(), at = Date.now(); if (!id || !NX.me) return; if (!open) { since = at; begin(); tell2(); }
+    const id = frontNow(), at = Date.now(); if (!id || !NX.me) return; if (!open && !stay) { since = at; begin(); tell2(); }
     addEventListener("pointerup", () => setTimeout(() => { if (open || !NX.me) return; if (went < at) { finish(true); NX.shellBack(id); } else settle(); }, 220), { once: true });
   }, true);
+  // a click on the desktop or on a window beside an app that doesn't fill the screen: the app stays in view
+  if (NX.native) addEventListener("pointerdown", (e) => { if (open || stay || NX.paired || !NX.me || !frontNow() || !e.target.closest || e.target.closest("#taskbar") || !e.target.closest("#desktop")) return; if (enter()) { desk = !e.target.closest(".win"); tell2(); } }, true);
+  // while one of its windows is moved or resized over an app, its place is told as fast as the screen shows it
+  const quick = () => { if (!stay || !document.documentElement.classList.contains("nx-drag")) { fast = false; return; } tell2(); requestAnimationFrame(quick); };
+  if (NX.native) addEventListener("pointermove", () => { if (stay && !fast && document.documentElement.classList.contains("nx-drag")) { fast = true; quick(); } }, { passive: true });
   // Nebulux + T and Nebulux + B over an app: the taskbar has the keyboard until you leave it
   const tf = NX.taskbarFocus; if (NX.native && tf) { NX.taskbarFocus = (x) => { if (NX.xfront) { barNav = true; check(); } tf(x); }; document.addEventListener("focusout", (e) => { if (barNav && e.target.closest && e.target.closest("#taskbar")) setTimeout(() => { if (barNav && document.hasFocus() && !(document.activeElement && document.activeElement.closest("#taskbar"))) { barNav = false; check(); } }, 30); }); }
   // the magnifier makes Nebulux OS's own things bigger; in an app, its own zoom does that
@@ -82,7 +95,7 @@
   // choosing something while a menu is open means: stay here
   for (const k of ["open", "nativeToggle", "browserToggle", "browserOpen", "webAppOpen", "openNative", "openFile", "runBox"]) { const f = NX[k]; if (typeof f === "function") NX[k] = function (...a) { went = Date.now(); if (!/^(open|openFile|runBox)$/.test(k)) realAt = went + 1; return f.apply(this, a); }; }
   const focus = NX.focus;
-  NX.focus = (id) => { went = ownAt = Date.now(); touch("w:" + id); focus(id); const w = NX.wins.get(id); if (w && NX.paired && NX.native) beside(w); };
+  NX.focus = (id) => { went = ownAt = Date.now(); desk = false; if (stay) stayAt = Math.min(stayAt, Date.now() - 700); touch("w:" + id); focus(id); const w = NX.wins.get(id); if (w && NX.paired && NX.native) beside(w); };
   // Nebulux OS's own window and real ones side by side: they all stay, unless this one would be behind them
   // (asked once the window has stopped moving)
   let bt = 0, put = false; const beside = (w, snapped) => { put = put || !!snapped; clearTimeout(bt); bt = setTimeout(() => { const was = put; put = false; if (!NX.me || !NX.wins.has(w.id) || w.min) return; const r = w.el.getBoundingClientRect(), k = devicePixelRatio || 1; api("/windows/beside", { x: r.left * k, y: r.top * k, w: r.width * k, h: r.height * k, snapped: was }); }, 280); };
@@ -91,9 +104,9 @@
   // Show desktop, Nebulux + M and Nebulux + Shift + M: all windows
   let hid = null; const showing = () => NX.xwins.some((x) => !x.hidden), ownUp = () => [...NX.wins.values()].some((w) => !w.min);
   const hideReal = () => api("/windows/hide-all").then((r) => { if (r.ids && r.ids.length) hid = r.ids; }), showReal = () => { const L = hid; hid = null; if (L && L.length) api("/windows/show", { ids: L }); };
-  const desk = NX.showDesktop; NX.showDesktop = () => { went = Date.now(); if (showing()) { hideReal(); if (ownUp()) desk(); return; } const own = ownUp(); desk(); if (!own) showReal(); };
+  const desk = NX.showDesktop; NX.showDesktop = () => { went = Date.now(); if (stay) finish(); if (showing()) { hideReal(); if (ownUp()) desk(); return; } const own = ownUp(); desk(); if (!own) showReal(); };
   const minAll = NX.minAll, restoreAll = NX.restoreAll;
-  if (minAll) NX.minAll = () => { minAll(); if (showing()) hideReal(); }; if (restoreAll) NX.restoreAll = () => { showReal(); restoreAll(); };
+  if (minAll) NX.minAll = () => { if (stay) finish(); minAll(); if (showing()) hideReal(); }; if (restoreAll) NX.restoreAll = () => { showReal(); restoreAll(); };
 
   // Locking: the windows of real apps go away too, so nobody can use or read them without signing in
   const L = $("lock"); let locked = false;
@@ -111,8 +124,8 @@
 
   // what the helper tells
   document.addEventListener("nx:sys", (e) => { const d = e.detail || {};
-    if (d.windows) { if (NX.me) { const id = d.active || 0; if (id !== NX.xfront) { front(id); if (id) touch("x:" + id); } NX.realRefresh(); NX.nativeCheck && NX.nativeCheck(); if (id) { if (open) setTimeout(clicked, 60); else if (float && Date.now() - since > 300) finish(); } } }
-    if ("paired" in d) NX.paired = !!d.paired;
+    if (d.windows) { if (NX.me) { const id = d.active || 0; if (id !== NX.xfront) { front(id); if (id) touch("x:" + id); } NX.realRefresh(); NX.nativeCheck && NX.nativeCheck(); if (id) { if (open) setTimeout(clicked, 60); else if (float && Date.now() - Math.max(since, stay ? stayAt : 0) > 300) finish(); } } }
+    if ("paired" in d) { NX.paired = !!d.paired; if (NX.paired && stay) finish(); }
     if ("hint" in d) { const h = $("snaphint"); if (h) h.className = d.hint && NX.me ? "show " + d.hint : ""; }
     if (d.snapped && NX.me) document.dispatchEvent(new CustomEvent("nx:snapped", { detail: { id: "x:" + NX.xfront, real: NX.xfront, side: d.snapped } }));
   });

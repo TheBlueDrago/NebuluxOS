@@ -123,8 +123,10 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     const g = await link.where(s.frame), W = (await Promise.all(holes.map((f) => link.where(f)))).filter((w) => w && w.seen); if (!g || my !== cutGen || locked) return false;
     const R = without([0, 0, g.w, g.h], W.map((w) => [w.x - g.x, w.y - g.y, w.w, w.h])).concat(...L.map(round)); link.shape(s.id, R); link.shape(s.frame, R); if (!cutOn) T("cut", W.length, L.length); if (ex !== lastEx) cutAt = Date.now(); lastEx = ex; cutOn = true; return true;
   };
+  // before the window is whole again behind an app: under every app window, so none of them disappears behind it
+  const lower = async () => { if (cutOn && own) await run("xdotool", ["windowlower", String(own.id)], 3000); };
   if (!FAKE) setInterval(() => { if (cutOn && Date.now() - cutAt > 4500) uncut(); }, 1000).unref();
-  api["POST /shell/shape"] = async (b) => { if (FAKE) { fakeLog.push(b.rects ? "cut" : "whole"); return { ok: true }; } if (!b.rects) { uncut(); return { ok: true }; } return { ok: await cut(b.rects) }; };
+  api["POST /shell/shape"] = async (b) => { if (FAKE) { fakeLog.push(b.rects ? "cut" : "whole"); return { ok: true }; } if (!b.rects) { if (b.low && cutOn) { const g = cutGen; await next(lower); if (g !== cutGen) return { ok: true }; } uncut(); return { ok: true }; } return { ok: await cut(b.rects) }; };
   // type into an app: something picked from the clipboard history or the symbols, or a shortcut of its own
   const KEYS = { paste: "ctrl+v", "zoom-in": "ctrl+plus", "zoom-out": "ctrl+minus", "zoom-off": "ctrl+0" };
   api["POST /windows/type"] = async (b) => {
@@ -152,7 +154,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   async function up(over) { before = (await front()) || before; if (paired && over) { for (const id of await shellIds(true)) await run("wmctrl", ["-i", "-r", hex(id), "-b", "add,above"], 3000); } await shellFocus(); }
   async function down() { if (paired) for (const id of await shellIds(true)) await run("wmctrl", ["-i", "-r", hex(id), "-b", "remove,above"], 3000); }
   api["POST /shell/up"] = async (b) => { if (FAKE) { fakeLog.push(b && b.rects ? "up cut" : "up"); return { ok: true }; } const over = !!(b && b.over); T("up", over); if (b && b.rects) await cut(b.rects); await next(() => up(over), true); return { ok: true }; };
-  api["POST /shell/down"] = async (b) => { if (FAKE) { fakeLog.push("down"); return { ok: true }; } T("down", b && b.to); const g = cutGen; return next(async () => { await down(); if (b && okId(b.to) && !locked && (await windows()).some((x) => parseInt(x.id, 16) === +b.to)) { await run("wmctrl", ["-i", "-a", hex(b.to)], 4000); for (let i = 0; i < 16 && cutOn && (await activeId()) !== +b.to; i++) await sleep(20); if (cutOn) await sleep(30); } if (g === cutGen) uncut(); return { ok: true }; }); };
+  api["POST /shell/down"] = async (b) => { if (FAKE) { fakeLog.push("down"); return { ok: true }; } T("down", b && b.to); const g = cutGen; return next(async () => { await down(); if (b && okId(b.to) && !locked && (await windows()).some((x) => parseInt(x.id, 16) === +b.to)) { await run("wmctrl", ["-i", "-a", hex(b.to)], 4000); for (let i = 0; i < 16 && cutOn && (await activeId()) !== +b.to; i++) await sleep(20); if (cutOn) { await lower(); await sleep(30); } } if (g === cutGen) uncut(); return { ok: true }; }); };
   // Locked: every app window goes away until the same person signs in again, and one that opens meanwhile does too
   let locked = false, lockIds = [];
   const tuck = async () => { const L = (await windows()).filter(mine); let n = 0; for (const x of L) { const id = parseInt(x.id, 16); if ((await props(id)).hidden) continue; if (!lockIds.includes(id)) lockIds.push(id); n++; await run("xdotool", ["windowminimize", String(id)], 4000); } if (n) await shellFocus(); };
