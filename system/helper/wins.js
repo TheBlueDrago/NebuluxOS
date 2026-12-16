@@ -14,6 +14,11 @@ const nextZone = (at, key) => {
 // the part of a screen the pointer means when a window is let go there: a side, a corner or the top
 const dropZone = (p, m) => { const L = p.x <= m.x + 3, R = p.x >= m.x + m.w - 4, near = Math.round(m.h * 0.18), T = p.y < m.y + near, B = p.y > m.y + m.h - near;
   if (L || R) return T ? (L ? "tl" : "tr") : B ? (L ? "bl" : "br") : L ? "left" : "right"; return p.y <= m.y + 3 ? "max" : ""; };
+// what's left of a part of the screen when the windows there are taken out of it (all as [x, y, w, h])
+const without = (full, holes) => { let L = [full]; for (const [x, y, w, h] of holes) { const out = []; for (const [a, b, c, d] of L) { const l = Math.max(a, x), t = Math.max(b, y), r = Math.min(a + c, x + w), m = Math.min(b + d, y + h); if (l >= r || t >= m) { out.push([a, b, c, d]); continue; }
+  if (t > b) out.push([a, b, c, t - b]); if (m < b + d) out.push([a, m, c, b + d - m]); if (l > a) out.push([a, t, l - a, m - t]); if (r < a + c) out.push([r, t, a + c - r, m - t]); } L = out; } return L; };
+// a box with round corners, as rows
+const round = ([x, y, w, h, r]) => { r = Math.min(Math.round(r || 0), 40, Math.floor(w / 2), Math.floor(h / 2)); if (r < 2) return [[x, y, w, h]]; const L = [[x, y + r, w, h - 2 * r]]; for (let i = 0; i < r; i++) { const n = Math.round(r - Math.sqrt(r * r - (r - i - 0.5) * (r - i - 0.5))); L.push([x + n, y + i, w - 2 * n, 1], [x + n, y + h - 1 - i, w - 2 * n, 1]); } return L; };
 module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellIds, secondIds, shellFocus, activeId, loosen, screens }) {
   const hex = (id) => "0x" + (+id).toString(16).padStart(8, "0"), sleep = (ms) => new Promise((r) => setTimeout(r, ms)), SHELL = /nebuluxshell/, okId = (v) => Number.isSafeInteger(+v) && +v > 0 && +v < 4294967296;
   // one thing at a time, in the order it was asked; bringing Nebulux OS in front is skipped when something newer was asked
@@ -99,9 +104,35 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   let soon = 0, lastAct = 0; const changed = () => { clearTimeout(soon); soon = setTimeout(async () => {
     try { const all = await windows(), act = await activeId(), ax = all.find((w) => parseInt(w.id, 16) === act); if (locked) { if (all.some(mine)) await tuck(); return; } event({ windows: 1, active: ax && mine(ax) ? act : 0 }); for (const x of all) if (mine(x) && /nebulux(web|app)/.test(x.cls + " " + x.rest)) link.watch(parseInt(x.id, 16));
       if (loose && !paired && act && !(ax && mine(ax)) && (await shellIds(true)).map(Number).includes(act)) await next(tight);
+      if (cutOn && lastEx) cut(lastEx); // (a window moved or went away: the holes follow)
+      if (!cutOn && ax && mine(ax) && link.canShape()) above().then((a) => { if (!cutOn && a.length) seen = a; });
       if (act && act !== lastAct) { T("active", act); lastAct = act; const x = all.find((w) => parseInt(w.id, 16) === act); if (x && mine(x)) { before = act; const L = await snappedNow(); if (L.includes(act)) { if (!paired) { await pair(true); for (const id of L) if (id !== act) await run("xdotool", ["windowraise", String(id)], 3000); } } else if (paired && !(await props(act)).dialog) await pair(false); } }
     } catch (e) { /* the next change asks again */ } }, 90); };
   if (!FAKE) link = require("./xlink.js")({ onWindows: changed, onMove: moved });
+  // Menus over apps (4.9): while Start or another menu is open over an app, Nebulux OS's own window has a hole where the
+  // apps are, so they stay in view behind the menu. The page says where its menus are, and says so again every second or
+  // two; when it stops doing that, the window is whole again.
+  let cutOn = false, cutAt = 0, cutGen = 0, holes = [], seen = [], own = null, lastEx = null;
+  const shellWin = async () => { if (own && (await link.where(own.frame))) return own; own = null; const id = +(await shellIds(true))[0] || 0, frame = id ? await link.frameOf(id) : 0; if (frame) own = { id, frame }; return own; };
+  // the windows in front of Nebulux OS's own one
+  const above = async () => { const s = await shellWin(), L = s && (await link.tree()); if (!L) return []; const up = L.slice(L.indexOf(s.frame) + 1), W = await Promise.all(up.map((f) => link.where(f))); return up.filter((f, i) => W[i] && W[i].seen && W[i].w > 40 && W[i].h > 40); };
+  const uncut = () => { cutGen++; if (!cutOn) return; cutOn = false; holes = []; if (own) { link.shape(own.id, null); link.shape(own.frame, null); } T("whole"); };
+  const cut = async (ex) => {
+    if (locked || !link || !link.canShape() || !Array.isArray(ex)) return false; const L = ex.slice(0, 40).filter((r) => Array.isArray(r) && r.length >= 4 && r.every(Number.isFinite)); if (!L.length) return false; const my = ++cutGen, s = await shellWin(); if (!s) return false;
+    if (!cutOn) { const a = await above(); if (my !== cutGen) return false; holes = a.length ? a : seen; } if (!holes.length) return false;
+    const g = await link.where(s.frame), W = (await Promise.all(holes.map((f) => link.where(f)))).filter((w) => w && w.seen); if (!g || my !== cutGen || locked) return false;
+    const R = without([0, 0, g.w, g.h], W.map((w) => [w.x - g.x, w.y - g.y, w.w, w.h])).concat(...L.map(round)); link.shape(s.id, R); link.shape(s.frame, R); if (!cutOn) T("cut", W.length, L.length); if (ex !== lastEx) cutAt = Date.now(); lastEx = ex; cutOn = true; return true;
+  };
+  if (!FAKE) setInterval(() => { if (cutOn && Date.now() - cutAt > 4500) uncut(); }, 1000).unref();
+  api["POST /shell/shape"] = async (b) => { if (FAKE) { fakeLog.push(b.rects ? "cut" : "whole"); return { ok: true }; } if (!b.rects) { uncut(); return { ok: true }; } return { ok: await cut(b.rects) }; };
+  // type into an app: something picked from the clipboard history or the symbols, or a shortcut of its own
+  const KEYS = { paste: "ctrl+v", "zoom-in": "ctrl+plus", "zoom-out": "ctrl+minus", "zoom-off": "ctrl+0" };
+  api["POST /windows/type"] = async (b) => {
+    const id = await need(b.id), text = typeof b.text === "string" ? b.text.slice(0, 40) : ""; if (!KEYS[b.keys] && !text) throw new Error("There's nothing to type."); if (FAKE) { fakeLog.push("type " + (b.keys || text)); return { ok: true }; }
+    return next(async () => { await down(); await run("wmctrl", ["-i", "-a", hex(id)], 4000); for (let i = 0; i < 20 && (await activeId()) !== id; i++) await sleep(25); uncut(); if (locked || (await activeId()) !== id) return { ok: false }; await sleep(60);
+      const x = (await windows()).find((w) => parseInt(w.id, 16) === id), term = x && /xterm|terminal|konsole|kitty|alacritty/.test(x.cls);
+      const r = text ? await run("xdotool", ["type", "--clearmodifiers", "--delay", "20", "--", text], 8000) : await run("xdotool", ["key", "--clearmodifiers", term && b.keys === "paste" ? "ctrl+shift+v" : KEYS[b.keys]], 5000); return { ok: r.ok }; });
+  };
   // every window there is, the one in front first (apps: which windows belong to which app)
   api["POST /windows/list"] = async (b) => {
     if (FAKE) return { windows: fakeW, active: (fakeW[0] || {}).id || 0 };
@@ -119,14 +150,14 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   // Nebulux OS's own things (Start, Alt + Tab, quick settings, a window of its own) come in front of everything, and go back
   async function up(over) { before = (await front()) || before; if (paired && over) { for (const id of await shellIds(true)) await run("wmctrl", ["-i", "-r", hex(id), "-b", "add,above"], 3000); } await shellFocus(); }
   async function down() { if (paired) for (const id of await shellIds(true)) await run("wmctrl", ["-i", "-r", hex(id), "-b", "remove,above"], 3000); }
-  api["POST /shell/up"] = async (b) => { if (FAKE) { fakeLog.push("up"); return { ok: true }; } const over = !!(b && b.over); T("up", over); await next(() => up(over), true); return { ok: true }; };
-  api["POST /shell/down"] = async (b) => { if (FAKE) { fakeLog.push("down"); return { ok: true }; } T("down", b && b.to); return next(async () => { await down(); if (b && okId(b.to) && !locked && (await windows()).some((x) => parseInt(x.id, 16) === +b.to)) await run("wmctrl", ["-i", "-a", hex(b.to)], 4000); return { ok: true }; }); };
+  api["POST /shell/up"] = async (b) => { if (FAKE) { fakeLog.push(b && b.rects ? "up cut" : "up"); return { ok: true }; } const over = !!(b && b.over); T("up", over); if (b && b.rects) await cut(b.rects); await next(() => up(over), true); return { ok: true }; };
+  api["POST /shell/down"] = async (b) => { if (FAKE) { fakeLog.push("down"); return { ok: true }; } T("down", b && b.to); const g = cutGen; return next(async () => { await down(); if (b && okId(b.to) && !locked && (await windows()).some((x) => parseInt(x.id, 16) === +b.to)) { await run("wmctrl", ["-i", "-a", hex(b.to)], 4000); for (let i = 0; i < 16 && cutOn && (await activeId()) !== +b.to; i++) await sleep(20); if (cutOn) await sleep(30); } if (g === cutGen) uncut(); return { ok: true }; }); };
   // Locked: every app window goes away until the same person signs in again, and one that opens meanwhile does too
   let locked = false, lockIds = [];
   const tuck = async () => { const L = (await windows()).filter(mine); let n = 0; for (const x of L) { const id = parseInt(x.id, 16); if ((await props(id)).hidden) continue; if (!lockIds.includes(id)) lockIds.push(id); n++; await run("xdotool", ["windowminimize", String(id)], 4000); } if (n) await shellFocus(); };
   api["POST /windows/lock"] = async (b) => {
     if (FAKE) { fakeLog.push(b.on ? "lock" : "unlock" + (b.back ? " back" : "")); return { ok: true }; }
-    if (b.on) { locked = true; if (paired) await pair(false); await tuck(); return { ok: true }; }
+    if (b.on) { locked = true; uncut(); if (paired) await pair(false); await tuck(); return { ok: true }; }
     locked = false; const ids = lockIds; lockIds = []; if (b.back) { const alive = new Set((await windows()).map((x) => parseInt(x.id, 16))); for (const id of ids) if (alive.has(id)) await run("wmctrl", ["-i", "-a", hex(id)], 4000); } return { ok: true };
   };
   // one of Nebulux OS's own windows is in use: windows beside it stay, windows it would be behind make room

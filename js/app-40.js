@@ -324,7 +324,7 @@
   // ---------- Nebulux + Shift + S: take the screen, then drag over the part you want (Esc keeps all of it) ----------
   NX.snipArea = async () => {
     if (document.getElementById("nx-snip")) return; if (NX.shell) NX.shell.closeFlyouts();
-    let r; try { r = await take(true); } catch (e) { NX.toast(e.message); return; }
+    let r; try { r = await take(true, true); } catch (e) { NX.toast(e.message); return; }
     const url = await NX.fs.url(r.path).catch(() => null); if (!url) { shotThumb(r); return; }
     const o = document.createElement("div"); o.id = "nx-snip"; o.innerHTML = `<img alt="" draggable="false"><div class="sa-box" hidden></div><p class="sa-tip">Drag over the part you want. Esc keeps the whole screen.</p>`; document.body.appendChild(o);
     const img = o.querySelector("img"), box = o.querySelector(".sa-box"); img.src = url; await img.decode().catch(() => {});
@@ -352,6 +352,7 @@
     el = document.createElement("button"); el.id = "nx-shot"; el.setAttribute("aria-label", "Screenshot saved. Open it in Photos"); el.title = "Saved in Pictures. Click to open it";
     el.innerHTML = `<img alt=""><span>Screenshot saved</span>`; document.body.appendChild(el);
     try { el.querySelector("img").src = await NX.fs.url(r.path); } catch (e) { /* the text is enough */ }
+    setTimeout(() => { if (NX.popEl && el.isConnected) NX.popEl(el, 5400, () => el.click()); }, 450); // in front of an app too
     const t = setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 300); }, 6000);
     el.onclick = () => { clearTimeout(t); el.remove(); NX.open("photos", { path: r.path }); };
   }

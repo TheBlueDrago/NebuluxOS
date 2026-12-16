@@ -1143,12 +1143,15 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (!r.ok) throw new Error("The text couldn't be read from this picture.");
     return { text: r.out.replace(/\f/g, "").replace(/[ \t]+\n/g, "\n").replace(/\n{3,}/g, "\n\n").trim().slice(0, 20000) };
   };
-  api["POST /screenshot"] = async () => {
+  api["POST /screenshot"] = async (b) => {
+    // (main: only the main screen, when there are two; look: just to look at, nothing is saved)
+    let part = []; if (!FAKE && b && (b.main || b.look)) { const { all, main } = await geo(); if (all.length > 1 && main) part = ["-a", [main.x, main.y, main.w, main.h].join(",")]; }
+    if (b && b.look) { if (FAKE) return { data: "data:image/png;base64," + Buffer.from(fakePng(320, 200)).toString("base64") }; const t = path.join(os.tmpdir(), "nx-look-" + process.pid + ".png"); const r = await run("scrot", ["--overwrite", ...part, t], 10000); if (!r.ok) throw new Error("The screen couldn't be read."); const data = fs.readFileSync(t).toString("base64"); fs.rmSync(t, { force: true }); return { data: "data:image/png;base64," + data }; }
     const d = new Date(), pad = (n) => String(n).padStart(2, "0");
     const name = `Screenshot ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
     const p = unique(path.join(real(HOME), "Pictures", "Screenshots"), name);
     if (FAKE) fs.writeFileSync(p, fakePng(320, 200));
-    else { const r = await run("scrot", ["--overwrite", p], 10000); if (!r.ok) throw new Error("The screenshot couldn't be taken."); }
+    else { const r = await run("scrot", ["--overwrite", ...part, p], 10000); if (!r.ok) throw new Error("The screenshot couldn't be taken."); }
     return { path: p, name: path.basename(p) };
   };
 

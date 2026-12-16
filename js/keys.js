@@ -172,6 +172,7 @@
   const editable = (el) => el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && /^(text|search|email|url|tel|password|)$/i.test(el.type || "")) || el.isContentEditable);
   addEventListener("focusin", (e) => { if (editable(e.target) && !e.target.closest(".nx-sym")) lastEdit = e.target; }, true);
   const put = (ch) => {
+    const app = NX.overApp ? NX.overApp() : 0; if (app) { const d = document.querySelector(".nx-sym"); if (d) d.remove(); NX.typeInto(app, { text: ch }); return; } // straight into the app you were in
     const t = lastEdit; if (!t || !t.isConnected) { navigator.clipboard && navigator.clipboard.writeText(ch).catch(() => {}); if (NX.clip) NX.clip.add(ch); NX.toast("Copied " + ch + ". Paste it where you're typing."); return; }
     t.focus();
     if (t.isContentEditable) { document.execCommand("insertText", false, ch); return; }
@@ -190,7 +191,7 @@
       d.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { const c = b.dataset.c; put(c); NX.setData("sym-recent", [c, ...NX.data("sym-recent", []).filter((x) => x !== c)].slice(0, 24)); }));
       d.querySelector(".sy-x").onclick = () => d.remove();
     };
-    draw(); document.body.appendChild(d);
+    draw(); document.body.appendChild(d); if (NX.overApp && NX.overApp()) d.querySelector("[data-c]").focus({ preventScroll: true });
     // keep the place you were typing in (clicking the panel would otherwise take the focus away)
     d.addEventListener("mousedown", (e) => { if (e.target.closest("[data-c]")) e.preventDefault(); });
     d.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); d.remove(); if (lastEdit) lastEdit.focus(); } });

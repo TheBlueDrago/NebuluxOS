@@ -1,13 +1,14 @@
 // Nebulux OS system helper: a small, direct link to the display server (X11), with no program to start each time.
-// It only does three things: say where the pointer is and whether a mouse button or Alt is held, tell when the list of
-// windows changes (so the taskbar answers at once), and tell when a window is moved.
+// It only does a few things: say where the pointer is and whether a mouse button or Alt is held, tell when the list of
+// windows changes (so the taskbar answers at once), tell when a window is moved, say where windows are, and give
+// Nebulux OS's own window a shape (so apps stay in view behind Start and the other menus).
 "use strict";
 const fs = require("fs"), net = require("net"), path = require("path"), os = require("os");
 // the display's key, from ~/.Xauthority (big-endian: family, address, display number, name, data)
 const cookieOf = (b, num) => { let i = 0, any = null; const take = () => { const n = b.readUInt16BE(i); const v = b.subarray(i + 2, i + 2 + n); i += 2 + n; return v; };
   try { while (i < b.length) { i += 2; take(); const d = take().toString(), name = take().toString(), data = take(); if (name === "MIT-MAGIC-COOKIE-1") { if (d === num) return data; any = any || data; } } } catch (e) { /* cut short */ } return any; };
 module.exports = function xlink({ onWindows, onMove }) {
-  const num = (/:(\d+)/.exec(process.env.DISPLAY || "") || [])[1]; let sock = null, root = 0, buf = Buffer.alloc(0), ready = false, waiting = [], tries = 0;
+  const num = (/:(\d+)/.exec(process.env.DISPLAY || "") || [])[1]; let sock = null, root = 0, shapeOp = 0, buf = Buffer.alloc(0), ready = false, waiting = [], tries = 0;
   const watched = new Map(), frames = new Map(), pad = (b) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
   const fail = () => { ready = false; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
   // events this link wants: 0x400000 (the window list lives in the root window's properties), 0x20000 (a window moved)
@@ -21,19 +22,28 @@ module.exports = function xlink({ onWindows, onMove }) {
     if (!ready) {
       if (buf.length < 8) return; const n = 8 + buf.readUInt16LE(6) * 4; if (buf.length < n) return; if (buf[0] !== 1) return fail();
       const v = buf.readUInt16LE(24), formats = buf[29]; root = buf.readUInt32LE(40 + v + ((4 - (v % 4)) % 4) + formats * 8); buf = buf.subarray(n); ready = true; tries = 0; want(root, 0x400000);
+      { const n = Buffer.from("SHAPE"), r = Buffer.alloc(8); r[0] = 98; r.writeUInt16LE(4, 2); r.writeUInt16LE(5, 4); ask(Buffer.concat([r, pad(n)]), (m) => { shapeOp = m[8] ? m[9] : 0; }); }
     }
     while (buf.length >= 32) {
       const k = buf[0] & 127, n = k === 1 ? 32 + buf.readUInt32LE(4) * 4 : 32; if (buf.length < n) return; const m = buf.subarray(0, n); buf = buf.subarray(n);
       if (k === 1) { const w = waiting.shift(); if (w) w(m); }
-      else if (k === 0) { if (m[10] === 15) { const w = waiting.shift(); if (w) w(null); } } // (a window that's already gone)
+      else if (k === 0) { if ([3, 14, 15, 98].includes(m[10])) { const w = waiting.shift(); if (w) w(null); } } // (a window that's already gone)
       else if (k === 28 && m.readUInt32LE(4) === root) onWindows && onWindows();
       else if (k === 22) { const id = frames.get(m.readUInt32LE(8)); if (id && onMove) onMove(id, m.readUInt16LE(20), m.readUInt16LE(22)); }
       else if (k === 17) { const f = m.readUInt32LE(8), id = frames.get(f); frames.delete(f); if (id && watched.get(id) === f) watched.delete(id); } // the window is gone
     }
   }
   const ask = (r, f) => new Promise((ok) => { if (!ready) return ok(null); const t = setTimeout(() => ok(null), 800); waiting.push((m) => { clearTimeout(t); ok(m && f(m)); }); sock.write(r); });
+  const req = (op, win) => { const r = Buffer.alloc(8); r[0] = op; r.writeUInt16LE(2, 2); r.writeUInt32LE(win, 4); return r; };
+  const frameOf = async (id) => { let f = id; for (let i = 0; i < 5; i++) { const up = await ask(req(15, f), (m) => m.readUInt32LE(12)); if (!up) return 0; if (up === root) return f; f = up; } return 0; };
   open();
-  return { ok: () => ready,
+  return { ok: () => ready, canShape: () => ready && !!shapeOp, frameOf,
+    // the windows right under the screen itself, the one at the back first
+    tree: () => ask(req(15, root), (m) => { const n = m.readUInt16LE(16), L = []; for (let i = 0; i < n; i++) L.push(m.readUInt32LE(32 + i * 4)); return L; }),
+    // where one of those is, and whether it can be seen (null: it's gone)
+    where: async (f) => { const [a, g] = await Promise.all([ask(req(3, f), (m) => m[26] === 2 && m.readUInt16LE(12) === 1), ask(req(14, f), (m) => { const b = m.readUInt16LE(20); return { x: m.readInt16LE(12), y: m.readInt16LE(14), w: m.readUInt16LE(16) + 2 * b, h: m.readUInt16LE(18) + 2 * b }; })]); return g && a !== null ? Object.assign(g, { seen: a }) : null; },
+    // only these parts of the window are drawn and can be clicked (null: all of it again)
+    shape: (id, rects) => { if (!ready || !shapeOp) return false; let r; if (!rects) { r = Buffer.alloc(20); r[1] = 2; r.writeUInt32LE(id, 8); } else { r = Buffer.alloc(16 + rects.length * 8); r[1] = 1; r.writeUInt32LE(id, 8); rects.forEach((q, i) => { const o = 16 + i * 8, c = (v) => Math.max(-32000, Math.min(32000, Math.round(v))); r.writeInt16LE(c(q[0]), o); r.writeInt16LE(c(q[1]), o + 2); r.writeUInt16LE(Math.max(0, c(q[2])), o + 4); r.writeUInt16LE(Math.max(0, c(q[3])), o + 6); }); } r[0] = shapeOp; r.writeUInt16LE(r.length / 4, 2); sock.write(r); return true; },
     // where the pointer is, the left button, Alt and the Nebulux key (null when the link isn't there)
     pointer: () => { const r = Buffer.alloc(8); r[0] = 38; r.writeUInt16LE(2, 2); r.writeUInt32LE(root, 4); return ask(r, (m) => { const k = m.readUInt16LE(24); return { x: m.readInt16LE(16), y: m.readInt16LE(18), down: !!(k & 0x100), alt: !!(k & 8), neb: !!(k & 0x40) }; }); },
     // how many keys are held down right now

@@ -22,7 +22,23 @@
   NX.colorHistory = () => NX.data("colors", []);
   NX.colorKeep = (h) => { if (!hexOk(h)) return; h = h.toLowerCase(); NX.setData("colors", [h, ...NX.colorHistory().filter((x) => x !== h)].slice(0, 16)); document.dispatchEvent(new CustomEvent("nx:color", { detail: h })); };
   // pick from the screen: the browser's eyedropper (the whole screen on the USB, where Nebulux OS fills it)
+  // on the computer itself: a picture of the screen with a magnifier, so it works over every app
+  const pickScreen = async () => {
+    if (document.getElementById("nx-cpick")) return null; if (NX.shell) NX.shell.closeFlyouts(); let data; try { data = (await NX.api("POST", "/screenshot", { look: true })).data; } catch (e) { NX.toast(e.message); return null; }
+    const o = document.createElement("div"); o.id = "nx-cpick"; o.tabIndex = -1; o.setAttribute("role", "dialog"); o.setAttribute("aria-label", "Pick a color"); o.innerHTML = `<img alt="" draggable="false"><div class="cp-lens"><canvas width="132" height="132"></canvas><b></b></div><p class="cp-tip">Click a color to copy it. The arrow keys move one dot at a time, Esc cancels.</p>`;
+    const img = o.querySelector("img"); img.src = data; await img.decode().catch(() => {}); if (!img.naturalWidth) return null; document.body.appendChild(o); o.focus({ preventScroll: true });
+    const c = document.createElement("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; const g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(img, 0, 0);
+    const lens = o.querySelector(".cp-lens"), lc = lens.querySelector("canvas").getContext("2d"); lc.imageSmoothingEnabled = false; let x = Math.round(c.width / 2), y = Math.round(c.height / 2), hex = "#000000";
+    const move = () => { x = Math.max(0, Math.min(c.width - 1, x)); y = Math.max(0, Math.min(c.height - 1, y)); const d = g.getImageData(x, y, 1, 1).data; hex = "#" + [d[0], d[1], d[2]].map((v) => v.toString(16).padStart(2, "0")).join("");
+      lc.fillStyle = "#000"; lc.fillRect(0, 0, 132, 132); lc.drawImage(c, x - 5, y - 5, 11, 11, 0, 0, 132, 132); lc.strokeStyle = "#fff"; lc.lineWidth = 2; lc.strokeRect(60, 60, 12, 12); lc.strokeStyle = "#000"; lc.lineWidth = 1; lc.strokeRect(58.5, 58.5, 15, 15); lens.querySelector("b").textContent = hex.toUpperCase();
+      const px = x / c.width * innerWidth, py = y / c.height * innerHeight; lens.style.left = (px + 170 > innerWidth ? px - 162 : px + 22) + "px"; lens.style.top = (py + 200 > innerHeight ? py - 188 : py + 22) + "px"; };
+    move(); return new Promise((ok) => {
+      const end = (v) => { removeEventListener("keydown", key, true); o.remove(); ok(v); }, key = (e) => { const s = e.shiftKey ? 10 : 1, k = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key]; if (k) { x += k[0]; y += k[1]; move(); } else if (e.key === "Enter") end(hex); else if (e.key === "Escape") end(null); else return; e.preventDefault(); e.stopPropagation(); };
+      addEventListener("keydown", key, true); const at = (e) => { x = Math.floor(e.clientX / innerWidth * c.width); y = Math.floor(e.clientY / innerHeight * c.height); move(); }; o.onpointermove = at; o.onclick = (e) => { at(e); end(hex); }; o.oncontextmenu = (e) => { e.preventDefault(); end(null); };
+    });
+  };
   NX.colorPick = async () => {
+    if (NX.native) { const h = await pickScreen(); if (h) NX.colorKeep(h); return h; }
     if (!window.EyeDropper) { NX.toast("Picking colors from the screen needs the Nebulux OS USB or a newer browser."); return null; }
     try { const r = await new window.EyeDropper().open(); if (r && hexOk(r.sRGBHex)) { NX.colorKeep(r.sRGBHex); return r.sRGBHex; } } catch (e) { /* Esc: nothing picked */ }
     return null;

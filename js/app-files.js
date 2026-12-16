@@ -1058,9 +1058,9 @@
     } };
 
   // ---------- screenshots: Snipping Tool, Nebulux + Shift + S and Print Screen ----------
-  NX.screenshot = async (quiet) => {
+  NX.screenshot = async (quiet, main) => {
     let r;
-    if (NX.native) { await new Promise((ok) => setTimeout(ok, 250)); r = await NX.api("POST", "/screenshot"); }
+    if (NX.native) { await new Promise((ok) => setTimeout(ok, 250)); r = await NX.api("POST", "/screenshot", { main: !!main }); }
     else {
       // in a browser tab, the browser asks which screen or tab to capture
       if (!navigator.mediaDevices || !navigator.mediaDevices.getDisplayMedia) throw new Error("This browser can't take screenshots.");

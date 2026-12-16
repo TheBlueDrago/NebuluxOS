@@ -42,7 +42,8 @@
   document.addEventListener("nx:signin", () => { lastSeen = ""; clearInterval(pollT); if (NX.native) { poll(); pollT = setInterval(poll, 2000); } });
 
   async function use(text) {
-    lastSeen = text;
+    const app = NX.overApp ? NX.overApp() : 0; lastSeen = text;
+    if (app) { NX.typing(); await NX.api("POST", "/clip", { text }).catch(() => {}); NX.typeInto(app, { keys: "paste" }); return; } // straight into the app you were in
     if (NX.native) await NX.api("POST", "/clip", { text }).catch(() => {});
     try { await navigator.clipboard.writeText(text); } catch (e) { /* not allowed here; the history still has it */ }
     const f = lastFocus;
