@@ -101,8 +101,9 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   };
   // windows that draw their own title bar (the web browser): the window manager doesn't say when they're dragged, the display does
   const sizes = new Map(); const moved = async (id, w, h) => { const was = sizes.get(id); sizes.set(id, w + "x" + h); if (dragging || was !== w + "x" + h) return; const p = await link.pointer(); if (p && p.down) drag(id); };
+  let quiet = () => []; // (windows that never keep the keyboard: messages and the on-screen keyboard)
   let soon = 0, lastAct = 0; const changed = () => { clearTimeout(soon); soon = setTimeout(async () => {
-    try { const all = await windows(), act = await activeId(), ax = all.find((w) => parseInt(w.id, 16) === act); if (locked) { if (all.some(mine)) await tuck(); return; } event({ windows: 1, active: ax && mine(ax) ? act : 0 }); for (const x of all) if (mine(x) && /nebulux(web|app)/.test(x.cls + " " + x.rest)) link.watch(parseInt(x.id, 16));
+    try { const all = await windows(), act = await activeId(), ax = all.find((w) => parseInt(w.id, 16) === act); if (locked) { if (all.some(mine)) await tuck(); return; } if (act && quiet().includes(act)) { const to = lastAct && lastAct !== act ? lastAct : +(await shellIds(true))[0]; if (to) { T("back", to); await run("xdotool", ["windowactivate", String(to)], 3000); } return; } event({ windows: 1, active: ax && mine(ax) ? act : 0 }); for (const x of all) if (mine(x) && /nebulux(web|app)/.test(x.cls + " " + x.rest)) link.watch(parseInt(x.id, 16));
       if (loose && !paired && act && !(ax && mine(ax)) && (await shellIds(true)).map(Number).includes(act)) await next(tight);
       if (cutOn && lastEx) cut(lastEx); // (a window moved or went away: the holes follow)
       if (!cutOn && ax && mine(ax) && link.canShape()) above().then((a) => { if (!cutOn && a.length) seen = a; });
@@ -113,7 +114,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   // apps are, so they stay in view behind the menu. The page says where its menus are, and says so again every second or
   // two; when it stops doing that, the window is whole again.
   let cutOn = false, cutAt = 0, cutGen = 0, asks = 0, cutQ = Promise.resolve(), holes = [], seen = [], own = null, lastEx = null;
-  const shellWin = async () => { if (own && (await link.where(own.frame))) return own; own = null; const id = +(await shellIds(true))[0] || 0, frame = id ? await link.frameOf(id) : 0; if (frame) own = { id, frame }; return own; };
+  const shellWin = async () => { if (own && (await link.where(own.frame))) return own; own = null; let big = 0; for (const x of await shellIds(true)) { const id = +x, frame = await link.frameOf(id), w = frame && (await link.where(frame)); if (w && w.w * w.h > big) { big = w.w * w.h; own = { id, frame }; } } return own; };
   // the windows in front of Nebulux OS's own one
   const above = async () => { const s = await shellWin(), L = s && (await link.tree()); if (!L) return []; const up = L.slice(L.indexOf(s.frame) + 1), W = await Promise.all(up.map((f) => link.where(f))); return up.filter((f, i) => W[i] && W[i].seen && W[i].w > 40 && W[i].h > 40); };
   const uncut = () => { cutGen++; if (!cutOn) return; cutOn = false; holes = []; if (own) { link.shape(own.id, null); link.shape(own.frame, null); } T("whole"); };
@@ -175,6 +176,6 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   api["GET /alt"] = async () => { if (FAKE) return { down: alt }; const p = await link.pointer(); return { down: !!(p && p.alt) }; };
   api["POST /windows/drag"] = async () => ({ ok: true });
   if (FAKE) { api["POST /fake/windows"] = async (b) => { if (b.windows) fakeW = b.windows; if ("alt" in b) alt = !!b.alt; if (b.event) event(b.event); const l = fakeLog; if (b.clear) fakeLog = []; return { log: l }; }; }
-  return { noKeys: (id) => link && link.noKeys(+id), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
+  return { quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
 };
 Object.assign(module.exports, { nextZone, dropZone, ZONES });

@@ -1,8 +1,15 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.8.9";
+  NX.version = "4.9.0";
   NX.whatsNew = [
+    ["Start and menus over your app", "Open Start, Search, quick settings, notifications or the clipboard over a full-size app, and the app stays in view behind it. Press Esc or click the app to go on where you were."],
+    ["Your windows in front of apps", "Calculator, File Explorer, Notepad and the other Nebulux OS windows now float over the web browser, Store apps and Windows programs. Move them around while the app stays in view. Click the app to bring it back in front."],
+    ["Pick it, and it's typed", "Clipboard history (Nebulux + V) and Symbols (Nebulux + .) put what you pick straight into the app you're using."],
+    ["On-screen keyboard for every app", "Press Nebulux + Ctrl + O, and the on-screen keyboard types into the app in front, not only into Nebulux OS's own windows."],
+    ["Messages you can see", "Messages, the volume and the brightness show in front of apps, without taking the keyboard from what you're typing."],
+    ["Pick a color from anywhere", "Nebulux + Shift + C shows your screen with a magnifier. Click any dot in any app to copy its color. Snipping Tool takes in the app you're using too."],
+    ["Fixes", "Clicking an empty part of the taskbar leaves your app in front. A window's taskbar button brings it over the app instead of putting it away. Several small apps stay in view when Start closes. Nebulux + Plus zooms inside an app. A USB stick written with 4.8.8 is no longer told to write it again."],
     ["All your windows in Alt + Tab", "Alt + Tab and Task View show every window: Nebulux OS's own, the web browser, Store apps and Windows programs. Hold Alt, press Tab or the arrow keys, and let go to switch. Esc cancels."],
     ["Snap any window", "Drag an app to a side, a corner or the top of the screen, or press Nebulux + an arrow key. An outline shows where it goes, then the rest of the screen offers your other windows. Drag it away and it gets its old size back."],
     ["Side by side", "Put Notepad next to the web browser, or a video next to File Explorer. Both stay in view while you use either one."],
@@ -433,6 +440,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Windows programs open"); // what came before 4.8.9 (4.8.8 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "All your windows in Alt + Tab"); // what came before 4.9.0 (4.8.9 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();

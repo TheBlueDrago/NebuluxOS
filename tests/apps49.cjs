@@ -736,7 +736,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   // ---------- they're in Start and the Store ----------
   ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four", "math", "guess"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all the new apps are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
-  ok(await p.evaluate(() => NX.version === "4.8.9" && NX.whatsNew[0][0] === "All your windows in Alt + Tab" && NX.whatsNewBefore.slice(0, 3).map((w) => w[0]).join() === "Windows programs open,Many more real apps,Apps stay up to date"), "What's new shows 4.8.9, and 4.8.8 is under Earlier updates");
+  ok(await p.evaluate(() => NX.version === "4.9.0" && NX.whatsNew[0][0] === "Start and menus over your app" && NX.whatsNewBefore.slice(0, 3).map((w) => w[0]).join() === "All your windows in Alt + Tab,Snap any window,Side by side"), "What's new shows 4.9.0, and 4.8.9 is under Earlier updates");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
   console.log(failed ? failed + " FAILED" : "all passed"); await c.close(); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
