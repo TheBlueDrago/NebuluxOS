@@ -131,7 +131,8 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     const id = await need(b.id), text = typeof b.text === "string" ? b.text.slice(0, 40) : ""; if (!KEYS[b.keys] && !text) throw new Error("There's nothing to type."); if (FAKE) { fakeLog.push("type " + (b.keys || text)); return { ok: true }; }
     return next(async () => { await down(); await run("wmctrl", ["-i", "-a", hex(id)], 4000); for (let i = 0; i < 20 && (await activeId()) !== id; i++) await sleep(25); uncut(); if (locked || (await activeId()) !== id) return { ok: false }; await sleep(60);
       const x = (await windows()).find((w) => parseInt(w.id, 16) === id), term = x && /xterm|terminal|konsole|kitty|alacritty/.test(x.cls);
-      const r = text ? await run("xdotool", ["type", "--clearmodifiers", "--delay", "20", "--", text], 8000) : await run("xdotool", ["key", "--clearmodifiers", term && b.keys === "paste" ? "ctrl+shift+v" : KEYS[b.keys]], 5000); return { ok: r.ok }; });
+      if (term && /^zoom/.test(b.keys)) return { ok: true }; // (a terminal would print the key)
+      const r = text ? await run("env", ["LC_ALL=C.UTF-8", "xdotool", "type", "--clearmodifiers", "--delay", "20", "--", text], 8000) : await run("xdotool", ["key", "--clearmodifiers", term && b.keys === "paste" ? "ctrl+shift+v" : KEYS[b.keys]], 5000); return { ok: r.ok }; });
   };
   // every window there is, the one in front first (apps: which windows belong to which app)
   api["POST /windows/list"] = async (b) => {

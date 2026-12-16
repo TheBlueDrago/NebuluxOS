@@ -20,7 +20,7 @@
     const item = { t: text, at: Date.now(), pin: !!(old && old.pin) };
     const pinned = rest.filter((x) => x.pin), plain = rest.filter((x) => !x.pin);
     save([item, ...plain, ...pinned].sort((a, b) => (b.pin - a.pin) || (b.at - a.at)).filter((x, i, a) => x.pin || a.filter((y) => !y.pin).indexOf(x) < MAX));
-    if (!$("#clip").hidden) draw();
+    if (!$("#clip").hidden) { const had = $("#clip").contains(document.activeElement); draw(); const f = had && $("#clip .cl-item"); if (f) f.focus({ preventScroll: true }); }
   }
 
   // copies inside Nebulux OS (its own apps, and boxes in its windows)

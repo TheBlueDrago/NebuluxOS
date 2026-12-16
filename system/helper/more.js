@@ -477,7 +477,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   };
   api["POST /osk/key"] = async (b) => {
     const text = typeof b.text === "string" ? [...b.text].slice(0, 2).join("") : "", k = OKEYS[b.key]; if (!text && !k) throw new Error("That key isn't there."); if (FAKE) { popLog.push("osk " + (k || text)); return { ok: true }; } if (wins.isLocked()) return { ok: false };
-    const r = oskSeq.then(() => (text ? run("xdotool", ["type", "--delay", "8", "--", text], 4000) : run("xdotool", ["key", k], 4000))); oskSeq = r.catch(() => {}); return { ok: (await r).ok };
+    const r = oskSeq.then(() => (text ? run("env", ["LC_ALL=C.UTF-8", "xdotool", "type", "--delay", "8", "--", text], 4000) : run("xdotool", ["key", k], 4000))); oskSeq = r.catch(() => {}); return { ok: (await r).ok };
   };
   if (FAKE) api["POST /fake/pop"] = async () => { const l = popLog; popLog = []; return { log: l }; };
   // when the second screen goes away, the windows that were on it come back to this one
@@ -903,7 +903,8 @@ module.exports = function more({ api, run, FAKE, event }) {
   api["GET /clip"] = async () => {
     if (FAKE) return { text: fakeClip };
     const r = await run("xclip", ["-o", "-selection", "clipboard", "-t", "UTF8_STRING"], 2500);
-    return { text: r.ok ? r.out.slice(0, 20000) : "" };
+    // (a copied picture is handed out as if it were text too: that's not something for the history)
+    return { text: r.ok && !r.out.includes("\u0000") && !/^.{0,2}(PNG\r?\n|JFIF)/.test(r.out) ? r.out.slice(0, 20000) : "" };
   };
   // a picture on the clipboard (a screenshot, like Windows), so Ctrl + V pastes it in any app
   let fakeClipImg = "";
@@ -1162,7 +1163,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   };
   api["POST /screenshot"] = async (b) => {
     // (main: only the main screen, when there are two; look: just to look at, nothing is saved)
-    let part = []; if (!FAKE && b && (b.main || b.look)) { const { main } = await geo(), n = (await run("xdotool", ["getdisplaygeometry"], 3000)).out.trim(); if (main && n !== main.w + " " + main.h) part = ["-a", [main.x, main.y, main.w, main.h].join(",")]; }
+    let part = []; if (!FAKE && b && (b.main || b.look)) { const { main } = await geo(), o = (await run("xwininfo", ["-root"], 3000)).out || "", n = (k) => +((new RegExp(k + ": (\\d+)").exec(o) || [])[1] || 0); if (main && (n("Width") > main.w || n("Height") > main.h)) part = ["-a", [main.x, main.y, main.w, main.h].join(",")]; }
     if (b && b.look) { if (FAKE) return { data: "data:image/png;base64," + Buffer.from(fakePng(320, 200)).toString("base64") }; const t = path.join(os.tmpdir(), "nx-look-" + process.pid + ".png"); const r = await run("scrot", ["--overwrite", ...part, t], 10000); if (!r.ok) throw new Error("The screen couldn't be read."); const data = fs.readFileSync(t).toString("base64"); fs.rmSync(t, { force: true }); return { data: "data:image/png;base64," + data }; }
     const d = new Date(), pad = (n) => String(n).padStart(2, "0");
     const name = `Screenshot ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.png`;
