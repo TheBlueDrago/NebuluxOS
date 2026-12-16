@@ -53,7 +53,7 @@
   }
   const ownSeen = () => [...document.querySelectorAll("#windows .win:not(.minimized)")].some((e) => e.getBoundingClientRect().width > 2);
   const tell2 = () => { if (!float) return;
-    if (stay && !open && Date.now() - stayAt > 400) { if (NX.xfront || NX.paired) return finish(); if (!desk && Date.now() - stayAt > 1100 && !ownSeen()) { const x = NX.xwins.some((w) => w.id === base && !w.hidden), b = base; if (!x) return finish(); finish(true); return NX.shellBack(b); } }
+    if (stay && !open && Date.now() - stayAt > 900) { if (NX.xfront || NX.paired) return finish(); if (!desk && Date.now() - stayAt > 1100 && !ownSeen()) { const x = NX.xwins.some((w) => w.id === base && !w.hidden), b = base; if (!x) return finish(); finish(true); return NX.shellBack(b); } }
     if (Date.now() - sending < 600) return; const L = NX.me ? spots() : null, s = L ? JSON.stringify(L) : ""; if (s === told && (!s || Date.now() - toldAt < 1400)) return; told = s; toldAt = sending = Date.now(); api("/shell/shape", L ? { rects: L } : {}).then(() => { sending = 0; }); };
   const begin = (menu) => { clearTimeout(hold); float = true; if (menu) document.documentElement.classList.add("nx-float"); if (!tick) tick = setInterval(() => { tell2(); }, 90); };
   const finish = (quiet) => { clearTimeout(hold); if (!float) return; float = stay = desk = fromStay = false; clearInterval(tick); tick = 0; document.documentElement.classList.remove("nx-float"); if (told && !quiet) api("/shell/shape", { low: !!NX.xfront }); told = ""; };
@@ -95,7 +95,7 @@
   // choosing something while a menu is open means: stay here
   for (const k of ["open", "nativeToggle", "browserToggle", "browserOpen", "webAppOpen", "openNative", "openFile", "runBox"]) { const f = NX[k]; if (typeof f === "function") NX[k] = function (...a) { went = Date.now(); if (!/^(open|openFile|runBox)$/.test(k)) realAt = went + 1; return f.apply(this, a); }; }
   const focus = NX.focus;
-  NX.focus = (id) => { went = ownAt = Date.now(); desk = false; if (stay) stayAt = Math.min(stayAt, Date.now() - 700); touch("w:" + id); focus(id); const w = NX.wins.get(id); if (w && NX.paired && NX.native) beside(w); };
+  NX.focus = (id) => { went = ownAt = Date.now(); desk = false; if (stay && NX.xfront) stayAt = Date.now(); touch("w:" + id); focus(id); const w = NX.wins.get(id); if (w && NX.paired && NX.native) beside(w); };
   // Nebulux OS's own window and real ones side by side: they all stay, unless this one would be behind them
   // (asked once the window has stopped moving)
   let bt = 0, put = false; const beside = (w, snapped) => { put = put || !!snapped; clearTimeout(bt); bt = setTimeout(() => { const was = put; put = false; if (!NX.me || !NX.wins.has(w.id) || w.min) return; const r = w.el.getBoundingClientRect(), k = devicePixelRatio || 1; api("/windows/beside", { x: r.left * k, y: r.top * k, w: r.width * k, h: r.height * k, snapped: was }); }, 280); };
