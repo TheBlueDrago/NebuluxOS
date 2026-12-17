@@ -37,11 +37,13 @@ module.exports = function xlink({ onWindows, onMove }) {
   const req = (op, win) => { const r = Buffer.alloc(8); r[0] = op; r.writeUInt16LE(2, 2); r.writeUInt32LE(win, 4); return r; };
   const frameOf = async (id) => { let f = id; for (let i = 0; i < 5; i++) { const up = await ask(req(15, f), (m) => m.readUInt32LE(12)); if (!up) return 0; if (up === root) return f; f = up; } return 0; };
   open();
-  return { ok: () => ready, canShape: () => ready && !!shapeOp, frameOf,
+  const where = async (f) => { const [a, g] = await Promise.all([ask(req(3, f), (m) => m[26] === 2 && m.readUInt16LE(12) === 1), ask(req(14, f), (m) => { const b = m.readUInt16LE(20); return { x: m.readInt16LE(12), y: m.readInt16LE(14), w: m.readUInt16LE(16) + 2 * b, h: m.readUInt16LE(18) + 2 * b }; })]); return g && a !== null ? Object.assign(g, { seen: a }) : null; };
+  return { ok: () => ready, canShape: () => ready && !!shapeOp, frameOf, where, screen: () => where(root),
+    // what a window shows in this box, 4 bytes a dot (blue, green, red, nothing); null when it can't be read
+    image: (f, x, y, w, h) => { const r = Buffer.alloc(20); r[0] = 73; r[1] = 2; r.writeUInt16LE(5, 2); r.writeUInt32LE(f, 4); r.writeInt16LE(x, 8); r.writeInt16LE(y, 10); r.writeUInt16LE(w, 12); r.writeUInt16LE(h, 14); r.writeUInt32LE(0xffffffff, 16); return ask(r, (m) => ((m[1] === 24 || m[1] === 32) && m.length >= 32 + w * h * 4 ? Buffer.from(m.subarray(32, 32 + w * h * 4)) : null)); },
     // the windows right under the screen itself, the one at the back first
     tree: () => ask(req(15, root), (m) => { const n = m.readUInt16LE(16), L = []; for (let i = 0; i < n; i++) L.push(m.readUInt32LE(32 + i * 4)); return L; }),
     // where one of those is, and whether it can be seen (null: it's gone)
-    where: async (f) => { const [a, g] = await Promise.all([ask(req(3, f), (m) => m[26] === 2 && m.readUInt16LE(12) === 1), ask(req(14, f), (m) => { const b = m.readUInt16LE(20); return { x: m.readInt16LE(12), y: m.readInt16LE(14), w: m.readUInt16LE(16) + 2 * b, h: m.readUInt16LE(18) + 2 * b }; })]); return g && a !== null ? Object.assign(g, { seen: a }) : null; },
     // this window never gets the keyboard, also not by a click
     noKeys: (id) => { if (!ready) return; const r = Buffer.alloc(60); r[0] = 18; r.writeUInt16LE(15, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(35, 8); r.writeUInt32LE(35, 12); r[16] = 32; r.writeUInt32LE(9, 20); r.writeUInt32LE(1, 24); sock.write(r); },
     // under every other window of its layer (the window manager does it; Debian's xdotool has no command for this)

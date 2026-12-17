@@ -325,8 +325,9 @@
   function peekLeave() { clearTimeout(peekT); clearTimeout(peekOut); peekOut = setTimeout(peekHide, 250); }
   function peekHide() { clearTimeout(peekT); const P = $("#tb-peek"); if (P) { P.hidden = true; P.innerHTML = ""; } }
   function peek(b) {
-    const id = b.dataset.app, w = NX.wins.get(id); if (!w || !document.body.contains(b)) { peekHide(); return; }
-    let P = $("#tb-peek"); if (!P) { P = document.createElement("div"); P.id = "tb-peek"; P.hidden = true; document.body.appendChild(P); P.onpointerenter = () => clearTimeout(peekOut); P.onpointerleave = peekLeave; }
+    const id = b.dataset.app, w = NX.wins.get(id); if ((!w && !(NX.native && NX.xwins.length)) || !document.body.contains(b)) { peekHide(); return; }
+    let P = $("#tb-peek"); if (!P) { P = document.createElement("div"); P.id = "tb-peek"; P.hidden = true; document.body.appendChild(P); } if (!P.onpointerenter) { P.onpointerenter = () => clearTimeout(peekOut); P.onpointerleave = peekLeave; }
+    if (!w) return peekReal(b, id, P);
     const title = w.el.querySelector(".wt-name").textContent, W = 220, r = w.el.getBoundingClientRect(), k = Math.min(W / Math.max(1, r.width), 140 / Math.max(1, r.height)), H = Math.round(Math.max(60, Math.min(140, r.height * k)));
     P.innerHTML = `<div class="pk-top">${NX.icon(w.app.icon || id, 16)}<span>${NX.esc(title)}</span><button class="pk-x" aria-label="Close ${NX.esc(w.app.name)}">${NX.icon("close", 12)}</button></div><div class="pk-shot" style="height:${H}px"></div>`;
     // a still picture of the window (a copy, so nothing in it runs); web pages show the app's icon instead
@@ -337,6 +338,14 @@
     P.onclick = () => { peekHide(); if (NX.browserHide) NX.browserHide(); NX.focus(id); };
     const br = b.getBoundingClientRect(); P.hidden = false; const pw = P.offsetWidth;
     P.style.left = Math.round(Math.max(8, Math.min(innerWidth - pw - 8, br.left + br.width / 2 - pw / 2))) + "px"; P.style.bottom = Math.round(innerHeight - br.top + 8) + "px";
+  }
+  // a real app: every window it has, side by side, each with its last picture
+  async function peekReal(b, id, P) {
+    if (NX.realRefresh) await NX.realRefresh(); const L = NX.xwins.filter((x) => x.app === id).slice(0, Math.max(1, Math.floor((innerWidth - 20) / 236))); if (!L.length || !b.isConnected || !b.matches(":hover")) return peekHide(); const a = NX.apps[id] || {};
+    P.innerHTML = `<div class="pk-many">${L.map((x) => `<div class="pk-one" data-x="${x.id}"><div class="pk-top">${NX.icon(a.icon || id, 16)}<span>${NX.esc(x.title || a.name || "Window")}</span><button class="pk-x" aria-label="Close ${NX.esc(x.title || a.name || "this window")}">${NX.icon("close", 12)}</button></div><div class="pk-shot" style="height:136px"><div class="pk-ico">${NX.icon(a.icon || id, 44)}</div></div></div>`).join("")}</div>`;
+    P.onclick = (e) => { const o = e.target.closest(".pk-one"); if (!o) return; const x = +o.dataset.x; if (e.target.closest(".pk-x")) { e.stopPropagation(); NX.realClose(x); NX.xwins = NX.xwins.filter((w) => w.id !== x); o.remove(); if (!P.querySelector(".pk-one")) peekHide(); return; } peekHide(); NX.realFocus(x); };
+    const br = b.getBoundingClientRect(); P.hidden = false; const pw = P.offsetWidth; P.style.left = Math.round(Math.max(8, Math.min(innerWidth - pw - 8, br.left + br.width / 2 - pw / 2))) + "px"; P.style.bottom = Math.round(innerHeight - br.top + 8) + "px";
+    NX.realShots(L.map((x) => x.id), (x) => P.querySelector(`.pk-one[data-x="${x}"] .pk-shot`));
   }
   NX.peek = { show: peek, hide: peekHide };
   function tray() {
@@ -739,6 +748,7 @@
       if (el.dataset.n !== String(sw.list.length) || el.hidden) {
         el.dataset.n = sw.list.length;
         el.innerHTML = sw.list.map((w, i) => `<button class="sw-item" data-i="${i}" title="${NX.esc(w.title)}"><span class="sw-pic"></span><span class="sw-name">${NX.icon(w.icon, 18)}<span>${NX.esc(w.x ? w.title : w.name)}</span></span></button>`).join("");
+        if (NX.realShots) { const L = sw.list; NX.realShots(L.map((w) => w.x), (id) => { const n = el.isConnected && L.findIndex((w) => w.x === id); return n >= 0 ? el.querySelector(`.sw-item[data-i="${n}"] .sw-pic`) : null; }); }
         el.querySelectorAll(".sw-item").forEach((b, i) => { const w = sw.list[i].w, pic = b.querySelector(".sw-pic");
           if (!w) { pic.innerHTML = NX.icon(sw.list[i].icon, 64); return; } // a real app's window: its icon
           if (!w.el || w.el.querySelector("iframe") || !w.el.offsetWidth) { pic.innerHTML = NX.icon(w.app.icon || w.id, 48); return; }

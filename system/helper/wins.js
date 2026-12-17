@@ -81,7 +81,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     await snap(z, id); return true;
   };
   // Dragging a window to a side, a corner or the top. The link to the display says where the pointer is while it lasts.
-  let dragging = false, link = null;
+  let dragging = false, link = null, fakeShots = {};
   const drag = async (id) => {
     if (dragging || locked || !link || !link.ok()) return; dragging = true; T("drag", id); let hint = "", z = "";
     try {
@@ -107,9 +107,14 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
       if (loose && !paired && act && !(ax && mine(ax)) && (await shellIds(true)).map(Number).includes(act)) await next(tight);
       if (cutOn && lastEx) cut(lastEx); // (a window moved or went away: the holes follow)
       if (!cutOn && ax && mine(ax) && link.canShape()) above().then((a) => { if (!cutOn && a.length) seen = a; });
-      if (act && act !== lastAct) { T("active", act); lastAct = act; const x = all.find((w) => parseInt(w.id, 16) === act); if (x && mine(x)) { before = act; const L = await snappedNow(); if (L.includes(act)) { if (!paired) { await pair(true); for (const id of L) if (id !== act) await run("xdotool", ["windowraise", String(id)], 3000); } } else if (paired && !(await props(act)).dialog) await pair(false); } }
+      if (act) picSoon(); if (act && act !== lastAct) { T("active", act); lastAct = act; const x = all.find((w) => parseInt(w.id, 16) === act); if (x && mine(x)) { before = act; const L = await snappedNow(); if (L.includes(act)) { if (!paired) { await pair(true); for (const id of L) if (id !== act) await run("xdotool", ["windowraise", String(id)], 3000); } } else if (paired && !(await props(act)).dialog) await pair(false); } }
     } catch (e) { /* the next change asks again */ } }, 90); };
   if (!FAKE) link = require("./xlink.js")({ onWindows: changed, onMove: moved });
+  // small pictures of real windows, for the taskbar, Alt + Tab and Task View (shots.js)
+  const pics = FAKE ? null : require("./shots.js")({ link, size: () => link.screen(), over: async (f) => { const L = (await link.tree()) || [], R = await Promise.all(L.slice(L.indexOf(f) + 1).map((x) => link.where(x))); return R.filter((g) => g && g.seen && g.w > 1 && g.h > 1); } }); let picT = null;
+  const picSoon = (ms) => { if (!pics) return; clearTimeout(picT); picT = setTimeout(async () => { if (locked || dragging) return picSoon(4000); let id = 0; try { id = await front(); if (id) { const g = await link.where(await link.frameOf(id)), S = await link.screen(); if (!(g && S && pics.get(id) && g.w >= S.w && g.h >= S.h)) await pics.take(id); } } catch (e) { /* the next time */ } if (id) picSoon(20000); }, ms || 1100); if (picT.unref) picT.unref(); };
+  api["POST /windows/shots"] = async (b) => { const L = (Array.isArray(b.ids) ? b.ids : []).filter(okId).map(Number).slice(0, 24), out = {}; if (FAKE) { for (const id of L) if (fakeShots[id]) out[id] = fakeShots[id]; return { shots: out }; }
+    const id = await front().catch(() => 0); if (id && L.includes(id)) await pics.take(id); pics.keep(new Set((await windows()).map((x) => parseInt(x.id, 16)))); for (const i of L) { const p = pics.get(i); if (p) out[i] = { src: "data:image/png;base64," + p.png.toString("base64"), w: p.w, h: p.h }; } return { shots: out }; };
   // Menus over apps (4.9): while Start or another menu is open over an app, Nebulux OS's own window has a hole where the
   // apps are, so they stay in view behind the menu. The page says where its menus are, and says so again every second or
   // two; when it stops doing that, the window is whole again.
@@ -175,7 +180,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   // is Alt still held? (Alt + Tab ends when it's let go, and Nebulux OS may not have the keyboard yet)
   api["GET /alt"] = async () => { if (FAKE) return { down: alt }; const p = await link.pointer(); return { down: !!(p && p.alt) }; };
   api["POST /windows/drag"] = async () => ({ ok: true });
-  if (FAKE) { api["POST /fake/windows"] = async (b) => { if (b.windows) fakeW = b.windows; if ("alt" in b) alt = !!b.alt; if (b.event) event(b.event); const l = fakeLog; if (b.clear) fakeLog = []; return { log: l }; }; }
+  if (FAKE) { api["POST /fake/windows"] = async (b) => { if (b.windows) fakeW = b.windows; if (b.shots) fakeShots = b.shots; if ("alt" in b) alt = !!b.alt; if (b.event) event(b.event); const l = fakeLog; if (b.clear) fakeLog = []; return { log: l }; }; }
   return { quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
 };
 Object.assign(module.exports, { nextZone, dropZone, ZONES });

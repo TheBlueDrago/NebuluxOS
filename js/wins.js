@@ -17,6 +17,8 @@
     } catch (e) { /* the next change asks again */ } finally { busy = false; if (again) { again = false; NX.realRefresh(); } }
   };
   const front = (id) => { if (NX.xfront && !id) left = { id: NX.xfront, at: Date.now() }; NX.xfront = id || 0; };
+  // pictures of real windows (the last one taken of each), put into el(id) as soon as they're here; icons stay until then
+  NX.realShots = async (ids, put) => { ids = [...new Set(ids)].filter(Boolean); if (!NX.native || !ids.length) return; const r = await api("/windows/shots", { ids }), S = r.shots || {}; for (const id of ids) { const s = S[id]; if (!s || !/^data:image\/png;base64,/.test(s.src)) continue; const im = new Image(); im.alt = ""; im.className = "x-shot"; im.draggable = false; im.src = s.src; try { await im.decode(); } catch (e) { continue; } const box = put(id); if (box && box.isConnected) { box.innerHTML = ""; box.classList.add("x-has"); box.appendChild(im); } } };
   // all windows on this desktop, the one used last first
   NX.allWins = () => {
     const own = [...NX.wins.values()].filter((w) => !w.desk || !NX.desks || w.desk === NX.desks.current()).map((w) => ({ key: w.id, w, icon: w.app.icon || w.id, name: w.app.name, title: w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : w.app.name, min: w.min, t: stamp.get("w:" + w.id) || 0, z: +w.el.style.zIndex || 0 }));
@@ -41,7 +43,8 @@
   let upAt = 0; NX.shellUp = (over) => { over = over === true; if (NX.native && NX.me && (frontNow() || NX.paired) && (over || Date.now() - upAt > 200)) { upAt = Date.now(); const L = over || enter() ? float && spots() : null; if (L) { told = JSON.stringify(L); toldAt = Date.now(); } api("/shell/up", L ? { over, rects: L } : { over }); } };
   NX.shellBack = (id) => api("/shell/down", { to: id || 0 });
   if (NX.native) NX.browserHide = NX.nativeHideActive = () => NX.shellUp();
-  const FLY = ["start", "qs", "cal", "ctx", "widgets", "snapfly", "clip", "taskview", "switcher"], OVER = ["nx-proj", "nx-run", "nx-snip", "nx-cpick", "nx-qs", "nx-grid", "nx-keys", "nx-sec", "nx-alarm", "nx-saver"];
+  if (!$("tb-peek")) { const P = document.createElement("div"); P.id = "tb-peek"; P.hidden = true; document.body.appendChild(P); } // (here from the start, so it's watched like the other menus)
+  const FLY = ["start", "qs", "cal", "ctx", "widgets", "snapfly", "clip", "taskview", "switcher", "tb-peek"], OVER = ["nx-proj", "nx-run", "nx-snip", "nx-cpick", "nx-qs", "nx-grid", "nx-keys", "nx-sec", "nx-alarm", "nx-saver"];
   const shown = () => { const L = [...FLY.map($).filter((e) => e && !e.hidden), ...OVER.map($).filter(Boolean)], s = document.querySelector("body > .nx-sym"); if (s) L.push(s); return L; };
   // where the taskbar and the open menus are, in dots of the screen (null: something fills the screen)
   function spots() {

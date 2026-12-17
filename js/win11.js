@@ -20,6 +20,7 @@
       Object.assign(c.style, { position: "absolute", left: "0", top: "0", width: r.width + "px", height: r.height + "px", transform: "translate(" + Math.round((FW - r.width * k) / 2) + "px," + Math.round((FH - r.height * k) / 2) + "px) scale(" + k + ")", transformOrigin: "0 0", pointerEvents: "none", margin: 0, zIndex: 0, opacity: 1 });
       c.setAttribute("aria-hidden", "true"); c.inert = true; face.innerHTML = ""; face.classList.add("tv-live"); face.appendChild(c);
     });
+    if (NX.realShots) NX.realShots(list.map((w) => w.x), (id) => tv.querySelector(`.tv-card[data-id="x:${id}"] .tv-face`));
     if (NX.desks) NX.desks.strip(tv, () => { tv.hidden = true; NX.taskView(); });
     tv.querySelectorAll("[data-id]").forEach((c) => { c.onclick = (e) => { if (e.target.closest("[data-x]")) return; const it = list.find((x) => x.key === c.dataset.id); if (it) NX.goWin(it); tv.hidden = true; }; c.onkeydown = (e) => { if (e.key === "Enter") c.click(); }; });
     tv.querySelectorAll("[data-x]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const it = list.find((x) => x.key === b.dataset.x); if (it && it.x) { NX.realClose(it.x); NX.xwins = NX.xwins.filter((x) => x.id !== it.x); b.closest(".tv-card").remove(); return; } NX.close(b.dataset.x); tv.hidden = true; NX.taskView(); }));
