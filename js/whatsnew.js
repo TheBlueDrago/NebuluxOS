@@ -1,8 +1,16 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.9.0";
+  NX.version = "4.9.1";
   NX.whatsNew = [
+    ["Nebulux Slides, made new", "Draw on the slide itself: pictures, dozens of shapes, text, tables and charts you drag, resize, line up and turn. Themes, ways to come in and change slides, and a show with a pen, a black screen, all slides at a glance and a speaker view with your notes and a clock."],
+    ["Nebulux Write, made new", "Real pages with headers, footers and page numbers, styles, tables, lists, checklists, pictures, columns, a list of the headings and spelling. What you see on the page is what prints."],
+    ["Nebulux Sheets, made new", "More than 190 formulas, charts, filters, sorting, colors that follow the numbers, drop-down lists, several sheets and big tables that stay quick."],
+    ["Files that open everywhere", "Documents, spreadsheets and slides are saved as real .docx, .xlsx and .pptx files, with Save, Save as and Open windows, so school and work can open them in their own programs."],
+    ["26 templates with real pictures", "A letter, a resume, a budget, an invoice, a planner, a lesson, a quiz and more. Pick one by how it looks in Write, Sheets or Slides."],
+    ["Phone Share", "Scan a code with your phone's camera, and send photos, files and words to this computer, or from it to the phone. It goes straight over your own Wi-Fi with nothing to install. In File Explorer, right-click a file and pick Send to my phone."],
+    ["Fonts", "See every font on this computer, try them with your own words, and add more: right-click a .ttf or .otf file and pick Install font."],
+    ["Pictures of your windows", "The taskbar, Alt + Tab and Task View show what's in the web browser, Store apps and Windows programs, not only their icons. Hover an app on the taskbar to see every window it has."],
     ["Start and menus over your app", "Open Start, Search, quick settings, notifications or the clipboard over a full-size app, and the app stays in view behind it. Press Esc or click the app to go on where you were."],
     ["Your windows in front of apps", "Calculator, File Explorer, Notepad and the other Nebulux OS windows now float over the web browser, Store apps and Windows programs. Move them around while the app stays in view. Click the app to bring it back in front."],
     ["Pick it, and it's typed", "Clipboard history (Nebulux + V) and Symbols (Nebulux + .) put what you pick straight into the app you're using."],
@@ -440,6 +448,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "All your windows in Alt + Tab"); // what came before 4.9.0 (4.8.9 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Start and menus over your app"); // what came before 4.9.1 (4.9.0 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
