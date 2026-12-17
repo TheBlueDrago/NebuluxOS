@@ -322,25 +322,30 @@
   document.addEventListener("nx:prefs", () => setTimeout(deskWidgets, 30)); document.addEventListener("nx:todos", () => setTimeout(deskWidgets, 30)); setInterval(deskWidgets, 15000); setTimeout(deskWidgets, 1500);
 
   // ---------- Nebulux + Shift + S: take the screen, then drag over the part you want (Esc keeps all of it) ----------
-  NX.snipArea = async () => {
-    if (document.getElementById("nx-snip")) return; if (NX.shell) NX.shell.closeFlyouts();
-    let r; try { r = await take(true, true); } catch (e) { NX.toast(e.message); return; }
-    const url = await NX.fs.url(r.path).catch(() => null); if (!url) { shotThumb(r); return; }
-    const o = document.createElement("div"); o.id = "nx-snip"; o.innerHTML = `<img alt="" draggable="false"><div class="sa-box" hidden></div><p class="sa-tip">Drag over the part you want. Esc keeps the whole screen.</p>`; document.body.appendChild(o);
+  NX.snipArea = (mine) => new Promise((give) => { pickArea((x) => { if (mine) give(x); else { if (x) shotThumb(x); give(x); } }); });
+  async function pickArea(end) {
+    if (document.getElementById("nx-snip")) return end(null); if (NX.shell) NX.shell.closeFlyouts();
+    let r; try { r = await take(true, true); } catch (e) { NX.toast(e.message); return end(null); }
+    const url = await NX.fs.url(r.path).catch(() => null); if (!url) return end(r);
+    const o = document.createElement("div"); o.id = "nx-snip"; o.innerHTML = `<img alt="" draggable="false"><div class="sa-box" hidden></div><p class="sa-tip">Drag over the part you want, or click a window. Esc keeps the whole screen.</p>`; document.body.appendChild(o);
     const img = o.querySelector("img"), box = o.querySelector(".sa-box"); img.src = url; await img.decode().catch(() => {});
     let a = null, sel = null; const done = () => { removeEventListener("keydown", key, true); o.remove(); };
-    const key = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(); shotThumb(r); } };
+    const key = (e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(); end(r); } };
     addEventListener("keydown", key, true);
     const at = (e) => { const b = img.getBoundingClientRect(); return [Math.max(0, Math.min(b.width, e.clientX - b.left)), Math.max(0, Math.min(b.height, e.clientY - b.top)), b]; };
     o.onpointerdown = (e) => { e.preventDefault(); o.setPointerCapture(e.pointerId); a = at(e); };
-    o.onpointermove = (e) => { if (!a) return; const p = at(e), b = a[2]; sel = { x: Math.min(a[0], p[0]), y: Math.min(a[1], p[1]), w: Math.abs(p[0] - a[0]), h: Math.abs(p[1] - a[1]), bw: b.width, bh: b.height };
+    // the windows as they were when the picture was taken, the one in front first
+    const wins = [...NX.wins.values()].filter((w) => !w.min && w.el && w.el.offsetWidth).map((w) => w.el).sort((x, y) => (+getComputedStyle(y).zIndex || 0) - (+getComputedStyle(x).zIndex || 0)).map((x) => x.getBoundingClientRect());
+    const under = (p) => { const b = p[2], sx = innerWidth / b.width, sy = innerHeight / b.height, w = wins.find((q) => p[0] * sx >= q.left && p[0] * sx <= q.right && p[1] * sy >= q.top && p[1] * sy <= q.bottom); if (!w) return null; const x = Math.max(0, w.left / sx), y = Math.max(0, w.top / sy); return { x, y, w: Math.min(b.width, w.right / sx) - x, h: Math.min(b.height, w.bottom / sy) - y, bw: b.width, bh: b.height }; };
+    const mark = (b, q) => { box.hidden = !q; if (q) { box.style.left = b.left + q.x + "px"; box.style.top = b.top + q.y + "px"; box.style.width = q.w + "px"; box.style.height = q.h + "px"; } };
+    o.onpointermove = (e) => { if (!a) { const p = at(e); mark(p[2], under(p)); return; } const p = at(e), b = a[2]; sel = { x: Math.min(a[0], p[0]), y: Math.min(a[1], p[1]), w: Math.abs(p[0] - a[0]), h: Math.abs(p[1] - a[1]), bw: b.width, bh: b.height };
       box.hidden = false; box.style.left = b.left + sel.x + "px"; box.style.top = b.top + sel.y + "px"; box.style.width = sel.w + "px"; box.style.height = sel.h + "px"; };
-    o.onpointerup = async () => { a = null; if (!sel || sel.w < 6 || sel.h < 6) { sel = null; box.hidden = true; return; }
+    o.onpointerup = async () => { const from = a; a = null; if (!sel || sel.w < 6 || sel.h < 6) { sel = from && under(from); if (!sel) { box.hidden = true; return; } }
       const kx = img.naturalWidth / sel.bw, ky = img.naturalHeight / sel.bh, c = document.createElement("canvas"); c.width = Math.round(sel.w * kx); c.height = Math.round(sel.h * ky);
       c.getContext("2d").drawImage(img, sel.x * kx, sel.y * ky, c.width, c.height, 0, 0, c.width, c.height); done();
-      try { const blob = await new Promise((ok) => c.toBlob(ok, "image/png")), out = await NX.fs.upload(NX.fs.parent(r.path), NX.fs.base(r.path).replace(/\.png$/i, "") + " (part).png", blob); NX.filesChanged && NX.filesChanged(); shotThumb(out); } catch (er) { NX.toast(er.message); shotThumb(r); } };
+      try { const blob = await new Promise((ok) => c.toBlob(ok, "image/png")), out = await NX.fs.upload(NX.fs.parent(r.path), NX.fs.base(r.path).replace(/\.png$/i, "") + " (part).png", blob); if (NX.native && NX.prefs().shotClip !== false) NX.api("POST", "/clip/image", { path: out.path }).catch(() => {}); NX.filesChanged && NX.filesChanged(); end(out); } catch (er) { NX.toast(er.message); end(r); } };
     NX.snipTest = { select: (x, y, w, h) => { const b = img.getBoundingClientRect(); sel = { x, y, w, h, bw: b.width, bh: b.height }; return o.onpointerup(); } };
-  };
+  }
 
   // ---------- after a screenshot, a small picture of it floats in the corner for 6 seconds: click it to open it in Photos ----------
   const take = NX.screenshot || (async () => { throw new Error("Screenshots aren't available here."); });
@@ -349,12 +354,12 @@
   }
   async function shotThumb(r) {
     let el = document.getElementById("nx-shot"); if (el) el.remove();
-    el = document.createElement("button"); el.id = "nx-shot"; el.setAttribute("aria-label", "Screenshot saved. Open it in Photos"); el.title = "Saved in Pictures. Click to open it";
+    el = document.createElement("button"); el.id = "nx-shot"; el.setAttribute("aria-label", "Screenshot saved. Open it in Snipping Tool"); el.title = "Saved in Pictures. Click to draw on it, crop it or copy it";
     el.innerHTML = `<img alt=""><span>Screenshot saved</span>`; document.body.appendChild(el);
     try { el.querySelector("img").src = await NX.fs.url(r.path); } catch (e) { /* the text is enough */ }
     setTimeout(() => { if (NX.popEl && el.isConnected) NX.popEl(el, 5400, () => el.click()); }, 450); // in front of an app too
     const t = setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 300); }, 6000);
-    el.onclick = () => { clearTimeout(t); el.remove(); NX.open("photos", { path: r.path }); };
+    el.onclick = () => { clearTimeout(t); el.remove(); NX.open("snip", { path: r.path }); };
   }
 
   // ---------- auto-hide the taskbar: it slides away, and comes back when the pointer touches the bottom of the screen ----------

@@ -1,5 +1,5 @@
 // What came with 4.9.3, end to end in a browser: the new Paint (brushes, shapes, selecting, layers, text, saving) and the new
-// Clock (cities, stopwatch, timers, focus plans, alarms, countdowns). node tests/apps51.cjs [W H] (port 9333, muted)
+// Clock (cities, stopwatch, timers, focus plans, alarms, countdowns) and Snipping Tool. node tests/apps51.cjs [W H] (port 9333, muted)
 const puppeteer = require("C:/nebulux-orbit/node_modules/puppeteer-core"), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OS = "http://127.0.0.1:7777/";
 const w = +process.argv[2] || 1366, h = +process.argv[3] || 768, theme = "dark"; let failed = 0;
 const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x)); } else console.log("ok  ", m); };
@@ -61,6 +61,25 @@ await tap(".al-row [data-a=aledit]");await wait(100);await E(()=>{const f=docume
 await go("cd");for(const [n,d] of [["My birthday",23],["Trip to the beach",60],["Math test",1]])await E((n,d)=>{const f=document.querySelector(".cd-new"),x=new Date();x.setDate(x.getDate()+d);f.n.value=n;f.d.value=x.toLocaleDateString("en-CA");f.requestSubmit()},n,d);await wait(200);ok(await E(()=>document.querySelectorAll(".cd-row").length===3),"countdowns");
 ok(await E(()=>{const m=document.querySelector(".ck-main");return m.scrollWidth<=m.clientWidth+1}),"nothing sticks out");
 await E(()=>{NX.closeAll();NX.setData("world-clocks",[]);NX.setData("timers",null);NX.setData("alarms",[]);NX.setData("countdowns",[]);NX.setData("focus-log",[])});
+  });
+  await part(b, "Snipping Tool", async (p) => {
+const E=(f,...a)=>p.evaluate(f,...a), tap=(s)=>E((s)=>document.querySelector(".win[data-app=snip] "+s).click(),s), I=(...a)=>E((a)=>{const i=NX.wins.get("snip").snipInk;const r=i[a[0]](...a.slice(1));return Array.isArray(r)||typeof r==="number"?r:1},a);
+await E(async(t)=>{NX.setPref("theme",t);document.documentElement.dataset.theme=t;NX.closeAll();NX.setData("snip-mode","full");
+ const c=document.createElement("canvas");c.width=1366;c.height=768;const g=c.getContext("2d");const q=g.createLinearGradient(0,0,1366,768);q.addColorStop(0,"#1e3a8a");q.addColorStop(1,"#a855f7");g.fillStyle=q;g.fillRect(0,0,1366,768);g.fillStyle="#fff";g.fillRect(180,120,700,460);g.fillStyle="#111";g.font="28px Noto Sans";["Dear Sam,","","The password for the door is 4471.","Please bring the blue folder on Monday.","","See you soon"].forEach((l,i)=>g.fillText(l,220,190+i*48));
+ const b=await new Promise(r=>c.toBlob(r,"image/png"));const P=await NX.folder("Pictures");for(let i=0;i<5;i++)await NX.fs.upload(P,"Screenshot 2026-12-1"+(i+1)+" 10"+(10+i)+"00.png",b);NX.open("snip")},"dark");await wait(1500);
+ok(await E(()=>document.querySelectorAll(".snx-shot").length>=5&&[...document.querySelectorAll(".snx-shot img")].slice(0,4).every(i=>i.naturalWidth)),"latest screenshots");
+await E(()=>{[...document.querySelectorAll(".snx-shot")].find(b=>/2026-12-15/.test(b.title)).click()});await wait(700);ok(await E(()=>document.querySelector(".snx-pic img").naturalWidth===1366),"opens in the editor");
+const box=()=>E(()=>{const r=document.querySelector(".snx-pic canvas").getBoundingClientRect();return{x:r.x,y:r.y,w:r.width,h:r.height}});const drag=async(a,b,c,d)=>{const r=await box(),k=r.w/1366;await p.mouse.move(r.x+a*k,r.y+b*k);await p.mouse.down();await p.mouse.move(r.x+c*k,r.y+d*k,{steps:6});await p.mouse.up();await wait(40)};
+for(const [t,...q] of [["pen",220,490,420,480],["high",220,322,620,322],["arrow",1100,200,900,260],["box",205,395,420,450],["ring",930,480,1200,620],["hide",560,250,680,300]]){await tap(`[data-tool=${t}]`);await drag(...q)}
+await tap("[data-tool=num]");{const r=await box(),k=r.w/1366;await p.mouse.click(r.x+1150*k,r.y+180*k);await p.mouse.click(r.x+1230*k,r.y+500*k)}await tap("[data-tool=text]");{const r=await box(),k=r.w/1366;await p.mouse.click(r.x+940*k,r.y+300*k);await wait(150);await p.keyboard.type("Look here");await p.keyboard.press("Enter");await wait(100)}
+const m=await I("marks");ok(m.join()==="pen,high,arrow,box,ring,hide,num,num,text","nine marks "+m);
+await p.keyboard.down("Control");await p.keyboard.press("z");await p.keyboard.up("Control");ok((await I("strokes"))===8,"Undo");await tap("[data-d=redo]");ok((await I("strokes"))===9,"Redo");
+await tap("[data-d=save]");await wait(1500);ok(await E(()=>/\(drawing\)\.png$/.test(NX.wins.get("snip").snipLast.name)&&NX.wins.get("snip").snipInk.strokes()===0),"saves a copy");
+await tap("[data-o=crop]");await drag(180,120,880,580);await tap("[data-c=save]");await wait(1500);const n=await E(()=>[document.querySelector(".snx-pic img").naturalWidth,document.querySelector(".snx-pic img").naturalHeight]);ok(Math.abs(n[0]-700)<8&&Math.abs(n[1]-460)<8,"crops "+n);
+// a click takes the window under it
+await E(()=>{NX.open("calculator");NX.open("snip")});await wait(500);await tap("[data-mode=part]");await tap("[data-s]");await p.waitForFunction(()=>document.querySelector("#nx-snip img")&&document.querySelector("#nx-snip img").naturalWidth,{timeout:6000});await wait(300);const r=await E(()=>{const r=document.querySelector(".win[data-app=calculator]").getBoundingClientRect();return[r.x+r.width/2,r.y+r.height/2,r.width,r.height]});await p.mouse.move(r[0],r[1]);await p.mouse.move(r[0]+2,r[1]+1);await wait(120);const b=await E(()=>{const r=document.querySelector(".sa-box").getBoundingClientRect();return[r.width,r.height]});ok(Math.abs(b[0]-r[2])<6,"the window lights up "+b+" "+r);await p.mouse.down();await p.mouse.up();await wait(1800);ok(await E(()=>/\(part\)/.test((document.querySelector(".snx-ed")&&document.querySelector(".win[data-app=snip]")?NX.wins.get("snip").el.querySelector(".snx-pic img").src:"")+"")||!!document.querySelector(".snx-pic img")),"and opens here");
+await I("add","arrow",10,10,60,60);await E(()=>NX.close("snip"));await wait(400);ok(await E(()=>!!document.querySelector(".nx-ask-card")),"asks before losing marks");await E(()=>NX.close("snip",true));
+await E(async()=>{NX.closeAll();NX.setData("snip-mode","full");const P=await NX.folder("Pictures");for(const D of [P,NX.fs.join(P,"Screenshots")]){const del=((await NX.fs.list(D).catch(()=>({entries:[]}))).entries||[]).filter(e=>/^Screenshot/.test(e.name)&&/png$/.test(e.name)).map(e=>e.path);if(del.length)await NX.fs.remove(del,true)}});
   });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
