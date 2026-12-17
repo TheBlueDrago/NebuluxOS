@@ -16,12 +16,12 @@
   const DAY = 864e5, serial = (y, m, d) => Date.UTC(y, m - 1, d) / DAY + 25569, dateOf = (n) => new Date(Math.round((n - 25569) * DAY));
   const MON = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"], WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
   const monthOf = (s) => { s = s.toLowerCase(); return s.length < 3 ? -1 : MON.findIndex((m) => m.startsWith(s)); };
-  let dayFirst = false; try { const p = new Intl.DateTimeFormat().formatToParts(new Date(2020, 10, 25)).filter((x) => x.type !== "literal"); dayFirst = p[0].type === "day"; } catch (e) { /* month first */ }
-  const DATE = () => (dayFirst ? "dd/mm/yyyy" : "m/d/yyyy"), okDate = (y, m, d) => { if (y < 100) y += y < 50 ? 2000 : 1900; if (m < 1 || m > 12 || d < 1 || d > new Date(Date.UTC(y, m, 0)).getUTCDate() || y < 1900 || y > 9999) return null; return serial(y, m, d); };
+  let dayF = null; const dayFirst = () => { if (dayF == null) { dayF = false; try { const p = new Intl.DateTimeFormat().formatToParts(new Date(2020, 10, 25)).filter((x) => x.type !== "literal"); dayF = p[0].type === "day"; } catch (e) { /* month first */ } } return dayF; }; // asked only when a sheet needs it: it is slow the first time
+  const DATE = () => (dayFirst() ? "dd/mm/yyyy" : "m/d/yyyy"), okDate = (y, m, d) => { if (y < 100) y += y < 50 ? 2000 : 1900; if (m < 1 || m > 12 || d < 1 || d > new Date(Date.UTC(y, m, 0)).getUTCDate() || y < 1900 || y > 9999) return null; return serial(y, m, d); };
   function readDate(s) {
     let m;
     if ((m = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s))) { const v = okDate(+m[1], +m[2], +m[3]); return v == null ? null : [v, s.includes("-") ? "yyyy-mm-dd" : DATE()]; }
-    if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})$/.exec(s))) { const v = dayFirst ? okDate(+m[3], +m[2], +m[1]) : okDate(+m[3], +m[1], +m[2]); return v == null ? null : [v, DATE()]; }
+    if ((m = /^(\d{1,2})[-/.](\d{1,2})[-/.](\d{4}|\d{2})$/.exec(s))) { const v = dayFirst() ? okDate(+m[3], +m[2], +m[1]) : okDate(+m[3], +m[1], +m[2]); return v == null ? null : [v, DATE()]; }
     if ((m = /^([A-Za-z]{3,9})\.? (\d{1,2})(?:st|nd|rd|th)?,? (\d{4})$/.exec(s))) { const k = monthOf(m[1]), v = k < 0 ? null : okDate(+m[3], k + 1, +m[2]); return v == null ? null : [v, "mmm d, yyyy"]; }
     if ((m = /^(\d{1,2})[- ]([A-Za-z]{3,9})\.?[- ,]+(\d{4}|\d{2})$/.exec(s))) { const k = monthOf(m[2]), v = k < 0 ? null : okDate(+m[3], k + 1, +m[1]); return v == null ? null : [v, "d mmm yyyy"]; }
     return null;

@@ -88,7 +88,7 @@
         rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 128000 } : undefined); rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
         rec.onstop = async () => {
           const d = ran + (M.classList.contains("held") ? 0 : (Date.now() - from) / 1000), at = Date.now() - d * 1000, pk = squeeze(L, 160), mk = marks; off(); body.classList.remove("rec"); go.setAttribute("aria-label", "Start recording"); if (throwAway || !chunks.length) { if (!dead) { home(); side(); } return; }
-          const blob = new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] }); chunks = [];
+          let blob = new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] }); chunks = []; if (/webm/.test(blob.type)) blob = await NX.fixWebm(blob, d);
           try { const r = await NX.fs.upload(await NX.folder("Music"), "Recording " + stamp() + (/mp4/.test(blob.type) ? ".m4a" : ".webm"), blob); setFact(r.path, { d, pk, mk, at }); NX.filesChanged && NX.filesChanged(); if (dead) return NX.toast("Saved in Music as " + r.name + "."); await read(); await pick(r.path); } catch (e) { NX.toast(e.message || "The recording couldn't be saved."); if (!dead) home(); }
         };
         rec.start(1000); from = Date.now(); body.classList.add("rec", "open"); go.setAttribute("aria-label", "Stop recording"); live(); side(); try { wake = await navigator.wakeLock.request("screen"); } catch (e) { /* the screen may turn off; recording goes on */ }

@@ -380,6 +380,10 @@ function send(res, code, body, type, extra) { res.writeHead(code, Object.assign(
 // the session's watchdog checks this file: the OS page loaded and is talking to the helper
 let lastAlive = 0; const ALIVE = path.join(os.homedir(), ".nebulux-alive");
 const alive = () => { if (FAKE || Date.now() - lastAlive < 5000) return; lastAlive = Date.now(); fs.writeFile(ALIVE, String(lastAlive), () => {}); };
+// Nebulux OS's own code gets an address with its fingerprint in it, so the browser may keep it (and its compiled copy) for good: the screen is ready sooner. A new version has new fingerprints.
+const prints = new Map(), print = (data) => crypto.createHash("sha1").update(data).digest("hex").slice(0, 12);
+const printOf = (rel) => { try { const f = path.join(WWW, rel), st = fs.statSync(f), k = st.size + ":" + st.mtimeMs, o = prints.get(rel); if (o && o.k === k) return o.v; const v = print(fs.readFileSync(f)); prints.set(rel, { k, v }); return v; } catch (e) { return ""; } };
+const withPrints = (html) => html.replace(/(src|href)="((?:js|css)\/[\w./-]+\.(?:js|css))"/g, (m, a, f) => { const v = printOf(f); return v ? `${a}="${f}?v=${v}"` : m; });
 const server = http.createServer((req, res) => {
   if (req.headers.host !== HOST + ":" + PORT && req.headers.host !== "localhost:" + PORT) return send(res, 403, '{"error":"Forbidden"}');
   const url = new URL(req.url, "http://" + HOST + ":" + PORT);
@@ -427,14 +431,17 @@ const server = http.createServer((req, res) => {
     if (err) return send(res, 404, "Not found", "text/plain");
     const ext = path.extname(file).toLowerCase();
     if (rel === "/index.html" && !FAKE && !pageMarked) { pageMarked = true; fs.appendFile("/dev/ttyS0", "NEBULUX-BOOT page-requested at " + os.uptime().toFixed(1) + "s\n", () => {}); }
-    if (rel === "/index.html") data = Buffer.from(String(data).replace("<head>", `<head><script>window.NX_NATIVE=${JSON.stringify({ token: TOKEN, fake: FAKE })};</script>`));
-    send(res, 200, data, TYPES[ext] || "application/octet-stream", { "Cache-Control": "no-cache" });
+    if (rel === "/index.html") data = Buffer.from(withPrints(String(data)).replace("<head>", `<head><script>window.NX_NATIVE=${JSON.stringify({ token: TOKEN, fake: FAKE })};</script>`));
+    const v = url.searchParams.get("v"); if (v && v === printOf(path.relative(WWW, file).split(path.sep).join("/"))) return send(res, 200, data, TYPES[ext] || "application/octet-stream", { "Cache-Control": "max-age=31536000, immutable" });
+    const tag = rel === "/index.html" ? "" : '"' + print(data) + '"'; if (tag && req.headers["if-none-match"] === tag) return send(res, 304, "", TYPES[ext], { "Cache-Control": "no-cache", ETag: tag });
+    send(res, 200, data, TYPES[ext] || "application/octet-stream", Object.assign({ "Cache-Control": "no-cache" }, tag ? { ETag: tag } : {}));
   });
 });
 server.on("error", (e) => { console.error("Nebulux helper:", e.message); process.exit(1); });
 // never go down over one bad request: log it and keep serving (Wi-Fi, files and the rest keep working)
 process.on("uncaughtException", (e) => console.error("Nebulux helper kept going after:", e && e.stack || e));
 process.on("unhandledRejection", (e) => console.error("Nebulux helper kept going after:", e && e.stack || e));
+if (!FAKE) setImmediate(() => { try { withPrints(String(fs.readFileSync(path.join(WWW, "index.html")))); } catch (e) { /* made when the page asks */ } }); // ready (and read from the drive) before the browser starts
 server.listen(PORT, HOST, () => console.log("Nebulux helper on http://" + HOST + ":" + PORT + " serving " + WWW + (FAKE ? " (made-up devices)" : "")));
 
 // waking up from sleep: the clock jumps ahead while the computer sleeps, so the OS is told and shows the lock screen

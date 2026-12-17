@@ -998,15 +998,20 @@ NX.holidayGreeting = () => {
     t = setInterval(() => { if (pill) pill.querySelector("b").textContent = fmt(Date.now() - t0); }, 500);
   };
   const hide = () => { clearInterval(t); if (pill) pill.remove(); pill = null; };
+  let soon = false; // Nebulux + Shift + R: start, and the same keys stop it
+  const toggle = async () => { if (!NX.me || soon) return; if (pill) return NX.screenRec.stop(); if (!NX.native) return NX.toast("Recording the screen works when Nebulux OS runs from the USB drive."); soon = true; try { const r = await NX.api("GET", "/screenrec"); if (r.recording) await NX.screenRec.stop(); else if (r.available) await NX.screenRec.start(); else NX.toast("This computer can't record its screen."); } catch (e) { NX.toast(e.message); } soon = false; };
+  document.addEventListener("nx:key", (e) => { if (e.detail === "record") toggle(); });
+  addEventListener("keydown", (e) => { if (e.metaKey && e.shiftKey && !e.ctrlKey && !e.altKey && /^r$/i.test(e.key)) { e.preventDefault(); toggle(); } });
   NX.screenRec = {
     async start() {
-      try { if (NX.shell) NX.shell.closeFlyouts(); NX.minimize && NX.wins.has("snip") && NX.minimize("snip"); for (let k = 3; k > 0; k--) { NX.toast("Recording in " + k + "..."); await new Promise((r) => setTimeout(r, 1000)); }
+      try { if (NX.shell) NX.shell.closeFlyouts(); NX.minimize && NX.wins.has("snip") && NX.minimize("snip"); const c = document.createElement("div"); c.id = "nx-count"; c.setAttribute("role", "status"); document.body.appendChild(c); for (let k = 3; k > 0; k--) { c.innerHTML = `<b>${k}</b><span>Recording starts</span>`; if (NX.popEl) NX.popEl(c, 850); await new Promise((r) => setTimeout(r, 1000)); } c.remove(); await new Promise((r) => setTimeout(r, 120)); // (gone before the first picture)
+
         await NX.api("POST", "/screenrec/start"); t0 = Date.now(); show(); }
       catch (e) { NX.toast(e.message); }
     },
     async stop() {
       hide();
-      try { const r = await NX.api("POST", "/screenrec/stop"); NX.toast("Screen recording saved in Videos."); NX.filesChanged && NX.filesChanged(); return r; }
+      try { const r = await NX.api("POST", "/screenrec/stop"); NX.toast("Screen recording saved in Videos. Click to open it.", () => NX.openFile({ name: r.name, path: r.path, kind: "video" })); NX.filesChanged && NX.filesChanged(); return r; }
       catch (e) { NX.toast(e.message); }
     },
   };
