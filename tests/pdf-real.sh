@@ -8,4 +8,5 @@ for f in man gs packed chrome; do pdftotext "$O/in-$f.pdf" - > "$O/t1"; pdftotex
 pdftotext "$O/joined.pdf" - | tr '\n' ' ' | grep -q "Third (3) page.*Bonjour été €5 “ok”.*First page"; ok $? "joined in the new order, with its letters: $(pdftotext "$O/joined.pdf" - | tr '\n' ' ' | head -c 120)"
 gs -q -dNOPAUSE -dBATCH -sDEVICE=ppmraw -dUseCropBox -r72 -sOutputFile="$O/gs-signed-%d.ppm" "$O/signed.pdf"; ok $? "ghostscript draws the signed one"
 node tests/pdf-look.cjs "$O"/pic-signed-1.ppm "$O"/pic-signed-2.ppm "$O"/gs-signed-1.ppm "$O"/gs-signed-2.ppm; [ $? = 0 ] || bad=$((bad+1))
+node tests/pdf-pages.cjs "$O/signed.pdf" || bad=$((bad+1))
 [ $bad = 0 ] && echo "all ok" || { echo "$bad not ok"; exit 1; }

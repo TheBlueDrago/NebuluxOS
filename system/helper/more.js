@@ -252,6 +252,23 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (!heicBusy.has(out)) heicBusy.set(out, (async () => { fs.mkdirSync(HEIC_DIR, { recursive: true }); const tmp = out + ".part.jpg"; const r = await run("heif-convert", ["-q", "88", p, tmp], 60000); if (!r.ok || !fs.existsSync(tmp)) throw new Error("no"); fs.renameSync(tmp, out); return out; })().finally(() => heicBusy.delete(out)));
     return heicBusy.get(out);
   }
+  // 4.9.6: one page of a PDF as a picture, for writing on it and putting pages in order (poppler draws it; at most two at a time, newest first)
+  const PDF_DIR = path.join(os.tmpdir(), "nx-pdf"), pdfWait = []; let pdfNow = 0;
+  async function pdfPage(p, st, n, r) {
+    const key = require("crypto").createHash("sha1").update([p, st.size, st.mtimeMs, n, r].join(":")).digest("hex"), out = path.join(PDF_DIR, key + ".jpg"); if (fs.existsSync(out)) return out;
+    while (pdfNow >= 2) await new Promise((ok) => pdfWait.push(ok)); pdfNow++;
+    try {
+      if (fs.existsSync(out)) return out; fs.mkdirSync(PDF_DIR, { recursive: true }); const tmp = path.join(PDF_DIR, key + "-" + Math.random().toString(36).slice(2, 8));
+      const x = await run("pdftoppm", ["-cropbox", "-jpeg", "-jpegopt", "quality=88", "-r", String(r), "-f", String(n), "-l", String(n), "-singlefile", p, tmp], 40000); if (!x.ok || !fs.existsSync(tmp + ".jpg")) { fs.rm(tmp + ".jpg", () => {}); throw new Error("no"); } fs.renameSync(tmp + ".jpg", out);
+      // the pictures live in memory on the USB, so only the newest 60 MB stay
+      const L = fs.readdirSync(PDF_DIR).map((f) => { try { const s = fs.statSync(path.join(PDF_DIR, f)); return [f, s.size, s.mtimeMs]; } catch (e) { return [f, 0, 0]; } }).sort((a, b) => b[2] - a[2]); let sum = 0; for (const [f, z] of L) { sum += z; if (sum > 60 * 1048576 && path.join(PDF_DIR, f) !== out) fs.rm(path.join(PDF_DIR, f), () => {}); } return out;
+    } finally { pdfNow--; const next = pdfWait.pop(); if (next) next(); }
+  }
+  function pdfPicture(req, res, url, p, st) {
+    const q = (k, d) => parseInt(url.searchParams.get(k), 10) || d, n = Math.max(1, Math.min(99999, q("page", 1))), w = Math.max(1, Math.min(20000, q("w", 612))), h = Math.max(1, Math.min(20000, q("h", 792))), r = Math.max(8, Math.min(300, q("r", 100), Math.floor(3600 * 72 / Math.max(w, h)))), H = { "Cache-Control": "private, max-age=900", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'; style-src 'unsafe-inline'" };
+    if (FAKE) { const s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#fff"/><text x="${w * 0.1}" y="${h * 0.1}" font-family="sans-serif" font-size="${w * 0.04}" font-weight="700" fill="#222">Page ${n}</text>${Array.from({ length: 14 }, (_, i) => `<rect x="${w * 0.1}" y="${h * (0.15 + i * 0.05)}" width="${w * (i % 4 === 3 ? 0.5 : 0.8)}" height="${h * 0.012}" fill="#c9ccd3"/>`).join("")}</svg>`; res.writeHead(200, Object.assign(H, { "Content-Type": "image/svg+xml" })); return res.end(req.method === "HEAD" ? "" : s); }
+    return pdfPage(p, st, n, r).then((jp) => { const z = fs.statSync(jp).size; res.writeHead(200, Object.assign(H, { "Content-Type": "image/jpeg", "Content-Length": z })); if (req.method === "HEAD") return res.end(); fs.createReadStream(jp).on("error", () => res.destroy()).pipe(res); }).catch(() => { if (!res.headersSent) res.writeHead(415); res.end(); });
+  }
   function rawFile(req, res, url) {
     let p; try { p = safe(url.searchParams.get("path") || ""); } catch (e) { res.writeHead(404); return res.end(); }
     let st; try { st = fs.statSync(p); } catch (e) { res.writeHead(404); return res.end(); }
@@ -260,6 +277,7 @@ module.exports = function more({ api, run, FAKE, event }) {
       if (FAKE || !fs.existsSync("/usr/bin/heif-convert")) { res.writeHead(415); return res.end(); }
       return heicJpeg(p, st).then((jp) => { const s2 = fs.statSync(jp); res.writeHead(200, { "Content-Type": "image/jpeg", "Content-Length": s2.size, "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'" }); if (req.method === "HEAD") return res.end(); fs.createReadStream(jp).on("error", () => res.destroy()).pipe(res); }, () => { res.writeHead(415); res.end(); });
     }
+    if (/\.pdf$/i.test(p) && url.searchParams.has("page")) return pdfPicture(req, res, url, p, st);
     const ext = path.extname(p).slice(1).toLowerCase(), type = MIME[ext] || (KINDS.text.test(p) ? "text/plain; charset=utf-8" : "application/octet-stream");
     const h = { "Content-Type": type, "Accept-Ranges": "bytes", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff", "Content-Security-Policy": "sandbox; default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'", "Content-Disposition": url.searchParams.get("dl") ? `attachment; filename*=UTF-8''${encodeURIComponent(path.basename(p))}` : "inline" };
     const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range || "");

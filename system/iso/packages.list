@@ -116,6 +116,7 @@ tesseract-ocr-eng
 cups
 cups-client
 cups-filters
+poppler-utils
 cups-ipp-utils
 avahi-daemon
 libnss-mdns

@@ -1,0 +1,16 @@
+// In the cloud: the real helper (not the made-up one) draws the pages of a PDF, the way the PDF Viewer asks for them. node tests/pdf-pages.cjs file.pdf
+const { spawn } = require("child_process"), fs = require("fs"), os = require("os"), path = require("path"), wait = (ms) => new Promise((r) => setTimeout(r, ms)); let bad = 0;
+const ok = (c, m, x) => { console.log((c ? "ok   " : "FAIL ") + m + (x === undefined ? "" : "  [" + x + "]")); if (!c) bad++; };
+// a JPEG's width and height
+const size = (b) => { for (let i = 2; i < b.length - 9;) { if (b[i] !== 255) { i++; continue; } const t = b[i + 1]; if (t >= 0xc0 && t <= 0xc3) return [b.readUInt16BE(i + 7), b.readUInt16BE(i + 5)]; i += 2 + b.readUInt16BE(i + 2); } return [0, 0]; };
+(async () => {
+  const dir = path.join(os.homedir(), "Documents"); fs.mkdirSync(dir, { recursive: true }); const p = path.join(dir, "Signed (test) it's.pdf"); fs.copyFileSync(process.argv[2], p); fs.writeFileSync(path.join(dir, "bad.pdf"), "hello");
+  const h = spawn(process.execPath, [path.join(__dirname, "../system/helper/nebulux-helper.js"), path.join(__dirname, "..")], { stdio: ["ignore", "inherit", "inherit"], env: { ...process.env, NX_FAKE: "" } }), U = "http://127.0.0.1:7777"; let page = "";
+  for (let i = 0; i < 40 && !page; i++) { await wait(250); page = await fetch(U + "/").then((r) => r.text()).catch(() => ""); }
+  const N = JSON.parse((/NX_NATIVE=(\{.*?\})/.exec(page) || [0, "{}"])[1]), get = async (f, q, k) => { const r = await fetch(`${U}/api/files/raw?k=${encodeURIComponent(k === undefined ? N.token : k)}&path=${encodeURIComponent(f)}&${q}`); return [r.status, r.headers.get("content-type"), Buffer.from(await r.arrayBuffer()), r.headers.get("cache-control")]; };
+  ok(N.token && !N.fake, "the helper runs for real"); let r = await get(p, "page=1&r=72&w=400&h=300"); ok(r[0] === 200 && r[1] === "image/jpeg" && size(r[2]).join() === "400,300" && /max-age/.test(r[3]), "page 1 at its own size", r[0] + " " + size(r[2]));
+  r = await get(p, "page=2&r=144&w=280&h=380"); ok(size(r[2]).join() === "560,760", "page 2, twice as sharp", size(r[2])); const t0 = Date.now(), all = await Promise.all([1, 2, 1, 2, 1, 2].map((n, i) => get(p, `page=${n}&r=${i < 2 ? 100 : 200}&w=400&h=400`))); ok(all.every((x) => x[0] === 200 && x[2].length > 2000), "six at once", Date.now() - t0 + " ms");
+  const t1 = Date.now(); await get(p, "page=1&r=200&w=400&h=400"); ok(Date.now() - t1 < 60, "the second time it's kept", Date.now() - t1 + " ms"); r = await get(p, "page=9&r=72&w=400&h=300"); ok(r[0] === 415, "a page that isn't there", r[0]); r = await get(path.join(dir, "bad.pdf"), "page=1&r=72&w=400&h=300"); ok(r[0] === 415, "a file that isn't a PDF", r[0]);
+  r = await get(p, "page=1&r=99999&w=400&h=300"); ok(size(r[2])[0] <= 1700, "never sharper than 300 dots an inch", size(r[2])); r = await get(p, "page=1&r=72&w=400&h=300", "nope"); ok(r[0] === 403 || r[0] === 401, "not without the key", r[0]); r = await get("/etc/passwd", "page=1&r=72"); ok(r[0] === 404, "only files in the user's folders", r[0]);
+  h.kill("SIGKILL"); fs.rmSync(p); console.log(bad ? bad + " wrong" : "all ok"); process.exit(bad ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });
