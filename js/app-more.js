@@ -70,47 +70,6 @@
       start();
     } };
 
-  // ---------- Voice Recorder: record from the microphone, saved in Music > Recordings ----------
-  A.recorder = { name: "Voice Recorder", icon: "recorder", builtIn: true, category: "Utilities", w: 520, h: 560, minW: 320, minH: 420, desc: "Record your voice, lessons or meetings.",
-    open(body, win) {
-      body.classList.add("vr");
-      body.innerHTML = `<div class="vr-top"><canvas class="vr-wave" width="440" height="120" aria-hidden="true"></canvas><div class="vr-time">0:00</div><p class="vr-msg">Press the button to start recording.</p>
-        <button class="vr-go" aria-label="Start recording"><i></i></button></div><h3>Recordings</h3><div class="vr-list"><p class="vr-none">Your recordings show up here. They're saved in Music.</p></div>`;
-      const go = $(".vr-go", body), cv = $(".vr-wave", body), g = cv.getContext("2d"), t = $(".vr-time", body), m = $(".vr-msg", body), list = $(".vr-list", body);
-      let stream = null, rec = null, chunks = [], t0 = 0, raf = 0, ac = null, an = null, tick = 0;
-      const draw = () => {
-        const W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
-        const data = new Uint8Array(an ? an.frequencyBinCount : 64); if (an) an.getByteFrequencyData(data);
-        const n = 48, bw = W / n; g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent") || "#7c5cff";
-        for (let i = 0; i < n; i++) { const vv = an ? data[Math.floor(i * data.length / n / 1.6)] / 255 : 0, h = Math.max(4, vv * H * .9); g.globalAlpha = .45 + vv * .55; g.beginPath(); g.roundRect(i * bw + 2, (H - h) / 2, bw - 4, h, 3); g.fill(); }
-        g.globalAlpha = 1; if (rec && rec.state === "recording") raf = requestAnimationFrame(draw);
-      };
-      draw();
-      const stopAll = () => { cancelAnimationFrame(raf); clearInterval(tick); if (stream) stream.getTracks().forEach((x) => x.stop()); stream = null; if (ac) ac.close().catch(() => {}); ac = an = null; };
-      win.onclose = () => { if (rec && rec.state === "recording") rec.stop(); stopAll(); };
-      const item = (name, blob) => {
-        const none = $(".vr-none", list); if (none) none.remove();
-        const row = document.createElement("div"); row.className = "vr-item"; const url = URL.createObjectURL(blob);
-        row.innerHTML = `<span>${NX.icon("recorder", 28)}</span><div><b>${NX.esc(name.replace(/\.webm$/, ""))}</b><audio controls src="${url}"></audio></div>`; list.prepend(row);
-      };
-      go.onclick = async () => {
-        if (rec && rec.state === "recording") { rec.stop(); return; }
-        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { m.textContent = "This computer can't record here."; return; }
-        try { stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } }); }
-        catch (e) { m.textContent = camErr(e, "microphone"); return; }
-        try { ac = new AudioContext(); an = ac.createAnalyser(); an.fftSize = 256; ac.createMediaStreamSource(stream).connect(an); } catch (e) { an = null; }
-        chunks = []; rec = new MediaRecorder(stream, recType("audio") ? { mimeType: recType("audio") } : undefined);
-        rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-        rec.onstop = async () => {
-          stopAll(); go.classList.remove("on"); go.setAttribute("aria-label", "Start recording"); m.textContent = "Saving..."; draw();
-          const blob = new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] }), name = "Recording " + stamp() + ".webm";
-          try { const r = await save("Music", name, blob); item(r.name || name, blob); m.textContent = "Saved in Music as " + (r.name || name) + "."; } catch (e) { m.textContent = e.message || "The recording couldn't be saved."; }
-        };
-        rec.start(1000); t0 = Date.now(); go.classList.add("on"); go.setAttribute("aria-label", "Stop recording"); m.textContent = "Recording. Press the button again to stop.";
-        tick = setInterval(() => { const s = Math.floor((Date.now() - t0) / 1000); t.textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); }, 250);
-        draw();
-      };
-    } };
 
   // ---------- Weather: now, the next 24 hours and the week, for your city or where you are ----------
   A.weather = { name: "Weather", icon: "weather", builtIn: true, category: "Utilities", w: 900, h: 640, minW: 360, minH: 420, desc: "The weather now, by the hour and for the week.",
