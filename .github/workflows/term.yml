@@ -1,0 +1,14 @@
+# The real command line behind Terminal, in the same Debian that Nebulux OS is made from
+name: term
+on:
+  workflow_dispatch:
+  push:
+    paths: ["js/term-core.js", "system/helper/term.js", "tests/term.cjs", "tests/term-real.cjs", "tests/term-real.sh", ".github/workflows/term.yml"]
+jobs:
+  term:
+    runs-on: ubuntu-latest
+    container: debian:12
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: apt-get update -qq && apt-get install -y -qq nodejs less nano vim-tiny procps iproute2 ncurses-bin libglib2.0-bin >/dev/null 2>&1; useradd -m -s /bin/bash ada; chown -R ada .; su ada -c "LANG=C.UTF-8 bash tests/term-real.sh"
