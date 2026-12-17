@@ -621,13 +621,18 @@ module.exports = function more({ api, run, FAKE, event }) {
   // (Chromium rewrites its processes' command lines, so every Chromium process counts as the screen's unless it is
   // clearly a web app window, which belongs to you)
   const coreProc = (cmd, comm) => (/^chrom/i.test(comm || "") && !/nebulux-web|NebuluxWeb|nebulux-chrome/.test(cmd)) || /class=NebuluxShell|--type=|crashpad|nebulux-helper\.js|\bXorg\b|\bopenbox\b|nebulux-session|\bpipewire\b|wireplumber|speech-dispatcher/.test(cmd);
+  const cpuSeen = { at: 0, ticks: new Map(), pct: new Map() };
   const procList = async () => {
     if (FAKE) return [{ pid: 101, name: "Web engine", cmd: "chromium --class=NebuluxShell", cpu: 7.5, mem: 380e6, mine: true, core: true }, { pid: 202, name: "VLC", cmd: "vlc", cpu: 3.1, mem: 120e6, mine: true, core: false }, { pid: 303, name: "System", cmd: "systemd", cpu: 0.1, mem: 12e6, mine: false, core: true }, ...Array.from({ length: 70 }, (x, i) => ({ pid: 1000 + i, name: "kworker/" + i, cmd: "[kworker/" + i + "]", cpu: 0, mem: 20e6 + i * 1e5, mine: false, core: false }))];
     const me = os.userInfo().username, r = await run("ps", ["-ww", "-eo", "pid=,user=,pcpu=,rss=,comm=,args=", "--sort=-pcpu"], 6000);
-    return (r.out || "").split("\n").map((l) => /^\s*(\d+)\s+(\S+)\s+([\d.]+)\s+(\d+)\s+(\S+)\s*(.*)$/.exec(l)).filter(Boolean).map((m) => ({ pid: +m[1], name: PNAMES[m[5]] || m[5], cmd: m[6].slice(0, 160), cpu: +m[3], mem: +m[4] * 1024, mine: m[2] === me, comm: m[5], core: coreProc(m[6], m[5]) || +m[1] === process.pid }));
+    // how busy each one is right now: the processor time it used since the last look (ps only knows the average of its whole life)
+    const now = Date.now(), cores = os.cpus().length || 1, gap = (now - cpuSeen.at) / 1000, ticks = new Map(), L = (r.out || "").split("\n").map((l) => /^\s*(\d+)\s+(\S+)\s+([\d.]+)\s+(\d+)\s+(\S+)\s*(.*)$/.exec(l)).filter(Boolean), pct = new Map();
+    for (const m of L) { let t = null; try { const s = fs.readFileSync("/proc/" + m[1] + "/stat", "latin1"), f = s.slice(s.lastIndexOf(")") + 2).split(" "); t = +f[11] + +f[12]; } catch (e) { /* gone already */ } if (t == null) continue; ticks.set(m[1], t); const was = cpuSeen.ticks.get(m[1]); pct.set(m[1], was != null && gap > 0.4 && gap < 30 && t >= was ? Math.min(100, (t - was) / gap / cores) : cpuSeen.pct.has(m[1]) && gap <= 0.4 ? cpuSeen.pct.get(m[1]) : +m[3] / cores); }
+    if (gap > 0.4) { cpuSeen.at = now; cpuSeen.ticks = ticks; cpuSeen.pct = pct; }
+    return L.map((m) => ({ pid: +m[1], name: PNAMES[m[5]] || m[5], cmd: m[6].slice(0, 160), cpu: Math.round((pct.has(m[1]) ? pct.get(m[1]) : +m[3] / cores) * 10) / 10, mem: +m[4] * 1024, mine: m[2] === me, comm: m[5], core: coreProc(m[6], m[5]) || +m[1] === process.pid }));
   };
   // up to 400 for Task Manager (it shows the top 60 and searches them all); every one is checked when something is ended
-  api["GET /processes"] = async () => { const all = await procList(); return { processes: all.slice(0, 400), total: all.length, shell: all.some((x) => x.core && /^chrom/i.test(x.comm || "")) || FAKE }; };
+  api["GET /processes"] = async () => { const all = await procList(); return { processes: all.sort((a, b) => b.cpu - a.cpu || b.mem - a.mem).slice(0, 400), total: all.length, shell: all.some((x) => x.core && /^chrom/i.test(x.comm || "")) || FAKE }; };
   api["POST /processes/end"] = async (b) => {
     const pid = +b.pid, p = (await procList()).find((x) => x.pid === pid);
     if (!p) throw new Error("That program isn't running any more.");
