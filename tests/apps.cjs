@@ -1017,7 +1017,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => !!document.querySelector("#start [data-snote=n1]") && /Camping list/.test(document.querySelector("#start [data-snote=n1]").textContent)), "and a word inside a note");
   await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setData("contacts", []); NX.setData("notebook", null); });
   // Terminal: type commands to make a folder, write a file, list, read it back, use history and Tab, and open apps
-  await p.evaluate(() => { NX.closeAll(); NX.open("terminal"); }); await wait(600);
+  await p.evaluate(() => { NX.closeAll(); NX.open("terminal", { easy: true }); }); await wait(600);
   { const typeCmd = async (c) => { await p.type(".win[data-app=terminal] .trm-in", c); await p.keyboard.press("Enter"); await wait(250); };
     await typeCmd("cd Documents"); await typeCmd("mkdir \"Term test\""); await p.type(".win[data-app=terminal] .trm-in", "cd Term"); }
   await p.keyboard.press("Tab"); await wait(250);
