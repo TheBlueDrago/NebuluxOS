@@ -1,8 +1,14 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.9.1";
+  NX.version = "4.9.2";
   NX.whatsNew = [
+    ["Photos, made new", "Your pictures and videos by day, with a look back at this week in other years. Search, albums and favorites on the side, pick many at once, bring pictures in from a USB drive or your phone, and a better Edit with one-click Make it better, Straighten and looks you can see first."],
+    ["Nebulux Routines", "Let the computer do it for you: at a time, when you sign in, when a USB drive goes in, when the charger comes out or when you open an app. Open apps and files, set the volume, switch to dark mode, start a focus session and more, one step after another."],
+    ["Task Manager, easier to read", "Apps come first, and Nebulux OS's own parts are in their own groups. A program that runs many times is counted once, with colors for what uses the most, and processor use is measured right now."],
+    ["Quicker folders of pictures", "File Explorer makes small copies of your photos, so big folders open fast. Videos show a picture from inside them too."],
+    ["Copy to folder, Move to folder", "Right-click files in File Explorer and pick where they go, without opening that folder first. Undo puts moved files back."],
+    ["A clearer light mode", "Windows, menus, lists and buttons have cleaner colors and edges in light mode."],
     ["Nebulux Slides, made new", "Draw on the slide itself: pictures, dozens of shapes, text, tables and charts you drag, resize, line up and turn. Themes, ways to come in and change slides, and a show with a pen, a black screen, all slides at a glance and a speaker view with your notes and a clock."],
     ["Nebulux Write, made new", "Real pages with headers, footers and page numbers, styles, tables, lists, checklists, pictures, columns, a list of the headings and spelling. What you see on the page is what prints."],
     ["Nebulux Sheets, made new", "More than 190 formulas, charts, filters, sorting, colors that follow the numbers, drop-down lists, several sheets and big tables that stay quick."],
@@ -448,6 +454,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Start and menus over your app"); // what came before 4.9.1 (4.9.0 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Nebulux Slides, made new"); // what came before 4.9.2 (4.9.1 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
