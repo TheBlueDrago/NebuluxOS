@@ -231,7 +231,7 @@
         history() { hist.forEach((h, i) => print(String(i + 1).padStart(4) + "  " + h, "dim")); },
         calc(a) { const s = a.join(""); if (!/^[\d+\-*/().%\s^]+$/.test(s)) throw new Error("Only numbers and + - * / ( ) % ^ work here."); const v = Function('"use strict";return (' + s.replace(/\^/g, "**") + ")")(); if (!isFinite(v)) throw new Error("That sum has no answer."); print(String(+v.toFixed(10))); },
         clear() { out.innerHTML = ""; },
-        exit() { NX.close("terminal"); },
+        exit() { if (opts && opts.exit) opts.exit(); else NX.close("terminal"); },
       };
       Object.assign(C, { dir: C.ls, type: C.cat, md: C.mkdir, copy: C.cp, move: C.mv, rename: C.ren, cls: C.clear, uname: C.ver, start: C.open, "?": C.help });
       async function run(raw) {
