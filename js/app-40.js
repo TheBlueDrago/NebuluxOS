@@ -118,9 +118,11 @@
       }
     };
     inp.oninput = run; run();
+    // Escape closes it and typing goes into it wherever the typing was
+    const keys = (e) => { if (!o.isConnected) { removeEventListener("keydown", keys, true); return; } if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } else if (document.activeElement !== inp && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === "Backspace")) inp.focus(); };
+    addEventListener("keydown", keys, true);
     inp.onkeydown = (e) => {
-      if (e.key === "Escape") { e.preventDefault(); close(); }
-      else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (items.length) { at = (at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; paint(); const b = res.querySelector(".on"); if (b) b.scrollIntoView({ block: "nearest" }); } }
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (items.length) { at = (at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; paint(); const b = res.querySelector(".on"); if (b) b.scrollIntoView({ block: "nearest" }); } }
       else if (e.key === "Enter") { e.preventDefault(); pick(at); }
     };
     res.onclick = (e) => { const b = e.target.closest("[data-k]"); if (b) pick(+b.dataset.k); };
@@ -174,50 +176,6 @@
     q.focus();
   };
 
-  // ---------- Calendar: a whole month with your events in each day (the same events as the taskbar's calendar) ----------
-  NX.apps.calendar = { name: "Calendar", icon: "calendar", builtIn: true, category: "Productivity", w: 980, h: 660, minW: 360, minH: 420, desc: "Your month at a glance, with your events and reminders.",
-    open(body, win, opts) {
-      body.classList.add("ca");
-      const key = (d) => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
-      let m = new Date(); m = new Date(m.getFullYear(), m.getMonth(), 1); let sel = key(new Date()); if (opts && /^\d{4}-\d\d-\d\d$/.test(opts.date || "")) { sel = opts.date; const d0 = new Date(opts.date + "T12:00"); m = new Date(d0.getFullYear(), d0.getMonth(), 1); }
-      const COLS = ["#7c5cff", "#22c55e", "#f97316", "#ec4899", "#0ea5e9"];
-      // Week view (4.4): the week around the day you picked, hour by hour, like Windows and macOS
-      let view = NX.data("ca-view", "month") === "week" ? "week" : "month";
-      const weekStart = () => { const d = new Date(sel + "T12:00"); d.setDate(d.getDate() - ((d.getDay() - NX.weekStart() + 7) % 7)); return d; };
-      const weekTitle = () => { const a = weekStart(), b = new Date(a); b.setDate(a.getDate() + 6); const mo = (d) => d.toLocaleDateString(undefined, { month: "long" }); return mo(a) + " " + a.getDate() + " to " + (a.getMonth() === b.getMonth() ? "" : mo(b) + " ") + b.getDate() + ", " + b.getFullYear(); };
-      const HH = 44;
-      const weekGrid = (ev, today) => {
-        const a = weekStart(), days = [...Array(7)].map((_, k) => { const d = new Date(a); d.setDate(a.getDate() + k); return d; });
-        const head = days.map((d) => { const kk = key(d); return `<button class="cw-dh ${kk === today ? "today" : ""} ${kk === sel ? "sel" : ""}" data-day="${kk}"><small>${d.toLocaleDateString(undefined, { weekday: "short" })}</small><b>${d.getDate()}</b></button>`; }).join("");
-        const allDay = days.map((d) => { const kk = key(d); return `<div class="cw-ad">${ev.filter((e) => e.date === kk && !e.time).map((e) => `<i style="--c:${e.color || COLS[0]}" title="${NX.esc(e.title)}">${NX.esc(e.title)}</i>`).join("")}</div>`; }).join("");
-        const hours = [...Array(24)].map((_, h) => `<span class="cw-h" style="top:${h * HH}px">${h ? NX.fmtTime(new Date(2000, 0, 1, h)).replace(":00", "") : ""}</span>`).join("");
-        const cols = days.map((d) => { const kk = key(d), now = new Date(); const nowLine = kk === today ? `<i class="cw-now" style="top:${(now.getHours() + now.getMinutes() / 60) * HH}px"></i>` : "";
-          return `<div class="cw-col ${kk === today ? "today" : ""}" data-wday="${kk}">${[...Array(24)].map((_, h) => `<button class="cw-slot" data-slot="${kk}|${h}" aria-label="${d.toDateString()}, ${h}:00" tabindex="-1"></button>`).join("")}${ev.filter((e) => e.date === kk && e.time).map((e) => { const [hh, mm] = e.time.split(":").map(Number); return `<div class="cw-e" style="top:${(hh + mm / 60) * HH}px;--c:${e.color || COLS[0]}" title="${NX.esc(e.title)}"><b>${NX.esc(e.title)}</b><small>${NX.esc(NX.fmtTime(new Date(e.date + "T" + e.time)))}</small></div>`; }).join("")}${nowLine}</div>`; }).join("");
-        return `<div class="cw"><div class="cw-top"><span></span>${head}</div><div class="cw-adrow"><span>All day</span>${allDay}</div><div class="cw-body"><div class="cw-inner" style="height:${24 * HH}px"><div class="cw-hours">${hours}</div>${cols}</div></div></div>`;
-      };
-      const draw = () => {
-        const ev = NX.calEvents ? NX.calEvents() : NX.data("events", []), today = key(new Date()), first = new Date(m), start = new Date(first); start.setDate(1 - ((first.getDay() - NX.weekStart() + 7) % 7));
-        let cells = ""; for (let k = 0; k < 42; k++) { const d = new Date(start); d.setDate(start.getDate() + k); const kk = key(d), es = ev.filter((e) => e.date === kk).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-          cells += `<button class="ca-d ${d.getMonth() !== m.getMonth() ? "out" : ""} ${kk === today ? "today" : ""} ${kk === sel ? "sel" : ""}" data-day="${kk}" aria-label="${d.toDateString()}${es.length ? ", " + es.length + " events" : ""}"><span class="ca-n">${d.getDate()}</span>${es.slice(0, 3).map((e) => `<i style="--c:${e.color || COLS[0]}" title="${e.time ? NX.esc(NX.fmtTime(new Date(e.date + "T" + e.time))) + " " : ""}${NX.esc(e.title)}">${NX.esc(e.title)}</i>`).join("")}${es.length > 3 ? `<small>+${es.length - 3} more</small>` : ""}</button>`; }
-        const sd = new Date(sel + "T12:00"), list = ev.filter((e) => e.date === sel).sort((a, b) => (a.time || "").localeCompare(b.time || ""));
-        body.innerHTML = `<div class="ca-main"><div class="ca-head"><h2>${view === "week" ? weekTitle() : m.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</h2><span class="ca-sp"></span><button class="btn sm ca-ics" data-ics="1" title="Import or export calendar files (.ics)">Import or export</button><div class="seg ca-vw" role="tablist" aria-label="View">${[["month", "Month"], ["week", "Week"]].map(([v, t]) => `<button role="tab" aria-selected="${view === v}" class="${view === v ? "on" : ""}" data-vw="${v}">${t}</button>`).join("")}</div><button class="btn" data-ca="today">Today</button><button class="btn" data-ca="-1" aria-label="${view === "week" ? "Last week" : "Last month"}">${NX.icon("back", 14)}</button><button class="btn" data-ca="1" aria-label="${view === "week" ? "Next week" : "Next month"}">${NX.icon("fwd", 14)}</button></div>
-          ${view === "week" ? weekGrid(ev, today) : `<div class="ca-wd">${NX.weekDays(["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"]).map((x) => `<span>${x}</span>`).join("")}</div><div class="ca-grid">${cells}</div>`}</div>
-          <aside class="ca-side"><h3>${sel === today ? "Today" : sd.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</h3>
-          <div class="ca-list">${list.length ? list.map((e) => `<div class="ca-e" style="--c:${e.color || COLS[0]}"><span><b>${NX.esc(e.title)}</b><small>${e.time ? NX.esc(NX.fmtTime(new Date(e.date + "T" + e.time))) : "All day"}${e.repeat ? " · " + ({ week: "Every week", month: "Every month", year: "Every year" }[e.repeat] || "") : ""}</small></span>${e.holiday ? "" : `<button class="btn sm" data-del="${e.id}" aria-label="Delete ${NX.esc(e.title)}">${NX.icon("trash", 12)}</button>`}</div>`).join("") : `<p class="ca-none">Nothing planned.</p>`}</div>${(() => { const up = ev.filter((e) => e.date > sel).sort((a, b) => (a.date + (a.time || "")).localeCompare(b.date + (b.time || ""))).slice(0, 5); return up.length ? `<h4 class="ca-uph">Coming up</h4><div class="ca-up">${up.map((e) => `<button class="ca-upi" data-day="${e.date}" style="--c:${e.color || COLS[0]}"><i></i><span><b>${NX.esc(e.title)}</b><small>${new Date(e.date + "T12:00").toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}${e.time ? ", " + NX.esc(NX.fmtTime(new Date(e.date + "T" + e.time))) : ""}</small></span></button>`).join("")}</div>` : ""; })()}
-          <form class="ca-add"><input name="n" maxlength="60" placeholder="Add an event" aria-label="Event name" required><input name="t" type="time" aria-label="Time (optional)"><select name="r" class="s-sel" aria-label="Repeat"><option value="">Doesn't repeat</option><option value="week">Every week</option><option value="month">Every month</option><option value="year">Every year</option></select><div class="ca-cols">${COLS.map((c, k) => `<label><input type="radio" name="c" value="${c}" ${k ? "" : "checked"}><i style="background:${c}" aria-label="Color ${c}"></i></label>`).join("")}</div><button class="btn primary" type="submit">Add</button><p class="ca-tip">You get a reminder when an event with a time starts.</p></form></aside>`;
-        body.querySelectorAll("[data-day]").forEach((b) => (b.onclick = () => { sel = b.dataset.day; const d = new Date(sel + "T12:00"); if (d.getMonth() !== m.getMonth()) m = new Date(d.getFullYear(), d.getMonth(), 1); draw(); }));
-        body.querySelectorAll("[data-ca]").forEach((b) => (b.onclick = () => { const a = b.dataset.ca; if (a === "today") { const t = new Date(); m = new Date(t.getFullYear(), t.getMonth(), 1); sel = key(t); } else if (view === "week") { const d = new Date(sel + "T12:00"); d.setDate(d.getDate() + 7 * +a); sel = key(d); m = new Date(d.getFullYear(), d.getMonth(), 1); } else m = new Date(m.getFullYear(), m.getMonth() + +a, 1); draw(); }));
-        body.querySelectorAll("[data-vw]").forEach((b) => (b.onclick = () => { view = b.dataset.vw; NX.setData("ca-view", view); draw(); }));
-        // Week view: click an hour to add an event then; it starts scrolled to the morning (or to now)
-        body.querySelectorAll("[data-slot]").forEach((b) => (b.onclick = () => { const [d, h] = b.dataset.slot.split("|"); sel = d; draw(); const f2 = $(".ca-add", body); if (f2) { f2.t.value = String(h).padStart(2, "0") + ":00"; f2.n.focus(); } }));
-        { const wb = $(".cw-body", body); if (wb) { const n = new Date(); wb.scrollTop = Math.max(0, (sel === key(n) ? n.getHours() - 2 : 7) * HH); } }
-        body.querySelectorAll("[data-del]").forEach((b) => (b.onclick = () => { NX.setData("events", NX.data("events", []).filter((x) => x.id !== b.dataset.del)); draw(); }));
-        const f = $(".ca-add", body); f.onsubmit = (e) => { e.preventDefault(); const L = NX.data("events", []); if (L.length >= 300) { NX.toast("That's a lot of events. Delete some old ones first."); return; }
-          L.push({ id: NX.uid(), date: sel, time: /^\d\d:\d\d$/.test(f.t.value) ? f.t.value : "", title: f.n.value.trim().slice(0, 60), told: "", repeat: ["week", "month", "year"].includes(f.r.value) ? f.r.value : "", color: (f.querySelector("[name=c]:checked") || {}).value || COLS[0] }); NX.setData("events", L); draw(); const n2 = $(".ca-add [name=n]", body); if (n2) n2.focus(); };
-      };
-      draw();
-    } };
-
   // ---------- Reminders: things to do, with a day and time if you like; it rings when one is due (also with the app closed) ----------
   const todos = () => NX.data("todos", []), saveTodos = (L) => { NX.setData("todos", L); document.dispatchEvent(new CustomEvent("nx:todos")); };
   // for Quick Search's "remind me to ... in 10 minutes / at 3pm"
@@ -233,37 +191,16 @@
   };
   NX.todosTick = (now) => {
     if (!NX.me) return; const d = now || new Date(), stamp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-    let ch = false; const L = todos(); for (const t of L) if (!t.done && !t.rang && t.due && t.due <= stamp) { t.rang = 1; ch = true; if (NX.alarms && NX.alarms.ring) NX.alarms.ring({ name: "Reminder: " + t.text, snooze: false }, d); }
+    let ch = false; const L = todos(); for (const t of L) if (!t.done && !t.rang && t.due && (t.due.length > 10 ? t.due : t.due + "T09:00") <= stamp) { t.rang = 1; ch = true; if (NX.alarms && NX.alarms.ring) NX.alarms.ring({ name: "Reminder: " + t.text, snooze: false }, d); }
     if (ch) saveTodos(L);
   };
   setInterval(() => NX.todosTick(), 15000);
   // the next time a repeating reminder is due (moved past now, keeping the same time of day)
   NX.nextDue = (t) => {
-    const d = new Date(t.due), now = new Date(); let n = 0;
-    do { if (t.repeat === "day") d.setDate(d.getDate() + 1); else if (t.repeat === "week") d.setDate(d.getDate() + 7); else d.setMonth(d.getMonth() + 1); } while (d <= now && ++n < 1000);
+    const d = new Date(t.due.length > 10 ? t.due : t.due + "T23:59"), now = new Date(); let n = 0;
+    do { if (t.repeat === "day") d.setDate(d.getDate() + 1); else if (t.repeat === "weekday") do d.setDate(d.getDate() + 1); while (!(d.getDay() % 6)); else if (/week$/.test(t.repeat)) d.setDate(d.getDate() + (t.repeat === "week" ? 7 : 14)); else if (t.repeat === "year") d.setFullYear(d.getFullYear() + 1); else d.setMonth(d.getMonth() + 1); } while (d <= now && ++n < 1000);
     const z = (x) => String(x).padStart(2, "0"); return d.getFullYear() + "-" + z(d.getMonth() + 1) + "-" + z(d.getDate()) + (t.due.length > 10 ? "T" + z(d.getHours()) + ":" + z(d.getMinutes()) : "");
   };
-  NX.apps.reminders = { name: "Reminders", icon: "reminders", builtIn: true, category: "Productivity", w: 560, h: 620, minW: 340, minH: 420, desc: "Things to do, with reminders when they're due.",
-    open(body) {
-      body.classList.add("rm"); let showDone = false;
-      const draw = () => {
-        const L = todos(), open = L.filter((t) => !t.done), done = L.filter((t) => t.done), now = (() => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 16); })();
-        const when = (t) => { if (!t.due) return ""; const d = new Date(t.due), today = new Date().toDateString() === d.toDateString(); return (today ? "Today" : d.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })) + (t.due.length > 10 ? ", " + NX.fmtTime(d) : ""); };
-        const item = (t) => `<div class="rm-it ${t.done ? "done" : ""} ${!t.done && t.due && t.due < now ? "late" : ""}" data-id="${t.id}"><label class="rm-ck"><input type="checkbox" ${t.done ? "checked" : ""} aria-label="Done"><i></i></label><span><b>${NX.esc(t.text)}</b>${t.due ? `<small>${NX.esc(when(t))}${t.repeat ? " · " + ({ day: "Every day", week: "Every week", month: "Every month" }[t.repeat] || "") : ""}</small>` : ""}</span><button class="rm-del" aria-label="Delete" title="Delete">${NX.icon("close", 12)}</button></div>`;
-        body.innerHTML = `<div class="rm-head"><h2>Reminders</h2><span>${open.length ? open.length + " to do" : "All done"}</span></div>
-          <form class="rm-add"><input name="t" maxlength="120" placeholder="Add a reminder" aria-label="Add a reminder" required><input name="d" type="datetime-local" aria-label="When (optional)"><select name="r" class="s-sel" aria-label="Repeat"><option value="">Once</option><option value="day">Every day</option><option value="week">Every week</option><option value="month">Every month</option></select><button class="btn primary" type="submit">Add</button></form>
-          <div class="rm-list">${open.length ? open.sort((a, b) => (a.due || "9999").localeCompare(b.due || "9999")).map(item).join("") : `<div class="rm-none big">${NX.icon("reminders", 64)}<b>All clear</b><p>Nothing to do. Type a reminder above, and pick a time if you want a nudge.</p></div>`}</div>
-          ${done.length ? `<button class="rm-show" type="button">${showDone ? "Hide" : "Show"} ${done.length} done</button>${showDone ? `<div class="rm-list">${done.map(item).join("")}</div><button class="btn sm rm-clear" type="button">Clear done</button>` : ""}` : ""}`;
-        const f = $(".rm-add", body); f.onsubmit = (e) => { e.preventDefault(); const L2 = todos(); L2.push({ id: NX.uid(), text: f.t.value.trim().slice(0, 120), due: f.d.value || "", done: false, repeat: f.d.value && ["day", "week", "month"].includes(f.r.value) ? f.r.value : "" }); saveTodos(L2); draw(); const n = $(".rm-add [name=t]", body); if (n) n.focus(); };
-        body.querySelectorAll(".rm-it").forEach((el) => { const id = el.dataset.id;
-          // a repeating reminder that gets checked off moves on to its next time instead of being done
-          el.querySelector("input").onchange = (e) => { saveTodos(todos().map((t) => (t.id !== id ? t : e.target.checked && t.repeat && t.due ? Object.assign({}, t, { due: NX.nextDue(t), rang: 0 }) : Object.assign({}, t, { done: e.target.checked })))); setTimeout(draw, e.target.checked ? 250 : 0); };
-          el.querySelector(".rm-del").onclick = () => { saveTodos(todos().filter((t) => t.id !== id)); draw(); }; });
-        const sh = $(".rm-show", body); if (sh) sh.onclick = () => { showDone = !showDone; draw(); };
-        const cl = $(".rm-clear", body); if (cl) cl.onclick = () => { saveTodos(todos().filter((t) => !t.done)); draw(); };
-      };
-      draw();
-    } };
 
   // ---------- Screen time: how long each app was in front today (counted every 30 seconds, kept for 7 days, only on this computer) ----------
   let stBuf = {}, stN = 0;
@@ -982,8 +919,13 @@ NX.noteIcon = (text) => {
   const usRegion = () => { const r = NX.me && NX.prefs().region; return r ? r === "US" : /-US$/i.test(navigator.language || ""); };
   // repeating events: every week, month or year from their first day (shown from a year back to a year ahead)
   NX.occursOn = (e, day) => {
+    if (e.skip && e.skip.includes(day)) return false;
     if (!e.repeat || day < e.date) return e.date === day;
+    if (e.until && day > e.until) return false;
     const a = new Date(e.date + "T12:00"), b = new Date(day + "T12:00");
+    if (e.repeat === "day") return true;
+    if (e.repeat === "weekday") return b.getDay() > 0 && b.getDay() < 6;
+    if (e.repeat === "2week") return Math.round((b - a) / 86400000) % 14 === 0;
     if (e.repeat === "week") return Math.round((b - a) / 86400000) % 7 === 0;
     if (e.repeat === "month") return a.getDate() === b.getDate();
     if (e.repeat === "year") return a.getDate() === b.getDate() && a.getMonth() === b.getMonth();
@@ -992,11 +934,13 @@ NX.noteIcon = (text) => {
   const expand = (L) => {
     const out = []; const now = new Date(), from = new Date(now.getTime() - 400 * 86400000), to = new Date(now.getTime() + 400 * 86400000);
     for (const e of L) {
-      out.push(e); if (!e.repeat) continue;
-      const b0 = new Date(e.date + "T12:00"); let n = 0;
-      while (n++ < 400) {
+      // something that lasts several days is there on each of them
+      if (e.to && e.to > e.date) { const b = new Date(e.date + "T12:00"); for (let i = 0; i < 62; i++) { const d = new Date(b.getFullYear(), b.getMonth(), b.getDate() + i, 12), kk = k(d.getFullYear(), d.getMonth(), d.getDate()); if (kk > e.to) break; out.push(Object.assign({}, e, { date: kk, date0: e.date })); } continue; }
+      if (!e.repeat || NX.occursOn(e, e.date)) out.push(e); if (!e.repeat) continue;
+      const b0 = new Date(e.date + "T12:00"), each = /day$/.test(e.repeat) ? 1 : e.repeat === "week" ? 7 : e.repeat === "2week" ? 14 : 0; let n = each ? Math.max(0, Math.floor((from - b0) / 86400000 / each) - 1) : 0; const stop = n + 820;
+      while (n++ < stop) {
         // counted from the first day each time, so the 31st doesn't drift in shorter months (those months are skipped)
-        const d = e.repeat === "week" ? new Date(b0.getFullYear(), b0.getMonth(), b0.getDate() + 7 * n, 12) : e.repeat === "month" ? new Date(b0.getFullYear(), b0.getMonth() + n, b0.getDate(), 12) : new Date(b0.getFullYear() + n, b0.getMonth(), b0.getDate(), 12);
+        const d = /day$/.test(e.repeat) ? new Date(b0.getFullYear(), b0.getMonth(), b0.getDate() + n, 12) : /week$/.test(e.repeat) ? new Date(b0.getFullYear(), b0.getMonth(), b0.getDate() + (e.repeat === "week" ? 7 : 14) * n, 12) : e.repeat === "month" ? new Date(b0.getFullYear(), b0.getMonth() + n, b0.getDate(), 12) : new Date(b0.getFullYear() + n, b0.getMonth(), b0.getDate(), 12);
         if (d > to) break; const kk = k(d.getFullYear(), d.getMonth(), d.getDate());
         if (d >= from && NX.occursOn(e, kk)) out.push(Object.assign({}, e, { date: kk, occ: true }));
       }

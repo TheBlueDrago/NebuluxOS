@@ -12,7 +12,7 @@
   const isReal = (a) => !!a.native || !a.url;
   const storeApps = () => { const L = Object.entries(NX.apps).filter(([, a]) => !a.builtIn && !a.transient); return [...L.filter(([, a]) => isReal(a)), ...L.filter(([, a]) => !isReal(a))]; };
   const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 2 ? "just now" : m < 60 ? m + " minutes ago" : m < 1440 ? Math.round(m / 60) + (m < 90 ? " hour ago" : " hours ago") : new Date(t).toLocaleDateString(); };
-  const isIn = (id) => NX.prefs().installed.includes(id);
+  const isIn = (id) => !!(NX.apps[id] && NX.apps[id].builtIn) || NX.prefs().installed.includes(id);
   NX.install = (id) => {
     const p = NX.prefs(); if (p.installed.includes(id)) return;
     NX.setPref("installed", [...p.installed, id]);

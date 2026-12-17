@@ -23,7 +23,7 @@
   document.addEventListener("nx:focus", (e) => { if (!P.left) return; if (!e.detail) return endPlan(); P.left--; if (!P.left) return endPlan(); P.end = Date.now() + P.brk * 60000; clearInterval(P.tm); P.tm = setInterval(() => { if (P.end && Date.now() >= P.end) { NX.beep && NX.beep(); NX.toast("Break's over. Back to it."); next(); } }, 500); tell(); });
   document.addEventListener("nx:signin", () => { SW.on = false; SW.t = 0; SW.laps = []; endPlan(); });
 
-  A.clock = { name: "Clock", icon: "clock", category: "Utilities", rating: "4.7", size: "1 MB", w: 860, h: 600, minW: 340, minH: 380, desc: "World clocks, a stopwatch with laps, timers, focus sessions with breaks, alarms, and countdowns to days you're waiting for.",
+  A.clock = { name: "Clock", icon: "clock", builtIn: true, category: "Utilities", rating: "4.7", size: "1 MB", w: 860, h: 600, minW: 340, minH: 380, desc: "World clocks, a stopwatch with laps, timers, focus sessions with breaks, alarms, and countdowns to days you're waiting for.",
     open(body, win, opts) {
       body.classList.add("ck");
       body.innerHTML = `<nav class="clk-tabs ck-nav" aria-label="Clock">${TABS.map(([k, n, d], i) => `<button data-v="${k}" class="${i ? "" : "on"}">${ic(d)}<span>${n}</span><em></em></button>`).join("")}</nav><main class="ck-main"></main>`;

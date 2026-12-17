@@ -71,58 +71,6 @@
     } };
 
 
-  // ---------- Weather: now, the next 24 hours and the week, for your city or where you are ----------
-  A.weather = { name: "Weather", icon: "weather", builtIn: true, category: "Utilities", w: 900, h: 640, minW: 360, minH: 420, desc: "The weather now, by the hour and for the week.",
-    open(body) {
-      body.classList.add("wa");
-      const place = () => NX.data("wx-place", null);
-      const unit = () => (NX.wxInfo && NX.wxInfo.fahrenheit() ? "F" : "C");
-      const search = `<form class="wa-find"><input placeholder="Search for a city" aria-label="Search for a city" maxlength="60"><button class="btn primary" type="submit">Search</button><button class="btn" type="button" data-here>Use my location</button></form><p class="wa-err" role="status"></p>`;
-      const setPlace = async (p) => { NX.setData("wx-place", p); if (NX.wxInfo) NX.wxInfo.refresh().catch(() => {}); draw(); };
-      const wire = () => {
-        const f = $(".wa-find", body), er = $(".wa-err", body);
-        f.onsubmit = async (e) => { e.preventDefault(); const q = f.querySelector("input").value.trim(); if (!q) return; if (!NX.netOK()) { er.textContent = NX.netWhy(); return; } er.textContent = "Looking it up...";
-          try { const g = await (await fetch("https://geocoding-api.open-meteo.com/v1/search?count=1&name=" + encodeURIComponent(q))).json(); const r = g.results && g.results[0]; if (!r) { er.textContent = "That city wasn't found. Try its full name."; return; } setPlace({ name: r.name + (r.admin1 ? ", " + r.admin1 : r.country ? ", " + r.country : ""), lat: r.latitude, lon: r.longitude }); }
-          catch (e2) { er.textContent = "The weather service didn't answer. Try again in a moment."; } };
-        $("[data-here]", body).onclick = async () => { if (!NX.netOK()) { er.textContent = NX.netWhy(); return; } er.textContent = "Finding where you are...";
-          try { const j = await (await fetch("https://ipapi.co/json/")).json(); if (!(isFinite(j.latitude) && isFinite(j.longitude))) throw new Error("no place"); setPlace({ name: (j.city || "Your area") + (j.region ? ", " + j.region : ""), lat: +j.latitude, lon: +j.longitude }); }
-          catch (e2) { er.textContent = "Your location couldn't be found. Search for your city instead."; } };
-      };
-      async function draw() {
-        const p = place();
-        if (!p) { body.innerHTML = `<div class="wa-empty">${NX.icon("weather", 96)}<h2>See the weather</h2><p>Search for your city, or use where you are.</p>${search}</div>`; wire(); return; }
-        // your saved cities: one click shows any of them (the star saves or removes the one you're looking at)
-        const saved = NX.data("wx-cities", []), isSaved = saved.some((c) => c.name === p.name);
-        body.innerHTML = `<div class="wa-head"><div><h2>${NX.esc(p.name)} <button class="wa-star ${isSaved ? "on" : ""}" data-star aria-pressed="${isSaved}" title="${isSaved ? "Remove from saved cities" : "Save this city"}" aria-label="${isSaved ? "Remove from saved cities" : "Save this city"}"><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M12 3l2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9z" fill="${isSaved ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg></button></h2><p class="wa-sub">${new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</p></div>${search}</div>
-          ${saved.length ? `<div class="wa-cities">${saved.map((c, k) => `<button class="${c.name === p.name ? "on" : ""}" data-city="${k}">${NX.esc(c.name.split(",")[0])}</button>`).join("")}</div>` : ""}<div class="wa-body"><p class="wa-note">${NX.netOK() ? "Getting the weather..." : "Connect to the internet to see the weather."}</p></div>`;
-        body.querySelector("[data-star]").onclick = () => { const L = NX.data("wx-cities", []); NX.setData("wx-cities", isSaved ? L.filter((c) => c.name !== p.name) : [...L, p].slice(-8)); draw(); };
-        body.querySelectorAll("[data-city]").forEach((b) => (b.onclick = () => { const c = NX.data("wx-cities", [])[+b.dataset.city]; if (c) setPlace(c); }));
-        wire(); if (!NX.netOK()) return;
-        try {
-          const F = unit() === "F", u = `https://api.open-meteo.com/v1/forecast?latitude=${p.lat}&longitude=${p.lon}&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code&hourly=temperature_2m,weather_code,precipitation_probability&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset&timezone=auto&forecast_days=7${F ? "&temperature_unit=fahrenheit&wind_speed_unit=mph" : ""}`;
-          const j = await (await fetch(u)).json(), c = j.current, I = NX.wxInfo, now = new Date(c.time).getTime(), r = (n) => Math.round(n);
-          const hrs = j.hourly.time.map((t, i) => [t, j.hourly.temperature_2m[i], j.hourly.weather_code[i], j.hourly.precipitation_probability[i]]).filter(([t]) => new Date(t).getTime() >= now - 3600000).slice(0, 24);
-          const tm = (s) => new Date(s).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-          $(".wa-body", body).innerHTML = `<section class="wa-now">${I.icon(c.weather_code, 120)}<div><b>${r(c.temperature_2m)}°${unit()}</b><span>${I.name(c.weather_code)}</span><small>Feels like ${r(c.apparent_temperature)}°  ·  High ${r(j.daily.temperature_2m_max[0])}°  ·  Low ${r(j.daily.temperature_2m_min[0])}°</small></div>
-              <dl><div><dt>Humidity</dt><dd>${r(c.relative_humidity_2m)}%</dd></div><div><dt>Wind</dt><dd>${r(c.wind_speed_10m)} ${F ? "mph" : "km/h"}</dd></div><div><dt>Sunrise</dt><dd>${tm(j.daily.sunrise[0])}</dd></div><div><dt>Sunset</dt><dd>${tm(j.daily.sunset[0])}</dd></div></dl></section>
-            <h3>Next 24 hours</h3><div class="wa-hours">${hrs.map(([t, temp, code, pp], k) => `<div><span>${k ? new Date(t).toLocaleTimeString([], { hour: "numeric" }) : "Now"}</span>${I.icon(code, 34)}<b>${r(temp)}°</b><small>${pp ? pp + "%" : ""}</small></div>`).join("")}</div>
-            <h3>This week</h3><div class="wa-days">${j.daily.time.map((t, k) => { const lo = Math.min(...j.daily.temperature_2m_min), hi = Math.max(...j.daily.temperature_2m_max), a = (j.daily.temperature_2m_min[k] - lo) / (hi - lo || 1) * 100, b = (j.daily.temperature_2m_max[k] - lo) / (hi - lo || 1) * 100;
-              return `<div><span>${k ? new Date(t + "T12:00").toLocaleDateString(undefined, { weekday: "long" }) : "Today"}</span>${I.icon(j.daily.weather_code[k], 30)}<small>${j.daily.precipitation_probability_max[k] ? j.daily.precipitation_probability_max[k] + "%" : ""}</small><em>${r(j.daily.temperature_2m_min[k])}°</em><i><u style="left:${a}%;width:${Math.max(4, b - a)}%"></u></i><b>${r(j.daily.temperature_2m_max[k])}°</b></div>`; }).join("")}</div>
-            <p class="wa-credit">Weather by Open-Meteo</p>`;
-          if (NX.wxSky) NX.wxSky($(".wa-now", body), c.weather_code, now >= new Date(j.daily.sunrise[0]).getTime() && now < new Date(j.daily.sunset[0]).getTime());
-          // a temperature line over the next 24 hours, lined up with the hours under it
-          const hb = $(".wa-hours", body);
-          if (hb && hrs.length > 2) {
-            const t = hrs.map((h) => h[1]), lo = Math.min(...t), hi = Math.max(...t), W = hrs.length * 80 - 8, H = 56, y = (v) => 8 + (hi === lo ? 0.5 : 1 - (v - lo) / (hi - lo)) * (H - 16);
-            const pts = t.map((v, k) => [k * 80 + 36, y(v)]), d = pts.map((q, k) => (k ? "L" : "M") + q[0].toFixed(1) + " " + q[1].toFixed(1)).join(" ");
-            hb.insertAdjacentHTML("beforebegin", `<div class="wa-graph-wrap"><svg class="wa-graph" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" aria-hidden="true"><defs><linearGradient id="wag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbbf24" stop-opacity=".45"/><stop offset="1" stop-color="#fbbf24" stop-opacity="0"/></linearGradient></defs><path d="${d} L${pts[pts.length - 1][0]} ${H} L${pts[0][0]} ${H} Z" fill="url(#wag)"/><path d="${d}" fill="none" stroke="#fbbf24" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>${pts.map((q) => `<circle cx="${q[0]}" cy="${q[1]}" r="2.6" fill="#fbbf24"/>`).join("")}</svg></div>`);
-            const gw = $(".wa-graph-wrap", body); hb.addEventListener("scroll", () => { gw.scrollLeft = hb.scrollLeft; });
-          }
-        } catch (e) { $(".wa-body", body).innerHTML = `<p class="wa-note">The weather service didn't answer. Try again in a moment.</p>`; }
-      }
-      draw();
-    } };
-
   // ---------- Star Tiles: a sliding puzzle. Put the tiles in order 1 to 15 by sliding them into the empty space ----------
   A.tiles = { name: "Star Tiles", icon: "tiles", category: "Games", rating: "4.7", size: "1 MB", w: 460, h: 580, minW: 340, minH: 460, desc: "A sliding puzzle: put the tiles in order from 1 to 15. Click a tile next to the gap, or use the arrow keys.",
     open(body, win) {

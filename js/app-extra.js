@@ -25,7 +25,7 @@
     }
     if (code !== null) out.push(`<pre>${NX.esc(code)}</pre>`); close(); return out.join("");
   };
-  A.notepad = { name: "Notepad", icon: "notepad", category: "Productivity", rating: "4.7", size: "1 MB", w: 840, h: 540, desc: "Write notes and lists. Everything saves by itself as you type. Open and save text files too.",
+  A.notepad = { name: "Notepad", icon: "notepad", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 840, h: 540, desc: "Write notes and lists. Everything saves by itself as you type. Open and save text files too.",
     open(body, win, opts) {
       body.classList.add("np");
       body.innerHTML = `<div class="np-tabs" role="tablist" aria-label="Notes"></div><div class="np-bar"><button class="btn sm" data-a="new">New tab</button><button class="btn sm" data-a="open">Open</button><button class="btn sm" data-a="save">Save to Documents</button><button class="btn sm" data-a="dl">Download</button><button class="btn sm" data-a="ver" title="Go back to an earlier version">Versions</button><button class="btn sm" data-a="speak" title="Read the selected words, or the whole note, out loud">Read aloud</button><button class="btn sm" data-a="md" aria-pressed="false" title="See the note formatted: # headings, **bold**, *italic*, lists and links (Markdown)">Preview</button><span class="np-sp"></span><button class="btn sm" data-a="wrap" aria-pressed="true" title="Word wrap">Wrap</button><button class="btn sm" data-a="-" aria-label="Smaller text">A-</button><button class="btn sm" data-a="+" aria-label="Bigger text">A+</button><button class="btn sm" data-a="font" title="Font">Font</button></div><form class="np-find" hidden><input name="f" placeholder="Find" aria-label="Find"><input name="r" placeholder="Replace with" aria-label="Replace with" hidden><button class="btn sm np-mc" type="button" data-f="case" aria-pressed="false" title="Match case" aria-label="Match case">Aa</button><button class="btn sm" type="button" data-f="next">Next</button><button class="btn sm" type="button" data-f="rep" hidden>Replace</button><button class="btn sm" type="button" data-f="all" hidden>Replace all</button><span class="np-fmsg"></span><button class="btn sm" type="button" data-f="close" aria-label="Close find">${NX.icon("close", 12)}</button></form><textarea spellcheck="true" placeholder="Start typing..." aria-label="Note"></textarea><article class="np-md" hidden aria-label="Formatted note"></article><div class="np-status"><span class="np-pos">Ln 1, Col 1</span><span class="np-count"></span><span class="np-saved">Saved</span></div>`;
@@ -196,7 +196,7 @@
     setInterval(() => { if (!NX.me) return; const T = L(); let ch = false; for (const t of T) if (t.on && left(t) <= 0) { t.on = false; t.rest = t.len; ch = true; if (NX.alarms && NX.alarms.ring) NX.alarms.ring({ name: (t.name === "Timer" ? "Timer" : t.name) + ": time's up", snooze: false }); } if (ch) save(T); }, 1000);
     return api;
   })();
-  A.calculator = { name: "Calculator", icon: "calculator", category: "Utilities", rating: "4.8", size: "1 MB", w: 450, h: 660, minW: 300, minH: 440, desc: "Add, subtract, multiply and divide, with percent, square root and your keyboard.",
+  A.calculator = { name: "Calculator", icon: "calculator", builtIn: true, category: "Utilities", rating: "4.8", size: "1 MB", w: 450, h: 660, minW: 300, minH: 440, desc: "Add, subtract, multiply and divide, with percent, square root and your keyboard.",
     open(body, win) {
       body.classList.add("calc");
       const K = [["%", "pct"], ["CE", "ce"], ["C", "c"], ["⌫", "bs"], ["1/x", "inv"], ["x²", "sq"], ["√x", "sqrt"], ["÷", "/"], ["7"], ["8"], ["9"], ["×", "*"], ["4"], ["5"], ["6"], ["−", "-"], ["1"], ["2"], ["3"], ["+", "+"], ["±", "neg"], ["0"], [".", "."], ["=", "="]];
@@ -212,7 +212,7 @@
         if (/^[0-9]$/.test(k)) { cur = fresh || cur === "0" ? k : (cur.length < 16 ? cur + k : cur); fresh = false; }
         else if (k === ".") { if (fresh) { cur = "0."; fresh = false; } else if (!cur.includes(".")) cur += "."; }
         else if (["+", "-", "*", "/"].includes(k)) { const n = parseFloat(cur); if (op && !fresh) { prev = calc(prev, n, op); cur = fmt(prev); } else if (prev == null || !op) prev = n; op = k; fresh = true; expr = fmt(prev) + " " + { "+": "+", "-": "−", "*": "×", "/": "÷" }[k]; }
-        else if (k === "=") { if (op) { const n = parseFloat(cur), r = calc(prev, n, op); expr = fmt(prev) + " " + { "+": "+", "-": "−", "*": "×", "/": "÷" }[op] + " " + fmt(n) + " ="; cur = fmt(r); prev = null; op = null; fresh = true; if (isFinite(r)) NX.setData("calc-history", [{ e: expr, r: cur }, ...NX.data("calc-history", [])].slice(0, 20)); } }
+        else if (k === "=") { if (op) { const n = parseFloat(cur), r = calc(prev, n, op); expr = fmt(prev) + " " + { "+": "+", "-": "−", "*": "×", "/": "÷" }[op] + " " + fmt(n) + " ="; cur = fmt(r); prev = null; op = null; fresh = true; if (isFinite(r)) NX.setData("calc-history", [{ e: expr, r: cur }, ...NX.data("calc-history", [])].slice(0, 40)); document.dispatchEvent(new CustomEvent("nx:calc")); } }
         else if (k === "c") { cur = "0"; prev = null; op = null; fresh = true; expr = ""; }
         else if (k === "ce") { cur = "0"; fresh = true; }
         else if (k === "bs") { if (!fresh) { cur = cur.length > 1 ? cur.slice(0, -1) : "0"; if (cur === "-") cur = "0"; } }
@@ -227,12 +227,15 @@
       };
       body.querySelector(".c-keys").onclick = (e) => { const b = e.target.closest("button"); if (b) press(b.dataset.k); };
       body.querySelector(".c-mem").onclick = (e) => { const b = e.target.closest("button"); if (b) press(b.dataset.k); }; setTimeout(memDraw, 0);
-      // History: the last 20 answers; click one to use it again
+      // History: the last 40 answers; click one to use it again
       const hist = body.querySelector(".c-hist");
       const histDraw = () => { const H = NX.data("calc-history", []);
         hist.innerHTML = (H.length ? H.map((h, i) => `<button class="c-hi" data-h="${i}"><small>${NX.esc(h.e)}</small><b>${NX.esc(h.r)}</b></button>`).join("") + `<button class="btn sm c-hclear">Clear history</button>` : `<p class="c-hnone">There's no history yet.</p>`);
-        hist.querySelectorAll("[data-h]").forEach((b) => (b.onclick = () => { const h = NX.data("calc-history", [])[+b.dataset.h]; if (h) { cur = h.r; fresh = true; expr = h.e; show(); } hist.hidden = true; }));
+        hist.querySelectorAll("[data-h]").forEach((b) => (b.onclick = () => { const h = NX.data("calc-history", [])[+b.dataset.h], si = body.querySelector(".c-sci:not([hidden]) .sc-in"); if (h && si) { si.value += h.r; si.dispatchEvent(new Event("input")); si.focus(); } else if (h) { cur = h.r; fresh = true; expr = h.e; show(); } hist.hidden = true; }));
         const cl = hist.querySelector(".c-hclear"); if (cl) cl.onclick = () => { NX.setData("calc-history", []); histDraw(); }; };
+      // a wide window keeps the history in view, at the side
+      const wideLook = () => { const was = body.classList.contains("c-wide"), now = body.clientWidth >= 620; if (was !== now) { body.classList.toggle("c-wide", now); if (now) histDraw(); hist.hidden = true; } };
+      new ResizeObserver(wideLook).observe(body); document.addEventListener("nx:calc", () => { if (body.isConnected && body.classList.contains("c-wide")) histDraw(); });
       body.querySelector(".c-hbtn").onclick = () => { hist.hidden = !hist.hidden; if (!hist.hidden) histDraw(); };
       const key = (e) => {
         if (!win.el.classList.contains("active") || /input|textarea/i.test((document.activeElement || {}).tagName)) return;
@@ -254,27 +257,35 @@
         Length: { Millimeters: .001, Centimeters: .01, Meters: 1, Kilometers: 1000, Inches: .0254, Feet: .3048, Yards: .9144, Miles: 1609.344 },
         Weight: { Grams: .001, Kilograms: 1, Ounces: .028349523125, Pounds: .45359237, Stones: 6.35029318, "Metric tons": 1000 },
         Temperature: { Celsius: 0, Fahrenheit: 0, Kelvin: 0 },
-        Volume: { Milliliters: .001, Liters: 1, Teaspoons: .00492892159375, Tablespoons: .01478676478125, "Fluid ounces": .0295735295625, Cups: .2365882365, Gallons: 3.785411784 },
+        Volume: { Milliliters: .001, Liters: 1, Teaspoons: .00492892159375, Tablespoons: .01478676478125, "Fluid ounces": .0295735295625, Cups: .2365882365, Pints: .473176473, Quarts: .946352946, Gallons: 3.785411784, "Cubic meters": 1000, "Cubic feet": 28.316846592 },
         Speed: { "Meters per second": 1, "Kilometers per hour": 1 / 3.6, "Miles per hour": .44704, Knots: .514444 },
-        Time: { Seconds: 1, Minutes: 60, Hours: 3600, Days: 86400, Weeks: 604800 },
+        Time: { Milliseconds: .001, Seconds: 1, Minutes: 60, Hours: 3600, Days: 86400, Weeks: 604800, "Years (365 days)": 31536000 },
+        Area: { "Square centimeters": 1e-4, "Square meters": 1, "Square kilometers": 1e6, Hectares: 1e4, "Square inches": 6.4516e-4, "Square feet": .09290304, "Square yards": .83612736, Acres: 4046.8564224, "Square miles": 2589988.110336 },
+        Data: { Bits: .125, Bytes: 1, Kilobytes: 1e3, Megabytes: 1e6, Gigabytes: 1e9, Terabytes: 1e12, "Kibibytes (1,024)": 1024, "Mebibytes (1,024)": 1048576, "Gibibytes (1,024)": 1073741824 },
+        Energy: { Joules: 1, Kilojoules: 1000, Calories: 4.184, "Food calories": 4184, "Watt-hours": 3600, "Kilowatt-hours": 3.6e6 },
+        Power: { Watts: 1, Kilowatts: 1000, Horsepower: 745.6998715822702 },
+        Pressure: { Pascals: 1, Kilopascals: 1000, Bars: 1e5, "Pounds per square inch": 6894.757293168, Atmospheres: 101325, "Inches of mercury": 3386.389 },
+        Angle: { Degrees: Math.PI / 180, Radians: 1, "Full turns": Math.PI * 2 },
       };
       const toC = { Celsius: (v) => v, Fahrenheit: (v) => (v - 32) * 5 / 9, Kelvin: (v) => v - 273.15 }, fromC = { Celsius: (v) => v, Fahrenheit: (v) => v * 9 / 5 + 32, Kelvin: (v) => v + 273.15 };
-      const conv = body.querySelector(".c-conv"); let cat = "Length";
+      const PAIR = { Area: ["Square meters", "Square feet"], Data: ["Gigabytes", "Megabytes"], Energy: ["Food calories", "Kilojoules"], Power: ["Kilowatts", "Horsepower"], Pressure: ["Pounds per square inch", "Bars"], Angle: ["Degrees", "Radians"], Volume: ["Cups", "Milliliters"], Speed: ["Miles per hour", "Kilometers per hour"], Time: ["Hours", "Minutes"] };
+      const conv = body.querySelector(".c-conv"); let cat = NX.data("calc-cat", "Length"); if (!U[cat]) cat = "Length";
       const opts = (sel) => Object.keys(U[cat]).map((u) => `<option ${u === sel ? "selected" : ""}>${u}</option>`).join("");
       const convDraw = () => {
-        const us = Object.keys(U[cat]), a = us[cat === "Temperature" ? 0 : cat === "Length" ? 2 : cat === "Weight" ? 1 : 0], b = us[cat === "Temperature" ? 1 : cat === "Length" ? 5 : cat === "Weight" ? 3 : us.length - 1];
+        const us = Object.keys(U[cat]), pr = PAIR[cat], a = pr ? pr[0] : us[cat === "Temperature" ? 0 : cat === "Length" ? 2 : cat === "Weight" ? 1 : 0], b = pr ? pr[1] : us[cat === "Temperature" ? 1 : cat === "Length" ? 5 : cat === "Weight" ? 3 : us.length - 1];
         conv.innerHTML = `<select class="cv-cat" aria-label="What to convert">${Object.keys(U).map((c) => `<option ${c === cat ? "selected" : ""}>${c}</option>`).join("")}</select>
           <label class="cv-box"><input class="cv-a" type="number" inputmode="decimal" value="1" aria-label="Amount"><select class="cv-ua" aria-label="From">${opts(a)}</select></label>
           <button class="cv-swap" type="button" aria-label="Swap" title="Swap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg></button>
-          <label class="cv-box out"><output class="cv-b"></output><select class="cv-ub" aria-label="To">${opts(b)}</select></label><p class="cv-note"></p>`;
+          <label class="cv-box out"><output class="cv-b"></output><select class="cv-ub" aria-label="To">${opts(b)}</select></label><p class="cv-note"></p><div class="cv-all" aria-label="In every unit"></div>`;
         const q = (s) => conv.querySelector(s), go = () => {
           const v = parseFloat(q(".cv-a").value), ua = q(".cv-ua").value, ub = q(".cv-ub").value;
-          if (!isFinite(v)) { q(".cv-b").textContent = ""; q(".cv-note").textContent = ""; return; }
-          const r = cat === "Temperature" ? fromC[ub](toC[ua](v)) : (v * U[cat][ua]) / U[cat][ub];
-          const s = Math.abs(r) >= 1e12 || (Math.abs(r) < 1e-6 && r !== 0) ? r.toExponential(6) : String(+r.toPrecision(10));
+          if (!isFinite(v)) { q(".cv-b").textContent = ""; q(".cv-note").textContent = ""; q(".cv-all").innerHTML = ""; return; }
+          const to = (u) => { const r = cat === "Temperature" ? fromC[u](toC[ua](v)) : (v * U[cat][ua]) / U[cat][u]; return Math.abs(r) >= 1e12 || (Math.abs(r) < 1e-6 && r !== 0) ? r.toExponential(6) : String(+r.toPrecision(10)); }, s = to(ub);
+          q(".cv-all").innerHTML = Object.keys(U[cat]).filter((u) => u !== ua && u !== ub).map((u) => `<button type="button" data-u="${NX.esc(u)}"><b>${to(u)}</b><small>${NX.esc(u)}</small></button>`).join("");
           q(".cv-b").textContent = s; q(".cv-note").textContent = v + " " + ua.toLowerCase() + " = " + s + " " + ub.toLowerCase();
         };
-        q(".cv-cat").onchange = (e) => { cat = e.target.value; convDraw(); };
+        q(".cv-cat").onchange = (e) => { cat = e.target.value; NX.setData("calc-cat", cat); convDraw(); };
+        q(".cv-all").onclick = (e) => { const b = e.target.closest("[data-u]"); if (b) { q(".cv-ub").value = b.dataset.u; go(); } };
         q(".cv-a").oninput = go; q(".cv-ua").onchange = go; q(".cv-ub").onchange = go;
         q(".cv-swap").onclick = () => { const x = q(".cv-ua").value; q(".cv-ua").value = q(".cv-ub").value; q(".cv-ub").value = x; go(); };
         go();
@@ -286,7 +297,7 @@
         sci.innerHTML = `<div class="sc-disp"><input class="sc-in" aria-label="Expression" spellcheck="false" autocomplete="off"><b class="sc-out">0</b></div><div class="sc-keys">${SK.map(([l, k]) => `<button class="c-k ${/^[0-9.]$/.test(k || l) ? "num" : ""} ${(k || l) === "=" ? "eq" : ""}" data-sk="${NX.esc(k || l)}">${l}</button>`).join("")}</div>`;
         const inp = sci.querySelector(".sc-in"), out = sci.querySelector(".sc-out");
         const live = () => { try { const v = NX.calcEval(inp.value, deg); out.textContent = inp.value ? fmt(v) : "0"; out.classList.remove("bad"); } catch (e) { out.classList.add("bad"); } };
-        const done = () => { try { const v = NX.calcEval(inp.value, deg), r = fmt(v); if (inp.value && isFinite(v)) NX.setData("calc-history", [{ e: inp.value + " =", r }, ...NX.data("calc-history", [])].slice(0, 20)); inp.value = isFinite(v) ? r : ""; out.textContent = r; } catch (e) { out.textContent = e.message; out.classList.add("bad"); } };
+        const done = () => { try { const v = NX.calcEval(inp.value, deg), r = fmt(v); if (inp.value && isFinite(v)) { NX.setData("calc-history", [{ e: inp.value + " =", r }, ...NX.data("calc-history", [])].slice(0, 40)); document.dispatchEvent(new CustomEvent("nx:calc")); } inp.value = isFinite(v) ? r : ""; out.textContent = r; } catch (e) { out.textContent = e.message; out.classList.add("bad"); } };
         sci.querySelector(".sc-keys").onclick = (e) => { const b = e.target.closest("[data-sk]"); if (!b) return; const k = b.dataset.sk;
           if (k === "=") done(); else if (k === "C") { inp.value = ""; live(); } else if (k === "BS") { inp.value = inp.value.slice(0, -1); live(); } else if (k === "DEG") { deg = !deg; b.textContent = deg ? "Deg" : "Rad"; live(); } else { inp.value += k; live(); } inp.focus(); };
         inp.oninput = live; inp.onkeydown = (e) => { if (e.key === "Enter") { e.preventDefault(); done(); } };
@@ -349,7 +360,7 @@
       };
       win.graph = { draw: () => gPlot(), view: () => gv, eval: gEval };
       { const ro = window.ResizeObserver ? new ResizeObserver(() => { if (!graph.hidden) gPlot(); }) : null; if (ro) ro.observe(graph); }
-      body.querySelector(".c-mode").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b) return; const m = b.dataset.m, c = m === "conv", sc = m === "sci", dt = m === "date", pg = m === "prog", gr = m === "graph";
+      body.querySelector(".c-mode").onclick = (e) => { const b = e.target.closest("[data-m]"); if (!b) return; const m = b.dataset.m; body.dataset.mode = m; const c = m === "conv", sc = m === "sci", dt = m === "date", pg = m === "prog", gr = m === "graph";
         body.querySelectorAll(".c-mode button").forEach((x) => x.classList.toggle("on", x === b)); conv.hidden = !c; sci.hidden = !sc; dateEl.hidden = !dt; prog.hidden = !pg; graph.hidden = !gr; body.querySelector(".c-disp").hidden = c || sc || dt || pg || gr; body.querySelector(".c-keys").hidden = c || sc || dt || pg || gr; body.querySelector(".c-mem").hidden = c || sc || dt || pg || gr; hist.hidden = true;
         if (gr && !graph.innerHTML) graphDraw(); if (gr) requestAnimationFrame(gPlot);
         if (pg && !prog.innerHTML) progDraw(); if (pg) prog.querySelector(".pg-in[data-base='10']").focus();

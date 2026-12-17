@@ -60,7 +60,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => !!document.querySelector(".win[data-app=weather] .wa-find input") && !!document.querySelector("[data-here]")), "Weather asks for a city or your location");
   await p.evaluate(() => { document.querySelector(".wa-find input").value = "Chicago"; document.querySelector(".wa-find").requestSubmit(); });
   const online = await p.waitForFunction(() => document.querySelector(".wa-now"), { timeout: 15000 }).then(() => true).catch(() => false); await shot("weather");
-  if (online) ok(await p.evaluate(() => /Chicago/.test(document.querySelector(".wa-head h2").textContent) && document.querySelectorAll(".wa-hours > div").length >= 20 && document.querySelectorAll(".wa-days > div").length === 7), "it shows now, 24 hours and 7 days");
+  if (online) ok(await p.evaluate(() => /Chicago/.test(document.querySelector(".wa-head h2").textContent) && document.querySelectorAll(".wa-hours > div").length >= 20 && document.querySelectorAll(".wa-days > div").length === 10), "it shows now, 24 hours and 10 days");
   else console.log("(offline: the forecast part was skipped)");
   // saved cities
   await p.evaluate(() => document.querySelector(".win[data-app=weather] [data-star]").click()); await wait(400);
@@ -337,7 +337,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => /Reminder: Feed the cat/.test((document.querySelector("#nx-alarm") || {}).textContent || "") && NX.data("todos", [])[0].rang), "and rings when it's due");
   await p.evaluate(() => document.querySelectorAll("#nx-alarm [data-al=off]").forEach((b) => b.click()));
   await shot("reminders");
-  await p.evaluate(() => { const c = document.querySelector(".win[data-app=reminders] .rm-it input"); c.checked = true; c.dispatchEvent(new Event("change")); }); await wait(500);
+  await p.evaluate(() => { document.querySelector(".win[data-app=reminders] .rm-it input").click(); }); await wait(500);
   ok(await p.evaluate(() => NX.data("todos", [])[0].done && /All done/.test(document.querySelector(".win[data-app=reminders] .rm-head").textContent)), "and checks it off");
   await p.evaluate(() => { NX.closeAll(); NX.setData("todos", [{ id: "t1", text: "Return library book", due: "", done: false }]); NX.setPref("deskWidgets", ["todos"]); }); await wait(300);
   ok(await p.evaluate(() => /Return library book/.test((document.querySelector("#nx-dwidgets .dw-todo") || {}).textContent || "")), "a Reminders desktop widget lists what's left to do");
@@ -347,7 +347,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { NX.setData("todos", []); NX.setPref("deskWidgets", []); NX.closeAll(); });
   // Calendar app
   await p.evaluate(() => { NX.closeAll(); NX.setData("events", []); NX.open("calendar"); }); await wait(600);
-  await p.evaluate(() => { const f = document.querySelector(".win[data-app=calendar] .ca-add"); f.n.value = "Dentist"; f.t.value = "15:30"; f.querySelectorAll("[name=c]")[3].checked = true; f.requestSubmit(); }); await wait(300);
+  await p.evaluate(() => document.querySelector(".win[data-app=calendar] [data-a=new]").click()); await wait(200);
+  await p.evaluate(() => { const f = document.querySelector(".win[data-app=calendar] .ca-add"); f.all.click(); f.n.value = "Dentist"; f.t.value = "15:30"; f.querySelectorAll("[name=c]")[3].checked = true; f.requestSubmit(); }); await wait(300);
   ok(await p.evaluate(() => { const d = [...document.querySelectorAll(".win[data-app=calendar] .ca-d.today i")].find((x) => /Dentist/.test(x.textContent)); return !!d && NX.data("events", []).some((e) => e.title === "Dentist" && e.time === "15:30" && e.color === "#ec4899"); }), "Calendar adds an event, in its color, on today's square");
   await shot("calendar");
   await p.evaluate(() => document.querySelector(".win[data-app=calendar] [data-ca='1']").click()); await wait(200);
@@ -621,8 +622,8 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
     NX.closeAll(); NX.setData("events", [{ id: "wk1", date: k(t), time: "09:30", title: "Week test", color: "#7c5cff" }]); NX.setData("ca-view", "month"); NX.open("calendar"); await w(400);
     document.querySelector(".win[data-app=calendar] [data-vw=week]").click(); await w(200);
     const ev = document.querySelector(".win[data-app=calendar] .cw-e"), title = document.querySelector(".win[data-app=calendar] .ca-head h2").textContent;
-    const ok1 = !!ev && /Week test/.test(ev.textContent) && ev.style.top === (9.5 * 44) + "px" && title.includes(" to ") && title.endsWith(", " + new Date(new Date().setDate(new Date().getDate() - new Date().getDay() + 6)).getFullYear()) && !title.includes("day:");
-    document.querySelector('.win[data-app=calendar] [data-slot="' + k(t) + '|15"]').click(); await w(150);
+    const ok1 = !!ev && /Week test/.test(ev.textContent) && ev.style.top === (9.5 * 48) + "px" && title.includes(" to ") && title.endsWith(", " + new Date(new Date().setDate(new Date().getDate() - new Date().getDay() + 6)).getFullYear()) && !title.includes("day:");
+    const col = document.querySelector('.win[data-app=calendar] .kd-col[data-day="' + k(t) + '"]'), cr = col.getBoundingClientRect(); col.dispatchEvent(new MouseEvent("click", { bubbles: true, clientX: cr.x + 8, clientY: cr.y + cr.height * 15.1 / 24 })); await w(250);
     const ok2 = document.querySelector(".win[data-app=calendar] .ca-add").t.value === "15:00";
     NX.setData("events", []); NX.setData("ca-view", "month"); NX.closeAll();
     return ok1 && ok2 ? true : JSON.stringify([!!ev, ev && ev.style.top, title, ok2]);

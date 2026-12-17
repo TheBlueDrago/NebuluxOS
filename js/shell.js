@@ -703,9 +703,12 @@
   // events: a reminder when one starts (checked every 15 seconds)
   let calSel = null;
   function eventsTick(now) {
-    if (!NX.me) return; const d = now || new Date(), k = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"), hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    if (!NX.me) return; const d = now || new Date();
     const L = NX.data("events", []); let ch = false;
-    for (const e of L) { const today = e.repeat && NX.occursOn ? NX.occursOn(e, k) : e.date === k; if (today && e.time === hm && (e.repeat ? e.toldOn !== k : !e.told)) { if (e.repeat) e.toldOn = k; else e.told = "1"; ch = true; NX.toast("Now: " + e.title); if (NX.beep) NX.beep(); } }
+    // each one when its reminder is due (when it starts, or minutes, hours or days ahead), also up to 10 minutes late (the computer was asleep)
+    const day = (x) => x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"), ahead = (n) => (n >= 10080 ? "In a week: " : n >= 1440 ? "Tomorrow: " : n >= 60 ? "In 1 hour: " : "In " + n + " minutes: ");
+    for (const e of L) { const r = e.remind == null ? (e.time ? 0 : -1) : +e.remind; if (r < 0 || (!e.repeat && e.told)) continue; const then = new Date(d.getTime() + r * 60000), on = day(then); if (e.repeat && NX.occursOn ? e.toldOn === on || !NX.occursOn(e, on) : e.date !== on) continue; const late = then - new Date(on + "T" + (e.time || "09:00")); if (late < 0 || late >= 600000) continue;
+      if (e.repeat) e.toldOn = on; else e.told = "1"; ch = true; NX.toast((r ? ahead(r) : e.time ? "Now: " : "Today: ") + e.title + (r && e.time ? ", " + NX.fmtTime(new Date(on + "T" + e.time)) : "") + (e.place ? " (" + e.place + ")" : "")); if (NX.beep) NX.beep(); }
     if (ch) NX.setData("events", L);
   }
   setInterval(() => eventsTick(), 15000);
