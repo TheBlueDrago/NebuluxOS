@@ -45,7 +45,7 @@
   // Ctrl + the mouse wheel zooms the window under the pointer (and never the whole screen)
   addEventListener("wheel", (e) => {
     if (!e.ctrlKey) return; e.preventDefault(); if (blocked()) return;
-    if (e.target.closest && e.target.closest(".fx-list")) return; // 4.8.7: over a folder in File Explorer it changes the icon size instead, like Windows
+    if (e.target.closest && e.target.closest(".fx-list, .np-main")) return; // over a folder in File Explorer it changes the icon size, in Notepad the size of the text
     const el = e.target.closest && e.target.closest(".win"), w = el && NX.wins && NX.wins.get(el.dataset.app); if (!w) return;
     const now = Date.now(); if (now - (w.zoomAt || 0) < 120) return; w.zoomAt = now; NX.winZoom(w, e.deltaY < 0 ? 1 : -1);
   }, { capture: true, passive: false });

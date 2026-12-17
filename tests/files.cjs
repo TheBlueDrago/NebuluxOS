@@ -609,10 +609,12 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=notepad] .np-tab").length === 2 && document.querySelector(".win[data-app=notepad] textarea").value === "second note"), "Ctrl + Shift + T brings the closed note back");
   await p.keyboard.down("Control"); await p.keyboard.press("Tab"); await p.keyboard.up("Control"); await wait(300);
   ok(await p.evaluate(() => document.querySelector(".win[data-app=notepad] textarea").value === "first note"), "Ctrl + Tab goes to the next tab");
+  await p.evaluate(() => NX.open("clock")); await wait(400);
   await p.keyboard.down("Control"); await p.keyboard.press("Equal"); await p.keyboard.up("Control"); await wait(200);
-  ok(await p.evaluate(() => getComputedStyle(document.querySelector(".win[data-app=notepad]")).getPropertyValue("--winzoom").trim() === "1.1" && Math.abs(+getComputedStyle(document.querySelector(".win[data-app=notepad] .win-body")).zoom - 1.1) < 0.01), "Ctrl + Plus zooms the window");
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector(".win[data-app=clock]")).getPropertyValue("--winzoom").trim() === "1.1" && Math.abs(+getComputedStyle(document.querySelector(".win[data-app=clock] .win-body")).zoom - 1.1) < 0.01), "Ctrl + Plus zooms the window");
   await p.keyboard.down("Control"); await p.keyboard.press("Digit0"); await p.keyboard.up("Control"); await wait(200);
-  ok(await p.evaluate(() => getComputedStyle(document.querySelector(".win[data-app=notepad]")).getPropertyValue("--winzoom").trim() === "1"), "Ctrl + 0 zooms back");
+  ok(await p.evaluate(() => getComputedStyle(document.querySelector(".win[data-app=clock]")).getPropertyValue("--winzoom").trim() === "1"), "Ctrl + 0 zooms back");
+  await p.evaluate(() => NX.close("clock")); await wait(300);
   await p.evaluate(async () => { for (let k = 0; k < 3; k++) { await NX.topWin().tabs.close(); } }); await wait(300);
   await p.keyboard.down("Control"); await p.keyboard.press("w"); await p.keyboard.up("Control"); await wait(400);
   ok(await p.evaluate(() => !document.querySelector(".win[data-app=notepad]") || document.querySelector(".win[data-app=notepad]").classList.contains("closing")), "Ctrl + W with one tab closes the window");
@@ -1144,8 +1146,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => { NX.setPref("filterKeys", false); NX.wins.get("notepad").np.ta.value = ""; NX.closeAll(); });
   // Notepad's Font button: typewriter, clean, book, and back
   await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); }); await wait(500);
-  const fonts = await p.evaluate(() => { const W = NX.wins.get("notepad"), b = W.el.querySelector("[data-a=font]"), out = []; for (let i = 0; i < 3; i++) { b.click(); out.push(W.np.ta.dataset.font); } return out; });
-  ok(fonts.join() === "sans,serif,mono", "Notepad's Font button goes through clean, book and typewriter fonts");
+  const fonts = await p.evaluate(() => { const W = NX.wins.get("notepad"), out = []; for (let i = 1; i < 4; i++) { W.np2.menu("view").find((m) => m[0] === "Font")[1][i % 3][1](); out.push(W.np.ta.dataset.font); } return out; });
+  ok(fonts.join() === "sans,serif,mono", "Notepad's View menu changes to the clean, book and typewriter fonts");
   await p.evaluate(() => NX.closeAll());
   // Calculator: Ctrl + V pastes a number you copied
   await p.evaluate(() => { NX.closeAll(); NX.open("calculator"); navigator.clipboard.readText = async () => "1,234.5"; }); await wait(500);
