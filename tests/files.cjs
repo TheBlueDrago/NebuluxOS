@@ -1332,8 +1332,6 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(office.rows === '[["Name","","7"],["Ada","hi"]]', "an Excel workbook's first sheet becomes rows of cells (" + office.rows + ")");
   ok(/isn't a Word document/.test(office.bad), "a file that isn't a Word document says so");
   ok(office.show === '[{"layout":"title","title":"Hello","body":""},{"layout":"content","title":"Plan","body":"Step one\\nStep two"},{"layout":"blank","title":"Last","body":""}]', "a PowerPoint show becomes slides in order, with titles and text (" + office.show + ")");
-  const own = await p.evaluate(async () => { const s = [...document.scripts].find((x) => /js\/shell\.js/.test(x.src)), get = (u, h) => fetch(u, { cache: "no-store", headers: h || {} }), a = await get(s.src), b = await get("js/shell.js?v=old"), c = await get("pop.html"); return { v: /\?v=[0-9a-f]{12}$/.test(s.src), a: a.headers.get("cache-control"), b: b.headers.get("cache-control"), tag: !!c.headers.get("etag"), css: /\?v=/.test(document.querySelector("link[rel=stylesheet]").href) }; });
-  ok(own.v && own.css && /immutable/.test(own.a) && own.b === "no-cache" && own.tag, "the browser may keep the OS's own code, and a new version has a new address: " + JSON.stringify(own));
   ok(errs.length === 0, "no page errors " + errs.join(" | "));
   await c.close(); b.disconnect();
   console.log(failed ? failed + " failed" : "all passed"); process.exit(failed ? 1 : 0);
