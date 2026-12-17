@@ -221,9 +221,9 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(() => { NX.closeAll(); NX.open("notes"); }); await wait(500);
   await p.click(".win[data-app=notes] [data-a=new]"); await wait(200); await p.keyboard.type("Call grandma"); await wait(500);
   await p.evaluate(() => document.querySelector(".win[data-app=notes] .stn-pin").click()); await wait(900);
-  ok(await p.evaluate(() => { const d = document.querySelector("#nx-dnotes .dn-note textarea"); return !!d && d.value === "Call grandma"; }), "a sticky note can be pinned to the desktop");
+  ok(await p.evaluate(() => { const d = document.querySelector("#nx-dnotes .dn-note .sn-ed"); return !!d && d.innerText.trim() === "Call grandma"; }), "a sticky note can be pinned to the desktop");
   await p.evaluate(() => NX.closeAll()); await wait(300);
-  await p.evaluate(() => { const d = document.querySelector("#nx-dnotes .dn-note textarea"); d.focus(); d.value += " at 6"; d.dispatchEvent(new Event("input")); }); await wait(600);
+  await p.evaluate(() => { const d = document.querySelector("#nx-dnotes .dn-note .sn-ed"); d.focus(); d.textContent += " at 6"; d.dispatchEvent(new Event("input")); }); await wait(600);
   ok(await p.evaluate(() => NX.data("sticky-notes", []).some((n) => n.t === "Call grandma at 6" && n.pin)), "it stays there with the app closed, and saves what you type in it");
   await shot("desk-note");
   await p.evaluate(() => document.querySelector("#nx-dnotes .dn-un").click()); await wait(500);

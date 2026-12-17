@@ -1,76 +1,157 @@
-// Sticky Notes: quick colored notes that save as you type. Pick a color, search them, delete the ones you're done with.
+// Sticky Notes, made new in 4.9.5: bold and italic, checklists, pictures, seven colors, bigger text, reminders, notes you can put on the
+// desktop in any size, and deleted notes kept for 30 days. Everything saves as you type.
+// What's kept: "sticky-notes" [{ id, t (plain words), h (the note with its looks), c (color), at, pin, x, y, w, hh, z (text size), rem }], "sticky-gone" the
+// same with gone: time; pictures are kept apart in NX.bigData ("sticky-pic:<id>") and stand in the note as <img data-pic>
 "use strict";
 (function () {
-  const COLORS = [["sun", "Yellow"], ["rose", "Pink"], ["mint", "Green"], ["sky", "Blue"], ["violet", "Purple"], ["slate", "Gray"]];
-  const notes = () => NX.data("sticky-notes", []);
+  const COLORS = [["sun", "Yellow"], ["rose", "Pink"], ["mint", "Green"], ["sky", "Blue"], ["violet", "Purple"], ["slate", "Gray"], ["coal", "Charcoal"]], SIZES = [13, 14, 17, 21, 27], I = (n, s) => NX.icon(n, s || 14), esc = (s) => NX.esc(s);
   let saveT = 0, pending = null;
-  const save = (L) => { pending = L; clearTimeout(saveT); saveT = setTimeout(() => { NX.setData("sticky-notes", pending); pending = null; }, 300); };
-  const now = () => (pending || notes());
+  const now = () => pending || NX.data("sticky-notes", []) || [], put = () => { clearTimeout(saveT); if (pending) { NX.setData("sticky-notes", pending); pending = null; } };
+  const save = (L) => { pending = L; clearTimeout(saveT); saveT = setTimeout(put, 250); }, one = (id) => now().find((n) => n.id === id), set = (id, p) => save(now().map((n) => (n.id === id ? Object.assign({}, n, p) : n)));
+  addEventListener("pagehide", put);
 
-  // notes pinned to the desktop: they sit on the wallpaper, behind windows; type in them, drag them by the top, unpin with the pin
-  const syncDesk = (id, t) => { const ta = document.querySelector(`#nx-dnotes [data-id="${id}"] textarea`); if (ta && ta !== document.activeElement) ta.value = t; };
+  // ---------- what a note is made of ----------
+  const URLS = new Map(), picKey = (id) => "sticky-pic:" + id;
+  async function putPic(blob) { const bm = await createImageBitmap(blob), k = Math.min(1, 900 / Math.max(bm.width, bm.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bm.width * k)); c.height = Math.max(1, Math.round(bm.height * k)); const g = c.getContext("2d"); g.imageSmoothingQuality = "high"; g.drawImage(bm, 0, 0, c.width, c.height); const out = await new Promise((r) => c.toBlob(r, /png|gif|webp/.test(blob.type) && c.width * c.height < 4e5 ? "image/png" : "image/jpeg", 0.85)), id = NX.uid(); await NX.bigData.set(picKey(id), out); URLS.set(id, URL.createObjectURL(out)); return id; }
+  const showPics = (el) => el.querySelectorAll("img[data-pic]:not([src])").forEach(async (i) => { const id = i.dataset.pic; let u = URLS.get(id); if (!u) { const b = await NX.bigData.get(picKey(id)).catch(() => null); if (!b) { i.alt = "Picture not found"; return; } u = URL.createObjectURL(b); URLS.set(id, u); } i.src = u; });
+  // only these tags stay; anything else a paste or an old note brings is taken apart into its words
+  const TAG = { B: "b", STRONG: "b", I: "i", EM: "i", U: "u", S: "s", STRIKE: "s", DEL: "s", DIV: "div", P: "div", UL: "ul", OL: "ol", LI: "li" };
+  const clean = (root) => { let s = ""; for (const n of root.childNodes) { if (n.nodeType === 3) s += esc(n.nodeValue.replace(/\u200b/g, "")); else if (n.nodeType === 1) { if (n.tagName === "BR") s += "<br>"; else if (n.tagName === "IMG") { if (/^[\w-]+$/.test(n.dataset.pic || "")) s += `<img data-pic="${n.dataset.pic}" alt="">`; } else if (!/^(SCRIPT|STYLE|IFRAME|OBJECT)$/.test(n.tagName)) { const t = TAG[n.tagName], k = clean(n), c = t === "ul" && n.classList.contains("sn-ck") ? ' class="sn-ck"' : t === "li" && n.classList.contains("done") ? ' class="done"' : ""; s += t ? `<${t}${c}>${k}</${t}>` : k; } } } return s; };
+  const read = (h) => { const d = document.createElement("template"); d.innerHTML = String(h || ""); return clean(d.content); };
+  const htmlOf = (n) => (n.h != null ? read(n.h) : String(n.t || "").split("\n").map((l, i) => (i || /\n/.test(n.t) ? `<div>${esc(l) || "<br>"}</div>` : esc(l))).join(""));
+  const words = (el) => { let s = ""; const nl = () => { if (s && !s.endsWith("\n")) s += "\n"; }; (function go(p) { for (const n of p.childNodes) { if (n.nodeType === 3) s += n.nodeValue.replace(/[\u200b]/g, "").replace(/\u00a0/g, " "); else if (n.nodeType !== 1) continue; else if (n.tagName === "BR") { if (n.nextSibling || !/^(DIV|LI|P)$/.test(p.tagName)) s += "\n"; } else if (/^(DIV|LI|UL|OL|P)$/.test(n.tagName)) { nl(); if (n.tagName === "LI") s += n.classList.contains("done") ? "\u2713 " : "- "; const at = s.length; go(n); if (s.length === at && n.tagName === "DIV") s += "\n"; else nl(); } else go(n); } })(el); return s.replace(/\n+$/, ""); };
+  const p2 = (n) => String(n).padStart(2, "0"), remText = (r) => { const d = new Date(r), t = new Date(), tm = new Date(Date.now() + 864e5); return (d.toDateString() === t.toDateString() ? "Today" : d.toDateString() === tm.toDateString() ? "Tomorrow" : d.toLocaleDateString([], { month: "short", day: "numeric" })) + ", " + NX.fmtTime(d); };
+  const sites = (t) => [...new Set((String(t).match(/\bhttps?:\/\/[^\s<>"']+|\bwww\.[^\s<>"']+\.[^\s<>"']+/gi) || []).map((u) => u.replace(/[.,;:!?)]+$/, "")))].slice(0, 3);
+
+  // ---------- one note you can write in: in the app and on the desktop it's the same ----------
+  const LETTERS = [["bold", "B", "Bold (Ctrl+B)"], ["italic", "I", "Italic (Ctrl+I)"], ["underline", "U", "Underline (Ctrl+U)"], ["strikeThrough", "S", "Cross out (Ctrl+T)"]];
+  const FMT = `<div class="sn-fmt" role="toolbar" aria-label="Looks">${LETTERS.map(([c, l, t]) => `<button data-x="${c}" class="sn-${l}" title="${t}" aria-label="${t}">${l}</button>`).join("")}<button data-x="list" title="Bullets (Ctrl+Shift+L)" aria-label="Bullets">${I("listv", 15)}</button><button data-x="ck" title="Checklist" aria-label="Checklist">${I("check", 14)}</button><button data-x="pic" title="Add a picture" aria-label="Add a picture"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true"><rect x="2.8" y="3.8" width="14.4" height="12.4" rx="2"/><path d="M3 14l4.2-4.2 3.6 3.6 2.4-2.4 4 4"/><circle cx="13" cy="7.4" r="1.1"/></svg></button></div>`;
+  const li = (el) => { const s = getSelection(), n = s.rangeCount && (s.anchorNode.nodeType === 1 ? s.anchorNode : s.anchorNode.parentElement); return n && el.contains(n) ? n.closest("li") : null; };
+  const inserted = (el, html) => { el.focus(); const s = getSelection(); if (!s.rangeCount || !el.contains(s.anchorNode)) { const r = document.createRange(); r.selectNodeContents(el); r.collapse(false); s.removeAllRanges(); s.addRange(r); } document.execCommand("insertHTML", false, html); };
+  // the same note can be open in the app and stand on the desktop: what you type in one shows in the other
+  const others = (id, me, h) => document.querySelectorAll(`.sn-ed[data-sn="${id}"]`).forEach((e) => { if (e !== me) { e.innerHTML = h; showPics(e); e.classList.toggle("sn-none", !e.textContent.trim() && !e.querySelector("img,li")); } });
+  function editor(el, n, host) {
+    const id = n.id, ed = el.querySelector(".sn-ed"), links = el.querySelector(".sn-links"); ed.dataset.sn = id; ed.contentEditable = "true"; ed.innerHTML = htmlOf(n); showPics(ed);
+    const look = () => { const N = one(id); if (!N) return; ed.style.fontSize = SIZES[N.z == null ? 1 : N.z] + "px"; const L = sites(N.t), r = N.rem && N.rem > Date.now(); links.hidden = !L.length && !r; links.innerHTML = (r ? `<button data-rem="1" title="Reminder: click to take it off">${I("bell", 12)}${esc(remText(N.rem))}</button>` : "") + L.map((u) => `<button data-u="${esc(u)}" title="${esc(u)}">${I("globe", 12)}${esc(u.replace(/^https?:\/\/(www\.)?|^www\./i, "").split(/[/?#]/)[0].slice(0, 28))}</button>`).join(""); }, blank = () => ed.classList.toggle("sn-none", !ed.textContent.trim() && !ed.querySelector("img,li"));
+    const changed = () => { ed.querySelectorAll("li.done").forEach((x) => { if (!x.textContent.trim() && x.previousElementSibling) x.classList.remove("done"); }); ed.querySelectorAll("span[style],font").forEach((x) => { if (x.tagName === "FONT" || /font|color|background/.test(x.getAttribute("style"))) x.removeAttribute("style"); }); const h = clean(ed), t = words(ed).slice(0, 20000); blank(); set(id, { t, h, at: Date.now() }); others(id, ed, h); look(); };
+    const list = (ck) => { ed.focus(); const a = li(ed); if (a) { const ul = a.parentElement; if (ul.classList.contains("sn-ck") === ck) { document.execCommand(ul.tagName === "OL" ? "insertOrderedList" : "insertUnorderedList"); } else { ul.classList.toggle("sn-ck", ck); if (!ck) ul.querySelectorAll(".done").forEach((x) => x.classList.remove("done")); } } else { document.execCommand("insertUnorderedList"); const b = li(ed); if (b && ck) b.parentElement.classList.add("sn-ck"); } ed.querySelectorAll("div>ul:only-child,div>ol:only-child").forEach((u) => { if (u.parentElement !== ed) { const s = getSelection(), r = s.rangeCount ? [s.anchorNode, s.anchorOffset] : null; u.parentElement.replaceWith(u); if (r && ed.contains(r[0])) s.collapse(r[0], r[1]); } }); changed(); };
+    const pics = async (blobs) => { for (const b of blobs) { try { const pid = await putPic(b); inserted(ed, `<img data-pic="${pid}" src="${URLS.get(pid)}" alt=""><br>`); } catch (e) { NX.toast("That picture couldn't be opened."); } } changed(); };
+    const run = async (x) => { if (x === "list") list(false); else if (x === "ck") list(true); else if (x === "pic") { const p = await NX.pick(host(), { title: "Add a picture", rx: /\.(png|jpe?g|webp|gif|bmp|avif|svg)$/i, place: "Pictures" }); if (p) { try { pics([await (await fetch(NX.native ? NX.rawURL(p) : await NX.fs.url(p))).blob()]); } catch (e) { NX.toast("That picture couldn't be opened."); } } } else { ed.focus(); document.execCommand(x); changed(); } };
+    const fmt = el.querySelector(".sn-fmt"); fmt.onmousedown = (e) => e.preventDefault(); fmt.onclick = (e) => { const b = e.target.closest("[data-x]"); if (b) run(b.dataset.x); };
+    links.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.dataset.u) NX.open("google", { url: /^https?:/i.test(b.dataset.u) ? b.dataset.u : "https://" + b.dataset.u }); else offRem(id); };
+    ed.addEventListener("input", (e) => { // "- " makes bullets and "[] " a checklist
+      if (e.inputType === "insertText" && e.data === " " && !li(ed)) { const s = getSelection(), n0 = s.anchorNode; if (n0 && n0.nodeType === 3 && s.anchorOffset <= 5) { const m = /^(-|\*|\[ ?\])[ \u00a0]$/.exec(n0.nodeValue.slice(0, s.anchorOffset)), prev = n0.previousSibling; if (m && (!prev || prev.nodeName === "BR")) { s.collapse(n0, 0); for (let i = 0; i < m[0].length; i++) s.modify("extend", "forward", "character"); document.execCommand("delete"); list(m[1][0] === "["); return; } } }
+      changed(); });
+    ed.addEventListener("click", (e) => { const a = e.target.closest("ul.sn-ck>li"); if (!a) return; const r = a.getBoundingClientRect(), k = r.width / (a.offsetWidth || r.width) || 1; if (e.clientX < r.left + 4 * k) { a.classList.toggle("done"); changed(); } });
+    ed.addEventListener("pointerdown", (e) => { const a = e.target.closest("ul.sn-ck>li"); if (a && e.clientX < a.getBoundingClientRect().left + 4) e.preventDefault(); });
+    ed.addEventListener("paste", (e) => { const f = [...(e.clipboardData.files || [])].filter((x) => /^image\//.test(x.type)); e.preventDefault(); if (f.length) pics(f); else { const t = e.clipboardData.getData("text/plain").replace(/\r/g, ""); document.execCommand("insertHTML", false, t.split("\n").map(esc).join("<br>")); } });
+    ed.addEventListener("dragover", (e) => { if ([...e.dataTransfer.types].some((x) => /^(files|text\/nx-files)$/i.test(x))) { e.preventDefault(); e.stopPropagation(); } });
+    ed.addEventListener("drop", async (e) => { let L = []; try { L = JSON.parse(e.dataTransfer.getData("text/nx-files") || "[]"); } catch (x) { L = []; } const f = [...e.dataTransfer.files].filter((x) => /^image\//.test(x.type)); L = L.map((x) => (typeof x === "string" ? x : x.path)).filter((x) => /\.(png|jpe?g|webp|gif|bmp|avif)$/i.test(x || "")); if (!f.length && !L.length) return; e.preventDefault(); e.stopPropagation(); for (const p of L) { try { f.push(await (await fetch(NX.native ? NX.rawURL(p) : await NX.fs.url(p))).blob()); } catch (x) { NX.toast("That picture couldn't be opened."); } } pics(f); });
+    ed.addEventListener("keydown", (e) => { const c = e.ctrlKey && !e.metaKey && !e.altKey, k = e.key.toLowerCase(), no = () => { e.preventDefault(); e.stopPropagation(); }; if (c && !e.shiftKey && k === "t") { no(); run("strikeThrough"); } else if (c && e.shiftKey && k === "l") { no(); list(false); } else if (c && e.shiftKey && k === "c") { no(); list(true); } else if (e.key === "Enter" && e.ctrlKey) { const a = li(ed); if (a && a.parentElement.classList.contains("sn-ck")) { no(); a.classList.toggle("done"); changed(); } } else if (e.key === "Tab" && li(ed)) { no(); document.execCommand(e.shiftKey ? "outdent" : "indent"); changed(); } });
+    blank(); look(); return { ed, look, run, changed };
+  }
+  const offRem = (id) => { const n = one(id); if (!n) return; if (n.remId) { NX.setData("todos", NX.data("todos", []).filter((t) => t.id !== n.remId)); document.dispatchEvent(new CustomEvent("nx:todos")); } set(id, { rem: 0, remId: "" }); redraw(); NX.toast("Reminder taken off."); };
+  const remind = (id, d) => { const n = one(id); if (!n || !d) return; const name = (n.t.split("\n").find((x) => x.trim()) || "Sticky note").replace(/^(- |\u2713 )/, "").slice(0, 120); if (n.remId) NX.setData("todos", NX.data("todos", []).filter((t) => t.id !== n.remId)); NX.addReminder(name, d); const L = NX.data("todos", []); set(id, { rem: new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes()).getTime(), remId: L[L.length - 1].id }); redraw(); NX.toast("I'll remind you: " + remText(d) + "."); };
+
+  // ---------- what the three dots offer ----------
+  function more(id, btn, host, inApp) {
+    const n = one(id); if (!n) return; const D = (h, m, add) => { const d = new Date(); d.setDate(d.getDate() + (add || 0)); d.setHours(h, m, 0, 0); return d; }, r = btn.getBoundingClientRect ? btn.getBoundingClientRect() : btn, eve = new Date().getHours() < 17;
+    const fly = NX.flyout(host, btn, `<div class="sn-cols" role="group" aria-label="Color">${COLORS.map(([c, name]) => `<button class="c-${c} ${c === n.c ? "on" : ""}" data-c="${c}" aria-label="${name}" title="${name}">${c === n.c ? I("check", 12) : ""}</button>`).join("")}</div><div class="sn-sz"><span>Text size</span><button data-z="-1" aria-label="Smaller text" title="Smaller"><small>A</small></button><button data-z="1" aria-label="Bigger text" title="Bigger"><big>A</big></button></div><span class="sep"></span>${[[n.pin ? "Take off the desktop" : "Put on the desktop", "pin", "pin"], ["Remind me", "rem", "bell"], ["Copy the words", "copy", "copy"], ["Make a copy of it", "dup", "plus"], ["Move to Notes", "note", "book"], ["Delete", "del", "trash"]].map(([l, k, ic]) => `<button data-do="${k}">${I(ic, 15)}${l}</button>`).join("")}`, "sn-more"); if (!fly) return;
+    fly.onmousedown = (e) => e.preventDefault();
+    fly.onclick = async (e) => { const b = e.target.closest("button"); if (!b) return; const d = b.dataset;
+      if (d.z) { set(id, { z: Math.max(0, Math.min(SIZES.length - 1, (one(id).z == null ? 1 : one(id).z) + +d.z)) }); document.querySelectorAll(`.sn-ed[data-sn="${id}"]`).forEach((x) => (x.style.fontSize = SIZES[one(id).z] + "px")); return; }
+      fly.end(); if (d.c) { set(id, { c: d.c }); redraw(); }
+      if (d.do === "pin") pin(id); if (d.do === "del") del(id);
+      if (d.do === "copy") navigator.clipboard.writeText(one(id).t).then(() => NX.toast("Copied."), () => NX.toast("Couldn't copy that."));
+      if (d.do === "dup") { const c = Object.assign({}, one(id), { id: NX.uid(), at: Date.now(), pin: false, rem: 0, remId: "" }), L = now().slice(); L.splice(L.findIndex((x) => x.id === id) + 1, 0, c); save(L); redraw(); }
+      if (d.do === "rem") NX.menu(r.left, r.bottom + 4, [["In 1 hour", () => remind(id, new Date(Date.now() + 36e5)), "time"], ...(eve ? [["This evening, " + NX.fmtTime(D(18, 0)), () => remind(id, D(18, 0)), "moon"]] : []), ["Tomorrow, " + NX.fmtTime(D(9, 0)), () => remind(id, D(9, 0, 1)), "sun"], ["In a week, " + NX.fmtTime(D(9, 0)), () => remind(id, D(9, 0, 7)), "calendar"], ["", null], ["Another time", async () => { const v = await NX.ask(host, { title: "When?", text: "For example: at 4:30 pm, tomorrow at 8, or in 20 minutes", input: true, value: "tomorrow at 9", ok: "Remind me" }); if (!v) return; const p = NX.parseReminder("remind me to look " + String(v).trim().replace(/^(\d)/, "at $1")); if (p && p.when) remind(id, p.when); else NX.toast("I couldn't read that time. Try: tomorrow at 9."); }], ...(n.rem > Date.now() ? [["Take the reminder off", () => offRem(id), "close"]] : [])]);
+      if (d.do === "note") { const x = one(id), box = document.createElement("div"); box.innerHTML = htmlOf(x); if (box.querySelector("img") && !(await NX.ask(host, { title: "Move it without its pictures?", text: "The words and lists move to Notes. Pictures stay behind, in Deleted notes.", ok: "Move" }))) return; box.querySelectorAll("img").forEach((i) => i.remove()); box.querySelectorAll("ul.sn-ck").forEach((u) => (u.className = "nb-check"));
+        const L = x.t.split("\n"), first = L.findIndex((l) => l.trim()), head = box.firstChild && (box.firstChild.nodeType === 3 || box.firstChild.tagName === "DIV") && first === 0; let h = `<h1>${esc(head ? L[0].trim() : "Sticky note")}</h1>`; if (head) box.firstChild.remove(); while (box.firstChild && box.firstChild.tagName === "BR") box.firstChild.remove(); h += read2(box); NX.open("notebook"); setTimeout(() => { const w = NX.wins.get("notebook"); if (w && w.notebook) { w.notebook.create(h); del(id, true); NX.toast("It's a page in Notes now."); } }, 450); } };
+  }
+  const read2 = (box) => [...box.childNodes].map((n) => (n.nodeType === 3 ? (n.nodeValue.trim() ? `<p>${esc(n.nodeValue)}</p>` : "") : /^(UL|OL)$/.test(n.tagName) ? n.outerHTML : n.tagName === "BR" ? "" : `<p>${n.tagName === "DIV" ? n.innerHTML : n.outerHTML}</p>`)).join("");
+
+  // ---------- adding, deleting (kept for 30 days), bringing back ----------
+  const gone = () => (NX.data("sticky-gone", []) || []).filter((n) => n && n.gone > Date.now() - 30 * 864e5);
+  const dropPics = (L) => { const keep = JSON.stringify([now(), gone()]); for (const n of L) for (const m of String(n.h || "").matchAll(/data-pic="([\w-]+)"/g)) if (!keep.includes(m[1])) { NX.bigData.del(picKey(m[1])); URLS.delete(m[1]); } };
+  const add = (p) => { const L = now(), last = L[0], n = Object.assign({ id: NX.uid(), t: "", c: last ? last.c : "sun", at: Date.now() }, p); if (!p || !p.c) n.c = COLORS[L.length % 6][0]; save([n, ...L]); return n; };
+  function del(id, quiet) { const L = now(), i = L.findIndex((x) => x.id === id); if (i < 0) return; const n = L[i]; save(L.filter((x) => x.id !== id)); if (n.t.trim() || /<img/.test(n.h || "")) { const was = NX.data("sticky-gone", []) || [], G = [Object.assign({}, n, { gone: Date.now(), i, was: !!n.pin, pin: false }), ...gone()]; NX.setData("sticky-gone", G.slice(0, 60)); dropPics(was.filter((x) => !G.slice(0, 60).some((y) => y.id === x.id))); } redraw(quiet ? null : { undo: id, i, n }); }
+  const back = (id) => { const G = gone(), n = G.find((x) => x.id === id); if (!n) return; NX.setData("sticky-gone", G.filter((x) => x.id !== id)); const L = now().slice(), c = Object.assign({}, n, { pin: !!n.was }); delete c.gone; delete c.i; delete c.was; L.splice(Math.min(n.i || 0, L.length), 0, c); save(L); redraw(); };
+  const pin = (id) => { const n = one(id); if (!n) return; set(id, { pin: !n.pin }); redraw(); };
+  let apps = new Set(); const redraw = (u) => { put(); deskNotes(); apps.forEach((f) => f(u)); };
+  NX.newSticky = (onDesk) => { const n = add({ c: "sun", pin: !!onDesk }); redraw(); if (onDesk) setTimeout(() => { const e = document.querySelector(`#nx-dnotes [data-id="${n.id}"] .sn-ed`); if (e) e.focus(); }, 30); return n.id; };
+
+  // ---------- notes on the desktop: they sit on the wallpaper, behind windows; write in them, drag them by the top, pull the corner ----------
+  let top = 1;
   function deskNotes() {
-    let box = document.getElementById("nx-dnotes"); const desk = document.getElementById("desktop");
-    const L = NX.me ? now().filter((n) => n.pin) : [];
+    let box = document.getElementById("nx-dnotes"); const desk = document.getElementById("desktop"), L = NX.me ? now().filter((n) => n.pin) : [];
     if (!L.length) { if (box) box.remove(); return; }
     if (!box) { box = document.createElement("div"); box.id = "nx-dnotes"; const ic = document.getElementById("icons"); (ic ? ic.parentNode : desk).insertBefore(box, ic ? ic.nextSibling : null); }
-    const have = new Set([...box.children].map((x) => x.dataset.id));
-    for (const el of [...box.children]) if (!L.some((n) => n.id === el.dataset.id)) el.remove();
+    for (const el of [...box.children]) if (el.dataset.id && !L.some((n) => n.id === el.dataset.id)) el.remove();
     L.forEach((n, k) => {
-      let el = box.querySelector(`[data-id="${n.id}"]`);
-      if (!el) { el = document.createElement("div"); el.className = "dn-note"; el.dataset.id = n.id; el.innerHTML = `<div class="dn-top"><span>Sticky note</span><button class="dn-un" aria-label="Take off the desktop" title="Take off the desktop">${NX.icon("close", 10)}</button></div><textarea aria-label="Sticky note" placeholder="Take a note..."></textarea>`; box.appendChild(el);
-        const ta = el.querySelector("textarea"); ta.value = n.t;
-        ta.oninput = () => { save(now().map((x) => (x.id === n.id ? Object.assign({}, x, { t: ta.value.slice(0, 20000), at: Date.now() }) : x))); const w = document.querySelector(`.win[data-app=notes] [data-id="${n.id}"] textarea`); if (w) w.value = ta.value; };
-        el.querySelector(".dn-un").onclick = () => { save(now().map((x) => (x.id === n.id ? Object.assign({}, x, { pin: false }) : x))); el.remove(); if (!box.children.length) box.remove(); };
-        const top = el.querySelector(".dn-top");
-        top.onpointerdown = (e) => { if (e.target.closest("button")) return; e.preventDefault(); const r = el.getBoundingClientRect(), dx = e.clientX - r.left, dy = e.clientY - r.top; top.setPointerCapture(e.pointerId);
-          top.onpointermove = (ev) => { el.style.left = Math.max(0, Math.min(innerWidth - 80, ev.clientX - dx)) + "px"; el.style.top = Math.max(0, Math.min(innerHeight - 120, ev.clientY - dy)) + "px"; };
-          top.onpointerup = () => { top.onpointermove = top.onpointerup = null; save(now().map((x) => (x.id === n.id ? Object.assign({}, x, { x: parseInt(el.style.left), y: parseInt(el.style.top) }) : x))); }; };
-      }
-      el.className = "dn-note c-" + n.c;
-      el.style.left = (n.x != null ? n.x : innerWidth - ((NX.prefs().deskWidgets || []).length ? 520 : 260) - (k % 3) * 24) + "px"; el.style.top = (n.y != null ? n.y : 24 + k * 34) + "px";
-      if (!have.has(n.id)) el.querySelector("textarea").value = n.t;
+      let el = box.querySelector(`[data-id="${n.id}"]`); const W = innerWidth, H = innerHeight;
+      if (!el) { el = document.createElement("div"); el.dataset.id = n.id; el.innerHTML = `<div class="dn-top"><button class="dn-b dn-add" aria-label="New note" title="New note">${I("plus", 12)}</button><span></span><button class="dn-b dn-more" aria-label="More" title="Color, size and more">${I("dots", 13)}</button><button class="dn-b dn-un" aria-label="Take off the desktop" title="Take off the desktop (it stays in Sticky Notes)">${I("close", 10)}</button></div><div class="sn-ed" role="textbox" aria-multiline="true" aria-label="Sticky note" data-ph="Take a note..." spellcheck="true"></div><div class="sn-links" hidden></div>${FMT}<i class="dn-size" aria-hidden="true"></i>`; box.appendChild(el);
+        const id = n.id, E = editor(el, n, () => document.getElementById("desktop")); el.sn = E;
+        el.querySelector(".dn-un").onclick = () => pin(id); el.querySelector(".dn-add").onclick = () => { const r = el.getBoundingClientRect(), m = add({ c: one(id).c, pin: true, x: Math.min(innerWidth - 240, Math.round(r.left + 28)), y: Math.min(innerHeight - 260, Math.round(r.top + 34)) }); redraw(); const x = box.querySelector(`[data-id="${m.id}"] .sn-ed`) || document.querySelector(`#nx-dnotes [data-id="${m.id}"] .sn-ed`); if (x) x.focus(); };
+        el.querySelector(".dn-more").onclick = (e) => more(id, e.currentTarget, document.getElementById("desktop"));
+        el.addEventListener("pointerdown", () => { el.style.zIndex = ++top; });
+        el.addEventListener("contextmenu", (e) => { if (!getSelection().toString()) { e.preventDefault(); e.stopPropagation(); more(id, el.querySelector(".dn-more"), document.getElementById("desktop")); } });
+        const pull = (h, move, end) => { h.onpointerdown = (e) => { if (e.button || e.target.closest("button")) return; e.preventDefault(); const r = el.getBoundingClientRect(), x = e.clientX, y = e.clientY; h.setPointerCapture(e.pointerId); el.classList.add("drag"); h.onpointermove = (v) => move(r, v.clientX - x, v.clientY - y); h.onpointerup = h.onpointercancel = () => { h.onpointermove = h.onpointerup = h.onpointercancel = null; el.classList.remove("drag"); end(); }; }; };
+        pull(el.querySelector(".dn-top"), (r, dx, dy) => { el.style.left = Math.max(0, Math.min(innerWidth - 80, r.left + dx)) + "px"; el.style.top = Math.max(0, Math.min(innerHeight - 120, r.top + dy)) + "px"; }, () => set(id, { x: parseInt(el.style.left), y: parseInt(el.style.top) }));
+        pull(el.querySelector(".dn-size"), (r, dx, dy) => { el.style.width = Math.max(190, Math.min(680, r.width + dx)) + "px"; el.style.height = Math.max(130, Math.min(innerHeight - r.top - 60, r.height + dy)) + "px"; }, () => set(id, { w: parseInt(el.style.width), hh: parseInt(el.style.height) }));
+      } else el.sn.look();
+      el.className = "dn-note c-" + n.c + (el.classList.contains("drag") ? " drag" : ""); if (el.classList.contains("drag")) return;
+      const w = n.w || 240, h = n.hh || 220, x = n.x != null ? n.x : W - ((NX.prefs().deskWidgets || []).length ? 540 : 280) - (k % 3) * 24, y = n.y != null ? n.y : 24 + k * 34; el.style.width = w + "px"; el.style.height = h + "px"; el.style.left = Math.max(0, Math.min(W - 80, x)) + "px"; el.style.top = Math.max(0, Math.min(H - 120, y)) + "px";
     });
   }
   NX.deskNotes = deskNotes;
-  document.addEventListener("nx:prefs", () => setTimeout(deskNotes, 50)); setInterval(() => { if (NX.me && now().some((n) => n.pin) !== !!document.getElementById("nx-dnotes")) deskNotes(); if (!NX.me && document.getElementById("nx-dnotes")) deskNotes(); }, 1500);
+  document.addEventListener("nx:prefs", () => setTimeout(deskNotes, 50)); setInterval(() => { const b = document.getElementById("nx-dnotes"); if (NX.me ? now().some((n) => n.pin) !== !!b : !!b) deskNotes(); }, 1500);
+
+  // ---------- the app ----------
   NX.apps.notes = {
-    name: "Sticky Notes", icon: "sticky", builtIn: true, category: "Productivity", w: 760, h: 560, minW: 340, minH: 340,
-    desc: "Quick colored notes that save as you type.",
-    open(body) {
-      body.classList.add("stn");
-      body.innerHTML = `<div class="stn-bar"><button class="btn primary sm" data-a="new">${NX.icon("plus", 14)}New note</button><input class="stn-q" type="search" placeholder="Search notes" aria-label="Search notes"><span class="stn-count"></span></div><div class="stn-grid"></div><div class="stn-undo" hidden><span>Note deleted.</span><button class="btn sm" data-a="undo">Undo</button></div>`;
-      const grid = body.querySelector(".stn-grid"), q = body.querySelector(".stn-q"), count = body.querySelector(".stn-count"), undo = body.querySelector(".stn-undo");
-      let gone = null, undoT = 0;
-      body.querySelector("[data-a=undo]").onclick = () => { if (!gone) return; const L = now().slice(); L.splice(Math.min(gone.i, L.length), 0, gone.n); save(L); gone = null; undo.hidden = true; draw(); };
-      const when = (t) => { const d = new Date(t); return d.toDateString() === new Date().toDateString() ? NX.fmtTime(d) : d.toLocaleDateString(); };
+    name: "Sticky Notes", icon: "sticky", builtIn: true, category: "Productivity", w: 820, h: 600, minW: 320, minH: 340,
+    desc: "Quick colored notes with checklists and pictures. Put them on the desktop, and get reminded.",
+    open(body, win, opts) {
+      body.classList.add("stn"); let only = "", bin = false, undoT = 0, undone = null, dead = false;
+      body.innerHTML = `<div class="stn-bar"><button class="btn primary sm" data-a="new">${I("plus", 14)}New note</button><input class="stn-q" type="search" placeholder="Search notes" aria-label="Search notes"><span class="stn-only" role="group" aria-label="Show one color"></span><span class="stn-count"></span><button class="wv-b" data-a="menu" aria-label="More" title="More">${I("dots", 16)}</button></div><div class="stn-bin" hidden><button class="btn sm" data-a="unbin">${I("back", 13)}Your notes</button><span>Deleted notes are kept for 30 days.</span><button class="btn sm" data-a="empty">Empty</button></div><div class="stn-grid"></div><div class="stn-undo" hidden><span>Note deleted.</span><button class="btn sm" data-a="undo">Undo</button></div>`;
+      const $ = (s) => body.querySelector(s), grid = $(".stn-grid"), q = $(".stn-q"), count = $(".stn-count"), undo = $(".stn-undo"), dots = $(".stn-only");
+      const when = (t) => { const d = new Date(t); return d.toDateString() === new Date().toDateString() ? NX.fmtTime(d) : d.toLocaleDateString([], { month: "short", day: "numeric" }); };
+      // each note is as tall as what's in it, and they fit together like bricks
+      const fit = (el) => { const h = el.offsetHeight; if (h) el.style.gridRowEnd = "span " + Math.ceil((h + 12) / 4); }, ro = new ResizeObserver((L) => { if (!dead) L.forEach((x) => fit(x.target)); });
       const draw = (focusId) => {
-        const all = now(), f = q.value.trim().toLowerCase(), L = f ? all.filter((n) => n.t.toLowerCase().includes(f)) : all;
-        count.textContent = all.length === 1 ? "1 note" : all.length + " notes";
-        grid.innerHTML = L.length ? L.map((n) => `<div class="stn-note c-${n.c}" data-id="${n.id}">
-            <div class="stn-top"><span class="stn-when">${when(n.at)}</span><span class="stn-cols">${COLORS.map(([c, name]) => `<button class="stn-dot c-${c} ${c === n.c ? "on" : ""}" data-c="${c}" aria-label="${name}" title="${name}"></button>`).join("")}</span><button class="stn-pin ${n.pin ? "on" : ""}" aria-label="${n.pin ? "Take off the desktop" : "Pin to the desktop"}" title="${n.pin ? "Take off the desktop" : "Pin to the desktop"}">${NX.icon("pin", 14)}</button><button class="stn-del" aria-label="Delete note" title="Delete">${NX.icon("trash", 14)}</button></div>
-            <textarea aria-label="Note" placeholder="Take a note...">${NX.esc(n.t)}</textarea></div>`).join("")
-          : (f ? `<div class="stn-empty">No notes match.</div>` : `<div class="stn-empty big">${NX.icon("sticky", 72)}<b>No notes yet</b><p>Jot down ideas, lists and reminders. Pin a note to keep it on your desktop.</p><button class="btn primary" data-a="new2">${NX.icon("plus", 14)}New note</button></div>`);
-        { const n2 = grid.querySelector("[data-a=new2]"); if (n2) n2.onclick = () => body.querySelector("[data-a=new]").click(); }
-        grid.querySelectorAll(".stn-note").forEach((el) => {
-          const id = el.dataset.id, ta = el.querySelector("textarea");
-          ta.oninput = () => { const L2 = now().map((n) => (n.id === id ? Object.assign({}, n, { t: ta.value.slice(0, 20000), at: Date.now() }) : n)); save(L2); syncDesk(id, ta.value); };
-          el.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { save(now().map((n) => (n.id === id ? Object.assign({}, n, { c: b.dataset.c }) : n))); draw(); }));
-          el.querySelector(".stn-pin").onclick = () => { save(now().map((n) => (n.id === id ? Object.assign({}, n, { pin: !n.pin }) : n))); draw(); setTimeout(deskNotes, 350); };
-          el.querySelector(".stn-del").onclick = () => {
-            const all = now(), i = all.findIndex((x) => x.id === id); if (i < 0) return;
-            gone = { n: all[i], i }; save(all.filter((x) => x.id !== id)); draw(); setTimeout(deskNotes, 350);
-            undo.hidden = false; clearTimeout(undoT); undoT = setTimeout(() => { undo.hidden = true; gone = null; }, 6000);
-          };
-        });
-        if (focusId) { const ta = grid.querySelector(`[data-id="${focusId}"] textarea`); if (ta) ta.focus(); }
+        const all = now(), G = gone(), f = q.value.trim().toLowerCase(), base = bin ? G : all; if (only && !base.some((n) => n.c === only)) only = ""; const L = base.filter((n) => (!only || n.c === only) && (!f || n.t.toLowerCase().includes(f))), used = COLORS.filter(([c]) => base.some((n) => n.c === c));
+        count.textContent = base.length === 1 ? "1 note" : base.length + " notes"; $(".stn-bin").hidden = !bin; $("[data-a=new]").hidden = bin;
+        dots.innerHTML = used.length > 1 ? used.map(([c, name]) => `<button class="c-${c} ${c === only ? "on" : ""}" data-only="${c}" aria-pressed="${c === only}" aria-label="Only ${name.toLowerCase()}" title="Only ${name.toLowerCase()}"></button>`).join("") : "";
+        // notes already here keep their place and the caret in them; only what's new is made, only what's gone goes
+        const want = new Set(L.map((n) => n.id)), mode = bin ? "bin" : "on"; grid.querySelectorAll(".stn-empty").forEach((x) => x.remove()); for (const el of [...grid.children]) if (!want.has(el.dataset.id) || el.dataset.mode !== mode) { ro.unobserve(el); el.remove(); }
+        L.forEach((n, i) => { let el = grid.querySelector(`[data-id="${n.id}"]`); if (!el) { el = make(n); ro.observe(el); } if (grid.children[i] !== el) grid.insertBefore(el, grid.children[i] || null); el.className = "stn-note c-" + n.c; if (!bin) { const p = el.querySelector(".stn-pin"); p.classList.toggle("on", !!n.pin); p.title = n.pin ? "Take off the desktop" : "Put on the desktop"; p.setAttribute("aria-label", p.title); el.querySelector(".stn-when").textContent = when(n.at); el.sn.look(); } fit(el); });
+        if (!L.length) grid.insertAdjacentHTML("beforeend", f || only ? `<div class="stn-empty">No notes match.</div>` : bin ? `<div class="stn-empty big">${I("trash", 56)}<b>Nothing here</b><p>Notes you delete wait here for 30 days, in case you want one back.</p></div>` : `<div class="stn-empty big">${I("sticky", 72)}<b>No notes yet</b><p>Jot down ideas, lists and reminders. Put a note on your desktop to keep it in sight.</p><button class="btn primary" data-a="new">${I("plus", 14)}New note</button></div>`);
+        if (focusId) { const e = grid.querySelector(`[data-id="${focusId}"] .sn-ed`); if (e) { e.focus(); e.scrollIntoView({ block: "nearest" }); } }
       };
-      body.querySelector("[data-a=new]").onclick = () => {
-        const n = { id: NX.uid(), t: "", c: COLORS[now().length % COLORS.length][0], at: Date.now() };
-        q.value = ""; save([n, ...now()]); draw(n.id);
+      const make = (n) => {
+        const el = document.createElement("div"), id = n.id; el.dataset.id = id; el.dataset.mode = bin ? "bin" : "on";
+        if (bin) { el.innerHTML = `<div class="stn-top"><span class="stn-when">Deleted ${esc(when(n.gone))}</span></div><div class="sn-ed">${htmlOf(n) || "<br>"}</div><div class="sn-back"><button data-back="${id}">${I("restart", 13)}Put back</button><button data-kill="${id}">${I("trash", 13)}Delete for good</button></div>`; showPics(el); return el; }
+        el.innerHTML = `<div class="stn-top" draggable="true" title="Drag to put it somewhere else"><span class="stn-when"></span><button class="stn-pin">${I("pin", 14)}</button><button class="stn-more" aria-label="More" title="Color, size and more">${I("dots", 15)}</button><button class="stn-del" aria-label="Delete note" title="Delete">${I("trash", 14)}</button></div><div class="sn-ed" role="textbox" aria-multiline="true" aria-label="Note" data-ph="Take a note..." spellcheck="true"></div><div class="sn-links" hidden></div>${FMT}`;
+        el.sn = editor(el, n, () => body); el.querySelector(".stn-pin").onclick = () => pin(id); el.querySelector(".stn-del").onclick = () => del(id); el.querySelector(".stn-more").onclick = (e) => more(id, e.currentTarget, body, true);
+        el.addEventListener("contextmenu", (e) => { if (!getSelection().toString()) { e.preventDefault(); e.stopPropagation(); more(id, el.querySelector(".stn-more"), body, true); } });
+        const t = el.querySelector(".stn-top"); t.ondragstart = (e) => { e.dataTransfer.setData("text/nx-sn", id); e.dataTransfer.effectAllowed = "move"; e.dataTransfer.setDragImage(el, e.offsetX, e.offsetY); drag = id; el.classList.add("lift"); }; t.ondragend = () => { drag = ""; grid.querySelectorAll(".lift,.over").forEach((x) => x.classList.remove("lift", "over")); }; return el;
       };
-      q.oninput = () => draw();
-      draw();
+      let drag = ""; const over = (e) => { const b = e.target.closest(".stn-note"); return drag && b && b.dataset.id !== drag ? b : null; };
+      grid.addEventListener("dragover", (e) => { if (!drag) return; e.preventDefault(); const b = over(e); grid.querySelectorAll(".over").forEach((x) => x !== b && x.classList.remove("over")); if (b) b.classList.add("over"); });
+      grid.addEventListener("drop", (e) => { if (!drag) return; e.preventDefault(); move(drag, (over(e) || { dataset: {} }).dataset.id); });
+      const move = (id, to) => { const L = now().slice(), a = L.findIndex((n) => n.id === id); if (a < 0 || id === to) return; const b = to ? L.findIndex((n) => n.id === to) : L.length - 1, [n] = L.splice(a, 1); L.splice(b, 0, n); save(L); draw(); };
+      const fresh = () => { bin = false; only = ""; q.value = ""; const n = add(); redraw(); draw(n.id); };
+      const hook = (u) => { if (dead) return; draw(); if (u && u.undo) { undone = u; undo.hidden = false; clearTimeout(undoT); undoT = setTimeout(() => { undo.hidden = true; undone = null; }, 6000); } }; apps.add(hook);
+      body.addEventListener("click", async (e) => { const b = e.target.closest("button"); if (!b) return; const a = b.dataset.a;
+        if (a === "new") fresh(); if (b.dataset.only) { only = only === b.dataset.only ? "" : b.dataset.only; draw(); } if (b.dataset.back) { back(b.dataset.back); NX.toast("The note is back."); }
+        if (b.dataset.kill) { const G = gone(), n = G.filter((x) => x.id === b.dataset.kill); NX.setData("sticky-gone", G.filter((x) => x.id !== b.dataset.kill)); dropPics(n); draw(); }
+        if (a === "undo" && undone) { const u = undone; undone = null; undo.hidden = true; if (gone().some((x) => x.id === u.undo)) back(u.undo); else { const L = now().slice(); L.splice(Math.min(u.i, L.length), 0, u.n); save(L); redraw(); } }
+        if (a === "unbin") { bin = false; draw(); } if (a === "empty") { const G = gone(); if (G.length && (await NX.ask(body, { title: "Delete these notes for good?", text: G.length === 1 ? "It can't be brought back." : "All " + G.length + " of them. They can't be brought back.", ok: "Delete", danger: true }))) { NX.setData("sticky-gone", []); dropPics(G); draw(); } }
+        if (a === "menu") { const r = b.getBoundingClientRect(), L = now(); NX.menu(r.right - 220, r.bottom + 4, [["Newest first", () => { save([...now()].sort((x, y) => y.at - x.at)); draw(); }, "time"], ["Sort by color", () => { const o = COLORS.map((c) => c[0]); save([...now()].sort((x, y) => o.indexOf(x.c) - o.indexOf(y.c))); draw(); }, "paint"], ["", null], ...(L.some((n) => !n.pin) ? [["Put all on the desktop", () => { save(now().map((n) => Object.assign({}, n, { pin: true }))); redraw(); }, "pin"]] : []), ...(L.some((n) => n.pin) ? [["Take all off the desktop", () => { save(now().map((n) => Object.assign({}, n, { pin: false }))); redraw(); }]] : []), ["", null], ["Deleted notes" + (gone().length ? " (" + gone().length + ")" : ""), () => { bin = true; q.value = ""; draw(); }, "trash"]]); }
+      });
+      body.addEventListener("keydown", (e) => { const k = e.key.toLowerCase(); if (!e.ctrlKey || e.metaKey || e.altKey || e.target.closest(".nx-ask")) return; if (k === "n" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); fresh(); } else if (k === "f" && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); q.focus(); q.select(); } });
+      q.oninput = () => draw(); const oc = win.onclose; win.onclose = () => { dead = true; apps.delete(hook); ro.disconnect(); clearTimeout(undoT); const e = now().filter((n) => !n.pin && !n.t.trim() && !/<img/.test(n.h || "")); if (e.length) save(now().filter((n) => !e.includes(n))); put(); if (oc) oc(); };
+      win.onopts = (o) => { if (o && o.id && one(o.id)) { bin = false; only = ""; q.value = ""; draw(o.id); } if (o && o.fresh) fresh(); }; win.sticky = { move, more: (id, k) => more(id, grid.querySelector(`[data-id="${id}"] .stn-more`), body, true), remind, back, gone, list: now, run: (id, x) => grid.querySelector(`[data-id="${id}"]`).sn.run(x), bin: (v) => { bin = v; draw(); }, clean: read };
+      draw(); if (opts) win.onopts(opts);
     },
   };
 })();

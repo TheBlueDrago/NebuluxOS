@@ -106,7 +106,7 @@
     W.querySelectorAll("[data-rf]").forEach((b) => (b.onclick = () => { const file = NX.data("recent-files", [])[+b.dataset.rf]; NX.shell.closeFlyouts(); if (file) NX.openFile(file); }));
     $("[data-open=files]", W).onclick = () => { NX.shell.closeFlyouts(); NX.open("files"); };
     $("[data-open=notes]", W).onclick = () => { NX.shell.closeFlyouts(); NX.open("notes"); setTimeout(() => { const b = document.querySelector(".win[data-app=notes] [data-a=new]"); if (b) b.click(); }, 80); };
-    W.querySelectorAll("[data-note]").forEach((b) => (b.onclick = () => { NX.shell.closeFlyouts(); NX.open("notes"); setTimeout(() => { const t = document.querySelector('.win[data-app=notes] [data-id="' + b.dataset.note + '"] textarea'); if (t) t.focus(); }, 80); }));
+    W.querySelectorAll("[data-note]").forEach((b) => (b.onclick = () => { NX.shell.closeFlyouts(); NX.open("notes", { id: b.dataset.note }); }));
     const pw = $("[data-open=power]", W); if (pw) pw.onclick = () => { NX.shell.closeFlyouts(); NX.open("settings", { page: "system" }); };
     tbWidget(w);
   }

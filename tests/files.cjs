@@ -326,7 +326,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.keyboard.type("Call Sam");
   await wait(500);
   ok(await p.evaluate(() => NX.data("sticky-notes", []).map((n) => n.t).join("|") === "Call Sam|Buy milk"), "new notes save as you type, newest first");
-  await p.evaluate(() => document.querySelector(".win[data-app=notes] .stn-note:last-child [data-c=sky]").click()); await wait(400);
+  await p.evaluate(() => { document.querySelector(".win[data-app=notes] .stn-note:last-child .stn-more").click(); document.querySelector(".win[data-app=notes] .sn-more [data-c=sky]").click(); }); await wait(400);
   ok(await p.evaluate(() => NX.data("sticky-notes", []).find((n) => n.t === "Buy milk").c === "sky" && !!document.querySelector(".win[data-app=notes] .stn-note.c-sky")), "a note changes color");
   await p.type(".win[data-app=notes] .stn-q", "milk"); await wait(200);
   ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=notes] .stn-note").length === 1), "search finds notes");
