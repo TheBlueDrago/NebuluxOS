@@ -4,6 +4,7 @@
   NX.version = "4.9.2";
   NX.whatsNew = [
     ["Photos, made new", "Your pictures and videos by day, with a look back at this week in other years. Search, albums and favorites on the side, pick many at once, bring pictures in from a USB drive or your phone, and a better Edit with one-click Make it better, Straighten and looks you can see first."],
+    ["Media Player, made new", "Albums and artists with their covers, read from your own songs. The play bar stays while you look around. Lyrics that follow along, an equalizer, a sleep timer, a small player that stays on top, and long videos go on from where you stopped."],
     ["Nebulux Routines", "Let the computer do it for you: at a time, when you sign in, when a USB drive goes in, when the charger comes out or when you open an app. Open apps and files, set the volume, switch to dark mode, start a focus session and more, one step after another."],
     ["Task Manager, easier to read", "Apps come first, and Nebulux OS's own parts are in their own groups. A program that runs many times is counted once, with colors for what uses the most, and processor use is measured right now."],
     ["Quicker folders of pictures", "File Explorer makes small copies of your photos, so big folders open fast. Videos show a picture from inside them too."],
