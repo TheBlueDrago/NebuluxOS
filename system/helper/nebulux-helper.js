@@ -275,7 +275,7 @@ const api = {
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-netfix", "powerkey", what], 10000); if (!r.ok) throw new Error("That couldn't be changed on this computer."); return { ok: true };
   },
   async "GET /battery"() {
-    if (FAKE) return { present: true, percent: 76, charging: false, minutes: 205 };
+    if (FAKE) return { present: true, percent: 76, charging: false, minutes: 205, health: 93 };
     let list = []; try { list = fs.readdirSync("/sys/class/power_supply"); } catch (e) { return { present: false }; }
     for (const d of list) {
       const base = "/sys/class/power_supply/" + d, rd = (f) => { try { return fs.readFileSync(base + "/" + f, "utf8").trim(); } catch (e) { return ""; } };
@@ -286,7 +286,9 @@ const api = {
       const now = +rd("energy_now") || +rd("charge_now"), full = +rd("energy_full") || +rd("charge_full"), rate = Math.abs(+rd("power_now") || +rd("current_now"));
       let minutes = 0;
       if (rate > 0 && now > 0) minutes = Math.round(((status === "Charging" ? Math.max(0, full - now) : status === "Discharging" ? now : 0) / rate) * 60);
-      return { present: true, percent: Math.min(100, cap), charging, minutes: minutes > 0 && minutes < 48 * 60 ? minutes : 0 };
+      // how much it still holds next to when it was new
+      const design = +rd("energy_full_design") || +rd("charge_full_design");
+      return { present: true, percent: Math.min(100, cap), charging, minutes: minutes > 0 && minutes < 48 * 60 ? minutes : 0, health: design > 0 && full > 0 ? Math.min(100, Math.round((full / design) * 100)) : 0 };
     }
     return { present: false };
   },

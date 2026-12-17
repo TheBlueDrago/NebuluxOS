@@ -163,7 +163,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.keyboard.down("Control"); await p.keyboard.down("Shift"); await p.keyboard.press("Escape"); await p.keyboard.up("Shift"); await p.keyboard.up("Control"); await wait(500);
   ok(await p.evaluate(() => !!NX.wins.get("taskmgr")), "Ctrl + Shift + Esc opens Task Manager");
   ok(await p.evaluate(() => [...document.querySelectorAll(".win[data-app=taskmgr] .tm-row b")].some((b) => b.textContent === "Notepad")), "it lists the open apps");
-  await p.evaluate(() => [...document.querySelectorAll(".win[data-app=taskmgr] .tm-row")].find((r) => /Notepad/.test(r.innerText)).querySelector("[data-end]").click()); await wait(300);
+  await p.evaluate(() => [...document.querySelectorAll(".win[data-app=taskmgr] .tm-row")].find((r) => /Notepad/.test(r.innerText)).click()); await p.click(".win[data-app=taskmgr] [data-a=end]"); await wait(300);
   ok(await p.evaluate(() => !NX.wins.get("notepad")), "End task closes an app");
   await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] [data-tab=perf]").click()); await wait(1300);
   ok(/Memory/.test(await txt(".win[data-app=taskmgr]")) && await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] .tm-graph")), "Performance shows the graphs");
@@ -181,20 +181,20 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] [data-tab=perf].on")), "and Task Manager can be opened at any tab");
   await p.evaluate(() => NX.closeAll());
   await p.evaluate(() => { NX.closeAll(); NX.open("taskmgr"); }); await wait(400);
-  await p.focus(".win[data-app=taskmgr] [data-tab=apps]"); await p.keyboard.press("ArrowRight"); await wait(150);
-  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] [data-tab=procs].on") && document.activeElement.dataset.tab === "procs"), "Task Manager: the Right arrow goes to the next tab");
+  await p.focus(".win[data-app=taskmgr] [data-tab=procs]"); await p.keyboard.press("ArrowRight"); await wait(150);
+  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] [data-tab=perf].on") && document.activeElement.dataset.tab === "perf"), "Task Manager: the Right arrow goes to the next tab");
   await p.keyboard.press("ArrowLeft"); await p.keyboard.press("ArrowLeft"); await wait(150);
-  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] [data-tab=startup].on")), "and Left goes back, around to the last tab");
+  ok(await p.evaluate(() => !!document.querySelector(".win[data-app=taskmgr] [data-tab=services].on")), "and Left goes back, around to the last tab");
   await p.evaluate(() => NX.closeAll());
   // 4.8.5: clicking an app in Task Manager brings its window to the front
   await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); NX.open("taskmgr"); NX.minimize("notepad"); }); await wait(500);
-  await p.evaluate(() => document.querySelector('.win[data-app=taskmgr] [data-go="notepad"]').click()); await wait(400);
-  ok(await p.evaluate(() => { const w = NX.wins.get("notepad"); return !w.min && w.el.classList.contains("active"); }), "Task Manager: clicking an app switches to it, even when it's minimized");
+  await p.evaluate(() => document.querySelector('.win[data-app=taskmgr] [data-k="w:notepad"]').dispatchEvent(new MouseEvent("dblclick", { bubbles: true }))); await wait(400);
+  ok(await p.evaluate(() => { const w = NX.wins.get("notepad"); return !w.min && w.el.classList.contains("active"); }), "Task Manager: a double-click on an app switches to it, even when it's minimized");
   await p.evaluate(() => NX.closeAll());
   await p.evaluate(() => { NX.closeAll(); NX.setPref("startup", []); NX.open("taskmgr", { tab: "startup" }); }); await wait(400);
-  ok(await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] .tm-sucnt").textContent === "None are on"), "Task Manager Startup says how many apps are on (none)");
+  ok(await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] .tm-cnt").textContent === "None are on"), "Task Manager Startup says how many apps are on (none)");
   await p.evaluate(() => document.querySelector('.win[data-app=taskmgr] [data-su="files"]').click()); await wait(150);
-  ok(await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] .tm-sucnt").textContent === "1 app is on"), "and counts one when it's switched on");
+  ok(await p.evaluate(() => document.querySelector(".win[data-app=taskmgr] .tm-cnt").textContent === "1 app is on"), "and counts one when it's switched on");
   await p.evaluate(() => { document.querySelector('.win[data-app=taskmgr] [data-su="files"]').click(); NX.closeAll(); });
 
   // ---------- 1.4: Windows 11 touches ----------
