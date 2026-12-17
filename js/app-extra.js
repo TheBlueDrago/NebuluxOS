@@ -190,6 +190,7 @@
       add: (name, ms, start) => { const T = L(); if (T.length >= 12) { NX.toast("That's a lot of timers. Delete one first."); return; } T.push({ id: NX.uid(), name: String(name).slice(0, 30), len: ms, rest: ms, on: !!start, at: Date.now() }); save(T); },
       toggle: (id) => edit(id, (t) => { if (t.on) { t.rest = left(t); t.on = false; } else { if (t.rest <= 0) t.rest = t.len; t.at = Date.now(); t.on = true; } }),
       reset: (id) => edit(id, (t) => { t.on = false; t.rest = t.len; }),
+      more: (id, ms) => edit(id, (t) => { t.rest += ms; }),
       remove: (id) => { save(L().filter((x) => x.id !== id)); },
     };
     setInterval(() => { if (!NX.me) return; const T = L(); let ch = false; for (const t of T) if (t.on && left(t) <= 0) { t.on = false; t.rest = t.len; ch = true; if (NX.alarms && NX.alarms.ring) NX.alarms.ring({ name: (t.name === "Timer" ? "Timer" : t.name) + ": time's up", snooze: false }); } if (ch) save(T); }, 1000);
@@ -373,7 +374,7 @@
       clearInterval(FS.t); const was = FS.end; FS.end = 0; if (!was) return;
       if (NX.me) { NX.setPref("dnd", FS.prevDnd); if (done) { NX.setData("focus-log", [...NX.data("focus-log", []).slice(-199), { at: Date.now(), min: Math.round(FS.len / 60000) }]); } }
       NX.toast(done ? "Focus session done. Nice work. Take a short break." : "Focus session stopped."); if (done && NX.beep) NX.beep();
-      document.dispatchEvent(new CustomEvent("nx:focus"));
+      document.dispatchEvent(new CustomEvent("nx:focus", { detail: !!done }));
     },
   };
   document.addEventListener("nx:signin", () => { if (FS.end) NX.focusSession.finish(false); });
@@ -411,94 +412,6 @@
     days: DAYS,
   };
   setInterval(() => NX.alarms.check(), 15000);
-  A.clock = { name: "Clock", icon: "clock", category: "Utilities", rating: "4.6", size: "1 MB", w: 520, h: 480, minW: 340, minH: 380, desc: "The time, a stopwatch with laps, and a timer that rings when it's done.",
-    open(body, win) {
-      body.classList.add("clk");
-      body.innerHTML = `<div class="seg clk-tabs"><button data-v="clock" class="on">Clock</button><button data-v="sw">Stopwatch</button><button data-v="tm">Timer</button><button data-v="fo">Focus</button><button data-v="al">Alarms</button><button data-v="cd">Countdown</button></div><div class="clk-face"></div>`;
-      let v = "clock", swOn = false, swT = 0, swAt = 0, laps = [];
-      const face = body.querySelector(".clk-face"), f2 = (n) => String(n).padStart(2, "0");
-      const fmtMs = (ms) => { ms = Math.max(0, ms); const h = Math.floor(ms / 3600000), m = Math.floor(ms / 60000) % 60, s = Math.floor(ms / 1000) % 60, cs = Math.floor(ms / 10) % 100; return (h ? h + ":" : "") + f2(m) + ":" + f2(s) + "." + f2(cs); };
-      const draw = () => {
-        const now = performance.now();
-        if (v === "clock") { // the time here, and world clocks for other cities (saved for each person)
-          const d = new Date();
-          if (!face.querySelector(".wc")) {
-            const zones = (Intl.supportedValuesOf ? Intl.supportedValuesOf("timeZone") : []).filter((z) => z.includes("/"));
-            face.innerHTML = `<div class="clk-top"><svg class="clk-analog" viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="47" class="ca-face"/><g class="ca-ticks"><line x1="50" y1="5" x2="50" y2="13" transform="rotate(0 50 50)"/><line x1="50" y1="7" x2="50" y2="10" transform="rotate(30 50 50)"/><line x1="50" y1="7" x2="50" y2="10" transform="rotate(60 50 50)"/><line x1="50" y1="5" x2="50" y2="13" transform="rotate(90 50 50)"/><line x1="50" y1="7" x2="50" y2="10" transform="rotate(120 50 50)"/><line x1="50" y1="7" x2="50" y2="10" transform="rotate(150 50 50)"/><line x1="50" y1="5" x2="50" y2="13" transform="rotate(180 50 50)"/><line x1="50" y1="7" x2="50" y2="10" transform="rotate(210 50 50)"/><line x1="50" y1="7" x2="50" y2="10" transform="rotate(240 50 50)"/><line x1="50" y1="5" x2="50" y2="13" transform="rotate(270 50 50)"/><line x1="50" y1="7" x2="50" y2="10" transform="rotate(300 50 50)"/><line x1="50" y1="7" x2="50" y2="10" transform="rotate(330 50 50)"/></g><line class="ca-h" x1="50" y1="50" x2="50" y2="27"/><line class="ca-m" x1="50" y1="50" x2="50" y2="15"/><line class="ca-s" x1="50" y1="58" x2="50" y2="12"/><circle cx="50" cy="50" r="2.6" class="ca-dot"/></svg><div><div class="clk-big"></div><div class="clk-sub"></div></div></div><div class="wc"><form class="wc-add"><input list="wc-zones" placeholder="Add a city, like London or Tokyo" aria-label="Add a city"><datalist id="wc-zones">${zones.map((z) => `<option value="${NX.esc(z.split("/").pop().replace(/_/g, " "))}">${NX.esc(z.replace(/_/g, " "))}</option>`).join("")}</datalist><button class="btn" type="submit">Add</button></form><div class="wc-list"></div></div>`;
-            const f = face.querySelector(".wc-add");
-            f.onsubmit = (e) => { e.preventDefault(); const q = f.querySelector("input").value.trim().toLowerCase().replace(/ /g, "_"); if (!q) return;
-              const z = zones.find((x) => x.toLowerCase() === q) || zones.find((x) => x.split("/").pop().toLowerCase() === q) || zones.find((x) => x.toLowerCase().includes(q));
-              if (!z) { NX.toast("That city wasn't found. Try a big city near it."); return; }
-              const list = NX.data("world-clocks", []); if (!list.includes(z)) NX.setData("world-clocks", [...list, z].slice(-8)); f.querySelector("input").value = ""; face.querySelector(".wc-list").dataset.k = "redraw"; draw(); };
-            face.querySelector(".wc-list").onclick = (e) => { const b = e.target.closest("[data-wcdel]"); if (!b) return; NX.setData("world-clocks", NX.data("world-clocks", []).filter((x) => x !== b.dataset.wcdel)); face.querySelector(".wc-list").dataset.k = "redraw"; draw(); };
-          }
-          { const an = face.querySelector(".clk-analog"); if (an) { const sec = d.getSeconds(), mi = d.getMinutes() + sec / 60, hr = (d.getHours() % 12) + mi / 60; an.querySelector(".ca-h").setAttribute("transform", `rotate(${hr * 30} 50 50)`); an.querySelector(".ca-m").setAttribute("transform", `rotate(${mi * 6} 50 50)`); an.querySelector(".ca-s").setAttribute("transform", `rotate(${sec * 6} 50 50)`); } }
-          face.querySelector(".clk-big").textContent = NX.fmtTime(d, true); face.querySelector(".clk-sub").textContent = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
-          const list = NX.data("world-clocks", []), box = face.querySelector(".wc-list"), here = d.toLocaleDateString("en-CA");
-          const rows = list.map((z) => { let t = "", day = "", off = ""; try { t = d.toLocaleTimeString([], { timeZone: z, hour: "numeric", minute: "2-digit" }); const ds = d.toLocaleDateString("en-CA", { timeZone: z }); day = ds === here ? "Today" : ds > here ? "Tomorrow" : "Yesterday"; const loc = new Date(d.toLocaleString("en-US", { timeZone: z })), mine = new Date(d.toLocaleString("en-US")); const h = Math.round((loc - mine) / 1800000) / 2; off = h === 0 ? "Same time" : (h > 0 ? "+" : "") + h + (Math.abs(h) === 1 ? " hour" : " hours"); } catch (e) { t = "?"; } return [z, t, day, off]; });
-          const k = rows.map((r) => r.join("|")).join(";");
-          if (box.dataset.k !== k) { box.dataset.k = k; box.innerHTML = rows.length ? rows.map(([z, t, day, off]) => `<div class="wc-row"><span><b>${NX.esc(z.split("/").pop().replace(/_/g, " "))}</b><small>${day} · ${off}</small></span><strong>${NX.esc(t)}</strong><button class="btn sm" data-wcdel="${NX.esc(z)}" aria-label="Remove ${NX.esc(z.split("/").pop().replace(/_/g, " "))}">${NX.icon("close", 12)}</button></div>`).join("") : `<div class="wc-none">${NX.icon("globe", 22)}<span><b>Clocks around the world</b><small>Add a city above to see its time and how far ahead or behind it is.</small></span></div>`; }
-        }
-        if (v === "sw") { const t = swT + (swOn ? now - swAt : 0); face.innerHTML = `<div class="clk-big mono">${fmtMs(t)}</div><div class="clk-btns"><button class="btn primary" data-a="sws">${swOn ? "Pause" : "Start"}</button><button class="btn" data-a="swl" ${swOn ? "" : "disabled"}>Lap</button><button class="btn" data-a="swr">Reset</button></div><ol class="clk-laps">${laps.map((l, i) => `<li><span>Lap ${laps.length - i}</span><b>${fmtMs(l)}</b></li>`).join("")}</ol>`; }
-        if (v === "al") { const L = NX.alarms.list();
-          face.innerHTML = `<form class="al-new"><input type="time" name="t" value="07:00" aria-label="Time" required><input name="n" maxlength="40" placeholder="Name (optional)" aria-label="Name"><span class="al-days">${NX.alarms.days.map((x, i) => `<label><input type="checkbox" value="${i}"><span>${x}</span></label>`).join("")}</span><button class="btn primary" type="submit">Add alarm</button></form>
-            <div class="al-list">${L.length ? L.map((a) => `<div class="al-row ${a.on ? "" : "off"}" data-al="${a.id}"><b>${NX.esc(a.time)}</b><span><small>${NX.esc(a.name || "Alarm")}</small><small>${a.days.length === 7 ? "Every day" : a.days.length ? a.days.map((i) => NX.alarms.days[i]).join(", ") : "Once"}</small></span><label class="tg"><input type="checkbox" data-alon ${a.on ? "checked" : ""} aria-label="On"><i></i></label><button class="btn sm" data-aldel aria-label="Delete alarm">${NX.icon("trash", 14)}</button></div>`).join("") : `<p class="clk-sub">No alarms yet. Alarms ring while Nebulux OS is on.</p>`}</div>`;
-          const f = face.querySelector(".al-new"); f.onsubmit = (e) => { e.preventDefault(); try { NX.alarms.add(f.t.value, [...f.querySelectorAll(".al-days input:checked")].map((x) => +x.value), f.n.value.trim()); NX.toast("Alarm set for " + f.t.value + "."); } catch (er) { NX.toast(er.message); } draw(); };
-          face.querySelectorAll("[data-al]").forEach((r) => { const id = r.dataset.al;
-            r.querySelector("[data-alon]").onchange = (e) => { NX.alarms.save(NX.alarms.list().map((a) => (a.id === id ? Object.assign({}, a, { on: e.target.checked }) : a))); draw(); };
-            r.querySelector("[data-aldel]").onclick = () => { NX.alarms.save(NX.alarms.list().filter((a) => a.id !== id)); draw(); }; });
-        }
-        if (v === "cd") { // countdowns to days you're waiting for (up to 8), kept for each person
-          const L = NX.data("countdowns", []), today = new Date(); today.setHours(0, 0, 0, 0);
-          const k = L.map((c) => c.id + c.date).join(";") + today.toDateString();
-          if (face.dataset.cdk !== k) { face.dataset.cdk = k;
-            face.innerHTML = `<form class="cd-new"><input name="n" maxlength="40" placeholder="Like My birthday" aria-label="Name" required><input type="date" name="d" aria-label="Date" required><button class="btn primary" type="submit">Add</button></form><div class="cd-list">${L.length ? L.map((c) => { const d = new Date(c.date + "T00:00"), n = Math.round((d - today) / 864e5); return `<div class="cd-row"><b class="cd-n">${n > 0 ? n : n === 0 ? "Today" : Math.abs(n)}</b><span><b>${NX.esc(c.name)}</b><small>${n > 1 ? "days to go" : n === 1 ? "day to go" : n === 0 ? "It's today!" : "days ago"} · ${d.toLocaleDateString(undefined, { weekday: "short", month: "long", day: "numeric", year: "numeric" })}</small></span><button class="btn sm" data-cddel="${c.id}" aria-label="Remove ${NX.esc(c.name)}">${NX.icon("close", 12)}</button></div>`; }).join("") : `<p class="clk-sub">Count the days to a birthday, a trip or the last day of school.</p>`}</div>`;
-            const f = face.querySelector(".cd-new"); f.onsubmit = (e) => { e.preventDefault(); const L2 = NX.data("countdowns", []); if (L2.length >= 8) { NX.toast("You can have up to 8 countdowns."); return; } L2.push({ id: NX.uid(), name: f.n.value.trim(), date: f.d.value }); NX.setData("countdowns", L2.sort((a, b) => a.date.localeCompare(b.date))); face.dataset.cdk = ""; draw(); };
-            face.querySelectorAll("[data-cddel]").forEach((b) => (b.onclick = () => { NX.setData("countdowns", NX.data("countdowns", []).filter((c) => c.id !== b.dataset.cddel)); face.dataset.cdk = ""; draw(); }));
-          }
-        } else face.dataset.cdk = "";
-        if (v === "fo") { const on = NX.focusSession.on(), n = NX.focusSession.today();
-          face.innerHTML = on ? `<div class="clk-ring" style="--p:${(1 - NX.focusSession.left() / NX.focusSession.len()) * 100}"><div class="clk-big mono">${fmtMs(NX.focusSession.left()).slice(0, -3)}</div></div><div class="clk-sub">Do not disturb is on until it's done.</div><div class="clk-btns"><button class="btn" data-a="fostop">Stop</button></div>`
-            : `<div class="clk-sub" style="margin-top:6px">Focus for a while. Do not disturb stays on until it's done.</div><div class="clk-btns">${[15, 25, 45, 60].map((m) => `<button class="btn ${m === 25 ? "primary" : ""}" data-a="fo${m}">${m} min</button>`).join("")}</div><div class="clk-sub">${n ? n + (n === 1 ? " session" : " sessions") + " today" : "No focus sessions yet today"}</div>`; }
-        if (v === "tm") { const T = NX.timers.list();
-          face.innerHTML = `<div class="tmr-list">${T.map((t) => { const left = NX.timers.left(t); return `<div class="tmr ${t.on ? "on" : ""}" data-tid="${t.id}"><div class="tmr-ring" style="--p:${(1 - left / t.len) * 100}"><b class="mono tmr-left">${fmtMs(left).slice(0, -3)}</b></div><div class="tmr-info"><b>${NX.esc(t.name)}</b><small>${fmtMs(t.len).slice(0, -3)}</small></div><div class="tmr-btns"><button class="btn sm ${t.on ? "" : "primary"}" data-a="tgo" data-tid="${t.id}">${t.on ? "Pause" : "Start"}</button><button class="btn sm" data-a="treset" data-tid="${t.id}">Reset</button><button class="btn sm" data-a="tdel" data-tid="${t.id}" aria-label="Delete ${NX.esc(t.name)}">Delete</button></div></div>`; }).join("") || `<p class="clk-sub">No timers yet. Add one below.</p>`}</div>
-            <form class="tmr-add"><input name="n" maxlength="30" placeholder="Name, like Pasta" aria-label="Timer name"><input name="h" type="number" min="0" max="23" value="0" aria-label="Hours"><span>h</span><input name="m" type="number" min="0" max="59" value="5" aria-label="Minutes"><span>m</span><input name="s" type="number" min="0" max="59" value="0" aria-label="Seconds"><span>s</span><button class="btn primary">Add timer</button></form>`;
-          const fa = face.querySelector(".tmr-add"); fa.onsubmit = (e) => { e.preventDefault(); const ms = ((+fa.h.value || 0) * 3600 + (+fa.m.value || 0) * 60 + (+fa.s.value || 0)) * 1000; if (ms < 1000) { NX.toast("Make the timer at least a second long."); return; } NX.timers.add(fa.n.value.trim() || "Timer", ms, true); draw(); };
- }
-      };
-      body.querySelector(".clk-tabs").onclick = (e) => { const b = e.target.closest("button"); if (!b) return; v = b.dataset.v; body.querySelectorAll(".clk-tabs button").forEach((x) => x.classList.toggle("on", x === b)); draw(); };
-      face.onclick = (e) => {
-        const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a, now = performance.now();
-        if (a === "sws") { if (swOn) { swT += now - swAt; swOn = false; } else { swAt = now; swOn = true; } }
-        if (a === "swl") laps.unshift(swT + now - swAt);
-        if (a === "swr") { swOn = false; swT = 0; laps = []; }
-        if (a === "tgo") NX.timers.toggle(b.dataset.tid);
-        if (a === "treset") NX.timers.reset(b.dataset.tid);
-        if (a === "tdel") NX.timers.remove(b.dataset.tid);
-        if (/^fo\d+$/.test(a)) NX.focusSession.start(+a.slice(2));
-        if (a === "fostop") NX.focusSession.finish(false);
-        draw();
-      };
-      // the stopwatch from the keyboard, like Windows' Clock: Space starts and pauses, L takes a lap, R resets
-      const swKey = (e) => {
-        if (v !== "sw" || !win.el.classList.contains("active") || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target && e.target.tagName) || "")) return;
-        const k = e.key === " " ? "sws" : /^l$/i.test(e.key) ? "swl" : /^r$/i.test(e.key) ? "swr" : null; if (!k) return;
-        const b = face.querySelector(`[data-a="${k}"]`); if (!b || b.disabled) return; e.preventDefault(); b.click();
-      };
-      addEventListener("keydown", swKey);
-      // the tick only updates the time text, so buttons are never rebuilt under the pointer
-      const tick = setInterval(() => {
-        const big = face.querySelector(".clk-big") || { set textContent(x) { /* this face shows no time (Alarms) */ } }, now = performance.now();
-        if (v === "clock") { const d = new Date(); big.textContent = NX.fmtTime(d, true); }
-        else if (v === "sw" && swOn) big.textContent = fmtMs(swT + now - swAt);
-        else if (v === "tm") face.querySelectorAll(".tmr").forEach((el) => { const t = NX.timers.get(el.dataset.tid); if (!t || !t.on) return; const left = NX.timers.left(t); el.querySelector(".tmr-left").textContent = fmtMs(left).slice(0, -3); el.querySelector(".tmr-ring").style.setProperty("--p", (1 - left / t.len) * 100); });
-        else if (v === "fo" && NX.focusSession.on()) { big.textContent = fmtMs(NX.focusSession.left()).slice(0, -3); const r = face.querySelector(".clk-ring"); if (r) r.style.setProperty("--p", (1 - NX.focusSession.left() / NX.focusSession.len()) * 100); }
-      }, 50);
-      const onFocus = () => { if (v === "fo") draw(); }; document.addEventListener("nx:focus", onFocus);
-      const onTm = () => { if (v === "tm" && !face.contains(document.activeElement && document.activeElement.closest(".tmr-add"))) draw(); }; document.addEventListener("nx:timers", onTm);
-      const onAl = () => { if (v === "al" && !face.contains(document.activeElement)) draw(); }; document.addEventListener("nx:alarms", onAl);
-      win.onclose = () => { removeEventListener("keydown", swKey); clearInterval(tick); document.removeEventListener("nx:timers", onTm); document.removeEventListener("nx:focus", onFocus); document.removeEventListener("nx:alarms", onAl); }; draw();
-    } };
 
   // ---------- Comet Snake: an original arcade game ----------
   A.snake = { name: "Comet Snake", icon: "snake", category: "Games", rating: "4.9", size: "1 MB", w: 560, h: 620, minW: 360, minH: 420, desc: "Steer a comet through space, collect stardust to grow, and don't hit your own tail. Arrow keys or WASD, or swipe.",

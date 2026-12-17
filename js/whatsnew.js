@@ -1,8 +1,10 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.9.2";
+  NX.version = "4.9.3";
   NX.whatsNew = [
+    ["Paint, made new", "Zoom in, select a part and move or stretch it, crop, resize, turn and flip. Seven brushes, 21 shapes, text in any font, better layers, and Take out the background. Open any picture, and save it as .png, .jpg or .webp."],
+    ["Clock, made new", "Cities with their day and night, and a slider to see what time it will be there. A stopwatch that keeps going with Clock closed, quick timers, focus sessions with breaks and a daily goal, and alarms you can change that say when they ring."],
     ["Photos, made new", "Your pictures and videos by day, with a look back at this week in other years. Search, albums and favorites on the side, pick many at once, bring pictures in from a USB drive or your phone, and a better Edit with one-click Make it better, Straighten and looks you can see first."],
     ["Media Player, made new", "Albums and artists with their covers, read from your own songs. The play bar stays while you look around. Lyrics that follow along, an equalizer, a sleep timer, a small player that stays on top, and long videos go on from where you stopped."],
     ["Nebulux Routines", "Let the computer do it for you: at a time, when you sign in, when a USB drive goes in, when the charger comes out or when you open an app. Open apps and files, set the volume, switch to dark mode, start a focus session and more, one step after another."],
@@ -455,6 +457,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Nebulux Slides, made new"); // what came before 4.9.2 (4.9.1 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Photos, made new"); // what came before 4.9.3 (4.9.2 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
