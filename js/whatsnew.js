@@ -1,8 +1,13 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.9.3";
+  NX.version = "4.9.4";
   NX.whatsNew = [
+    ["Calendar, made new", "See a day, a week, a month or a list. Type \"Soccer tomorrow at 4pm\" and it fills in the rest. Drag something to another time, pull its edge to make it longer, and change just one time of something that repeats. Trips that last for days, places, notes, reminders ahead of time, and groups you can hide."],
+    ["Reminders, made new", "My Day, Important and Planned, plus your own lists with colors. Add steps and notes, put a star on what matters, drag to put things in order, and take back a mistake with Ctrl + Z."],
+    ["Weather, made new", "10 days, and every one of them by the hour: temperature, rain or wind. Cards for the sun, UV, wind, humidity and air, and one sentence that says what's coming. The last forecast stays when there's no internet."],
+    ["Calculator does more", "In a wide window your history stays at the side. The converter knows area, data, energy, power, pressure and angles too, and shows every other unit at once."],
+    ["Paint, Notepad, Calculator and Clock from the start", "These four are there right away now. No trip to the Store first."],
     ["Paint, made new", "Zoom in, select a part and move or stretch it, crop, resize, turn and flip. Seven brushes, 21 shapes, text in any font, better layers, and Take out the background. Open any picture, and save it as .png, .jpg or .webp."],
     ["Clock, made new", "Cities with their day and night, and a slider to see what time it will be there. A stopwatch that keeps going with Clock closed, quick timers, focus sessions with breaks and a daily goal, and alarms you can change that say when they ring."],
     ["Snipping Tool, made new", "Point things out on a screenshot with arrows, boxes, text, numbers and a highlighter, and hide what's private. Click a window to take just that window, and find your latest screenshots on the first page."],
@@ -459,6 +464,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Photos, made new"); // what came before 4.9.3 (4.9.2 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Paint, made new"); // what came before 4.9.4 (4.9.3 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
