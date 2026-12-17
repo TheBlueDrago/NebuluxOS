@@ -614,6 +614,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => getComputedStyle(document.querySelector(".win[data-app=clock]")).getPropertyValue("--winzoom").trim() === "1.1" && Math.abs(+getComputedStyle(document.querySelector(".win[data-app=clock] .win-body")).zoom - 1.1) < 0.01), "Ctrl + Plus zooms the window");
   await p.keyboard.down("Control"); await p.keyboard.press("Digit0"); await p.keyboard.up("Control"); await wait(200);
   ok(await p.evaluate(() => getComputedStyle(document.querySelector(".win[data-app=clock]")).getPropertyValue("--winzoom").trim() === "1"), "Ctrl + 0 zooms back");
+  await p.keyboard.type("zzz"); ok(await p.evaluate(() => document.querySelector(".win[data-app=notepad] textarea").value === "first note"), "typing doesn't go into a window behind the one in front");
+  await p.evaluate(() => { const t = document.querySelector(".win[data-app=notepad] textarea"); t.setSelectionRange(5, 5); NX.focus("notepad"); }); await wait(100); await p.keyboard.type("!"); ok(await p.evaluate(() => document.querySelector(".win[data-app=notepad] textarea").value === "first! note"), "back in the window, the cursor is where it was"); await p.keyboard.press("Backspace");
   await p.evaluate(() => NX.close("clock")); await wait(300);
   await p.evaluate(async () => { for (let k = 0; k < 3; k++) { await NX.topWin().tabs.close(); } }); await wait(300);
   await p.keyboard.down("Control"); await p.keyboard.press("w"); await p.keyboard.up("Control"); await wait(400);

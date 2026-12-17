@@ -3,12 +3,14 @@
 (function () {
   NX.version = "4.9.5";
   NX.whatsNew = [
+    ["Nebulux Clips, made new", "A real video editor. Put videos, photos, words, pictures on top and music on a timeline, cut and move them, add transitions and looks, talk over it, and save one video. Wide, tall or square."],
     ["Task Manager, made new","Every app with what it uses, live graphs for the processor, memory, drives, network and graphics, the list of everything running, and services. End task closes a program even when it's stuck."],
     ["Contacts, made new","Photos, several numbers and emails, favorites, groups and birthdays. It finds people who are in twice, a phone can scan a person's code, and deleted people wait 30 days."],
     ["Notes, made new","Headings, tables, checklists, pictures and drawings, page colors, links from one note to another, and templates. Go back to an earlier version, or save a note as .docx, .html or .md."],
     ["Notepad, made new","File, Edit, View and Format menus, line numbers, and every match marked as you search. See a note formatted right next to its text, sort lines, open recent files. Text files keep the kind of line endings they came with."],
     ["Sticky Notes, made new","Bold words, checklists, pictures, seven colors and a size for the text. Put notes on the desktop and pull them to any size, get reminded about one, and find deleted ones for 30 days."],
     ["Camera does more","Zoom, a grid, switching cameras, and a pause while you record. Space takes the photo, and effects stay in videos too."],
+    ["The keyboard follows your window", "Typing always goes to the window in front. Go back to a window and the cursor is right where you left it."],
     ["Start shows everyday apps first","File Explorer, the web, the Store and the office apps come first. If you put your own apps in order, that order stays."],
     ["Calendar, made new", "See a day, a week, a month or a list. Type \"Soccer tomorrow at 4pm\" and it fills in the rest. Drag something to another time, pull its edge to make it longer, and change just one time of something that repeats. Trips that last for days, places, notes, reminders ahead of time, and groups you can hide."],
     ["Reminders, made new", "My Day, Important and Planned, plus your own lists with colors. Add steps and notes, put a star on what matters, drag to put things in order, and take back a mistake with Ctrl + Z."],

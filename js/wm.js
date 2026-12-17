@@ -19,14 +19,18 @@
   // minimize and restore glide into and out of the app's taskbar button
   const toTaskbar = (w) => { const b = document.querySelector(`#tb-apps [data-app="${w.id}"]`), r = w.el.getBoundingClientRect(); if (!b || !r.width) return "translateY(60px) scale(.6)"; const t = b.getBoundingClientRect(); return `translate(${t.left + t.width / 2 - (r.left + r.width / 2)}px, ${t.top + t.height / 2 - (r.top + r.height / 2)}px) scale(.08)`; };
   const animOK = () => typeof Element.prototype.animate === "function" && !(NX.me && NX.prefs().anim === false) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  // the keyboard follows the window in front: the text box you were in is kept for each window, and the cursor is back in it when you return
+  const keepPlace = (but) => { const a = document.activeElement; if (!a || a === document.body || !a.closest) return; const el = a.closest(".win"); if (!el || el === but) return; for (const o of wins.values()) if (o.el === el) { const s = getSelection(); o.place = { el: a, range: a.isContentEditable && s.rangeCount && a.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null }; } a.blur(); };
+  const backToPlace = (w) => { const p = w.place, a = document.activeElement; w.place = null; if (!p || !p.el.isConnected || !p.el.getClientRects().length || (a && w.el.contains(a)) || matchMedia("(pointer: coarse)").matches) return; p.el.focus({ preventScroll: true }); if (p.range && p.range.startContainer.isConnected) try { const s = getSelection(); s.removeAllRanges(); s.addRange(p.range); } catch (e) { /* the start of it is fine */ } };
   NX.focus = (id) => {
-    const w = wins.get(id); if (!w) return;
+    const w = wins.get(id); if (!w) return; const was = w.el.classList.contains("active") && !w.min; if (!was) keepPlace(w.el);
     if (w.min) { w.min = false; const tr = toTaskbar(w); w.el.classList.remove("minimized"); if (animOK()) w.el.animate([{ transform: tr, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" }); }
     w.el.style.zIndex = ++z;
     for (const o of wins.values()) o.el.classList.toggle("active", o === w);
+    if (!was) backToPlace(w);
     NX.shell && NX.shell.taskbar();
   };
-  NX.minimize = (id) => { const w = wins.get(id); if (!w) return; if (!w.min && animOK()) w.el.animate([{ transform: "none", opacity: 1 }, { transform: toTaskbar(w), opacity: 0 }], { duration: 240, easing: "cubic-bezier(.4,0,.8,.4)" }); w.min = true; w.el.classList.add("minimized"); w.el.classList.remove("active"); NX.shell && NX.shell.taskbar(); };
+  NX.minimize = (id) => { const w = wins.get(id); if (!w) return; if (w.el.contains(document.activeElement)) keepPlace(null); if (!w.min && animOK()) w.el.animate([{ transform: "none", opacity: 1 }, { transform: toTaskbar(w), opacity: 0 }], { duration: 240, easing: "cubic-bezier(.4,0,.8,.4)" }); w.min = true; w.el.classList.add("minimized"); w.el.classList.remove("active"); NX.shell && NX.shell.taskbar(); };
   NX.toggleMax = (id) => {
     const w = wins.get(id); if (!w) return; w.max = !w.max; w.snap = null; w.el.classList.toggle("maxed", w.max);
     w.el.querySelector(".wb-max").innerHTML = NX.icon(w.max ? "restore" : "max", 16); w.el.querySelector(".wb-max").title = w.max ? "Restore down" : "Maximize";
