@@ -9,40 +9,50 @@
   const recType = (kind) => ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"].filter((t) => t.startsWith(kind)).find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
 
   // ---------- Camera: photos and videos from the computer's camera, saved in Pictures > Camera and Videos ----------
-  A.camera = { name: "Camera", icon: "camapp", builtIn: true, category: "Photo & video", w: 860, h: 600, minW: 360, minH: 360, desc: "Take photos and videos with your computer's camera.",
+  A.camera = { name: "Camera", icon: "camapp", builtIn: true, category: "Photo & video", w: 860, h: 600, minW: 360, minH: 360, desc: "Take photos and videos with your computer's camera, with zoom, effects, a grid and a self-timer.",
     open(body, win) {
       body.classList.add("cam");
-      body.innerHTML = `<div class="cam-view"><video playsinline muted></video><div class="cam-msg" hidden></div><div class="cam-count" hidden></div><div class="cam-flash"></div><div class="cam-fx" hidden role="radiogroup" aria-label="Effects"></div><div class="cam-rec" hidden><i></i><span>0:00</span></div></div>
+      body.innerHTML = `<div class="cam-view"><video playsinline muted></video><div class="cam-msg" hidden></div><div class="cam-count" hidden></div><div class="cam-flash"></div><div class="cam-fx" hidden role="radiogroup" aria-label="Effects"></div><div class="cam-rec" hidden><i></i><span>0:00</span><button type="button" class="cam-pause" aria-label="Pause">Pause</button></div><div class="cam-grid" hidden></div><div class="cam-tools"><button type="button" data-ct="grid" aria-pressed="false" title="Lines that help you line things up">Grid</button><span class="cam-zoom" role="group" aria-label="Zoom"><button type="button" data-ct="out" aria-label="Zoom out">&minus;</button><b>1x</b><button type="button" data-ct="in" aria-label="Zoom in">+</button></span><button type="button" data-ct="flip" hidden title="Use the other camera">Switch camera</button></div></div>
         <div class="cam-bar"><div class="cam-modes" role="radiogroup" aria-label="Photo or video"><button class="on" data-mode="photo" role="radio" aria-checked="true">Photo</button><button data-mode="video" role="radio" aria-checked="false">Video</button></div>
         <button class="cam-shoot" aria-label="Take a photo"><i></i></button>
         <div class="cam-side"><button class="cam-fxb" title="Effects" aria-label="Effects" aria-expanded="false">${NX.icon("brush", 18)}<span>Effects</span></button><button class="cam-timer" title="Self-timer" aria-label="Self-timer: off">${NX.icon("time", 18)}<span>Off</span></button><button class="cam-last" aria-label="See your photos" hidden><img alt=""></button></div></div>`;
       const v = $("video", body), msg = $(".cam-msg", body), shoot = $(".cam-shoot", body), count = $(".cam-count", body), recBox = $(".cam-rec", body);
-      let stream = null, mode = "photo", timer = 0, rec = null, chunks = [], recT0 = 0, tick = 0, busy = false;
+      let stream = null, mode = "photo", timer = 0, rec = null, chunks = [], recT0 = 0, recMs = 0, tick = 0, busy = false, zoom = 1, draw = 0, cams = [];
+      const tools = $(".cam-tools", body), grid = $(".cam-grid", body); grid.hidden = !NX.data("cam-grid", false);
       const show = (t) => { msg.hidden = !t; msg.textContent = t || ""; };
       // effects, like Photo Booth: you see them live, and the photo is saved with them (Mirror only flips the preview, like Windows Camera)
       const FX = [["none", "Normal", "none"], ["bw", "Black and white", "grayscale(1) contrast(1.1)"], ["sepia", "Sepia", "sepia(.9) contrast(1.05)"], ["warm", "Warm", "sepia(.3) saturate(1.4) hue-rotate(-10deg) brightness(1.05)"], ["cool", "Cool", "saturate(1.1) hue-rotate(15deg) brightness(1.03) contrast(1.05)"], ["vivid", "Vivid", "saturate(1.9) contrast(1.15)"], ["comic", "Comic", "contrast(1.9) saturate(2.2) brightness(1.1)"], ["dream", "Dream", "blur(1.5px) brightness(1.15) saturate(1.3)"], ["night", "Night", "invert(1) hue-rotate(180deg)"]];
       let fx = NX.data("cam-fx", "none"), mirror = NX.data("cam-mirror", true); if (!FX.some((x) => x[0] === fx)) fx = "none";
       const fxCss = () => (FX.find((x) => x[0] === fx) || FX[0])[2];
       const fxBox = $(".cam-fx", body), fxBtn = $(".cam-fxb", body);
-      const fxApply = () => { v.style.filter = fxCss() === "none" ? "" : fxCss(); v.style.transform = mirror ? "" : "none"; fxBtn.classList.toggle("on", fx !== "none");
+      const fxApply = () => { v.style.filter = fxCss() === "none" ? "" : fxCss(); v.style.transform = `scale(${mirror ? -zoom : zoom},${zoom})`; fxBtn.classList.toggle("on", fx !== "none");
         fxBox.innerHTML = FX.map(([k, t]) => `<button data-fx="${k}" role="radio" aria-checked="${k === fx}" class="${k === fx ? "on" : ""}"><i style="filter:${(FX.find((x) => x[0] === k) || FX[0])[2]}"></i><span>${t}</span></button>`).join("") + `<button data-mirror class="cam-mir${mirror ? " on" : ""}" aria-pressed="${mirror}"><span>Mirror</span></button>`; };
       fxBtn.onclick = () => { fxBox.hidden = !fxBox.hidden; fxBtn.setAttribute("aria-expanded", !fxBox.hidden); };
       fxBox.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.hasAttribute("data-mirror")) { mirror = !mirror; NX.setData("cam-mirror", mirror); } else { fx = b.dataset.fx; NX.setData("cam-fx", fx); } fxApply(); };
       fxApply();
-      win.cam = { fx: () => fx, mirror: () => mirror };
+      // the picture as it is saved: zoomed into the middle, with the effect
+      const paint = (c) => { const W = v.videoWidth, H = v.videoHeight, w = W / zoom, h = H / zoom, g = c.getContext("2d"); if (c.width !== W || c.height !== H) { c.width = W; c.height = H; } g.filter = fxCss(); g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h, 0, 0, W, H); };
+      const toolsDraw = () => { $(".cam-zoom b", body).textContent = +zoom.toFixed(2) + "x"; $("[data-ct=out]", body).disabled = zoom <= 1; $("[data-ct=in]", body).disabled = zoom >= 5; const gb = $("[data-ct=grid]", body); gb.classList.toggle("on", !grid.hidden); gb.setAttribute("aria-pressed", !grid.hidden); $("[data-ct=flip]", body).hidden = cams.length < 2; };
+      const setZoom = (z) => { zoom = Math.max(1, Math.min(5, Math.round(z * 4) / 4)); fxApply(); toolsDraw(); };
+      tools.onclick = (e) => { const b = e.target.closest("[data-ct]"); if (!b) return; const k = b.dataset.ct; if (k === "grid") { grid.hidden = !grid.hidden; NX.setData("cam-grid", !grid.hidden); toolsDraw(); } else if (k === "in") setZoom(zoom + .5); else if (k === "out") setZoom(zoom - .5); else if (!(rec && rec.state !== "inactive")) { const now = stream && stream.getVideoTracks()[0] && stream.getVideoTracks()[0].getSettings().deviceId, i = cams.findIndex((c) => c.deviceId === now); NX.setData("cam-id", cams[(i + 1) % cams.length].deviceId); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; start(); } };
+      $(".cam-view", body).addEventListener("wheel", (e) => { if (e.target.closest(".cam-fx")) return; e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? .25 : -.25)); }, { passive: false });
+      win.cam = { fx: () => fx, mirror: () => mirror, zoom: () => zoom, setZoom, paint, rec: () => rec && rec.state };
       const start = async () => {
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { show("This computer can't use a camera here."); return; }
         show("Starting the camera...");
-        try { stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false }); v.srcObject = stream; await v.play().catch(() => {}); show(""); }
+        const want = NX.data("cam-id", "");
+        try { stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, ...(want ? { deviceId: { ideal: want } } : {}) }, audio: false }); if (!NX.wins.has("camera")) { stream.getTracks().forEach((t) => t.stop()); return; } v.srcObject = stream; await v.play().catch(() => {}); show(""); cams = navigator.mediaDevices.enumerateDevices ? (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === "videoinput") : []; toolsDraw(); }
         catch (e) { show(camErr(e, "camera")); const again = document.createElement("button"); again.className = "btn sm cam-again"; again.textContent = "Try again"; again.onclick = () => start(); msg.append(document.createElement("br"), again); }
       };
-      const stop = () => { if (rec && rec.state !== "inactive") rec.stop(); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; clearInterval(tick); };
-      win.onclose = stop;
+      const stop = () => { if (rec && rec.state !== "inactive") rec.stop(); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; clearInterval(tick); clearInterval(draw); };
+      // Space takes the photo or starts and stops the video, also when no button has the focus
+      const keyCam = (e) => { if (!win.el.classList.contains("active") || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select|button/i.test((document.activeElement || {}).tagName)) return; if (e.key === " " || e.key === "Enter") { e.preventDefault(); shoot.click(); } else if (e.key === "+" || e.key === "=") setZoom(zoom + .5); else if (e.key === "-") setZoom(zoom - .5); };
+      addEventListener("keydown", keyCam); win.onclose = () => { removeEventListener("keydown", keyCam); stop(); };
       const countdown = (n) => new Promise((done) => { if (!n) return done(); count.hidden = false; let k = n; count.textContent = k; const t = setInterval(() => { k--; if (k <= 0) { clearInterval(t); count.hidden = true; done(); } else count.textContent = k; }, 1000); });
       const photo = async () => {
         if (!stream || !v.videoWidth || busy) return; busy = true;
         await countdown(timer);
-        const c = document.createElement("canvas"); c.width = v.videoWidth; c.height = v.videoHeight; const g = c.getContext("2d"); if (fxCss() !== "none") g.filter = fxCss(); g.drawImage(v, 0, 0);
+        const c = document.createElement("canvas"); paint(c);
         body.querySelector(".cam-flash").classList.remove("go"); void body.offsetWidth; body.querySelector(".cam-flash").classList.add("go");
         c.toBlob(async (blob) => {
           try { const r = await save("Pictures", "Photo " + stamp() + ".jpg", blob); const last = $(".cam-last", body); $("img", last).src = URL.createObjectURL(blob); last.hidden = false; NX.toast("Saved in Pictures as " + r.name + "."); }
@@ -51,20 +61,23 @@
       };
       const video = async () => {
         if (!stream) return;
-        if (rec && rec.state === "recording") { rec.stop(); return; }
-        let s = stream; try { const mic = await navigator.mediaDevices.getUserMedia({ audio: true }); s = new MediaStream([...stream.getVideoTracks(), ...mic.getAudioTracks()]); } catch (e) { /* video without sound */ }
+        if (rec && rec.state !== "inactive") { rec.stop(); return; }
+        // with an effect or zoom, the video is recorded the way you see it
+        let pic = stream.getVideoTracks(), s; if (fx !== "none" || zoom > 1) { const c = document.createElement("canvas"); paint(c); clearInterval(draw); draw = setInterval(() => paint(c), 33); pic = c.captureStream(30).getVideoTracks(); }
+        s = new MediaStream(pic); try { const mic = await navigator.mediaDevices.getUserMedia({ audio: true }); s = new MediaStream([...pic, ...mic.getAudioTracks()]); } catch (e) { /* video without sound */ }
         await countdown(timer);
         chunks = []; rec = new MediaRecorder(s, recType("video") ? { mimeType: recType("video") } : undefined);
         rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
         rec.onstop = async () => {
-          s.getAudioTracks().forEach((t) => t.stop()); clearInterval(tick); recBox.hidden = true; shoot.classList.remove("recording"); shoot.setAttribute("aria-label", "Start recording");
+          s.getAudioTracks().forEach((t) => t.stop()); clearInterval(tick); clearInterval(draw); recBox.hidden = true; shoot.classList.remove("recording"); shoot.setAttribute("aria-label", "Start recording");
           try { const r = await save("Videos", "Video " + stamp() + ".webm", new Blob(chunks, { type: "video/webm" })); NX.toast("Saved in Videos as " + r.name + "."); } catch (e) { NX.toast(e.message || "The video couldn't be saved."); }
         };
-        rec.start(1000); recT0 = Date.now(); recBox.hidden = false; shoot.classList.add("recording"); shoot.setAttribute("aria-label", "Stop recording");
-        tick = setInterval(() => { const s2 = Math.floor((Date.now() - recT0) / 1000); $("span", recBox).textContent = Math.floor(s2 / 60) + ":" + String(s2 % 60).padStart(2, "0"); }, 250);
+        rec.start(1000); recT0 = Date.now(); recMs = 0; recBox.hidden = false; recBox.classList.remove("held"); $(".cam-pause", body).textContent = "Pause"; shoot.classList.add("recording"); shoot.setAttribute("aria-label", "Stop recording");
+        tick = setInterval(() => { const s2 = Math.floor((recMs + (rec.state === "recording" ? Date.now() - recT0 : 0)) / 1000); $("span", recBox).textContent = Math.floor(s2 / 60) + ":" + String(s2 % 60).padStart(2, "0"); }, 250);
       };
-      shoot.onclick = () => (mode === "photo" ? photo() : video());
-      body.querySelector(".cam-modes").onclick = (e) => { const b = e.target.closest("[data-mode]"); if (!b || (rec && rec.state === "recording")) return; mode = b.dataset.mode; body.querySelectorAll("[data-mode]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); shoot.classList.toggle("video", mode === "video"); shoot.setAttribute("aria-label", mode === "photo" ? "Take a photo" : "Start recording"); };
+      $(".cam-pause", body).onclick = (e) => { if (!rec || rec.state === "inactive") return; if (rec.state === "recording") { rec.pause(); recMs += Date.now() - recT0; } else { rec.resume(); recT0 = Date.now(); } const held = rec.state === "paused"; recBox.classList.toggle("held", held); e.currentTarget.textContent = held ? "Go on" : "Pause"; e.currentTarget.setAttribute("aria-label", held ? "Go on" : "Pause"); e.currentTarget.blur(); };
+      shoot.onclick = () => { if (document.activeElement === shoot) shoot.blur(); return mode === "photo" ? photo() : video(); };
+      body.querySelector(".cam-modes").onclick = (e) => { const b = e.target.closest("[data-mode]"); if (!b || (rec && rec.state !== "inactive")) return; b.blur(); mode = b.dataset.mode; body.querySelectorAll("[data-mode]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); shoot.classList.toggle("video", mode === "video"); shoot.setAttribute("aria-label", mode === "photo" ? "Take a photo" : "Start recording"); };
       $(".cam-timer", body).onclick = (e) => { timer = { 0: 3, 3: 10, 10: 0 }[timer]; const b = e.currentTarget; $("span", b).textContent = timer ? timer + "s" : "Off"; b.setAttribute("aria-label", "Self-timer: " + (timer ? timer + " seconds" : "off")); b.classList.toggle("on", !!timer); };
       $(".cam-last", body).onclick = () => NX.open("photos");
       start();

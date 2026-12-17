@@ -780,7 +780,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   // Camera effects: pick an effect and the mirror; the preview changes and the choice is kept
   await p.evaluate(() => { NX.closeAll(); NX.setData("cam-fx", "none"); NX.setData("cam-mirror", true); NX.open("camera"); }); await wait(500);
   await p.evaluate(() => { document.querySelector(".win[data-app=camera] .cam-fxb").click(); document.querySelector(".win[data-app=camera] [data-fx=sepia]").click(); document.querySelector(".win[data-app=camera] [data-mirror]").click(); }); await wait(150);
-  ok(await p.evaluate(() => { const v = document.querySelector(".win[data-app=camera] video"); return /sepia/.test(v.style.filter) && v.style.transform === "none" && NX.data("cam-fx") === "sepia" && NX.data("cam-mirror") === false && !document.querySelector(".win[data-app=camera] .cam-fx").hidden; }), "Camera: an effect and the mirror switch change the preview and are kept");
+  ok(await p.evaluate(() => { const v = document.querySelector(".win[data-app=camera] video"); return /sepia/.test(v.style.filter) && v.style.transform === "scale(1, 1)" && NX.data("cam-fx") === "sepia" && NX.data("cam-mirror") === false && !document.querySelector(".win[data-app=camera] .cam-fx").hidden; }), "Camera: an effect and the mirror switch change the preview and are kept");
   await p.evaluate(() => { NX.setData("cam-fx", "none"); NX.setData("cam-mirror", true); NX.closeAll(); });
   // Star Spider: 104 cards dealt (54 on the table, 50 in the stock), a run moves, a full king-to-ace run clears
   await p.evaluate(() => { NX.closeAll(); NX.setData("spider-suits", 1); NX.install("spider"); NX.open("spider"); }); await wait(600);

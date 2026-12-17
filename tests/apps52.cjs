@@ -1,5 +1,5 @@
 // What came with 4.9.4, end to end in a browser: the new Calendar (words, dragging, repeats, long events, calendar files), the new
-// Reminders (lists, steps, My Day, repeats, undo) the new Weather (needs the internet) and Calculator. node tests/apps52.cjs [W H] (port 9333, muted)
+// Reminders (lists, steps, My Day, repeats, undo) the new Weather (needs the internet), Calculator, and the Camera of 4.9.5 (made-up cameras). node tests/apps52.cjs [W H] (port 9333, muted)
 const puppeteer = require("C:/nebulux-orbit/node_modules/puppeteer-core"), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OS = "http://127.0.0.1:7777/";
 const w = +process.argv[2] || 1366, h = +process.argv[3] || 768, theme = "dark"; let failed = 0;
 const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x)); } else console.log("ok  ", m); };
@@ -93,6 +93,19 @@ await E((C)=>document.querySelector(C+"[data-m=conv]").click(),C);await wait(300
 ok(await cv("Area","1","Acres","Square feet")==="43560","an acre is 43,560 square feet");ok(await cv("Data","2","Gigabytes","Megabytes")==="2000","data");ok(await cv("Energy","100","Food calories","Kilojoules")==="418.4","energy");ok(await cv("Angle","180","Degrees","Full turns")==="0.5","angles");ok(Math.abs(await cv("Pressure","32","Pounds per square inch","Bars")-2.2063)<.001,"pressure");
 ok(await E((C)=>document.querySelectorAll(C+".cv-all button").length===4,C),"every other unit at once",await E((C)=>document.querySelector(C+".cv-all").innerText,C));await E((C)=>document.querySelector(C+".cv-all [data-u=Kilopascals]").click(),C);ok(await E((C)=>document.querySelector(C+".cv-ub").value==="Kilopascals",C),"a click picks one");
 await E(()=>{NX.closeAll();NX.setData("calc-history",[]);NX.setData("calc-cat","Length");NX.open("calculator")});
+  });
+  await part(b, "Camera", async (p) => {
+const th = theme;
+const E=(f,...a)=>p.evaluate(f,...a),C=".win[data-app=camera] ";
+await E((t)=>{NX.setPref("theme",t);document.documentElement.dataset.theme=t;NX.closeAll();const mk=(n)=>{const cv=document.createElement("canvas");cv.width=640;cv.height=360;const g=cv.getContext("2d");let t=0;setInterval(()=>{t++;g.fillStyle=n?"#0f766e":"#334155";g.fillRect(0,0,640,360);g.fillStyle="#ef4444";g.fillRect(300,160,40,40);g.fillStyle="#fff";g.fillRect((t*4)%640,20,30,30)},40);const s=cv.captureStream(25),tr=s.getVideoTracks()[0];tr.getSettings=()=>({deviceId:"c"+n});return s};
+ const M=navigator.mediaDevices;M.getUserMedia=async(c)=>{if(!c.video)throw new Error("no mic");const id=c.video.deviceId&&c.video.deviceId.ideal;return mk(id==="c1"?1:0)};M.enumerateDevices=async()=>[{kind:"videoinput",deviceId:"c0"},{kind:"videoinput",deviceId:"c1"}];NX.setData("cam-fx","none");NX.setData("cam-grid",false);NX.setData("cam-id","");NX.open("camera")},th);
+await p.waitForFunction(()=>{const v=document.querySelector(".win[data-app=camera] video");return v&&v.videoWidth>0},{timeout:8000});await wait(400);
+const red=()=>E(()=>{const c=document.createElement("canvas");NX.wins.get("camera").cam.paint(c);const d=c.getContext("2d").getImageData(0,0,c.width,c.height).data;let n=0;for(let i=0;i<d.length;i+=4)if(d[i]>200&&d[i+1]<110&&d[i+2]<110)n++;return n});
+const r1=await red();await E((C)=>{document.querySelector(C+"[data-ct=grid]").click();document.querySelector(C+"[data-ct=in]").click();document.querySelector(C+"[data-ct=in]").click()},C);await wait(300);const r2=await red();ok(r1>1400&&r2>r1*3.5,"a photo is zoomed in the way you see it",[r1,r2]);ok(await E((C)=>!document.querySelector(C+".cam-grid").hidden&&document.querySelector(C+".cam-zoom b").textContent==="2x",C),"the grid and 2x");
+await E((C)=>document.querySelector(C+"[data-ct=flip]").click(),C);await wait(700);ok(await E((C)=>document.querySelector(C+"video").srcObject.getVideoTracks()[0].getSettings().deviceId==="c1",C),"the other camera");
+const n0=await E(async()=>(await NX.fs.list(await NX.folder("Videos"))).entries.length);await E((C)=>{document.querySelector(C+".cam-fxb").click();document.querySelector(C+"[data-fx=bw]").click();document.querySelector(C+".cam-fxb").click();document.querySelector(C+"[data-mode=video]").click();document.activeElement&&document.activeElement.blur()},C);await p.keyboard.press("Space");await wait(1500);ok(await E(()=>NX.wins.get("camera").cam.rec()==="recording"),"Space starts the video");
+await E((C)=>document.querySelector(C+".cam-pause").click(),C);const t1=await E((C)=>document.querySelector(C+".cam-rec span").textContent,C);await wait(2200);const t2=await E((C)=>document.querySelector(C+".cam-rec span").textContent,C);ok(t1===t2&&await E(()=>NX.wins.get("camera").cam.rec()==="paused"),"Pause holds the time",[t1,t2]);await E((C)=>document.querySelector(C+".cam-pause").click(),C);await wait(900);await p.keyboard.press("Space");await wait(1500);
+const V=await E(async()=>{const L=(await NX.fs.list(await NX.folder("Videos"))).entries.filter(e=>/^Video /.test(e.name)).sort((a,b)=>b.mtime-a.mtime);return{n:L.length,s:L[0]&&L[0].size,p:L.map(e=>e.path)}});ok(V.n>=1&&V.s>2000&&await E(()=>NX.wins.get("camera").cam.rec()==="inactive"),"the video is saved",V);
   });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
