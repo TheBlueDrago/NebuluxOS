@@ -188,7 +188,7 @@
       }
       const draw = () => ({ procs: drawProcs, perf: drawPerf, startup: drawStartup, details: drawDetails, services: drawServices })[tab]();
       function setTab(t) {
-        if (!TABS.some((x) => x[0] === t)) t = "procs"; if (t !== tab) { q = ""; qi.value = ""; sel = null; services = null; } tab = t; body.dataset.tab = t; if ((sort === "pid" && t === "procs") || (sort === "io" && t === "details")) sort = "cpu";
+        if (!TABS.some((x) => x[0] === t)) t = "procs"; if (t !== tab) { q = ""; qi.value = ""; sel = null; services = null; } tab = t; body.dataset.at = t; if ((sort === "pid" && t === "procs") || (sort === "io" && t === "details")) sort = "cpu";
         body.querySelectorAll("[data-tab]").forEach((b) => { const on = b.dataset.tab === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
         $(".tm-top h2").textContent = TABS.find((x) => x[0] === t)[1]; cnt.textContent = ""; draw(); if ((t === "details" || t === "procs") && NX.native) tick();
       }
@@ -202,7 +202,7 @@
       }
       function settings(b) { const r = b.getBoundingClientRect(), sp = (v, n) => [(every === v ? "✓ " : "") + n, () => { every = v; NX.setData("tm-speed", v); clock(); box.dataset.p = ""; if (v) tick(); else draw(); }]; NX.menu(r.right + 4, r.bottom - 8, [["Update speed", [sp(1, "Fast"), sp(2, "Normal"), sp(5, "Slow"), sp(0, "Paused")]], [(win.onTop ? "✓ " : "") + "Always on top", () => { win.onTop = !win.onTop; win.el.classList.toggle("ontop", win.onTop); NX.focus("taskmgr"); }, "up"], ["Startup settings", () => NX.open("settings", { page: "apps" }), "settings"]]); }
       body.addEventListener("click", (e) => {
-        const t = e.target.closest("[data-tab]"); if (t && t !== body) return setTab(t.dataset.tab);
+        const t = e.target.closest("[data-tab]"); if (t) return setTab(t.dataset.tab);
         const s = e.target.closest("[data-sort]"); if (s) { if (sort === s.dataset.sort) desc = !desc; else { sort = s.dataset.sort; desc = true; } NX.setData("tm-sort", sort === "pid" ? "cpu" : sort); return draw(); }
         const g = e.target.closest("[data-part]"); if (g) { const k = g.dataset.part; if (shut.has(k)) shut.delete(k); else shut.add(k); NX.setData("tm-shut", [...shut]); return draw(); }
         const l = e.target.closest("[data-look]"); if (l) { look = l.dataset.look; return drawPerf(); }

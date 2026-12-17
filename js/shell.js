@@ -449,8 +449,9 @@
   function startDraw(q, view) {
     const p = NX.prefs(), all = visibleApps(), me = NX.me;
     if (view === "all" && !q) return allAppsDraw(all, me);
-    // your own order for the pinned apps (drag a tile onto another to move it there)
-    const ord = p.startOrder || [], rank = (id) => { const i = ord.indexOf(id); return i < 0 ? 1000 + all.indexOf(id) : i; };
+    // everyday apps come first; your own order for the pinned apps wins over it (drag a tile onto another to move it there)
+    const FIRST = ["files", "google", "youtube", "store", "settings", "fld:office", "write", "sheets", "slides", "notebook", "calendar", "reminders", "contacts", "weather", "photos", "media", "camera", "recorder", "paint", "clock", "calculator", "snip", "sticky", "notepad", "maps", "ai", "arcade", "code", "taskmgr"];
+    const ord = p.startOrder || [], rank = (id) => { const i = ord.indexOf(id), j = FIRST.indexOf(id); return i >= 0 ? i : j >= 0 ? 1000 + j : 2000 + all.indexOf(id); };
     // Start folders (like Windows 11): drop a pinned app on the middle of another to put them in a folder
     const FOLD = startFolders(p).map((fo) => ({ ...fo, apps: fo.apps.filter((id) => all.includes(id)) })).filter((fo) => fo.apps.length), inFold = new Set(FOLD.flatMap((fo) => fo.apps));
     const qs = q ? q.trim().toLowerCase() : "", list = q ? all.map((id) => [id, appScore(id, qs)]).filter((x) => x[1] < 9).sort((a, b) => a[1] - b[1]).map((x) => x[0]) : [...all.filter((id) => !inFold.has(id)), ...FOLD.map((fo) => "fld:" + fo.id)].sort((a, b) => rank(a) - rank(b));

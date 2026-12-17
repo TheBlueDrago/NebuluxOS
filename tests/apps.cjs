@@ -348,7 +348,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   // Calendar app
   await p.evaluate(() => { NX.closeAll(); NX.setData("events", []); NX.open("calendar"); }); await wait(600);
   await p.evaluate(() => document.querySelector(".win[data-app=calendar] [data-a=new]").click()); await wait(200);
-  await p.evaluate(() => { const f = document.querySelector(".win[data-app=calendar] .ca-add"); f.all.click(); f.n.value = "Dentist"; f.t.value = "15:30"; f.querySelectorAll("[name=c]")[3].checked = true; f.requestSubmit(); }); await wait(300);
+  await p.evaluate(() => { const f = document.querySelector(".win[data-app=calendar] .ca-add"); f.all.click(); f.n.value = "Dentist"; f.t.value = "15:30"; f.t.dispatchEvent(new Event("input", { bubbles: true })); f.t.dispatchEvent(new Event("change", { bubbles: true })); f.querySelectorAll("[name=c]")[3].checked = true; f.requestSubmit(); }); await wait(300);
   ok(await p.evaluate(() => { const d = [...document.querySelectorAll(".win[data-app=calendar] .ca-d.today i")].find((x) => /Dentist/.test(x.textContent)); return !!d && NX.data("events", []).some((e) => e.title === "Dentist" && e.time === "15:30" && e.color === "#ec4899"); }), "Calendar adds an event, in its color, on today's square");
   await shot("calendar");
   await p.evaluate(() => document.querySelector(".win[data-app=calendar] [data-ca='1']").click()); await wait(200);

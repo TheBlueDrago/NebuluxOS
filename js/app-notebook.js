@@ -75,12 +75,12 @@
         <div class="nb-scroll"><article class="nb-page" contenteditable="true" spellcheck="true" aria-label="Note" role="textbox" aria-multiline="true"></article></div><div class="nb-foot"><span class="nb-words"></span><span class="nb-tags"></span></div><div class="nb-no"></div></section>`;
       const $ = (s) => body.querySelector(s), list = $(".nb-list"), page = $(".nb-page"), side = $(".nb-side"), qi = $(".nb-q input"), ed = $(".nb-ed"), fb = $(".nb-find"), bar = $(".nb-fmt");
       const N = () => D.notes.find((n) => n.id === cur) || (view === "gone" ? D.gone.find((n) => n.id === cur) : null), inGone = () => view === "gone";
-      const put = () => { clearTimeout(t2); t2 = 0; NX.setData("notebook", D); }, save = () => { if (!t2) t2 = setTimeout(put, 400); };
+      const put = () => { clearTimeout(t2); t2 = 0; NX.setData("notebook", D); }, save = () => { if (!t2) t2 = setTimeout(put, 250); };
       const out = () => { const d = page.cloneNode(true); d.querySelectorAll("img[data-pic]").forEach((i) => { i.removeAttribute("src"); i.classList.remove("on"); if (!i.className) i.removeAttribute("class"); }); return d.innerHTML; };
       // how the note was when it was opened is kept, then a copy for every ten minutes of writing (the last 12)
       async function keepOld(n, html) { if (!lines({ html }).length || !NX.bigData || Date.now() - oldAt < 6e5) return; oldAt = Date.now(); const k = "note-old:" + n.id, L = (await NX.bigData.get(k).catch(() => null)) || []; if (L.length && L[L.length - 1].html === html) return; NX.bigData.set(k, [...L, { t: n.t, html }].slice(-12)); }
       const flush = () => { clearTimeout(t1); if (!dirty) return; dirty = false; const n = D.notes.find((x) => x.id === cur); if (!n) return; const h = out(); if (h !== n.html) { keepOld(n, n.html); n.html = h; n.t = Date.now(); save(); } };
-      const changed = () => { if (inGone()) return; dirty = true; clearTimeout(t1); t1 = setTimeout(() => { flush(); drawList(); drawSide(); foot(); }, 250); };
+      const changed = () => { if (inGone()) return; dirty = true; clearTimeout(t1); t1 = setTimeout(() => { flush(); drawList(); drawSide(); foot(); }, 200); };
       const F = (id) => D.folders.find((f) => f.id === id) || D.folders[0], allTags = () => { const m = new Map(); for (const n of D.notes) for (const t of tagsOf(n.html)) m.set(t, (m.get(t) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 20); };
       const row = (id, ic, t, c, col) => `<button class="nb-f${view === id ? " on" : ""}" data-f="${esc(id)}" title="${esc(t)}" aria-current="${view === id}"><i style="${col ? "color:" + col : ""}">${ic}</i><span>${esc(t)}</span><small>${c || ""}</small></button>`;
       const dot = P('<path d="M2.500 6a1.500 1.500 0 0 1 1.500-1.500h3.600l1.800 2H16A1.500 1.500 0 0 1 17.500 8v6.500A1.500 1.500 0 0 1 16 16H4a1.500 1.500 0 0 1-1.500-1.500z" fill="currentColor" fill-opacity=".22"/>');
