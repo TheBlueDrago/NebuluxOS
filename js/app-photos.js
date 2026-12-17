@@ -1,0 +1,335 @@
+// Photos (made new in 4.9.2), and the small pictures File Explorer and Photos show.
+// A small picture is made once from the big one (or from a moment of a video), a few at a time, only for what's on the
+// screen, and kept, so a folder with hundreds of phone photos opens right away.
+"use strict";
+(function () {
+  const NX = window.NX, E = NX.esc, A = NX.apps;
+
+  // ---------- small pictures ----------
+  const made = new Map(), wait = []; let busy = 0, dbp = null, puts = 0;
+  const db = () => dbp || (dbp = new Promise((ok, no) => { const r = indexedDB.open("nx-small-pics", 1); r.onupgradeneeded = () => r.result.createObjectStore("p"); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }));
+  const dbGet = async (k) => { try { const d = await db(); return await new Promise((ok) => { const r = d.transaction("p").objectStore("p").get(k); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); }); } catch (e) { return null; } };
+  const dbPut = async (k, b) => { if (!NX.me || NX.me.guest) return; try { const s = (await db()).transaction("p", "readwrite").objectStore("p"); s.put(b, k); if (++puts % 40 === 0) { const c = s.count(); c.onsuccess = () => { if (c.result > 2000) s.clear(); }; } } catch (e) { /* made again next time */ } };
+  const once = (el, name, ms) => new Promise((ok, no) => { const t = setTimeout(() => no(new Error("too slow")), ms); el.addEventListener(name, () => { clearTimeout(t); ok(); }, { once: true }); el.addEventListener("error", () => { clearTimeout(t); no(new Error("can't be shown")); }, { once: true }); });
+  const toBlob = (c) => new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error("can't be shown"))), "image/webp", .8));
+  async function small(e, px) {
+    const url = await NX.fs.url(e.path);
+    if (e.kind === "video") {
+      const v = document.createElement("video"); v.muted = true; v.preload = "auto"; v.src = url;
+      try {
+        await once(v, "loadeddata", 9000); if (!v.videoWidth) throw new Error("only sound"); v.currentTime = Math.min(1.5, (isFinite(v.duration) ? v.duration : 3) / 3); await once(v, "seeked", 7000);
+        const k = Math.min(1, px / Math.min(v.videoWidth, v.videoHeight)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(v.videoWidth * k)); c.height = Math.max(1, Math.round(v.videoHeight * k)); c.getContext("2d").drawImage(v, 0, 0, c.width, c.height); return await toBlob(c);
+      } finally { v.removeAttribute("src"); v.load(); }
+    }
+    const full = await (await fetch(url)).blob(), bm = await createImageBitmap(full, { resizeWidth: px, resizeQuality: "medium" }), c = document.createElement("canvas");
+    // (a wide picture keeps enough height to fill its square)
+    if (bm.height < px * .62) { const b2 = await createImageBitmap(full, { resizeHeight: Math.round(px * .75), resizeQuality: "medium" }); c.width = Math.min(b2.width, px * 3); c.height = b2.height; c.getContext("2d").drawImage(b2, (c.width - b2.width) / 2, 0); b2.close(); } else { c.width = bm.width; c.height = bm.height; c.getContext("2d").drawImage(bm, 0, 0); }
+    bm.close(); return toBlob(c);
+  }
+  const pump = () => { while (busy < 3 && wait.length) { const j = wait.pop(); if (j.el && !j.el.isConnected) { j.no(new Error("gone")); continue; } busy++; j.go().then(j.ok, j.no).finally(() => { busy--; pump(); }); } };
+  const queue = (go, el) => new Promise((ok, no) => { wait.push({ go, el, ok, no }); pump(); });
+  // the address of a small picture of this file (e: an entry from NX.fs.list); small files and drawings are used as they are
+  NX.smallPic = (e, px = 320, el) => {
+    if (e.kind !== "video" && ((e.size != null && e.size < 40000) || /\.(svg|ico)$/i.test(e.name || e.path))) return NX.fs.url(e.path);
+    const k = [px, e.path, e.mtime || 0, e.size || 0].join("|"); if (made.has(k)) return made.get(k);
+    const p = queue(async () => { let b = await dbGet(k); if (!b) { b = await small(e, px); dbPut(k, b); } return URL.createObjectURL(b); }, el);
+    made.set(k, p); p.catch(() => made.delete(k)); if (made.size > 1500) { const [k0, p0] = made.entries().next().value; made.delete(k0); p0.then((u) => URL.revokeObjectURL(u), () => {}); }
+    return p;
+  };
+  // small pictures for a list of places, made as they scroll onto the screen; put(place, address)
+  NX.showSmall = (scroller, els, entry, px, put) => { const io = new IntersectionObserver((L) => { for (const x of L) if (x.isIntersecting) { io.unobserve(x.target); const e = entry(x.target); if (e) NX.smallPic(e, px, x.target).then((u) => x.target.isConnected && put(x.target, u, e)).catch(() => {}); } }, { root: scroller, rootMargin: "300px" }); els.forEach((t) => io.observe(t)); return io; };
+
+  // ---------- what the camera wrote in a photo (the day, the camera, the place) ----------
+  NX.photoFacts = async (path) => {
+    const r = await fetch(await NX.fs.url(path), { headers: { Range: "bytes=0-196607" } }), v = new DataView((await r.arrayBuffer()).slice(0, 196608)); if (v.byteLength < 20 || v.getUint16(0) !== 0xffd8) return {};
+    let p = 2, hit = false;
+    while (p + 10 < v.byteLength) { const m = v.getUint16(p), n = v.getUint16(p + 2); if (m === 0xffe1 && v.getUint32(p + 4) === 0x45786966) { p += 10; hit = true; break; } if ((m & 0xff00) !== 0xff00 || m === 0xffda) return {}; p += 2 + n; }
+    if (!hit || p + 8 > v.byteLength) return {};
+    const t0 = p, le = v.getUint16(t0) === 0x4949, u16 = (o) => v.getUint16(o, le), u32 = (o) => v.getUint32(o, le), SZ = [0, 1, 1, 2, 4, 8, 1, 1, 2, 4, 8], out = {};
+    const num = (ty, at, k) => (ty === 3 ? u16(at + k * 2) : ty === 4 ? u32(at + k * 4) : ty === 5 ? u32(at + k * 8) / (u32(at + k * 8 + 4) || 1) : ty === 10 ? v.getInt32(at + k * 8, le) / (v.getInt32(at + k * 8 + 4, le) || 1) : v.getUint8(at + k));
+    const dir = (o) => {
+      const R = {};
+      try {
+        for (let i = 0, n = u16(o); i < n && i < 200; i++) {
+          const q = o + 2 + i * 12, ty = u16(q + 2), c = u32(q + 4), at = (SZ[ty] || 1) * c > 4 ? t0 + u32(q + 8) : q + 8; if (c > 5000) continue;
+          if (ty === 2) { let s = ""; for (let k = 0; k < c; k++) { const ch = v.getUint8(at + k); if (ch) s += String.fromCharCode(ch); } R[u16(q)] = s.trim(); } else R[u16(q)] = c === 1 ? num(ty, at, 0) : Array.from({ length: Math.min(c, 8) }, (x, k) => num(ty, at, k));
+        }
+      } catch (e) { /* the part that could be read */ }
+      return R;
+    };
+    const a = dir(t0 + u32(t0 + 4)), x = a[0x8769] ? dir(t0 + a[0x8769]) : {}, g = a[0x8825] ? dir(t0 + a[0x8825]) : {}, when = /^(\d{4}):(\d\d):(\d\d) (\d\d):(\d\d):(\d\d)/.exec(x[0x9003] || a[0x132] || "");
+    if (when && +when[1] > 1900) out.taken = new Date(+when[1], when[2] - 1, +when[3], +when[4], +when[5], +when[6]).getTime();
+    const mk = a[0x10f] || "", md = a[0x110] || ""; if (md || mk) out.camera = (md.toLowerCase().startsWith(mk.toLowerCase().split(" ")[0]) ? md : mk + " " + md).trim().slice(0, 60);
+    const bits = [], iso = [].concat(x[0x8827] || [])[0]; if (x[0x829d]) bits.push("f/" + +x[0x829d].toFixed(1)); if (x[0x829a]) bits.push(x[0x829a] < 1 ? "1/" + Math.round(1 / x[0x829a]) + " s" : x[0x829a] + " s"); if (iso) bits.push("ISO " + iso); if (x[0x920a]) bits.push(+x[0x920a].toFixed(1) + " mm"); if (bits.length) out.shot = bits.join(", ");
+    const deg = (d, ref) => (Array.isArray(d) && d.length > 2 ? (d[0] + d[1] / 60 + d[2] / 3600) * (/[SW]/i.test(ref || "") ? -1 : 1) : null), la = deg(g[2], g[1]), lo = deg(g[4], g[3]); if (la != null && lo != null && Math.abs(la) <= 90 && Math.abs(lo) <= 180 && (la || lo)) out.place = [la, lo];
+    return out;
+  };
+
+  // ---------- Photos ----------
+  const HEART = `<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M12 20s-7-4.4-9.2-9A5 5 0 0 1 12 6a5 5 0 0 1 9.2 5c-2.2 4.6-9.2 9-9.2 9z" fill="currentColor"/></svg>`;
+  const CHECK = `<svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7.500" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const DAY = 864e5, mid = (t) => { const d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const dayName = (t) => { if (!t) return "Some time ago"; const x = new Date(t), n = Math.round((mid(Date.now()) - mid(t)) / DAY); return n <= 0 ? "Today" : n === 1 ? "Yesterday" : n < 8 ? x.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric" }) : x.toLocaleDateString([], { month: "long", year: "numeric" }); };
+  const mb = (n) => (n == null ? "" : n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : (n / 1048576).toFixed(1) + " MB");
+  const LOOKS = { none: ["Original", ""], warm: ["Warm", "sepia(.25) saturate(1.2) hue-rotate(-8deg)"], cool: ["Cool", "saturate(1.05) hue-rotate(12deg) brightness(1.02)"], bw: ["Black and white", "grayscale(1)"], vintage: ["Vintage", "sepia(.55) contrast(.92) brightness(1.05)"], vivid: ["Vivid", "saturate(1.6) contrast(1.08)"], soft: ["Soft", "contrast(.88) brightness(1.08) saturate(.9)"], noir: ["Noir", "grayscale(1) contrast(1.35) brightness(.92)"] };
+  // how much bigger a tilted picture must be so no corner is empty
+  const grow = (w, h, a) => { const r = Math.abs(a) * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); return Math.max(c + (h / w) * s, c + (w / h) * s); };
+  // how light, how flat and how gray a picture is says what it needs
+  const better = (img) => {
+    const c = document.createElement("canvas"), g = c.getContext("2d", { willReadFrequently: true }), lim = (x, lo, hi) => Math.round(Math.max(lo, Math.min(hi, x))); c.width = c.height = 64; g.drawImage(img, 0, 0, 64, 64); const d = g.getImageData(0, 0, 64, 64).data; let n = 0, m = 0, m2 = 0, st = 0;
+    for (let p = 0; p < d.length; p += 4) { if (d[p + 3] < 9) continue; const y = (.3 * d[p] + .59 * d[p + 1] + .11 * d[p + 2]) / 255; n++; m += y; m2 += y * y; st += (Math.max(d[p], d[p + 1], d[p + 2]) - Math.min(d[p], d[p + 1], d[p + 2])) / 255; }
+    if (!n) return { b: 100, c: 100, s: 100 }; m /= n; st /= n; const sd = Math.sqrt(Math.max(0, m2 / n - m * m));
+    return { b: lim(100 * Math.pow(.48 / Math.max(.05, m), .55), 85, 145), c: lim(100 * Math.pow(.23 / Math.max(.04, sd), .4), 96, 130), s: st < .03 ? 100 : lim(100 + (.28 - st) * 120, 102, 130) };
+  };
+
+  A.photos = { name: "Photos", icon: "photos", builtIn: true, w: 1060, h: 680, minW: 360, minH: 300, desc: "See your pictures and screenshots.",
+    open(body, win, opts) {
+      body.classList.add("ph");
+      const b1 = (k, name, ic, cls = "") => `<button class="wv-b ${cls}" data-p="${k}" aria-label="${name}" title="${name}">${NX.icon(ic, 16)}</button>`;
+      body.innerHTML = `<div class="ph-bar"><span class="ph-sb">${NX.icon("search", 14)}<input type="search" placeholder="Search your pictures" aria-label="Search your pictures"></span><button class="wv-b ph-back" data-p="all" aria-label="All pictures" title="All pictures">${NX.icon("back", 16)}</button><span class="ph-name"></span>
+        <span class="ph-gg"><button class="btn sm" data-p="pick" aria-pressed="false">${CHECK}<span>Select</span></button><button class="btn sm ph-slide" data-p="slide" title="Slideshow">${NX.icon("media", 14)}<span>Slideshow</span></button><button class="btn sm" data-p="import" title="Copy pictures from a USB drive, a camera or your phone">${NX.icon("download", 14)}<span>Import</span></button><span class="ph-zs" role="group" aria-label="Size of the pictures">${[["s", "Small"], ["m", "Medium"], ["l", "Big"]].map(([z, n]) => `<button data-z="${z}" title="${n}" aria-label="${n} pictures"><i></i></button>`).join("")}</span></span>
+        <span class="ph-vv">${b1("out", "Zoom out", "zoomout")}${b1("in", "Zoom in", "zoomin")}${b1("turn", "Rotate", "rotate")}<button class="wv-b ph-fav" data-p="fav" aria-label="Favorite" title="Favorite" aria-pressed="false">${HEART}</button>${b1("info", "File information", "info", "ph-infob")}${NX.native ? b1("ocr", "Copy the text in this picture", "copy") : ""}${b1("del", "Delete (to the Recycle Bin)", "trash", "ph-del")}<button class="btn sm ph-edit-b" data-p="edit" title="Light, colors, crop and filters">${NX.icon("brush", 14)}<span>Edit</span></button>${b1("more", "More", "dots", "ph-more")}<button class="ph-wall" data-p="wall" hidden>Set as background</button><button class="ph-addalb" data-p="addalb" hidden>Add to album</button></span></div>
+        <div class="ph-mid"><nav class="ph-side" aria-label="Pictures"></nav><div class="ph-view"></div></div><div class="ph-film" hidden></div><div class="ph-sel" hidden></div>`;
+      const $ = (s) => body.querySelector(s), v = $(".ph-view"), nm = $(".ph-name"), side = $(".ph-side"), film = $(".ph-film"), selBar = $(".ph-sel"), sb = $(".ph-sb input");
+      let all = [], shown = [], list = [], i = 0, zoom = 1, turn = 0, pan = [0, 0], where = { k: "all" }, q = "", io = null, picking = false, stamp = 0, kids = [], ed = null, slideT = 0, memList = [], lastK = -1;
+      const sel = new Set(), favs = () => NX.data("photo-favs", []), ALB = () => NX.data("photo-albums", []), setALB = (x) => NX.setData("photo-albums", x), title = (t) => (win.el.querySelector(".wt-name").textContent = t);
+      const mode = (g) => { body.classList.toggle("ph-g", g); body.classList.toggle("ph-v", !g); if (g) { film.hidden = true; film.innerHTML = ""; editClose(); const p = $(".ph-info"); if (p) p.remove(); } else selEnd(true); };
+
+      // every picture and video under a folder (a few folders deep), the newest first
+      async function gather(dir, deep, want) {
+        const out = []; let top = [];
+        const go = async (d, n) => { let r; try { r = await NX.fs.list(d); } catch (e) { if (n === deep) throw e; return; } if (n === deep) top = r.entries.filter((x) => x.dir && !x.name.startsWith(".")); for (const x of r.entries) if (want.includes(x.kind)) out.push(x); if (n > 0) for (const x of r.entries) if (x.dir && out.length < 6000 && !x.name.startsWith(".")) await go(x.path, n - 1); };
+        await go(dir, deep); return [out.sort((a, b) => (b.mtime || 0) - (a.mtime || 0)), top];
+      }
+      const matches = (e) => { const d = new Date(e.mtime || 0), hay = (e.name + " " + NX.fs.base(NX.fs.parent(e.path)) + " " + d.toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + " " + dayName(e.mtime) + (e.kind === "video" ? " video" : " picture photo")).toLowerCase(); return q.toLowerCase().split(/\s+/).filter(Boolean).every((w) => hay.includes(w)); };
+      const sideItem = (k, id, name, ic, n) => { const on = where.k === k && (where.id || "") === (id || ""); return `<button data-w="${k}"${id ? ` data-id="${E(id)}"` : ""}${k === "fav" ? ` data-p="favs"` : ""} class="${on ? "on" : ""}" aria-current="${on}">${ic}<span>${E(name)}</span>${n ? `<small>${n}</small>` : ""}</button>`; };
+      function sideDraw() {
+        const g = (n) => NX.icon(n, 18), F = new Set(favs());
+        side.innerHTML = sideItem("all", "", "All pictures", g("photos"), all.length) + sideItem("fav", "", "Favorites", `<i class="ph-hrt">${HEART}</i>`, all.filter((x) => F.has(x.path)).length) + sideItem("vid", "", "Videos", g("fvideo")) + `<h4>Albums</h4>` + ALB().map((a) => sideItem("alb", a.id, a.name, g("library"), a.paths.length)).join("") + `<button data-w="new" class="ph-new">${NX.icon("plus", 14)}<span>New album</span></button>` + `<h4>Folders</h4>` + kids.map((f) => sideItem("dir", f.path, f.name, g("folder"))).join("") + sideItem("dl", "", "Downloads", g("folder"));
+      }
+
+      // ---------- the gallery ----------
+      async function gallery(keep) {
+        mode(true); title("Photos"); list = []; const my = ++stamp, top = keep ? v.scrollTop : 0; let r;
+        try {
+          if (where.k === "dl") [r] = await gather(await NX.folder("Downloads"), 1, ["image", "video"]);
+          else { [r, kids] = await gather(opts.dir || await NX.folder("Pictures"), 3, ["image", "video"]); all = r; if (where.k === "vid") { const [V] = await gather(await NX.folder("Videos"), 2, ["video"]); r = [...V, ...all.filter((x) => x.kind === "video")].sort((a, b) => (b.mtime || 0) - (a.mtime || 0)); } }
+        } catch (e) { if (my === stamp) v.innerHTML = `<p class="ph-msg">${E(e.message)}</p>`; return; }
+        if (my !== stamp || !body.isConnected) return;
+        const F = new Set(favs()), alb = where.k === "alb" && ALB().find((x) => x.id === where.id); if (where.k === "alb" && !alb) { where = { k: "all" }; return gallery(); }
+        if (where.k === "fav") r = r.filter((x) => F.has(x.path)); if (alb) { const ps = new Set(alb.paths); r = r.filter((x) => ps.has(x.path)); } if (where.k === "dir") r = r.filter((x) => x.path.startsWith(where.id)); if (q) r = r.filter(matches);
+        const name = { all: "Pictures", fav: "Favorites", vid: "Videos", dl: "Downloads" }[where.k] || (alb ? alb.name : NX.fs.base(where.id || "")); nm.textContent = q ? r.length + (r.length === 1 ? " result" : " results") : name; sideDraw();
+        shown = r; for (const p of [...sel]) if (!r.some((x) => x.path === p)) sel.delete(p);
+        if (!r.length) {
+          v.innerHTML = q ? `<p class="ph-msg">Nothing matches "${E(q)}". Try a name, a folder, a month or a year.</p>` : alb ? `<p class="ph-msg">${E(alb.name)} is empty. Open a picture and press Add to album, or choose some with Select.</p>` : where.k === "fav" ? `<p class="ph-msg">No favorites yet. Open a picture and press the heart.</p>` : where.k !== "all" ? `<p class="ph-msg">No ${where.k === "vid" ? "videos" : "pictures"} here yet.</p>`
+            : `<div class="ph-empty">${NX.icon("photos", 88)}<b>No pictures yet</b><p class="ph-msg">Screenshots, camera photos and pictures you save go in Pictures.</p><div class="ph-eb"><button class="btn primary" data-phe="camera">Open Camera</button><button class="btn" data-phe="shot">Take a screenshot</button><button class="btn" data-phe="import">Import pictures</button></div></div>`;
+          selDraw(); return;
+        }
+        const parts = []; r.forEach((e, k) => { const d = dayName(e.mtime); if (!parts.length || parts[parts.length - 1][0] !== d) parts.push([d, []]); parts[parts.length - 1][1].push([e, k]); });
+        const tile = ([e, k]) => `<button class="ph-tile${sel.has(e.path) ? " sel" : ""}" data-i="${k}" title="${E(e.name)}" draggable="false"><img alt="${E(e.name)}" draggable="false">${e.kind === "video" ? `<i class="ph-play">${NX.icon("play", 16)}</i>` : ""}${F.has(e.path) ? `<i class="ph-heart">${HEART}</i>` : ""}<i class="ph-ck" data-ck title="Select">${CHECK}</i></button>`;
+        v.innerHTML = memory(r) + parts.map(([d, L]) => `<section class="ph-sec"><h3>${E(d)}<button data-day title="Select these">${L.length}</button></h3><div class="ph-grid">${L.map(tile).join("")}</div></section>`).join("");
+        if (io) io.disconnect(); io = NX.showSmall(v, v.querySelectorAll(".ph-tile"), (t) => shown[+t.dataset.i], 320, (t, u) => { const im = t.querySelector("img"); im.onload = () => t.classList.add("in"); im.src = u; });
+        v.querySelectorAll(".ph-mem img").forEach((im) => NX.smallPic(shown[+im.dataset.m], 480).then((u) => (im.src = u)).catch(() => {}));
+        v.scrollTop = top; selDraw();
+      }
+      // a look back: pictures from this week in an earlier year, or else a month that's full of them
+      function memory(r) {
+        memList = []; if (where.k !== "all" || q || opts.dir) return ""; const now = new Date(), P = r.filter((x) => x.kind === "image" && x.mtime && !/screenshot/i.test(x.path)), by = new Map(); let name = "", note = "";
+        const same = P.filter((x) => { const d = new Date(x.mtime); return d.getFullYear() < now.getFullYear() && d.getMonth() === now.getMonth() && Math.abs(d.getDate() - now.getDate()) < 4; });
+        if (same.length > 2) { const y = new Date(same[0].mtime).getFullYear(); memList = same.filter((x) => new Date(x.mtime).getFullYear() === y); name = now.getFullYear() - y === 1 ? "A year ago" : now.getFullYear() - y + " years ago"; note = "This week in " + y; }
+        if (memList.length < 3) {
+          for (const x of P) { const d = new Date(x.mtime), k = d.getFullYear() * 12 + d.getMonth(); if (k === now.getFullYear() * 12 + now.getMonth()) continue; if (!by.has(k)) by.set(k, []); by.get(k).push(x); }
+          const best = [...by.values()].filter((L) => L.length > 5); memList = []; if (!best.length) return ""; memList = best[Math.floor(Date.now() / DAY) % best.length]; name = "A look back"; note = new Date(memList[0].mtime).toLocaleDateString([], { month: "long", year: "numeric" });
+        }
+        const gap = Math.max(1, Math.floor(memList.length / 4)), four = [0, 1, 2, 3].map((k) => memList[k * gap]).filter(Boolean);
+        return `<button class="ph-mem" data-mem><span class="ph-mp">${four.map((e) => `<img alt="" data-m="${r.indexOf(e)}" draggable="false">`).join("")}</span><span class="ph-mt"><b>${name}</b><small>${E(note)}, ${memList.length} pictures</small><em>${NX.icon("play", 12)}Play</em></span></button>`;
+      }
+      const goTo = (w) => { where = w; sel.clear(); gallery(); };
+
+      // ---------- choosing more than one ----------
+      const picked = () => shown.filter((x) => sel.has(x.path)), flip = (e, on) => { if (on == null ? sel.has(e.path) : !on) sel.delete(e.path); else sel.add(e.path); };
+      const pickMark = (on) => { body.classList.toggle("ph-pk", on); const b = $("[data-p=pick]"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); };
+      function selEnd(quiet) { picking = false; sel.clear(); selBar.hidden = true; pickMark(false); if (!quiet) v.querySelectorAll(".ph-tile.sel").forEach((t) => t.classList.remove("sel")); }
+      function selDraw() {
+        const n = sel.size, on = picking || n > 0; pickMark(on); v.querySelectorAll(".ph-tile").forEach((t) => t.classList.toggle("sel", sel.has((shown[+t.dataset.i] || {}).path))); selBar.hidden = !on; if (!on) return;
+        selBar.innerHTML = `<b>${n ? n + " selected" : "Pick some pictures"}</b><button class="btn sm" data-s="every">${n === shown.length && n ? "Select none" : "Select all"}</button><span class="fx-sp"></span>${n ? `<button class="btn sm" data-s="fav">${HEART}<span>Favorite</span></button><button class="btn sm" data-s="alb">${NX.icon("library", 14)}<span>Add to album</span></button><button class="btn sm" data-s="copy">${NX.icon("copy", 14)}<span>Copy to...</span></button>${NX.sendToPhone ? `<button class="btn sm" data-s="phone">${NX.icon("phoneshare", 14)}<span>Send to my phone</span></button>` : ""}<button class="btn sm" data-s="del">${NX.icon("trash", 14)}<span>Delete</span></button>` : ""}<button class="btn sm" data-s="end">Done</button>`;
+      }
+      async function trash(L) {
+        if (L.length > 1 && !(await NX.ask(body, { title: "Delete " + L.length + " pictures?", text: "They go to the Recycle Bin.", ok: "Delete", danger: true }))) return false;
+        try { const before = NX.fxTrashIds ? await NX.fxTrashIds() : null; await NX.fs.remove(L.map((x) => x.path)); if (before && NX.fxNoteDelete) await NX.fxNoteDelete(before); NX.filesChanged(); NX.toast(L.length > 1 ? L.length + " pictures are in the Recycle Bin." : L[0].name + " is in the Recycle Bin."); return true; } catch (er) { NX.toast(er.message); return false; }
+      }
+      async function newAlbum(paths) { const n = await NX.ask(body, { title: "New album", input: true, value: "My album", ok: "Make it" }); if (!n) return null; const a = { id: "a" + Date.now().toString(36), name: String(n).trim() || "My album", paths }; setALB([...ALB(), a]); sideDraw(); return a; }
+      function albumPick(L, x, y) {
+        const one = L.length === 1 && L[0], set = (a, take) => { setALB(ALB().map((z) => (z.id === a.id ? { ...z, paths: take ? z.paths.filter((p) => !L.some((e) => e.path === p)) : [...new Set([...z.paths, ...L.map((e) => e.path)])] } : z))); NX.toast((take ? "Taken out of " : "Added to ") + a.name + "."); sideDraw(); };
+        NX.menu(x, y, [...ALB().map((a) => { const has = !!one && a.paths.includes(one.path); return [(has ? "Take out of " : "Add to ") + a.name, () => set(a, has), "library"]; }), ...(ALB().length ? [["", null]] : []), ["New album", async () => { const a = await newAlbum(L.map((e) => e.path)); if (a) NX.toast("Added to " + a.name + "."); }, "plus"]]);
+      }
+      const favSet = (L) => { const F = favs(), P = L.map((e) => e.path); NX.setData("photo-favs", P.every((p) => F.includes(p)) ? F.filter((p) => !P.includes(p)) : [...P.filter((p) => !F.includes(p)), ...F].slice(0, 2000)); };
+      async function wallpaper(it) { try { const blob = await (await fetch(await NX.fs.url(it.path))).blob(), ext = (it.name.split(".").pop() || "").toLowerCase(); await NX.setWallpaperFile(new File([blob], it.name, { type: blob.type && blob.type.startsWith("image/") ? blob.type : "image/" + (ext === "jpg" ? "jpeg" : ext || "jpeg") })); } catch (er) { NX.toast(er.message || "That picture couldn't be used."); } }
+      async function copyPic(it) { try { const bm = await createImageBitmap(await (await fetch(await NX.fs.url(it.path))).blob()), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; c.getContext("2d").drawImage(bm, 0, 0); const b = await new Promise((ok) => c.toBlob(ok, "image/png")); await navigator.clipboard.write([new ClipboardItem({ "image/png": b })]); NX.toast("Copied. Paste it anywhere."); } catch (e) { NX.toast("That picture couldn't be copied."); } }
+      selBar.onclick = async (e) => {
+        const b = e.target.closest("[data-s]"); if (!b) return; const k = b.dataset.s, L = picked(), r = b.getBoundingClientRect();
+        if (k === "end") return selEnd(); if (k === "every") { const on = sel.size !== shown.length; sel.clear(); if (on) shown.forEach((x) => sel.add(x.path)); picking = true; return selDraw(); }
+        if (k === "fav") { favSet(L); selEnd(true); return gallery(true); } if (k === "alb") return albumPick(L, r.left, r.top - 8); if (k === "phone") return NX.sendToPhone(L.map((x) => x.path)); if (k === "del") { if (await trash(L)) { selEnd(true); gallery(true); } return; }
+        if (k === "copy") { const to = await NX.pick(body, { title: "Copy to", folder: true, ok: "Copy here" }); if (to) try { await NX.fs.copy(L.map((x) => x.path), to); NX.filesChanged(); NX.toast("Copied " + L.length + (L.length === 1 ? " picture." : " pictures.")); selEnd(); } catch (er) { NX.toast(er.message); } }
+      };
+
+      // ---------- import ----------
+      async function importFrom(d) {
+        NX.toast("Looking for pictures on " + d.name + "..."); let L; try { [L] = await gather(d.path, 4, ["image", "video"]); } catch (e) { NX.toast(e.message); return; }
+        if (!L.length) { NX.toast("No pictures were found on " + d.name + "."); return; }
+        if (!(await NX.ask(body, { title: "Import " + L.length + (L.length === 1 ? " picture?" : " pictures and videos?"), text: "They're copied into Pictures, in a folder named with today's date. Nothing is taken off " + d.name + ".", ok: "Import" }))) return;
+        try { const P = await NX.folder("Pictures"), n = "Imported " + new Date().toLocaleDateString("en-CA"), to = (await NX.fs.list(P)).entries.find((x) => x.dir && x.name === n) || (await NX.fs.create(P, n, true)); await NX.fs.copy(L.map((x) => x.path), to.path, false, "both"); NX.filesChanged(); NX.toast("Imported " + L.length + "."); goTo({ k: "all" }); } catch (e) { NX.toast(e.message); }
+      }
+      async function importMenu(b) {
+        const r = b.getBoundingClientRect(); let D = []; try { D = (await NX.fs.drives()) || []; } catch (e) { /* none */ }
+        const from = async (d) => { const name = d.label || d.name || "the USB drive"; try { const path = d.mount || (await NX.fs.mount(d.dev)).mount; importFrom({ name, path }); } catch (e) { NX.toast(e.message); } };
+        NX.menu(r.left, r.bottom + 4, [...D.map((d) => ["From " + (d.label || d.name || "the USB drive"), () => from(d), "usb"]), ...(D.length ? [["", null]] : []), ...(A.phoneshare ? [["From my phone", () => NX.open("phoneshare"), "phoneshare"]] : []), ["A file on this computer", async () => { const p = await NX.pick(body, { title: "Pick a picture", rx: /\.(png|jpe?g|gif|webp|bmp|avif|heic|heif|mp4|webm|mov|mkv)$/i, ok: "Import" }); if (p) try { await NX.fs.copy([p], await NX.folder("Pictures"), false, "both"); NX.filesChanged(); gallery(); } catch (er) { NX.toast(er.message); } }, "folder"], ...(D.length ? [] : [["", null], ["A USB drive or camera shows here when it's plugged in", null]])]);
+      }
+
+      // ---------- one picture ----------
+      const tf = () => { const img = v.querySelector("img"); if (img) img.style.transform = `${pan[0] || pan[1] ? `translate(${pan[0]}px, ${pan[1]}px) ` : ""}scale(${zoom}) rotate(${turn}deg)`; v.classList.toggle("ph-zoomed", zoom > 1); };
+      const zoomTo = (z) => { zoom = Math.max(.2, Math.min(8, z)); if (zoom <= 1) pan = [0, 0]; tf(); };
+      function filmDraw() {
+        if (list.length < 2 || body.clientHeight < 420 || slideT) { film.hidden = true; return; } film.hidden = false; const a = Math.max(0, i - 25), L = list.slice(a, i + 26);
+        film.innerHTML = L.map((e, k) => `<button data-f="${a + k}" class="${a + k === i ? "on" : ""}" aria-label="${E(e.name)}"><img alt="" draggable="false"></button>`).join(""); NX.showSmall(film, film.querySelectorAll("button"), (t) => list[+t.dataset.f], 320, (t, u) => (t.firstChild.src = u)); const on = film.querySelector(".on"); if (on) film.scrollLeft = on.offsetLeft - film.clientWidth / 2 + on.clientWidth / 2;
+      }
+      const favMark = () => { const e = list[i], on = !!e && favs().includes(e.path), b = $(".ph-fav"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); };
+      async function show() {
+        const e = list[i]; if (!e) return gallery(); mode(false); stamp++;
+        nm.textContent = e.name + (list.length > 1 ? `  (${i + 1} of ${list.length})` : ""); title(e.name + " - Photos"); zoom = 1; turn = 0; pan = [0, 0]; editClose(); v.classList.remove("ph-zoomed"); v.innerHTML = `<img alt="${E(e.name)}" draggable="false">`; const img = v.querySelector("img"); favMark(); filmDraw();
+        img.addEventListener("load", () => infoDraw()); infoDraw(); img.onerror = () => { v.innerHTML = `<p class="ph-msg">This picture couldn't be shown.</p>`; };
+        try { img.src = await NX.fs.url(e.path); } catch (er) { v.innerHTML = `<p class="ph-msg">${E(er.message)}</p>`; }
+        win.print = () => NX.printDoc(e.name, `<img src="${img.src}" alt="">`); // Ctrl + P
+        if (list.length > 1) for (const d of [1, -1]) { const n = list[(i + d + list.length) % list.length]; NX.fs.url(n.path).then((u) => { new Image().src = u; }).catch(() => {}); } // the next one is ready before it's asked for
+      }
+      const step = (d) => { if (list.length) { i = (i + d + list.length) % list.length; show(); } }, facts = new Map();
+      function infoDraw() {
+        let pane = $(".ph-info"); const on = NX.data("ph-info", false), e = list[i], img = v.querySelector("img"), b = $(".ph-infob"); b.classList.toggle("on", on); b.setAttribute("aria-pressed", on);
+        if (!on || !e) { if (pane) pane.remove(); return; } if (!pane) { pane = document.createElement("aside"); pane.className = "ph-info"; pane.setAttribute("aria-label", "File information"); $(".ph-mid").appendChild(pane); }
+        const f = facts.get(e.path); if (!f && /\.jpe?g$/i.test(e.name)) { facts.set(e.path, {}); NX.photoFacts(e.path).then((x) => { facts.set(e.path, x); if (list[i] === e) infoDraw(); }).catch(() => {}); }
+        const X = f || {}, d = (t) => new Date(t).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }), nw = img && img.naturalWidth;
+        pane.innerHTML = `<h4>File information</h4><dl>${[["Name", e.name], [X.taken ? "Taken" : "Taken or saved", X.taken ? d(X.taken) : e.mtime ? d(e.mtime) : ""], ["Size", mb(e.size)], ["Dimensions", nw ? nw + " x " + img.naturalHeight + " pixels" : ""], ["", nw ? (nw * img.naturalHeight / 1e6).toFixed(1) + " megapixels" : ""], ["Camera", X.camera], ["Settings", X.shot], ["Place", X.place ? X.place.map((n) => n.toFixed(4)).join(", ") : ""], ["Folder", NX.fs.parent(e.path)]].filter(([, t]) => t).map(([k, t]) => `<dt>${k}</dt><dd>${E(t)}</dd>`).join("")}</dl><button class="btn sm" data-pfolder>Open the folder</button>${X.place ? `<button class="btn sm" data-pmap>Show on the map</button>` : ""}`;
+        pane.querySelector("[data-pfolder]").onclick = () => NX.open("files", { path: NX.fs.parent(e.path) }); const m = pane.querySelector("[data-pmap]"); if (m) m.onclick = () => NX.open("maps", { at: X.place, name: e.name });
+      }
+      win.phInfo = infoDraw;
+
+      // the slideshow: every picture, one after another, the whole window; Esc or a click stops it
+      const slideStop = () => { if (!slideT) return; clearInterval(slideT); slideT = 0; body.classList.remove("ph-show"); if (list[i] && body.classList.contains("ph-v")) filmDraw(); };
+      const slideGo = async (L) => {
+        if (L) { list = L; i = 0; } else if (!list.length) { if (!shown.length) await gallery(); list = shown.filter((x) => x.kind === "image"); i = 0; }
+        if (!list.length) { NX.toast("There are no pictures to show yet."); return; } clearInterval(slideT); slideT = setInterval(() => { i = (i + 1) % list.length; show(); }, 4000); body.classList.add("ph-show"); await show(); body.focus();
+      };
+
+      // ---------- Edit: light, color, a few looks, straighten, rotate, flip and crop; saved as a copy next to it ----------
+      const edFilter = () => (ed ? `brightness(${ed.b / 100}) contrast(${ed.c / 100}) saturate(${ed.s / 100}) ${LOOKS[ed.look][1]}`.trim() : "");
+      const edTf = () => { const img = v.querySelector("img"); if (!img) return; img.style.clipPath = ""; if (!ed || (!ed.t && !ed.f)) return tf(); const W = img.offsetWidth, H = img.offsetHeight, z = grow(W, H, ed.t), an = (turn + ed.t) * Math.PI / 180, flat = turn % 180 !== 0, cw = (flat ? H : W) / 2, ch = (flat ? W : H) / 2;
+        // (only the part that is kept shows, not the tilted corners)
+        if (ed.t) img.style.clipPath = "polygon(" + [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => { const x = a * cw / z, y = b * ch / z, lx = x * Math.cos(an) + y * Math.sin(an), ly = -x * Math.sin(an) + y * Math.cos(an); return ((ed.f ? -lx : lx) + W / 2).toFixed(1) + "px " + (ly + H / 2).toFixed(1) + "px"; }).join(", ") + ")";
+        img.style.transform = `scale(${z.toFixed(4)}) rotate(${turn + ed.t}deg)${ed.f ? " scaleX(-1)" : ""}`; };
+      function cropBox() {
+        let bx = v.querySelector(".ph-cbox"); const img = v.querySelector("img"), k = ed && ed.crop; if (!k || !img) { if (bx) bx.remove(); return; } if (!bx) { bx = document.createElement("div"); bx.className = "ph-cbox"; v.appendChild(bx); }
+        const r = img.getBoundingClientRect(), vr = v.getBoundingClientRect(); Object.assign(bx.style, { left: r.left - vr.left + v.scrollLeft + k.x * r.width + "px", top: r.top - vr.top + v.scrollTop + k.y * r.height + "px", width: k.w * r.width + "px", height: k.h * r.height + "px" });
+      }
+      function editClose() { const p = $(".ph-ed"); if (p) p.remove(); if (!ed) return; ed = null; cropBox(); v.classList.remove("ph-cropping"); body.classList.remove("ph-editing"); const img = v.querySelector("img"); if (img) { img.style.filter = ""; img.style.clipPath = ""; } }
+      function editOpen() {
+        const img = v.querySelector("img"); if (!img || !list[i]) return; editClose(); zoom = 1; pan = [0, 0]; tf(); const fresh = () => ({ b: 100, c: 100, s: 100, t: 0, f: false, look: "none", crop: null }); ed = fresh(); body.classList.add("ph-editing"); film.hidden = true;
+        const pane = document.createElement("div"); pane.className = "ph-ed"; const sl = (k, label, a, b, at) => `<label><span>${label}<output>0</output></span><input type="range" min="${a}" max="${b}" value="${at}" data-ed="${k}" aria-label="${label}"></label>`;
+        pane.innerHTML = `<button class="btn ph-auto" data-ed2="auto">${NX.icon("brush", 14)}Make it better</button>${sl("b", "Brightness", 40, 160, 100)}${sl("c", "Contrast", 40, 160, 100)}${sl("s", "Color", 0, 200, 100)}${sl("t", "Straighten", -15, 15, 0)}<div class="ph-looks">${Object.entries(LOOKS).map(([k, [n, f]]) => `<button class="${k === "none" ? "on" : ""}" data-look="${k}"><i style="filter:${f || "none"}"></i>${n}</button>`).join("")}</div><div class="ph-edacts"><button class="btn sm" data-ed2="rot">${NX.icon("rotate", 14)}Rotate</button><button class="btn sm" data-ed2="flip">Flip</button><button class="btn sm" data-ed2="crop">${NX.icon("cut", 14)}Crop</button><button class="btn sm" data-ed2="reset">Reset</button></div><div class="ph-edacts ph-edend"><button class="btn" data-ed2="cancel">Cancel</button><button class="btn primary" data-ed2="save">Save a copy</button></div>`;
+        $(".ph-mid").appendChild(pane); NX.smallPic(list[i], 320).then((u) => pane.querySelectorAll(".ph-looks i").forEach((x) => (x.style.backgroundImage = `url("${u}")`))).catch(() => {});
+        const apply = () => { img.style.filter = edFilter(); edTf(); pane.querySelectorAll("[data-ed]").forEach((x) => { const k = x.dataset.ed, n = ed[k] - (k === "t" ? 0 : 100); x.value = ed[k]; x.previousElementSibling.querySelector("output").textContent = (n > 0 ? "+" : "") + n + (k === "t" && n ? " degrees" : ""); }); pane.querySelectorAll("[data-look]").forEach((x) => x.classList.toggle("on", x.dataset.look === ed.look)); };
+        pane.oninput = (e) => { const r = e.target.closest("[data-ed]"); if (!r) return; ed[r.dataset.ed] = +r.value; if (r.dataset.ed === "t") { ed.crop = null; cropBox(); } apply(); };
+        pane.ondblclick = (e) => { const r = e.target.closest("[data-ed]"); if (r) { ed[r.dataset.ed] = r.dataset.ed === "t" ? 0 : 100; apply(); } };
+        pane.onclick = async (e) => {
+          const lk = e.target.closest("[data-look]"); if (lk) { ed.look = lk.dataset.look; apply(); return; } const a = e.target.closest("[data-ed2]"); if (!a) return; const k = a.dataset.ed2;
+          if (k === "auto") { Object.assign(ed, better(img)); apply(); return; }
+          if (k === "rot") { turn = (turn + 90) % 360; ed.crop = null; cropBox(); apply(); } if (k === "flip") { ed.f = !ed.f; ed.crop = null; cropBox(); apply(); }
+          if (k === "crop") { const on = !v.classList.contains("ph-cropping"); v.classList.toggle("ph-cropping", on); a.classList.toggle("on", on); if (on) NX.toast("Drag over the part you want to keep."); return; }
+          if (k === "reset") { cropBox(); ed = fresh(); cropBox(); turn = 0; apply(); } if (k === "cancel") { turn = 0; editClose(); tf(); filmDraw(); }
+          if (k === "save") {
+            const it = list[i], W0 = img.naturalWidth, H0 = img.naturalHeight, flat = turn % 180 !== 0, c = document.createElement("canvas"); c.width = flat ? H0 : W0; c.height = flat ? W0 : H0; const g = c.getContext("2d"), z = ed.t ? grow(W0, H0, ed.t) : 1;
+            g.filter = edFilter() || "none"; g.translate(c.width / 2, c.height / 2); g.scale(z, z); g.rotate((turn + ed.t) * Math.PI / 180); if (ed.f) g.scale(-1, 1); g.drawImage(img, -W0 / 2, -H0 / 2);
+            let o = c; if (ed.crop) { const q2 = ed.crop, cc = document.createElement("canvas"); cc.width = Math.max(1, Math.round(q2.w * c.width)); cc.height = Math.max(1, Math.round(q2.h * c.height)); cc.getContext("2d").drawImage(c, Math.round(q2.x * c.width), Math.round(q2.y * c.height), cc.width, cc.height, 0, 0, cc.width, cc.height); o = cc; }
+            const png = /\.png$/i.test(it.name), blob = await new Promise((ok) => o.toBlob(ok, png ? "image/png" : "image/jpeg", .92));
+            try { const out = await NX.fs.upload(NX.fs.parent(it.path), it.name.replace(/( \(edited\))?\.[^.]+$/, "") + " (edited)." + (png ? "png" : "jpg"), blob); NX.filesChanged(); NX.toast("Saved as " + out.name + "."); list.splice(i + 1, 0, { name: out.name, path: out.path, kind: "image", size: blob.size, mtime: Date.now() }); i++; show(); } catch (er) { NX.toast(er.message || "The picture couldn't be saved."); }
+          }
+        };
+        apply();
+      }
+      // the mouse or a finger on a picture: crop, move it around when it's big, pinch, or swipe to the next one
+      let dg = null; const pts = new Map(), C = (n) => Math.max(0, Math.min(1, n)), far = () => { const [a, b] = [...pts.values()]; return Math.hypot(a[0] - b[0], a[1] - b[1]); };
+      v.addEventListener("pointerdown", (ev) => {
+        const img = v.querySelector(":scope > img"); if (!img || ev.button > 0 || body.classList.contains("ph-g")) return; pts.set(ev.pointerId, [ev.clientX, ev.clientY]); const r = img.getBoundingClientRect();
+        if (v.classList.contains("ph-cropping")) { ev.preventDefault(); dg = { k: "crop", a: [C((ev.clientX - r.left) / r.width), C((ev.clientY - r.top) / r.height)], img }; } else if (pts.size === 2) dg = { k: "pinch", d: far(), z: zoom }; else if (!ed) dg = { k: "move", x: ev.clientX, y: ev.clientY, p: [...pan], t: ev.pointerType };
+        if (dg) try { v.setPointerCapture(ev.pointerId); } catch (e) { /* fine */ }
+      });
+      v.addEventListener("pointermove", (ev) => {
+        if (pts.has(ev.pointerId)) pts.set(ev.pointerId, [ev.clientX, ev.clientY]); if (!dg) return;
+        if (dg.k === "crop" && ed) { const r = dg.img.getBoundingClientRect(), a = dg.a, b = [C((ev.clientX - r.left) / r.width), C((ev.clientY - r.top) / r.height)]; ed.crop = { x: Math.min(a[0], b[0]), y: Math.min(a[1], b[1]), w: Math.abs(a[0] - b[0]), h: Math.abs(a[1] - b[1]) }; cropBox(); } else if (dg.k === "pinch" && pts.size === 2) zoomTo(dg.z * far() / Math.max(1, dg.d)); else if (dg.k === "move" && zoom > 1) { pan = [dg.p[0] + ev.clientX - dg.x, dg.p[1] + ev.clientY - dg.y]; tf(); }
+      });
+      const up = (ev) => { pts.delete(ev.pointerId); const d = dg; dg = null; if (!d) return; if (d.k === "crop" && ed && ed.crop && (ed.crop.w < .02 || ed.crop.h < .02)) { ed.crop = null; cropBox(); } if (d.k === "move" && zoom <= 1 && !slideT && d.t !== "mouse") { const dx = ev.clientX - d.x, dy = ev.clientY - d.y; if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1); } };
+      v.addEventListener("pointerup", up); v.addEventListener("pointercancel", up);
+      v.addEventListener("wheel", (e) => { if (body.classList.contains("ph-g") || ed) return; e.preventDefault(); zoomTo(zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)); }, { passive: false });
+      v.addEventListener("dblclick", (e) => { if (body.classList.contains("ph-g") || ed || slideT) return; zoomTo(zoom > 1 ? 1 : 2.5); });
+
+      // ---------- presses ----------
+      const openTile = (k) => { const e = shown[k]; if (!e) return; if (e.kind === "video") return NX.openFile({ name: e.name, path: e.path, kind: "video" }); list = shown.filter((x) => x.kind === "image"); i = list.indexOf(e); show(); };
+      v.addEventListener("click", (e) => {
+        if (slideT) return slideStop(); if (!body.classList.contains("ph-g")) return;
+        const em = e.target.closest("[data-phe]"); if (em) { const k = em.dataset.phe; if (k === "camera") NX.open("camera"); else if (k === "shot") { if (NX.snipArea) NX.snipArea(); } else importMenu(em); return; }
+        if (e.target.closest("[data-mem]")) return slideGo(memList);
+        const dy = e.target.closest("[data-day]"); if (dy) { const T = [...dy.closest(".ph-sec").querySelectorAll(".ph-tile")].map((t) => shown[+t.dataset.i]), on = !T.every((x) => sel.has(x.path)); T.forEach((x) => flip(x, on)); picking = true; return selDraw(); }
+        const t = e.target.closest(".ph-tile"); if (!t) return; const k = +t.dataset.i;
+        if (picking || sel.size || e.ctrlKey || e.metaKey || e.shiftKey || e.target.closest("[data-ck]")) { if (e.shiftKey && lastK >= 0) for (let n = Math.min(k, lastK); n <= Math.max(k, lastK); n++) flip(shown[n], true); else flip(shown[k]); lastK = k; return selDraw(); }
+        openTile(k);
+      });
+      v.addEventListener("contextmenu", (e) => {
+        const t = e.target.closest(".ph-tile"), it = t ? shown[+t.dataset.i] : body.classList.contains("ph-v") && !ed ? list[i] : null; if (!it) return; e.preventDefault(); e.stopPropagation(); const L = t && sel.has(it.path) ? picked() : [it], pic = it.kind === "image", one = L.length === 1, x = e.clientX, y = e.clientY;
+        NX.menu(x, y, [...(t && one ? [["Open", () => openTile(+t.dataset.i), "photos"], ["Select", () => { flip(it, true); selDraw(); }, "check"]] : []), [favs().includes(it.path) ? "Take out of favorites" : "Add to favorites", () => { favSet(L); if (t) gallery(true); else favMark(); }, "star"], ["Add to album...", () => setTimeout(() => albumPick(L, x, y), 60), "library"], ["", null],
+          ...(pic && one ? [["Set as background", () => wallpaper(it), "display"], ["Copy picture", () => copyPic(it), "copy"]] : []), ...(NX.sendToPhone ? [["Send to my phone", () => NX.sendToPhone(L.map((z) => z.path)), "phoneshare"]] : []), ...(one ? [["Open the folder", () => NX.open("files", { path: NX.fs.parent(it.path) }), "folder"]] : []), ["", null],
+          [one ? "Delete" : "Delete " + L.length, async () => { if (!(await trash(L))) return; if (t) return gallery(true); list.splice(i, 1); if (!list.length) return gallery(); i %= list.length; show(); }, "trash"]]);
+      });
+      side.onclick = async (e) => { const b = e.target.closest("[data-w]"); if (!b) return; const k = b.dataset.w; if (k === "new") { const a = await newAlbum([]); if (a) goTo({ k: "alb", id: a.id }); return; } goTo({ k, id: b.dataset.id || "" }); };
+      side.oncontextmenu = (e) => {
+        const b = e.target.closest("[data-w=alb]"), a = b && ALB().find((z) => z.id === b.dataset.id); if (!a) return; e.preventDefault(); e.stopPropagation();
+        NX.menu(e.clientX, e.clientY, [["Play a slideshow", async () => { where = { k: "alb", id: a.id }; await gallery(); slideGo(); }, "media"], ["Rename", async () => { const n = await NX.ask(body, { title: "Rename the album", input: true, value: a.name, ok: "Rename" }); if (n) { setALB(ALB().map((z) => (z.id === a.id ? { ...z, name: String(n).trim() || z.name } : z))); gallery(true); } }, "brush"], ["Delete this album", async () => { if (await NX.ask(body, { title: "Delete " + a.name + "?", text: "The album goes away. Its pictures stay in Pictures.", ok: "Delete", danger: true })) { setALB(ALB().filter((z) => z.id !== a.id)); goTo({ k: "all" }); } }, "trash"]]);
+      };
+      film.onclick = (e) => { const b = e.target.closest("[data-f]"); if (b) { i = +b.dataset.f; show(); } };
+      const size = () => { const z = NX.data("ph-size", "m"); body.dataset.z = z; body.querySelectorAll(".ph-zs button").forEach((b) => b.classList.toggle("on", b.dataset.z === z)); }; size();
+      $(".ph-bar").onclick = (e) => {
+        const z = e.target.closest(".ph-zs button"); if (z) { NX.setData("ph-size", z.dataset.z); return size(); } const b = e.target.closest("[data-p]"); if (!b) return; const k = b.dataset.p, it = list[i], r = b.getBoundingClientRect();
+        if (k === "all") { slideStop(); gallery(true); return; } if (k === "slide") { if (slideT) slideStop(); else slideGo(); return; } if (k === "pick") { if (picking || sel.size) selEnd(); else { picking = true; selDraw(); } return; } if (k === "import") return importMenu(b); if (!it) return;
+        if (k === "in") zoomTo(zoom * 1.25); if (k === "out") zoomTo(zoom / 1.25); if (k === "turn") { turn = (turn + 90) % 360; tf(); } if (k === "edit") { if (ed) { turn = 0; editClose(); tf(); filmDraw(); } else editOpen(); }
+        if (k === "info") { NX.setData("ph-info", !NX.data("ph-info", false)); infoDraw(); } if (k === "fav") { favSet([it]); favMark(); } if (k === "wall") wallpaper(it); if (k === "addalb") albumPick([it], r.left, r.bottom + 4);
+        if (k === "del") trash([it]).then((ok) => { if (!ok) return; list.splice(i, 1); if (!list.length) gallery(); else { i %= list.length; show(); } });
+        if (k === "ocr") { NX.toast("Reading the text..."); NX.api("POST", "/ocr", { path: it.path }).then((x) => { const t = x.text || ""; if (!t) { NX.toast("No text was found in this picture."); return; } navigator.clipboard && navigator.clipboard.writeText(t).catch(() => {}); if (NX.clip) NX.clip.add(t); NX.api("POST", "/clip", { text: t }).catch(() => {}); NX.toast("Copied the text: " + (t.length > 60 ? t.slice(0, 60) + "..." : t)); }).catch((er) => NX.toast(er.message)); }
+        if (k === "more") NX.menu(r.right - 220, r.bottom + 4, [["Slideshow", () => slideGo(), "media"], ["Set as background", () => wallpaper(it), "display"], ["Add to album...", () => setTimeout(() => albumPick([it], r.right - 220, r.bottom + 4), 60), "library"], ["Copy picture", () => copyPic(it), "copy"], ["Print", () => win.print && win.print(), "printer"], ...(NX.sendToPhone ? [["Send to my phone", () => NX.sendToPhone([it.path]), "phoneshare"]] : []), ["Open the folder", () => NX.open("files", { path: NX.fs.parent(it.path) }), "folder"]]);
+      };
+      let qt = 0; sb.oninput = () => { clearTimeout(qt); qt = setTimeout(() => { q = sb.value.trim(); gallery(); }, 180); };
+      // pictures dropped on the window are added to Pictures
+      body.addEventListener("dragover", (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) { e.preventDefault(); e.stopPropagation(); } });
+      body.addEventListener("drop", async (e) => { const F = [...((e.dataTransfer && e.dataTransfer.files) || [])].filter((f) => /^(image|video)\//.test(f.type)); if (!F.length) return; e.preventDefault(); e.stopPropagation(); const P = await NX.folder("Pictures"); for (const f of F) try { await NX.fs.upload(P, f.name, f); } catch (er) { NX.toast(er.message); } NX.filesChanged(); NX.toast(F.length + (F.length === 1 ? " picture" : " pictures") + " added."); goTo({ k: "all" }); });
+      body.tabIndex = 0;
+      body.addEventListener("keydown", (e) => {
+        if (e.key === "Escape" && slideT) { e.stopPropagation(); slideStop(); return; } const slider = e.target.type === "range"; if (/input|textarea/i.test(e.target.tagName) && !slider) return;
+        const G = body.classList.contains("ph-g"), k = e.key, c = e.ctrlKey || e.metaKey, go = (f) => { e.preventDefault(); e.stopPropagation(); f(); }, press = (n) => go(() => $("[data-p=" + n + "]").click());
+        if (k === "F5") return press("slide");
+        if (G) {
+          if (c && /^a$/i.test(k)) return go(() => { shown.forEach((x) => sel.add(x.path)); picking = true; selDraw(); }); if (k === "Escape" && (picking || sel.size)) return go(() => selEnd()); if (k === "Delete" && sel.size) return go(async () => { if (await trash(picked())) { selEnd(true); gallery(true); } }); if (c && /^f$/i.test(k)) return go(() => sb.focus());
+          const T = [...v.querySelectorAll(".ph-tile")], at = T.indexOf(document.activeElement); if (/^Arrow/.test(k) && T.length) go(() => { const cols = Math.max(1, Math.floor((v.querySelector(".ph-grid").clientWidth + 8) / (T[0].offsetWidth + 6))), n = at < 0 ? 0 : Math.max(0, Math.min(T.length - 1, at + { ArrowLeft: -1, ArrowRight: 1, ArrowUp: -cols, ArrowDown: cols }[k])); T[n].focus(); }); return;
+        }
+        // + and - zoom, Ctrl + R turns the picture, Delete moves it to the Recycle Bin, F5 starts a slideshow, Alt + Enter shows its information
+        if (k === "ArrowLeft" && !e.altKey && !slider) go(() => step(-1)); else if (k === "ArrowRight" && !e.altKey && !slider) go(() => step(1)); else if (k === "+" || k === "=") press("in"); else if (k === "-" || k === "_") press("out"); else if (c && /^r$/i.test(k)) press("turn"); else if (c && /^e$/i.test(k)) press("edit"); else if (c && /^c$/i.test(k)) go(() => copyPic(list[i]));
+        else if (k === "Delete" && !c) press("del"); else if (e.altKey && k === "Enter") press("info"); else if (k === "Escape") go(() => { if (ed) $("[data-ed2=cancel]").click(); else gallery(true); });
+      });
+      win.albums = { list: ALB, open: (id) => goTo(id ? { k: "alb", id } : { k: "all" }), current: () => (where.k === "alb" ? where.id : null) };
+      let at = 0; const again = () => { clearTimeout(at); at = setTimeout(() => { if (body.isConnected && body.classList.contains("ph-g") && !sel.size && !picking) gallery(true); }, 400); }; document.addEventListener("nx:files", again);
+      const start = (o) => {
+        if (!o.path) { gallery(); return; } list = o.list && o.list.length ? o.list : [{ name: NX.fs.base(o.path), path: o.path, kind: "image" }]; i = Math.max(0, list.findIndex((x) => x.path === o.path)); show();
+        // opened on its own (the desktop, a message, Recent): the other pictures in its folder are a press of the arrows away too
+        if (!(o.list && o.list.length) && NX.fs.parent(o.path)) NX.fs.list(NX.fs.parent(o.path)).then((r) => { const P = r.entries.filter((x) => x.kind === "image"), k = P.findIndex((x) => x.path === o.path); if (k < 0 || list.length !== 1 || list[0].path !== o.path) return; list = P; i = k; show(); }).catch(() => {});
+      };
+      win.onopts = start; start(opts);
+      const oldClose = win.onclose; win.onclose = () => { slideStop(); if (io) io.disconnect(); document.removeEventListener("nx:files", again); if (oldClose) oldClose(); };
+      win.slideshow = { on: () => !!slideT, start: () => slideGo(), stop: slideStop, at: () => i };
+    } };
+})();

@@ -178,7 +178,7 @@
       }
       const ro = new ResizeObserver(() => draw()); ro.observe(map);
       win.onclose = () => { ro.disconnect(); NX.setData("maps-view", { lat: +V.lat.toFixed(5), lon: +V.lon.toFixed(5), z: V.z }); };
-      win.onopts = (o) => { if (o && o.q) { input.value = o.q; search(o.q); } if (o && o.to) { openDir(); dirBox.querySelector("[data-d=to]").value = o.to; dirBox.querySelector("[data-d=from]").value = "My location"; routeGo(); } };
+      win.onopts = (o) => { if (o && o.at) show({ name: o.name || "This place", sub: o.at.map((n) => n.toFixed(4)).join(", "), lat: o.at[0], lon: o.at[1] }); if (o && o.q) { input.value = o.q; search(o.q); } if (o && o.to) { openDir(); dirBox.querySelector("[data-d=to]").value = o.to; dirBox.querySelector("[data-d=from]").value = "My location"; routeGo(); } };
       win.maps = { view: () => Object.assign({}, V), go, zoom: zoomAt, search, show, route: (from, to, m) => { openDir(); if (m) dirBox.querySelector(`[data-m=${m}]`).click(); dirBox.querySelector("[data-d=from]").value = from; dirBox.querySelector("[data-d=to]").value = to; dirBox._from = dirBox._to = null; return routeGo(); }, tiles: () => tiles.size, toPx, fromPx, dark: () => dark };
       drawFavs(); net(); requestAnimationFrame(draw);
       if (opts) win.onopts(opts);
