@@ -290,8 +290,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus
 @media (max-width:520px){.settings{flex-direction:column}.s-side{width:auto;padding:6px 10px 0;overflow:visible}.s-me{display:none}.s-side nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px}.s-side .s-nav{width:auto;flex:none;white-space:nowrap}.s-side .s-nav.on::before{display:none}.st-side{width:58px}.st-main{padding:12px 14px 24px}.st-dh{flex-direction:column;align-items:flex-start}.lk-users{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* thin scroll bars that match the theme */
-*{scrollbar-width:thin;scrollbar-color:color-mix(in srgb,var(--txt) 30%,transparent) transparent}
-*::-webkit-scrollbar{width:8px;height:8px}*::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--txt) 28%,transparent);border-radius:8px;border:2px solid transparent;background-clip:padding-box}*::-webkit-scrollbar-track{background:transparent}
+*::-webkit-scrollbar{width:10px;height:10px}*::-webkit-scrollbar-button{display:none}*::-webkit-scrollbar-corner{background:transparent}*::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--txt) 24%,transparent);border-radius:10px;border:3px solid transparent;background-clip:padding-box;min-height:34px;min-width:34px}*:hover::-webkit-scrollbar-thumb{background-color:color-mix(in srgb,var(--txt) 34%,transparent)}*::-webkit-scrollbar-thumb:hover{border-width:2px;background-color:color-mix(in srgb,var(--txt) 52%,transparent)}*::-webkit-scrollbar-thumb:active{border-width:2px;background-color:color-mix(in srgb,var(--txt) 68%,transparent)}*::-webkit-scrollbar-track{background:transparent}
 /* phones: the taskbar is one row from left to right (Start, search, apps, then the tray), so nothing overlaps */
 @media (max-width:560px){
   .tb-center{position:static;transform:none;left:auto;max-width:none;flex:1;min-width:0;padding-left:4px}
@@ -573,7 +572,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus
 /* the Store's Home: a featured banner and a row for each kind of app */
 .st-rowh{display:flex;align-items:center;justify-content:space-between;margin:22px 2px 8px}.st-rowh h3{margin:0;font-size:16px;font-weight:600}
 .st-see{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;color:var(--accent);padding:4px 8px;border-radius:6px}.st-see:hover{background:var(--hover)}
-.st-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);gap:10px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.st-row{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(150px,1fr);gap:10px;overflow-x:auto;padding-bottom:6px}
 .st-hero-tiles{display:grid;grid-template-columns:repeat(3,64px);gap:12px;transform:rotate(-8deg);filter:drop-shadow(0 10px 24px #0006)}
 @container (max-width:640px){.st-hero-tiles{display:none}}
 .win[data-app=store] .win-body{container-type:inline-size}
