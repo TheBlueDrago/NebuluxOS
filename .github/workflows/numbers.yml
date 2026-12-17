@@ -1,0 +1,13 @@
+# Task Manager's numbers (processor, memory, drives, network, services, End task) read on a real Linux machine.
+name: Real numbers check
+on:
+  workflow_dispatch:
+  push:
+    paths: ["system/helper/tasks.js", "tests/real-numbers.cjs", ".github/workflows/numbers.yml"]
+jobs:
+  numbers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: node tests/real-numbers.cjs
