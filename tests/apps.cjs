@@ -849,19 +849,21 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   ok(await p.evaluate(() => !!NX.wins.get("sheets") && NX.wins.get("sheets").sheets.value("A2") === "30"), "opening the .csv from File Explorer brings it into Nebulux Sheets");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   // Nebulux Slides: a title slide, a new slide with points, a theme, and presenting with the arrow keys
-  await p.evaluate(() => { NX.closeAll(); NX.setData("slides-doc", null); NX.open("slides"); }); await wait(600);
-  await p.click(".win[data-app=slides] .sl-stage [data-k=title]"); await p.keyboard.type("Camping trip");
-  await p.evaluate(() => document.querySelector(".win[data-app=slides] [data-a=add]").click()); await wait(200);
-  await p.keyboard.type("What to bring"); await p.keyboard.press("Enter"); await p.keyboard.type("Tent"); await p.keyboard.press("Enter"); await p.keyboard.type("Snacks"); await wait(600);
-  ok(await p.evaluate(() => { const d = NX.wins.get("slides").slides.deck(); return d.slides.length === 2 && d.slides[0].title === "Camping trip" && d.slides[1].title === "What to bring" && /Tent\s*\n+\s*Snacks/.test(d.slides[1].body) && document.querySelectorAll(".win[data-app=slides] .sl-th").length === 2 && (NX.data("slides-doc", {}).slides || []).length === 2; }), "Nebulux Slides: a title slide and a slide of points, kept by itself");
-  await p.evaluate(() => { const s = document.querySelector(".win[data-app=slides] [data-s=theme]"); s.value = "ocean"; s.dispatchEvent(new Event("change")); }); await wait(100);
-  ok(await p.evaluate(() => NX.wins.get("slides").slides.deck().theme === "ocean" && /0ea5e9|rgb\(14, 165, 233\)/.test(document.querySelector(".win[data-app=slides] .sl-stage .sl-slide").getAttribute("style"))), "a theme changes every slide");
-  await p.evaluate(() => { NX.wins.get("slides").slides.pick(0); document.querySelector(".win[data-app=slides] [data-a=play]").click(); }); await wait(300);
-  await p.keyboard.press("ArrowRight"); await wait(150);
-  ok(await p.evaluate(() => { const ov = document.querySelector(".sl-show"); return !!ov && /What to bring/.test(ov.innerText) && /2 \/ 2/.test(ov.innerText) && ov.querySelectorAll("li").length === 2; }), "Present shows the slides full screen and the arrow keys move on");
-  await p.keyboard.press("Escape"); await wait(200);
+  await p.evaluate(() => { NX.closeAll(); NX.setData("slides-doc", null); NX.open("slides"); }); await wait(700);
+  { const r = await p.evaluate(() => { const q = document.querySelector(".win[data-app=slides] .sl-stage .slph-ctitle").getBoundingClientRect(); return [q.left + q.width / 2, q.top + q.height / 2]; }); await p.mouse.click(r[0], r[1]); await wait(80); if (!await p.evaluate(() => NX.wins.get("slides").slides.editing())) await p.mouse.click(r[0], r[1]); await wait(80); }
+  await p.keyboard.type("Camping trip"); await p.evaluate(() => document.querySelector(".win[data-app=slides] [data-a=add]").click()); await wait(250);
+  await p.evaluate(() => { const s = NX.wins.get("slides").slides, e = s.deck().slides[1].els.find((x) => x.ph === "title"); s.startEdit(e.id); }); await wait(80); await p.keyboard.type("What to bring"); await p.keyboard.press("Escape"); await wait(60);
+  await p.evaluate(() => { const s = NX.wins.get("slides").slides, e = s.deck().slides[1].els.find((x) => x.ph === "body"); s.startEdit(e.id); }); await wait(80); await p.keyboard.type("Tent"); await p.keyboard.press("Enter"); await p.keyboard.type("Snacks"); await p.keyboard.press("Escape"); await wait(900);
+  ok(await p.evaluate(() => { const s = NX.wins.get("slides").slides, d = s.deck(); return d.slides.length === 2 && s.simple(0).title === "Camping trip" && s.simple(1).title === "What to bring" && /Tent\s*\n+\s*Snacks/.test(s.simple(1).body) && document.querySelectorAll(".win[data-app=slides] .sl-th").length === 2 && (NX.data("slides-doc", {}).slides || []).length === 2; }), "Nebulux Slides: a title slide and a slide of points, kept as you type");
+  await p.evaluate(() => { NX.wins.get("slides").slides.openSide("design"); document.querySelector('.win[data-app=slides] [data-v="look:ocean"]').click(); }); await wait(150);
+  ok(await p.evaluate(() => NX.wins.get("slides").slides.deck().look.id === "ocean" && document.querySelector(".win[data-app=slides] .sl-stage .slp").style.getPropertyValue("--bg") === NX.slides.look("ocean").c.bg), "a theme changes every slide");
+  await p.evaluate(() => { NX.wins.get("slides").slides.pick(0); document.querySelector(".win[data-app=slides] [data-a=play]").click(); }); await wait(400);
+  await p.keyboard.press("ArrowRight"); await wait(300);
+  ok(await p.evaluate(() => { const ov = document.querySelector(".sl-show"); return !!ov && /What to bring/.test(ov.innerText) && /2 \/ 2/.test(ov.innerText) && ov.querySelectorAll(".sl-pg .slp li").length === 2; }), "Present shows the slides full screen and the arrow keys move on");
+  await p.keyboard.press("Escape"); await wait(250);
   ok(await p.evaluate(() => !document.querySelector(".sl-show") && NX.wins.get("slides").slides.cur() === 1), "Escape ends the show on the slide you were on");
-  ok(await p.evaluate(() => { const cv = document.createElement("canvas"); cv.width = 20; cv.height = 20; NX.wins.get("slides").slides.setPic(cv.toDataURL("image/png")); const st = document.querySelector(".win[data-app=slides] .sl-stage"); return !!st.querySelector(".sl-pic") && !document.querySelector(".win[data-app=slides] [data-a=nopic]").hidden && /^data:image/.test(NX.wins.get("slides").slides.deck().slides[1].img); }), "a picture goes on the slide, and Take picture off shows");
+  ok(await p.evaluate(async () => { const cv = document.createElement("canvas"); cv.width = 20; cv.height = 20; const s = NX.wins.get("slides").slides; await s.setPic(cv.toDataURL("image/png")); await new Promise((r) => setTimeout(r, 150)); const e = s.deck().slides[1].els.find((x) => x.k === "pic"); return !!e && /^pic:/.test(e.src) && !!document.querySelector(".win[data-app=slides] .sl-stage .slpic img"); }), "a picture goes on the slide");
+  ok(await p.evaluate(async () => { const s = NX.wins.get("slides").slides; s.addTable(3, 2); s.addChart("bar"); s.add({ k: "box", g: "star5", f: "a3", x: 700, y: 300, w: 90, h: 90, html: "" }); const q = await NX.office.readPptx(new Uint8Array(await (await NX.office.writePptx(s.deck(), "Camping")).arrayBuffer())), k = q.deck.slides[1].els.map((e) => e.k + (e.g || "")); return q.deck.slides.length === 2 && q.deck.look.name === "Ocean" && k.includes("table") && k.includes("chart") && k.includes("boxstar5") && k.includes("pic") && NX.slides.titleOf(q.deck.slides[1]) === "What to bring" && !q.lost.length; }), "a .pptx file keeps the table, the chart, the shape, the picture and the look");
   await p.evaluate(() => { NX.setData("slides-doc", null); NX.closeAll(); });
   // Sheets: insert a row (formulas follow the cells) and sort a column under its header
   await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);
@@ -904,16 +906,15 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   await p.evaluate(async () => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(700);
   await p.evaluate(() => { const l = document.querySelector(".win[data-app=files] .fx-list"), r = l.getBoundingClientRect(); l.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.right - 20, clientY: r.bottom - 20 })); }); await wait(200);
   await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.trim() === "Spreadsheet").click()); await wait(300);
-  { const inp = await p.$(".win[data-app=files] .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Chores.csv"); await p.keyboard.press("Enter"); await wait(900); }
-  ok(await p.evaluate(async () => (await NX.fs.list(await NX.folder("Documents"))).entries.some((e) => e.name === "Chores.csv") && !!NX.wins.get("sheets") && /Chores.csv/.test(document.querySelector(".win[data-app=sheets] .sh-name").textContent)), "File Explorer's New spreadsheet makes the file and opens it in Nebulux Sheets");
+  { const inp = await p.$(".win[data-app=files] .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Chores.xlsx"); await p.keyboard.press("Enter"); await wait(900); }
+  ok(await p.evaluate(async () => (await NX.fs.list(await NX.folder("Documents"))).entries.some((e) => e.name === "Chores.xlsx") && !!NX.wins.get("sheets") && /Chores.xlsx/.test(document.querySelector(".win[data-app=sheets] .sh-name").textContent)), "File Explorer's New spreadsheet makes the file and opens it in Nebulux Sheets");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   // the desktop's right-click menu makes a new presentation on the desktop and opens it in Nebulux Slides
   await p.evaluate(() => { NX.closeAll(); NX.setData("slides-doc", null); const d = document.getElementById("desktop"); d.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 700, clientY: 300 })); }); await wait(200);
   await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.trim() === "Presentation").click()); await wait(300);
-  { const inp = await p.$("#desktop .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Pitch.slides"); await p.keyboard.press("Enter"); await wait(900); }
-  ok(await p.evaluate(async () => (await NX.fs.list(await NX.folder("Desktop"))).entries.some((e) => e.name === "Pitch.slides") && !!NX.wins.get("slides")), "the desktop's New presentation makes the file on the desktop and opens Nebulux Slides");
-  await p.evaluate(() => document.querySelector(".win[data-app=slides] [data-a=open]").click()); await wait(400);
-  ok(await p.evaluate(() => { const t = document.querySelector("#ctx").innerText; document.querySelector("#ctx").hidden = true; return /Pitch\.slides \(Desktop\)/.test(t); }), "Open in Slides finds presentations on the desktop too");
+  { const inp = await p.$("#desktop .nx-ask input"); await inp.click({ clickCount: 3 }); await p.keyboard.type("Pitch.pptx"); await p.keyboard.press("Enter"); await wait(900); }
+  ok(await p.evaluate(async () => (await NX.fs.list(await NX.folder("Desktop"))).entries.some((e) => e.name === "Pitch.pptx") && !!NX.wins.get("slides")), "the desktop's New presentation makes the file on the desktop and opens Nebulux Slides");
+  ok(await p.evaluate(async () => (await NX.docFiles(/\.(pptx|slides)$/i)).some((x) => x.name === "Pitch.pptx" && x.where === "Desktop") && /Pitch\.pptx/.test(document.querySelector(".win[data-app=slides] .sh-name").textContent)), "presentations on the desktop are found too, and the name shows in the app");
   await p.evaluate(() => { NX.setData("slides-doc", null); NX.closeAll(); });
   // Default apps: Settings > Apps picks Nebulux Write for text files, and a .txt opens there
   await p.evaluate(() => { NX.closeAll(); NX.setData("default-apps", {}); NX.open("settings", { page: "apps" }); }); await wait(600);
@@ -924,13 +925,14 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   // templates: New in Sheets offers the Monthly budget, and its formulas work out the totals
   await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(500);
   await p.evaluate(() => document.querySelector(".win[data-app=sheets] [data-a=new]").click()); await wait(200);
-  ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=sheets] .tp-card").length === 5), "Sheets: New shows Blank and four templates");
+  ok(await p.evaluate(() => document.querySelectorAll(".win[data-app=sheets] .tp-card").length === 10 && document.querySelectorAll(".win[data-app=sheets] .tp-sh table").length >= 1), "Sheets: New shows Blank and nine templates with pictures of them");
   await p.evaluate(() => document.querySelector(".win[data-app=sheets] [data-tp=budget]").click()); await wait(200);
   ok(await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; return s.value("B6") === "$2,550.00" && s.value("B15") === "$1,850.00" && s.value("B17") === "$700.00" && !document.querySelector(".win[data-app=sheets] .tp-pop"); }), "the Monthly budget template fills in and adds up");
   await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); NX.setData("slides-doc", null); NX.open("slides"); }); await wait(500);
-  await p.evaluate(() => { document.querySelector(".win[data-app=slides] [data-a=newdeck]").click(); }); await wait(200);
-  await p.evaluate(() => document.querySelector(".win[data-app=slides] [data-tp=project]").click()); await wait(200);
-  ok(await p.evaluate(() => { const d = NX.wins.get("slides").slides.deck(); return d.slides.length === 5 && d.theme === "ocean" && d.slides[1].title === "The question" && document.querySelectorAll(".win[data-app=slides] .sl-th").length === 5; }), "Slides: the School project template makes five slides");
+  await p.evaluate(() => document.querySelector(".win[data-app=slides] [data-a=file]").click()); await wait(200);
+  await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.trim() === "New").click()); await wait(400);
+  await p.evaluate(() => document.querySelector(".win[data-app=slides] [data-tp=project]").click()); await wait(250);
+  ok(await p.evaluate(() => { const s = NX.wins.get("slides").slides, d = s.deck(); return d.slides.length === 6 && d.look.id === "ocean" && s.simple(1).title === "The question" && document.querySelectorAll(".win[data-app=slides] .sl-th").length === 6; }), "Slides: the School project template makes six slides");
   await p.evaluate(() => { NX.setData("slides-doc", null); NX.closeAll(); });
   // Nebulux Code: a new JavaScript file, colors, a closing bracket, Run with console.log
   await p.evaluate(() => { NX.closeAll(); NX.setData("code-tabs", null); NX.open("code"); }); await wait(600);

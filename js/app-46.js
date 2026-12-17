@@ -752,42 +752,7 @@
 })();
 
 
-// ---------- Templates for Nebulux Write, Sheets and Slides: start from a ready-made document ----------
-(function () {
-  const today = () => new Date().toLocaleDateString([], { year: "numeric", month: "long", day: "numeric" });
-  const T = {
-    write: [
-      ["letter", "Letter", "A friendly letter with the date, greeting and sign-off", () => `<p style="text-align:right">${today()}</p><p>Dear Name,</p><p>I hope you are doing well. I am writing to tell you about something that matters to me, and I wanted you to hear it from me first.</p><p>Write the main part of your letter here. Say what happened, why it matters, and what you would like to happen next.</p><p>Thank you for reading. I look forward to hearing from you.</p><p>Best wishes,<br>Your name</p>`],
-      ["resume", "Resume", "Your experience, skills and schooling on one page", () => `<h1>Your Name</h1><p>City, State - you@example.com - (555) 010-0000</p><h2>About me</h2><p>A short line about who you are and the kind of work you are looking for.</p><h2>Experience</h2><h3>Job title - Company</h3><p>Month Year to Month Year</p><ul><li>Something you did and the result it had</li><li>A skill you used, and what changed because of it</li></ul><h2>Skills</h2><ul><li>Skill one</li><li>Skill two</li><li>Skill three</li></ul><h2>School</h2><p>School name - Year</p>`],
-      ["report", "Report", "A title, summary, sections and a conclusion", () => `<h1>Report Title</h1><p><i>By Your Name - ${today()}</i></p><h2>Summary</h2><p>Two or three sentences about what this report covers and what you found.</p><h2>Background</h2><p>What led to this, and why it matters.</p><h2>What I found</h2><ul><li>First finding</li><li>Second finding</li><li>Third finding</li></ul><table class="wr-t"><tbody><tr><td><b>Item</b></td><td><b>Result</b></td></tr><tr><td>First</td><td><br></td></tr><tr><td>Second</td><td><br></td></tr></tbody></table><h2>Conclusion</h2><p>What it all means, and what should happen next.</p>`],
-      ["meeting", "Meeting notes", "Who came, what was decided, and next steps", () => `<h1>Meeting notes</h1><p><b>Date:</b> ${today()}<br><b>People:</b> Names<br><b>Goal:</b> What this meeting is for</p><h2>Talked about</h2><ul><li>Topic one</li><li>Topic two</li></ul><h2>Decided</h2><ul><li>Decision</li></ul><h2>Next steps</h2><ol><li>Task - who - when</li><li>Task - who - when</li></ol>`],
-      ["todo", "To-do list", "Today's tasks with room for notes", () => `<h1>To do</h1><p><i>${today()}</i></p><h2>Must do today</h2><ul><li>First task</li><li>Second task</li><li>Third task</li></ul><h2>If there is time</h2><ul><li>Something extra</li></ul><blockquote>Notes for later</blockquote>`],
-    ],
-    sheets: [
-      ["budget", "Monthly budget", "Income, spending by type and what is left, worked out for you", () => ({ cells: { A1: "Monthly budget", A3: "Income", B3: "Amount", A4: "Pay", B4: "2400", A5: "Other", B5: "150", A6: "Total income", B6: "=SUM(B4:B5)", A8: "Spending", B8: "Amount", A9: "Rent", B9: "900", A10: "Food", B10: "350", A11: "Transport", B11: "120", A12: "Phone and internet", B12: "80", A13: "Fun", B13: "100", A14: "Savings", B14: "300", A15: "Total spending", B15: "=SUM(B9:B14)", A17: "Left over", B17: "=B6-B15", A18: "Saving rate", B18: "=B14/B6" }, fmt: { A1: { b: true }, A3: { b: true, bg: "#dcfce7" }, B3: { b: true, bg: "#dcfce7" }, A8: { b: true, bg: "#fee2e2" }, B8: { b: true, bg: "#fee2e2" }, B4: { nf: "money" }, B5: { nf: "money" }, B6: { nf: "money", b: true }, A6: { b: true }, B9: { nf: "money" }, B10: { nf: "money" }, B11: { nf: "money" }, B12: { nf: "money" }, B13: { nf: "money" }, B14: { nf: "money" }, A15: { b: true }, B15: { nf: "money", b: true }, A17: { b: true }, B17: { nf: "money", b: true, bg: "#fef9c3" }, B18: { nf: "pct" } } })],
-      ["planner", "Weekly planner", "Seven days with morning, afternoon and evening", () => { const c = { A1: "Weekly planner", A3: "", B3: "Morning", C3: "Afternoon", D3: "Evening" }, f = { A1: { b: true }, B3: { b: true, bg: "#e0e7ff" }, C3: { b: true, bg: "#e0e7ff" }, D3: { b: true, bg: "#e0e7ff" } }; ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"].forEach((d, k) => { c["A" + (4 + k)] = d; f["A" + (4 + k)] = { b: true }; }); return { cells: c, fmt: f }; }],
-      ["grades", "Grade tracker", "Scores for each class with the average", () => ({ cells: { A1: "Grades", A3: "Class", B3: "Test 1", C3: "Test 2", D3: "Test 3", E3: "Average", A4: "Math", B4: "88", C4: "92", D4: "79", E4: "=AVERAGE(B4:D4)", A5: "Science", B5: "95", C5: "84", D5: "90", E5: "=AVERAGE(B5:D5)", A6: "English", B6: "78", C6: "85", D6: "91", E6: "=AVERAGE(B6:D6)", A8: "Overall", E8: "=AVERAGE(E4:E6)" }, fmt: { A1: { b: true }, A3: { b: true, bg: "#fae8ff" }, B3: { b: true, bg: "#fae8ff" }, C3: { b: true, bg: "#fae8ff" }, D3: { b: true, bg: "#fae8ff" }, E3: { b: true, bg: "#fae8ff" }, E4: { nf: "num" }, E5: { nf: "num" }, E6: { nf: "num" }, A8: { b: true }, E8: { nf: "num", b: true } } })],
-      ["shopping", "Shopping list", "Items, how many and the price, with the total", () => ({ cells: { A1: "Shopping list", A3: "Item", B3: "How many", C3: "Price", D3: "Cost", A4: "Milk", B4: "2", C4: "3.49", D4: "=B4*C4", A5: "Bread", B5: "1", C5: "2.99", D5: "=B5*C5", A6: "Apples", B6: "6", C6: "0.5", D6: "=B6*C6", A8: "Total", D8: "=SUM(D4:D7)" }, fmt: { A1: { b: true }, A3: { b: true, bg: "#ffedd5" }, B3: { b: true, bg: "#ffedd5" }, C3: { b: true, bg: "#ffedd5" }, D3: { b: true, bg: "#ffedd5" }, C4: { nf: "money" }, C5: { nf: "money" }, C6: { nf: "money" }, D4: { nf: "money" }, D5: { nf: "money" }, D6: { nf: "money" }, A8: { b: true }, D8: { nf: "money", b: true } } })],
-    ],
-    slides: [
-      ["project", "School project", "Title, question, what you found, and the end", () => ({ theme: "ocean", tr: "fade", slides: [{ layout: "title", title: "My Project", body: "Your name - Class", notes: "" }, { layout: "content", title: "The question", body: "What did you want to find out?\nWhy does it matter?", notes: "" }, { layout: "content", title: "What I did", body: "Step one\nStep two\nStep three", notes: "" }, { layout: "content", title: "What I found", body: "The main result\nSomething surprising\nWhat it means", notes: "" }, { layout: "section", title: "Thank you", body: "", notes: "Ask for questions." }] })],
-      ["pitch", "Pitch", "The problem, your idea and why it wins", () => ({ theme: "nebula", tr: "zoom", slides: [{ layout: "title", title: "Your Idea", body: "One line that says what it is", notes: "" }, { layout: "content", title: "The problem", body: "Who has it\nWhy it hurts today", notes: "" }, { layout: "content", title: "Our answer", body: "What we make\nHow it works\nWhy it is better", notes: "" }, { layout: "content", title: "Why now", body: "What changed\nWho is already asking", notes: "" }, { layout: "section", title: "Let's build it", body: "", notes: "" }] })],
-      ["story", "Photo story", "A cover and a page for each moment", () => ({ theme: "sunset", tr: "slide", slides: [{ layout: "title", title: "Our Trip", body: "Summer memories", notes: "" }, { layout: "blank", title: "The first day", body: "", notes: "Press Picture to add a photo." }, { layout: "blank", title: "The best part", body: "", notes: "" }, { layout: "section", title: "The end", body: "", notes: "" }] })],
-    ],
-  };
-  // the gallery: Blank first, then each template as a card; picking one gives back what to load
-  NX.templateGallery = (host, app, onPick) => {
-    const old = host.querySelector(".tp-pop"); if (old) old.remove();
-    const pop = document.createElement("div"); pop.className = "tp-pop"; pop.setAttribute("role", "dialog"); pop.setAttribute("aria-label", "Templates");
-    const L = T[app] || [];
-    pop.innerHTML = `<div class="tp-box"><div class="tp-head"><b>Start something new</b><button class="wv-b" data-tp="x" aria-label="Close">${NX.icon("close", 14)}</button></div><div class="tp-grid"><button class="tp-card" data-tp="blank"><i class="tp-ic">${NX.icon(app, 40)}</i><b>Blank</b><small>An empty ${app === "write" ? "document" : app === "sheets" ? "sheet" : "presentation"}</small></button>${L.map(([id, n, d]) => `<button class="tp-card" data-tp="${id}"><i class="tp-ic">${NX.icon(app, 40)}</i><b>${NX.esc(n)}</b><small>${NX.esc(d)}</small></button>`).join("")}</div></div>`;
-    pop.addEventListener("click", (e) => { if (e.target === pop) return pop.remove(); const b = e.target.closest("[data-tp]"); if (!b) return; const k = b.dataset.tp; pop.remove(); if (k === "x") return; if (k === "blank") return onPick(null); const t = L.find((x) => x[0] === k); if (t) onPick(t[3](), t[1]); });
-    pop.addEventListener("keydown", (e) => { if (e.key === "Escape") pop.remove(); });
-    host.appendChild(pop); const f = pop.querySelector(".tp-card"); if (f) f.focus();
-    return pop;
-  };
-  NX.templates = T;
-})();
+// templates are in js/templates.js since 4.9.1
 
 // the documents an app can open: in Documents, Desktop and Downloads, newest first
 NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Desktop", "Downloads"]) { try { const r = await NX.fs.list(await NX.folder(f)); r.entries.forEach((x) => { if (!x.dir && rx.test(x.name)) out.push(Object.assign({ where: f }, x)); }); } catch (e) { /* no such folder */ } } return out.sort((a, b) => (b.mtime || 0) - (a.mtime || 0)); };
@@ -806,8 +771,8 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
 // ---------- Default apps (Settings > Apps): which app opens text files, web pages, Word files and CSV files ----------
 (function () {
   const KINDS = [["txt", "Text files (.txt, .md)", /.(txt|md|log)$/i, [["notepad", "Notepad"], ["write", "Nebulux Write"]], "notepad"],
-    ["html", "Web pages (.html)", /.html?$/i, [["write", "Nebulux Write"], ["notepad", "Notepad"]], "write"],
-    ["doc", "Word files (.doc)", /.doc$/i, [["write", "Nebulux Write"], ["notepad", "Notepad"]], "write"],
+    ["html", "Web pages (.html)", /\.html?$/i, [["write", "Nebulux Write"], ["browser", "Nebulux Browser"], ["notepad", "Notepad"], ["code", "Nebulux Code"]], "write"],
+    ["doc", "Documents (.docx, .doc, .rtf)", /\.(docx?|rtf)$/i, [["write", "Nebulux Write"], ["notepad", "Notepad"]], "write"],
     ["csv", "Spreadsheets (.csv)", /.(csv|tsv)$/i, [["sheets", "Nebulux Sheets"], ["notepad", "Notepad"]], "sheets"]];
   const pick = (k) => { const d = NX.data("default-apps", {}), K = KINDS.find((x) => x[0] === k); return d[k] && K[3].some((o) => o[0] === d[k]) ? d[k] : K[4]; };
   NX.defaultApp = (name) => { const K = KINDS.find((x) => x[2].test(name || "")); return K ? pick(K[0]) : null; };
