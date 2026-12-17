@@ -10,7 +10,7 @@ const SITE = __dirname, REPO = path.join(SITE, ".."), PUB = path.join(SITE, "pub
 
 global.NX = {}; require(path.join(REPO, "js", "whatsnew.js"));
 const VERSION = NX.version, NEWS = NX.whatsNew, BEFORE = NX.whatsNewBefore || [];
-const REL = { version: VERSION, file: "Nebulux-OS-" + VERSION + ".iso", size: 1306066944, sha256: "89d29ba3046dbd2c0e05419764c877b5d1dee95e8358c9d3ce2f6a0597cb996a" };
+const REL = { version: VERSION, file: "Nebulux-OS-" + VERSION + ".iso", size: 1306066944, sha256: "a064460945534e07c50e3a26f49bd04e79a51dc8b1eaa4aea4062838f1d696be" };
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 // line icons (no emojis)
@@ -24,6 +24,7 @@ const I = {
   tv: '<rect x="2" y="4" width="20" height="13" rx="2"/><path d="M8 21h8"/><path d="M12 17v4"/>',
   key: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+  brush: '<path d="M20 4c-5 1.5-9 5.500-10.500 9l1.500 1.500C14.500 13 18.500 9 20 4z"/><path d="M8.800 14.200c-2.300 0-3 1.600-3.300 3.300-.2 1-.8 1.700-1.500 2.100 2.800 1 6.800.4 6.800-3.600"/>',
   clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
   battery: '<rect x="2" y="7" width="17" height="10" rx="2.5"/><path d="M22 11v2"/><path d="M5 10h7v4H5z" fill="currentColor"/>',
   globe: '<circle cx="12" cy="12" r="10"/><path d="M2 12h20"/><path d="M12 2a15 15 0 0 1 0 20a15 15 0 0 1 0-20"/>',
