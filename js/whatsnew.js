@@ -3,6 +3,8 @@
 (function () {
   NX.version = "4.9.5";
   NX.whatsNew = [
+    ["PDF Viewer writes and signs", "Type on a PDF, sign it, highlight, draw, add check marks, dates, shapes and pictures, or white something out. Draw your signature once and it's there next time. It's all saved as a new file, so the first one stays as it was."],
+    ["Put PDF pages in order", "Pages shows every page small. Drag them around, turn them, take some out as their own PDF, and add pages from other PDFs or pictures. In File Explorer, pick a few PDFs to join them, or a few pictures to make a PDF."],
     ["Nebulux Clips, made new", "A real video editor. Put videos, photos, words, pictures on top and music on a timeline, cut and move them, add transitions and looks, talk over it, and save one video. Wide, tall or square. Or pick some files in File Explorer and choose Make a video."],
     ["Task Manager, made new","Every app with what it uses, live graphs for the processor, memory, drives, network and graphics, the list of everything running, and services. End task closes a program even when it's stuck."],
     ["Contacts, made new","Photos, several numbers and emails, favorites, groups and birthdays. It finds people who are in twice, a phone can scan a person's code, and deleted people wait 30 days."],

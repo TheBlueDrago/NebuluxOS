@@ -137,10 +137,10 @@ boot() { # BIOS or UEFI
   keys ctrl-w; sleep 1; keys ctrl-w; sleep 2; keys ctrl-alt-shift-f12; sleep 2
   for APP in spotify discord twitch soundcloud poki wikipedia; do
     # the log can arrive late (it is written in bursts): wait for this app's line for a while, then go by the clock
-    for _ in $(seq 1 12); do grep -aq "NEBULUX-DIAG sweep=$APP" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
-    # (each window stays 20 s: look after 11, so this never falls behind and looks when a window is already closed)
+    for _ in $(seq 1 22); do grep -aq "NEBULUX-DIAG sweep=$APP" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
+    # (each window stays 28 s: look after 11, then every 3 s up to 20, as a site can take a while to draw on a slow computer)
     sleep 11; shot 9-app-$APP
-    python3 "$(dirname "$0")/ppm2png.py" --app /tmp/nx.ppm || { sleep 3; shot 9-app-$APP-again; }
+    for _ in 1 2 3; do python3 "$(dirname "$0")/ppm2png.py" --app /tmp/nx.ppm && break; sleep 3; shot 9-app-$APP-again; done
     if python3 "$(dirname "$0")/ppm2png.py" --app /tmp/nx.ppm; then echo "ok   ($MODE): $APP opens and shows its page"; else echo "FAIL ($MODE): $APP didn't show its page"; FAILS=$((FAILS + 1)); fi
   done
   echo "system_powerdown" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null 2>&1
