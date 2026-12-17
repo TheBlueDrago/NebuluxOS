@@ -45,7 +45,7 @@
   if (NX.native) NX.browserHide = NX.nativeHideActive = () => NX.shellUp();
   if (!$("tb-peek")) { const P = document.createElement("div"); P.id = "tb-peek"; P.hidden = true; document.body.appendChild(P); } // (here from the start, so it's watched like the other menus)
   const FLY = ["start", "qs", "cal", "ctx", "widgets", "snapfly", "clip", "taskview", "switcher", "tb-peek"], OVER = ["nx-proj", "nx-run", "nx-snip", "nx-cpick", "nx-qs", "nx-grid", "nx-keys", "nx-sec", "nx-alarm", "nx-saver"];
-  const shown = () => { const L = [...FLY.map($).filter((e) => e && !e.hidden), ...OVER.map($).filter(Boolean)], s = document.querySelector("body > .nx-sym"); if (s) L.push(s); return L; };
+  const shown = () => { const L = [...FLY.map($).filter((e) => e && !e.hidden), ...OVER.map($).filter(Boolean)]; for (const s of document.querySelectorAll("body > .nx-sym, body > .rt-soon")) L.push(s); return L; };
   // where the taskbar and the open menus are, in dots of the screen (null: something fills the screen)
   function spots() {
     const k = devicePixelRatio || 1, out = [], add = (e) => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) return true; if (r.width * r.height > innerWidth * innerHeight * 0.9) return false; const x = Math.floor(r.left * k), y = Math.floor(r.top * k); out.push([x, y, Math.ceil(r.right * k) - x, Math.ceil(r.bottom * k) - y, Math.round((parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0) * k)]); return true; };
