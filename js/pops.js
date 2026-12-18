@@ -19,7 +19,14 @@
   const kb = new BroadcastChannel("nx-osk"), osk = NX.osk; let kbOn = false; const look = () => { const r = document.documentElement; kb.postMessage({ look: { theme: r.dataset.theme, cls: r.className.replace(/\bnx-float\b/, ""), css: r.style.cssText.replace(/--wall:[^;]*;?/, "") } }); };
   const kbOff = () => { if (kbOn) { kbOn = false; api("/osk", { on: false }); } };
   if (osk) NX.osk = (want) => { if (kbOn) { if (want !== true) kbOff(); return; } if (NX.xfront && want !== false) { osk(false); kbOn = true; const k = devicePixelRatio || 1; NX.api("POST", "/osk", { on: true, w: Math.min(860, innerWidth) * k, h: 300 * k }).then(look).catch((e) => { kbOn = false; NX.toast(e.message); }); return; } osk(want); };
-  kb.onmessage = (e) => { const d = e.data || {}; if (d.hello) return look(); if (!kbOn || !NX.me) return; if (d.key === "close") return kbOff(); if (d.key || d.text) api("/osk/key", d.text ? { text: d.text } : { key: d.key }); };
+  let word = "", wordWin = null, q = Promise.resolve(); const send = (b) => (q = q.then(() => api("/osk/key", b)));
+  const offer = () => kb.postMessage({ sug: NX.words && word ? NX.words.suggest(word) : [] });
+  kb.onmessage = (e) => { const d = e.data || {}; if (d.hello) return look(); if (!kbOn || !NX.me) return; if (d.key === "close") return kbOff();
+    if (NX.xfront !== wordWin) { word = ""; wordWin = NX.xfront; }
+    if (d.pick) { const w = String(d.pick); if (!/^[A-Za-z']{1,30}$/.test(w)) return; for (let i = 0; i < word.length; i++) send({ key: "bs" }); send({ text: w + " ", word: true }); word = ""; offer(); return; }
+    if (d.text) { word = /^[A-Za-z']$/.test(d.text) ? (word + d.text).slice(-30) : ""; send({ text: d.text }); }
+    else if (d.key) { word = d.key === "bs" ? word.slice(0, -1) : ""; send({ key: d.key }); }
+    offer(); };
   document.addEventListener("nx:signin", () => setTimeout(() => { if (NX.me) api("/pop/ready"); }, 500)); // (the window is made once, behind everything)
   const L = document.getElementById("lock"); if (L) new MutationObserver(() => { if (!NX.me) { hide(); kbOff(); } }).observe(L, { attributes: true, attributeFilter: ["hidden"] });
 })();

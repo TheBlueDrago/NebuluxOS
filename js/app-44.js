@@ -94,33 +94,55 @@
   const key = (k) => {
     const t = editable(target) ? target : null;
     if (k === "bs") { if (!t) return; t.focus(); if (t.isContentEditable) { document.execCommand("delete"); return; } const a = t.selectionStart, b = t.selectionEnd; if (a == null) { t.value = t.value.slice(0, -1); } else if (a !== b) t.setRangeText("", a, b, "end"); else if (a > 0) t.setRangeText("", a - 1, a, "end"); t.dispatchEvent(new Event("input", { bubbles: true })); return; }
-    if (k === "enter") { if (!t) return; if (t.tagName === "TEXTAREA" || t.isContentEditable) type(String.fromCharCode(10)); else { t.focus(); ["keydown", "keyup"].forEach((ty) => t.dispatchEvent(new KeyboardEvent(ty, { key: "Enter", code: "Enter", bubbles: true, cancelable: true }))); if (t.form) t.form.requestSubmit ? t.form.requestSubmit() : t.form.submit(); } return; }
+    if (k === "enter") { if (!t) return; if (NX.words) NX.words.learn(curWord()); if (t.tagName === "TEXTAREA" || t.isContentEditable) type(String.fromCharCode(10)); else { t.focus(); ["keydown", "keyup"].forEach((ty) => t.dispatchEvent(new KeyboardEvent(ty, { key: "Enter", code: "Enter", bubbles: true, cancelable: true }))); if (t.form) t.form.requestSubmit ? t.form.requestSubmit() : t.form.submit(); } return; }
     if (k === "left" || k === "right") { if (!t || t.selectionStart == null) return; t.focus(); const p = Math.max(0, Math.min(t.value.length, (k === "left" ? t.selectionStart - 1 : t.selectionEnd + 1))); t.setSelectionRange(p, p); return; }
     if (k === "shift") { shift = !shift; draw(); return; }
     if (k === "caps") { caps = !caps; shift = false; draw(); return; }
     if (k === "sym") { sym = !sym; draw(); return; }
-    if (k === "space") { type(" "); return; }
+    if (k === "space") { if (NX.words) NX.words.learn(curWord()); type(" "); return; }
     if (k === "close") { NX.osk(false); return; }
     const up = (shift || caps) && !sym; type(up ? k.toUpperCase() : k); if (shift) { shift = false; draw(); }
   };
+  // 4.10.2: text suggestions: the word being typed, and up to three words to finish it with a tap
+  const curWord = () => {
+    const t = editable(target) ? target : null; if (!t || /password/i.test(t.type || "") || t.autocomplete === "off" && t.type === "password") return "";
+    if (t.isContentEditable) { const s = getSelection(); if (!s.rangeCount || !s.isCollapsed || !t.contains(s.anchorNode) || s.anchorNode.nodeType !== 3) return ""; return (s.anchorNode.data.slice(0, s.anchorOffset).match(/[A-Za-z']+$/) || [""])[0]; }
+    if (t.selectionStart == null || t.selectionStart !== t.selectionEnd) return "";
+    return (t.value.slice(0, t.selectionStart).match(/[A-Za-z']+$/) || [""])[0];
+  };
+  const pick = (w) => {
+    const t = editable(target) ? target : null, part = curWord(); if (!t) return; t.focus();
+    if (t.isContentEditable) { const s = getSelection(); for (let i = 0; i < part.length; i++) s.modify("extend", "backward", "character"); document.execCommand("insertText", false, w + " "); }
+    else { const a = t.selectionStart; t.setRangeText(w + " ", a - part.length, a, "end"); t.dispatchEvent(new Event("input", { bubbles: true })); }
+    if (NX.words) NX.words.learn(w); if (shift) { shift = false; draw(); } else sugs();
+  };
+  let sugRaf = 0;
+  const sugs = () => { cancelAnimationFrame(sugRaf); sugRaf = requestAnimationFrame(() => {
+    const box = el && el.querySelector(".ok-sug"); if (!box) return; const L = NX.words ? NX.words.suggest(curWord()) : [];
+    el.classList.toggle("has-sug", L.length > 0);
+    box.innerHTML = L.map((w) => `<button type="button" data-sug="${NX.esc(w)}" aria-label="Type ${NX.esc(w)}">${NX.esc(w)}</button>`).join("");
+  }); };
+  const onTyping = (e) => { if (el && (e.type === "selectionchange" || e.target === target)) sugs(); };
   const draw = () => {
     if (!el) return; const R = ROWS[sym ? 1 : 0], up = (shift || caps) && !sym;
     const row = (s, extraL, extraR) => `<div class="ok-row">${extraL || ""}${[...s].map((c) => `<button data-k="${NX.esc(c)}">${NX.esc(up ? c.toUpperCase() : c)}</button>`).join("")}${extraR || ""}</div>`;
-    el.innerHTML = `<div class="ok-bar"><span>On-screen keyboard</span><button class="wb" data-k="close" aria-label="Close the keyboard" title="Close">${NX.icon("close", 12)}</button></div>` +
+    el.innerHTML = `<div class="ok-bar"><div class="ok-sug" role="toolbar" aria-label="Text suggestions"></div><span>On-screen keyboard</span><button class="wb" data-k="close" aria-label="Close the keyboard" title="Close">${NX.icon("close", 12)}</button></div>` +
       row(R[0], "", `<button class="ok-w2" data-k="bs" aria-label="Backspace">${NX.icon("back", 16)}</button>`) +
       row(R[1], "") +
       row(R[2], `<button class="ok-w2 ${caps ? "on" : ""}" data-k="caps" aria-label="Caps Lock" aria-pressed="${caps}">Caps</button>`, `<button class="ok-w2" data-k="enter" aria-label="Enter">Enter</button>`) +
       row(R[3], `<button class="ok-w2 ${shift ? "on" : ""}" data-k="shift" aria-label="Shift" aria-pressed="${shift}">Shift</button>`, `<button class="ok-w1" data-k="left" aria-label="Left">&lsaquo;</button><button class="ok-w1" data-k="right" aria-label="Right">&rsaquo;</button>`) +
       `<div class="ok-row"><button class="ok-w2 ${sym ? "on" : ""}" data-k="sym" aria-label="Symbols">${sym ? "abc" : "&amp;123"}</button><button class="ok-space" data-k="space" aria-label="Space">Space</button><button class="ok-w2" data-k="close" aria-label="Hide the keyboard">Hide</button></div>`;
+    sugs();
   };
   NX.osk = (on) => {
     if (on === undefined) on = !el;
-    if (!on) { if (el) { el.remove(); el = null; } return; }
+    if (!on) { if (el) { el.remove(); el = null; document.removeEventListener("input", onTyping, true); document.removeEventListener("selectionchange", onTyping); } return; }
     if (el) return;
     shift = caps = sym = false; // it always opens on the letters
     el = document.createElement("div"); el.className = "nx-osk"; el.setAttribute("role", "dialog"); el.setAttribute("aria-label", "On-screen keyboard");
     // pressing a key never takes the typing away from the text box
-    el.addEventListener("pointerdown", (e) => { e.preventDefault(); const b = e.target.closest("[data-k]"); if (b) { b.classList.add("down"); setTimeout(() => b.classList.remove("down"), 120); key(b.dataset.k); } });
+    document.addEventListener("input", onTyping, true); document.addEventListener("selectionchange", onTyping);
+    el.addEventListener("pointerdown", (e) => { e.preventDefault(); const sg = e.target.closest("[data-sug]"); if (sg) { pick(sg.dataset.sug); return; } const b = e.target.closest("[data-k]"); if (b) { b.classList.add("down"); setTimeout(() => b.classList.remove("down"), 120); key(b.dataset.k); } });
     draw(); document.body.appendChild(el);
   };
   // Windows' touch keyboard: tapping a text box with a finger brings it up (Settings > Accessibility can turn this off),

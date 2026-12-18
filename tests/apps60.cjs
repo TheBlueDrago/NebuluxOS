@@ -847,6 +847,38 @@ async function part(b, name, fn) {
     ok(await until(() => /Time/.test((document.querySelector(".s-results, .s-sres, .s-nav") || document.body).textContent)), "Find a setting finds it");
     await p.screenshot({ path: __dirname + "/shots/apps60-timesync-" + w + ".png" });
   });
+  await part(b, "Text suggestions", async (p, H) => {
+    const until = async (f, ms = 5000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(100); } return false; };
+    await p.evaluate(() => { NX.setPref("textSug", true); NX.words.forget(); NX.closeAll(); NX.open("notepad"); });
+    await until(() => !!document.querySelector(".win textarea, .win [contenteditable=true]"));
+    await p.evaluate(() => { const t = document.querySelector(".win textarea, .win [contenteditable=true]"); t.focus(); NX.osk(false); NX.osk(true); });
+    ok(await until(() => !!document.querySelector(".nx-osk")), "the on-screen keyboard is open over Notepad");
+    const press = async (k) => { await p.click('.nx-osk [data-k="' + k + '"]'); await wait(50); };
+    const text = () => p.evaluate(() => { const t = document.querySelector(".win textarea, .win [contenteditable=true]"); return t.value != null ? t.value : t.innerText; });
+    for (const k of ["shift", "h", "e", "l"]) await press(k);
+    ok(await until(() => [...document.querySelectorAll(".ok-sug [data-sug]")].map((b) => b.dataset.sug).includes("Hello")), "typing Hel suggests Hello, with the capital kept", await p.evaluate(() => [...document.querySelectorAll(".ok-sug [data-sug]")].map((b) => b.dataset.sug).join(",")));
+    await p.click('.nx-osk [data-sug="Hello"]'); await wait(150);
+    ok(/^Hello $/.test(await text()), "tapping it finishes the word and adds a space", JSON.stringify(await text()));
+    ok(await until(() => !document.querySelector(".nx-osk").classList.contains("has-sug")), "after a space there are no suggestions");
+    for (const k of ["z", "o", "r", "b", "l", "a", "x", "space"]) await press(k);
+    for (const k of ["z", "o"]) await press(k);
+    ok(await until(() => [...document.querySelectorAll(".ok-sug [data-sug]")].map((b) => b.dataset.sug)[0] === "zorblax"), "a new word you typed is suggested next time, first");
+    ok(await p.evaluate(() => new Promise((r) => setTimeout(() => r(!!(NX.data("typedWords") || {}).zorblax), 1800))), "and is kept for this account");
+    await p.evaluate(() => { document.querySelector(".nx-osk") && NX.osk(false); NX.open("settings", { page: "access" }); });
+    ok(await until(() => !!document.querySelector("#s-forgetw")), "Settings > Accessibility has Text suggestions and Forget the words I've typed");
+    await p.evaluate(() => document.querySelector("#s-forgetw").click());
+    ok(await until(() => !document.querySelector("#s-forgetw") && !Object.keys(NX.data("typedWords") || {}).length), "Forget them forgets them");
+    await p.evaluate(() => NX.setPref("textSug", false));
+    ok(await p.evaluate(() => NX.words.suggest("hel").length === 0), "with Text suggestions off, nothing is suggested");
+    await p.evaluate(() => NX.setPref("textSug", true));
+    await p.evaluate(() => { NX.closeAll(); const i = document.createElement("input"); i.type = "password"; i.id = "pwtest"; document.body.appendChild(i); i.focus(); NX.osk(true); });
+    for (const k of ["h", "e", "l"]) await press(k);
+    ok(await p.evaluate(() => !document.querySelector(".nx-osk").classList.contains("has-sug")), "a password box never gets suggestions");
+    await press("space");
+    ok(await p.evaluate(() => new Promise((r) => setTimeout(() => r(!NX.words.count()), 1800))), "and nothing typed in it is learned");
+
+    await p.evaluate(() => { NX.osk(false); document.querySelector("#pwtest").remove(); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -786,7 +786,7 @@ html.cf-protan body{filter:url(#nx-cf-protan)}html.cf-deutan body{filter:url(#nx
 .nx-sticky kbd{font:600 12px/1 var(--font);padding:4px 7px;border-radius:6px;background:var(--accent);color:#fff}
 
 /* On-screen keyboard */
-.nx-osk{position:fixed;left:50%;bottom:calc(var(--tb) + 10px);transform:translateX(-50%);z-index:5700;width:min(860px,calc(100vw - 16px));padding:8px 10px 10px;border-radius:18px;background:var(--bg2);border:1px solid var(--line);box-shadow:0 24px 60px #000b;backdrop-filter:blur(30px) saturate(1.4);display:flex;flex-direction:column;gap:6px;user-select:none;touch-action:manipulation;animation:nkIn .16s ease-out}
+.nx-osk{position:fixed;left:50%;bottom:calc(var(--tb) + 10px);transform:translateX(-50%);z-index:5700;width:min(860px,calc(100vw - 16px));padding:8px 10px 10px;border-radius:18px;background:var(--bg2);border:1px solid var(--line);box-shadow:0 24px 60px #000b;backdrop-filter:blur(30px) saturate(1.4);display:flex;flex-direction:column;gap:6px;user-select:none;touch-action:manipulation;animation:oskIn .16s ease-out}
 .ok-bar{display:flex;align-items:center;justify-content:space-between;color:var(--sub);font-size:12px;padding:0 2px}
 .ok-row{display:flex;gap:6px}
 .ok-row button{flex:1 1 0;min-width:0;height:46px;border-radius:9px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:500 17px var(--font);cursor:pointer;display:grid;place-items:center;transition:background .08s}
@@ -3182,3 +3182,11 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .s-micmeter{flex:1;min-width:120px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
 .s-micmeter i{display:block;height:100%;width:0;background:var(--accent);border-radius:4px;transition:width .08s linear}
 .s-micmsg{flex-basis:100%;color:var(--sub)}
+/* the on-screen keyboard's text suggestions (4.10.2) */
+.ok-sug{display:none;gap:6px;flex:1;min-width:0;overflow:hidden}
+.nx-osk.has-sug .ok-sug{display:flex}.nx-osk.has-sug .ok-bar>span{display:none}
+.ok-sug button{flex:0 1 auto;min-width:64px;max-width:34%;height:34px;padding:0 14px;border-radius:8px;border:0;background:color-mix(in srgb,var(--txt) 8%,transparent);color:var(--txt);font:600 14px var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;cursor:pointer}
+.ok-sug button:first-child{background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.ok-sug button:hover{background:color-mix(in srgb,var(--accent) 30%,transparent)}
+/* 4.10.2: the on-screen keyboard keeps its centering while it slides in (it used to jump sideways as it opened) */
+@keyframes oskIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translateX(-50%)}}
