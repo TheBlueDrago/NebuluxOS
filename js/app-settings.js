@@ -758,7 +758,7 @@
           rpl.onclick = async (e) => {
             const x = e.target.closest("[data-rpx]"); if (x) { NX.dropRestorePoint(x.dataset.rpx); fill(); return; }
             const g = e.target.closest("[data-rpgo]"); if (!g) return; const rp = NX.restorePoints().find((r) => r.id === g.dataset.rpgo); if (!rp) return;
-            const yes = await NX.ask(rpl.closest(".win-body") || document.body, { title: "Go back to this restore point?", text: `Every setting goes back to how it was on ${when(rp.at)}: theme, wallpaper, pinned apps, accessibility and the rest. Your files and sign-ins stay as they are. A restore point of your settings right now is made first, so you can come back.`, ok: "Go back" });
+            const yes = await NX.ask(rpl.closest(".win-body") || document.body, { title: "Go back to this restore point?", text: `Every setting goes back to how it was ${when(rp.at).replace(/^Today, /, "today at ").replace(/^(.*), (\d+:\d+.*)$/, "on $1 at $2")}: theme, wallpaper, pinned apps, accessibility and the rest. Your files and sign-ins stay as they are. A restore point of your settings right now is made first, so you can come back.`, ok: "Go back" });
             if (!yes) return; NX.goToRestorePoint(rp.id); NX.toast("Your settings are back to " + when(rp.at) + "."); draw();
           };
         }
