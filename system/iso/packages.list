@@ -136,3 +136,8 @@ nano
 less
 libglib2.0-bin
 bash-completion
+# Nebulux Security: the firewall and the virus scanner (4.9.8)
+ufw
+clamav clamav-freshclam
+# Scan: scanners and all-in-one printers, on the network or by USB (4.9.8)
+sane-utils sane-airscan

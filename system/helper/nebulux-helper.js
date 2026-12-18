@@ -325,6 +325,9 @@ const api = {
       // 4.8.8: printing answers (cups), part of the memory is compressed (zram), and earlyoom watches over it
       try { const P = await api["GET /printers"](), ls = await run("lpstat", ["-r"], 8000), z = fs.readFileSync("/proc/swaps", "utf8"), e = await run("systemctl", ["is-active", "earlyoom", "avahi-daemon"], 5000);
         fs.appendFile("/dev/ttyS0", "NEBULUX-HW printing: " + (P.available && /is running/.test(ls.out) ? "ok, " + P.printers.length + " found" : "no (" + (ls.out + ls.err).trim().slice(0, 120) + ")") + "\nNEBULUX-HW zram: " + (/zram/.test(z) ? "ok" : "no") + "\nNEBULUX-HW earlyoom and avahi: " + e.out.trim().replace(/\s+/g, " ") + "\n", () => {}); } catch (er) { fs.appendFile("/dev/ttyS0", "NEBULUX-HW printing: error " + er.message + "\n", () => {}); }
+      // 4.9.8: Nebulux Security: the firewall is on and the virus scanner finds its made-up sample
+      api["POST /scan/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW scanner: " + s + "\n", () => {})).catch(() => {});
+      api["POST /sec/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW firewall: " + s.firewall + "\nNEBULUX-HW virus-scan: " + s.scan + "\n", () => {})).catch((e) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW virus-scan: error " + e.message + "\n", () => {}));
       fs.appendFile("/dev/ttyS0", "NEBULUX-HW heic: " + (fs.existsSync("/usr/bin/heif-convert") ? "ok" : "missing") + "\n", () => {});
       run("mpv", ["--version"], 5000).then((r) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW player: " + (r.ok && /mpv/.test(r.out) ? "ok" : "missing") + "\n", () => {})).catch(() => {});
       // a USB stick (the boot test plugs one in): it shows up, opens, and a file on it can be read, the way File Explorer does it

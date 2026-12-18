@@ -1,0 +1,30 @@
+#!/bin/sh
+# Nebulux Security's jobs that need the system's permission (allowed for the person at the computer, nothing else):
+#   nebulux-secure status            what the firewall is doing
+#   nebulux-secure firewall on|off   turn the firewall on (blocks connections from outside, lets yours out) or off
+#   nebulux-secure allow NAME on|off let one Nebulux OS feature through the firewall: phoneshare or finder
+#   nebulux-secure defs              get the newest virus definitions
+set -u
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+case "${1:-}" in
+  status) exec ufw status verbose ;;
+  firewall)
+    case "${2:-}" in
+      on) ufw default deny incoming >/dev/null && ufw default allow outgoing >/dev/null && exec ufw --force enable ;;
+      off) exec ufw disable ;;
+      *) echo "on or off" >&2; exit 2 ;;
+    esac ;;
+  allow)
+    case "${2:-}" in
+      phoneshare) RULE="8420/tcp" ;;
+      finder) RULE="5353/udp" ;;
+      *) echo "phoneshare or finder" >&2; exit 2 ;;
+    esac
+    case "${3:-}" in
+      on) exec ufw allow "$RULE" comment "nebulux-$2" ;;
+      off) exec ufw delete allow "$RULE" ;;
+      *) echo "on or off" >&2; exit 2 ;;
+    esac ;;
+  defs) exec timeout 900 freshclam --stdout --show-progress=no ;;
+  *) echo "usage: nebulux-secure status|firewall on|off|allow phoneshare|finder on|off|defs" >&2; exit 2 ;;
+esac

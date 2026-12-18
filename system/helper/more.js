@@ -882,6 +882,8 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./devices.js")({ api, run, FAKE });
   require("./term.js")({ api, FAKE, event: event || (() => {}) });
   require("./mail.js")({ api, FAKE, HOME, safe, event: event || (() => {}) });
+  require("./security.js")({ api, FAKE, HOME, ROOTS, safe, event: event || (() => {}) });
+  require("./scan.js")({ api, FAKE, HOME, event: event || (() => {}) });
   require("./tasks.js")({ api, run, FAKE });
   require("./printers.js")({ api, run, FAKE, HOME });
   const wins = require("./wins.js")({ api, run, FAKE, event: event || (() => {}), windows, mineOf, shellIds, secondIds, shellFocus: () => shellFocus(), activeId, loosen, screens });
