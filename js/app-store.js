@@ -29,7 +29,7 @@
   NX.apps.store = { name: "Nebulux Store", icon: "store", builtIn: true, w: 1040, h: 680, minW: 420, minH: 380, desc: "Get apps and games for Nebulux OS.",
     open(body, win, opts) {
       body.classList.add("store");
-      let view = opts.app ? "app:" + opts.app : "all", q = "", busy = {}, upd = {}, updT = 0;
+      let view = opts.app ? "app:" + opts.app : "all", q = String((opts && opts.q) || "").trim().toLowerCase().slice(0, 60), busy = {}, upd = {}, updT = 0;
       // the real apps' updates: what the last one did, and whether one is going on now
       const updLoad = async () => { if (!NX.native) return; try { upd = await NX.api("GET", "/native/updates"); } catch (e) { return; } if (view === "library" && NX.wins.has("store")) draw(); clearTimeout(updT); if (upd.updating && NX.wins.has("store")) updT = setTimeout(updLoad, 2000); };
       const card = (id, a) => `<div class="st-card" data-app="${id}" tabindex="0" role="button" aria-label="${NX.esc(a.name)}">${NX.icon(a.icon || id, 52)}<b>${NX.esc(a.name)}</b><small>${a.category}${a.url && !a.native ? " · Online" : ""}</small><span class="st-rate">${NX.icon("star", 12)} ${a.rating || "4.5"}</span>${btn(id)}</div>`;

@@ -67,6 +67,29 @@
     NX.setData("exe-ok", [p, ...okd.filter((x) => x !== p)].slice(0, 60));
     try { const r = await NX.api("POST", "/wine/open", { path: p }); started(name.replace(/\.(exe|msi|lnk)$/i, ""), r.wm, () => NX.openExe(p)); } catch (e) { NX.toast(e.message); }
   };
+  // 5.0.2: Linux app files. An AppImage opens (after the same question as a Windows program). .deb, .rpm, .snap and
+  // .flatpakref files install apps on other kinds of Linux: the Store has the same apps, checked and kept up to date.
+  const LX = /\.(appimage|deb|rpm|snap|flatpakref)$/i;
+  NX.isLinuxApp = (n) => LX.test(n || "");
+  NX.linuxAppName = (n) => { const s = String(n || "").split(/[\\/]/).pop().replace(LX, "").replace(/[ _.-]*(v?\d+([._-]\d+)*|amd64|x86[_-]64|x64|arm64|aarch64|linux|setup|installer|latest|stable)([ _.-].*)?$/i, "").replace(/[_-]+/g, " ").trim(), z = /^[a-z]+(\.[A-Za-z0-9_-]+){2,}$/.test(s) ? s.split(".").pop() : s; return z ? z[0].toUpperCase() + z.slice(1) : "This app"; };
+  NX.openLinuxApp = async (p) => {
+    const file = p.split(/[\\/]/).pop(), nm = NX.linuxAppName(file), store = () => NX.open("store", { q: nm });
+    if (!/\.appimage$/i.test(file)) {
+      const y = await NX.ask(host(), { title: "Get " + nm + " from the Nebulux Store", text: `${file} is made to install an app on another kind of Linux. Nebulux OS gets its apps from the Nebulux Store instead, where they're checked and update by themselves.`, ok: "Find it in the Store", cancel: "Cancel" });
+      if (y === true) store(); return;
+    }
+    if (!NX.native) { NX.toast("Linux apps open on the real Nebulux OS, started from the USB."); return; }
+    const okd = NX.data("appimage-ok", []);
+    if (!okd.includes(p)) {
+      const y = await NX.ask(host(), { title: "Open this Linux app?", text: `${file} didn't come from the Nebulux Store, so nobody has checked it. It can read and change all your files. Only open apps you trust. Apps from the Store are checked and update by themselves.`, ok: "Open", cancel: "Don't open", alt: NX.apps.security ? "Scan it first" : undefined });
+      if (y === "alt") { NX.secScan([p]); return; }
+      if (!y) return;
+    }
+    NX.setData("appimage-ok", [p, ...okd.filter((x) => x !== p)].slice(0, 60));
+    NX.toast("Opening " + nm + "...");
+    try { await NX.api("POST", "/appimage/open", { path: p }); } catch (e) { NX.toast(e.message, store); }
+  };
+  { const of0 = NX.openFile; if (of0) NX.openFile = (e, list) => (e && !e.dir && LX.test(e.name || "") ? NX.openLinuxApp(e.path) : of0(e, list)); }
   // the first one after turning the computer on takes a moment: the launch card shows until its window is there
   const started = (name, wm, again) => { NX.xwatch = true; const id = "xw-opening"; NX.apps[id] = { name, icon: "fexe", transient: true, again, native: { wm: wm || "xw-opening" } }; const close = NX.launchCard ? NX.launchCard(id, wm || "xw-opening") : null; const had = new Set(Object.keys(NX.apps).filter((k) => k.startsWith("xw-")));
     // an installer often opens its window under another name: any new window counts

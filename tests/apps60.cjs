@@ -1171,6 +1171,26 @@ async function part(b, name, fn) {
     ok(await until(() => { const L = [...document.querySelectorAll(".s-startup .s-su")]; return L.length >= 30 && L[0].querySelector("span").textContent === "Spotify" && L[0].querySelector("input").checked && L.some((x) => x.querySelector("span").textContent === "Discord"); }), "Settings > Apps shows it first, turned on, with the other apps you added");
     await p.evaluate((w) => { NX.setPref("installed", w.inst); NX.setPref("startup", w.su); NX.closeAll(); }, was);
   });
+  await part(b, "Linux app files", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    const D = await p.evaluate(async () => NX.folder("Downloads"));
+    await p.evaluate(async (d) => { NX.closeAll(); NX.setData("appimage-ok", []); await NX.fs.write(NX.fs.join(d, "Obsidian-1.5.3-x86_64.AppImage"), "app"); await NX.fs.write(NX.fs.join(d, "discord-0.0.40.deb"), "deb"); }, D);
+    ok(await p.evaluate(() => [NX.linuxAppName("Obsidian-1.5.3-x86_64.AppImage"), NX.linuxAppName("code_1.85.1-1702462158_amd64.deb"), NX.linuxAppName("org.gimp.GIMP.flatpakref"), NX.linuxAppName("LM-Studio-0.2.10.AppImage")].join()) === "Obsidian,Code,GIMP,LM Studio", "the app's name is read from the file name");
+    await call("GET", "/fake/appimages");
+    await p.evaluate((d) => NX.openFile({ name: "Obsidian-1.5.3-x86_64.AppImage", path: NX.fs.join(d, "Obsidian-1.5.3-x86_64.AppImage"), dir: false }), D);
+    ok(await until(() => [...document.querySelectorAll("h2, h3, b, .ask-t")].some((x) => x.offsetParent && /Open this Linux app\?/.test(x.textContent))), "an AppImage asks first, like a Windows program");
+    await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => x.offsetParent && x.textContent === "Open").click());
+    ok(await until(async () => true) && await (async () => { const t = Date.now(); while (Date.now() - t < 4000) { const o = (await call("GET", "/fake/appimages")).opened; if (o.length) return o.join() === "Obsidian-1.5.3-x86_64.AppImage"; await wait(150); } return false; })(), "then it opens");
+    await p.evaluate((d) => NX.openFile({ name: "Obsidian-1.5.3-x86_64.AppImage", path: NX.fs.join(d, "Obsidian-1.5.3-x86_64.AppImage"), dir: false }), D); await wait(500);
+    ok(!(await p.evaluate(() => [...document.querySelectorAll("button")].some((x) => x.offsetParent && x.textContent === "Don't open"))) && (await call("GET", "/fake/appimages")).opened.length === 1, "the second time it opens without asking");
+    await p.evaluate((d) => NX.openFile({ name: "discord-0.0.40.deb", path: NX.fs.join(d, "discord-0.0.40.deb"), dir: false }), D);
+    ok(await until(() => [...document.querySelectorAll("button")].some((x) => x.offsetParent && x.textContent === "Find it in the Store")), "a .deb file offers the same app from the Nebulux Store");
+    await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => x.offsetParent && x.textContent === "Find it in the Store").click());
+    ok(await until(() => { const i = document.querySelector(".win[data-app=store] .st-search input"); return !!i && i.value === "discord"; }), "the Store opens and searches for it");
+    const bad = await call("POST", "/appimage/open", { path: D + "/discord-0.0.40.deb" }); ok(!!bad.error, "only an AppImage can be started this way", bad);
+    await p.evaluate(async (d) => { NX.closeAll(); await NX.fs.remove([NX.fs.join(d, "Obsidian-1.5.3-x86_64.AppImage"), NX.fs.join(d, "discord-0.0.40.deb")], true).catch(() => {}); }, D);
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

@@ -1041,6 +1041,27 @@ module.exports = function more({ api, run, FAKE, event }) {
     const p = spawn("flatpak", ["run", b.app], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
     return { ok: true, started: true };
   };
+  // 5.0.2: an AppImage (a whole Linux app in one file) opens like a program: it's made runnable and started. Without
+  // FUSE on the computer it unpacks itself each time (APPIMAGE_EXTRACT_AND_RUN), so it still works, a little slower.
+  let fakeAppImages = [];
+  api["POST /appimage/open"] = async (b) => {
+    const p = safe(b.path); if (!/\.appimage$/i.test(p)) throw new Error("That isn't an AppImage."); if (!fs.statSync(p).isFile()) throw new Error("That's a folder.");
+    if (FAKE) { fakeAppImages.push(path.basename(p)); return { ok: true, started: true }; }
+    try { fs.chmodSync(p, fs.statSync(p).mode | 0o755); } catch (e) { /* a USB drive that can't mark files as programs: tried below */ }
+    const fuse = ["/usr/lib/x86_64-linux-gnu/libfuse.so.2", "/lib/x86_64-linux-gnu/libfuse.so.2", "/usr/lib/libfuse.so.2"].some((f) => fs.existsSync(f));
+    const env = Object.assign({}, process.env); if (!fuse) env.APPIMAGE_EXTRACT_AND_RUN = "1";
+    return await new Promise((ok, no) => {
+      let done = false, err = ""; const c = spawn(p, [], { cwd: path.dirname(p), detached: true, stdio: ["ignore", "ignore", "pipe"], env });
+      const fin = (f) => { if (done) return; done = true; f(); };
+      c.stderr.on("data", (d) => { err = (err + d).slice(-3000); });
+      c.on("error", (e) => fin(() => no(new Error(e.code === "EACCES" ? "It can't be opened from this drive. Copy it to Downloads first, then open it there." : "It couldn't start."))));
+      c.on("exit", (code) => fin(() => { if (!code) return ok({ ok: true }); const lib = /error while loading shared libraries: ([^:\s]+)/.exec(err);
+        no(new Error(lib ? "It needs " + lib[1] + ", which Nebulux OS doesn't have. Look for it in the Nebulux Store instead." : "It closed right away, so it may not work on Nebulux OS. Look for it in the Nebulux Store instead.")); }));
+      // still running after a few seconds: it started
+      setTimeout(() => fin(() => { c.stderr.destroy(); c.unref(); ok({ ok: true, started: true }); }), 4000);
+    });
+  };
+  if (FAKE) api["GET /fake/appimages"] = async () => { const l = fakeAppImages; fakeAppImages = []; return { opened: l }; };
   const links = require("./links.js")({ api, run, FAKE, HOME, safe, openWeb: (url) => api["POST /browser/open"]({ url }), front: () => shellFocus() });
   require("./devices.js")({ api, run, FAKE });
   require("./term.js")({ api, FAKE, event: event || (() => {}) });
