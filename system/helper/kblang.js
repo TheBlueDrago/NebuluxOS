@@ -34,14 +34,16 @@ while True:
 
 module.exports = ({ api, run, FAKE, event }) => {
   const ok = (k) => /^[a-z]{2,5}(-intl)?$/.test(k);
-  let layouts = ["us"], group = 0, w = null, tries = 0;
+  let layouts = ["us"], group = 0, w = null, tries = 0, heard = false, why = "";
+  const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const stopWatch = () => { if (w) { const p = w; w = null; try { p.kill("SIGTERM"); } catch (e) { /* gone */ } } };
   function watch() {
     if (FAKE || w || layouts.length < 2) return;
     const f = path.join(os.tmpdir(), "nebulux-kblang.py"); try { fs.writeFileSync(f, PY); } catch (e) { return; }
-    const p = w = spawn("python3", [f], { stdio: ["pipe", "pipe", "ignore"] }); let buf = "";
+    const p = w = spawn("python3", [f], { stdio: ["pipe", "pipe", "pipe"] }); let buf = ""; heard = false;
+    p.stderr.on("data", (c) => { why = (why + c).slice(-300); });
     p.stdin.on("error", () => {}); p.on("error", () => { if (w === p) w = null; });
-    p.stdout.on("data", (c) => { buf += c; let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); try { const o = JSON.parse(l); if (typeof o.group === "number") { group = o.group; event({ kb: { group, layouts } }); } } catch (e) { /* not a line */ } } });
+    p.stdout.on("data", (c) => { buf += c; let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); try { const o = JSON.parse(l); if (o.error) why = "no " + o.error; if (typeof o.group === "number") { heard = true; group = o.group; event({ kb: { group, layouts } }); } } catch (e) { /* not a line */ } } });
     p.on("exit", () => { if (w !== p) return; w = null; if (layouts.length > 1 && tries++ < 5) setTimeout(watch, 3000); });
   }
   // one keyboard, or several: the first is the main one; Alt + Shift goes round them
@@ -57,12 +59,17 @@ module.exports = ({ api, run, FAKE, event }) => {
     stopWatch(); watch(); event({ kb: { group, layouts } });
     return { ok: true, layouts };
   };
-  api["GET /keyboard"] = async () => ({ layouts, group });
+  api["GET /keyboard"] = async () => ({ layouts, group, ...(why ? { why: why.trim().split("\n").pop().slice(0, 120) } : {}) });
   api["POST /keyboard/group"] = async (b) => {
     const g = Math.round(+b.group); if (!(g >= 0 && g < layouts.length)) throw new Error("That keyboard isn't added.");
     if (FAKE) { group = g; event({ kb: { group, layouts } }); return { ok: true, group }; }
     if (!w) watch(); if (!w) throw new Error("The keyboard couldn't be changed.");
-    w.stdin.write(g + "\n"); return { ok: true, group: g };
+    // 4.10.2: wait for the watcher to start (it can take a few seconds on a slow computer), then for the change
+    for (let i = 0; i < 40 && w && !heard; i++) await sleep(150);
+    if (!w || !heard) throw new Error("The keyboard couldn't be changed." + (why ? " (" + why.trim().split("\n").pop().slice(0, 120) + ")" : ""));
+    w.stdin.write(g + "\n");
+    for (let i = 0; i < 20 && group !== g; i++) await sleep(100);
+    return { ok: group === g, group };
   };
   if (FAKE) api["POST /fake/kbgroup"] = async (b) => { group = Math.max(0, Math.min(layouts.length - 1, Math.round(+b.group) || 0)); event({ kb: { group, layouts } }); return { ok: true }; };
 };
