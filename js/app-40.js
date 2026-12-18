@@ -377,7 +377,8 @@
 
   // ---------- Living wallpaper: a few stars slowly twinkle and drift over the background (Settings > Personalization).
   // Off when there's no graphics chip (lite glass), when motion is turned down, and while windows fill the screen.
-  let star = null, starT = 0, starW = 0;
+  let star = null, starT = 0, starW = 0, starIn = Date.now();
+  for (const ev of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(ev, () => { starIn = Date.now(); }, { passive: true, capture: true });
   function livingWall() {
     const d = document.getElementById("desktop"), want = !!(NX.me && (NX.prefs().living === true || (NX.prefs().living !== false && !NX.softGPU)) && !document.documentElement.classList.contains("nx-lite") && !document.documentElement.classList.contains("noanim") && !matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (!want) { if (star) { cancelAnimationFrame(starT); clearTimeout(starW); star.cv.remove(); star = null; } return; }
@@ -388,11 +389,13 @@
     const size = () => { cv.width = innerWidth; cv.height = innerHeight; star.pts = Array.from({ length: Math.round(innerWidth * innerHeight / 22000) }, () => ({ x: rnd(0, innerWidth), y: rnd(0, innerHeight), r: rnd(.4, 1.6), s: rnd(.02, .09), ph: rnd(0, 6.28), sp: rnd(.6, 1.8) })); };
     size(); addEventListener("resize", size);
     let last = 0;
-    const next = () => { if (!star) return; if (star.sh) starT = requestAnimationFrame(frame); else starW = setTimeout(() => { starT = requestAnimationFrame(frame); }, 80); };
+    const next = () => { if (!star) return; if (star.sh) starT = requestAnimationFrame(frame); else starW = setTimeout(() => { starT = requestAnimationFrame(frame); }, star.rest ? 1000 : 80); }; // resting: one look a second
     const frame = (t) => { if (!star) return; next();
       if (t - last < (star.sh ? 0 : 70)) return; last = t; // 4.8.6: about 12 frames a second is plenty for slow twinkling (a shooting star gets full speed)
       // a window that covers (almost) the whole screen hides it anyway, so it rests (4.8.6: not only maximized ones)
-      const cover = NX.topWin && NX.topWin(); if (cover && (cover.max || (cover.el && !cover.min && cover.el.offsetWidth * cover.el.offsetHeight > innerWidth * innerHeight * 0.8))) return;
+      // 4.10.2: it also rests while the screen is locked and after 3 minutes with no mouse or keys (saves battery)
+      star.rest = true; if (Date.now() - starIn > 180000 || !(document.getElementById("lock") || {}).hidden) return;
+      const cover = NX.topWin && NX.topWin(); if (cover && (cover.max || (cover.el && !cover.min && cover.el.offsetWidth * cover.el.offsetHeight > innerWidth * innerHeight * 0.8))) return; star.rest = false;
       g.clearRect(0, 0, cv.width, cv.height);
       for (const p of star.pts) { p.y -= p.s; p.x += p.s * .35; if (p.y < -4) { p.y = cv.height + 4; p.x = rnd(0, cv.width); } if (p.x > cv.width + 4) p.x = -4;
         const a = .25 + .55 * (.5 + .5 * Math.sin(t / 1000 * p.sp + p.ph)); g.globalAlpha = a; g.fillStyle = "#fff"; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
@@ -1029,7 +1032,15 @@ NX.holidayGreeting = () => {
     const limit = (now || Date.now()) - 30 * 86400000;
     const old = ((await NX.fs.trash().catch(() => ({ entries: [] }))).entries || []).filter((e) => { const t = Date.parse(e.deleted); return isFinite(t) && t < limit; }).map((e) => e.id);
     if (old.length) { await NX.trashPurge(old); if (NX.binCheck) NX.binCheck(); }
-    return old.length;
+    // 4.10.2: and, if picked, moves files in Downloads that haven't changed for that many days to the Recycle Bin
+    let moved = 0; const days = +NX.prefs().dlClean || 0;
+    if (days > 0 && NX.folder && NX.fs.remove) try {
+      const D = await NX.folder("Downloads"), cut = (now || Date.now()) - days * 86400000;
+      const L = ((await NX.fs.list(D)).entries || []).filter((e) => !e.dir && e.mtime && e.mtime < cut && !/\.(part|crdownload|tmp)$/i.test(e.name)).map((e) => e.path).slice(0, 500);
+      if (L.length) { await NX.fs.remove(L, false); moved = L.length; if (NX.binCheck) NX.binCheck(); }
+    } catch (e) { /* Downloads can't be read: nothing to move */ }
+    NX.storageSense.moved = moved;
+    return old.length + moved;
   };
   document.addEventListener("nx:signin", () => setTimeout(() => NX.storageSense(), 6000));
   setInterval(() => NX.storageSense(), 6 * 3600000);

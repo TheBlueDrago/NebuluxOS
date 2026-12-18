@@ -12,6 +12,13 @@
   }
   const toast = NX.toast; NX.toast = (text, act) => { toast(text, act); if (!NX.me || NX.prefs().dnd || !NX.xfront) return; const go = typeof act === "function" ? act : null; show(document.querySelector("#toasts .toast:last-child"), "msg", Math.max(3.2, +NX.prefs().toastSecs || 3.2) * 1000, go); };
   NX.popEl = (el, ms, act) => show(el, "msg", ms, act);
+  // 4.10.2: notifications from websites (Gmail, chats...) and Linux apps come in through the helper; clicking one opens
+  // what it was about (the app that sent it is told)
+  NX.extNotify = (n) => { if (!n || !NX.me) return; const p = NX.prefs(), seen = (p.notifySeen || []).filter((x) => x !== n.app);
+    if ((p.notifySeen || [])[0] !== n.app) NX.setPref("notifySeen", [n.app, ...seen].slice(0, 24)); // listed in Settings > System > Notifications
+    if ((p.notifyOff || []).includes(n.app)) { NX.api("POST", "/notify/close", { id: n.id }).catch(() => {}); return; } // you turned that one off
+    const head = n.app === "Website" ? "" : n.app + ": ", text = (head + n.title + (n.body ? " - " + n.body : "")).slice(0, 180);
+    NX.toast(text, n.click ? () => NX.api("POST", "/notify/act", { id: n.id }).catch(() => {}) : undefined); };
   NX.onOsd = (el) => show(el, "bar", 1400);
   NX.popBar = (el, ms, act) => show(el, "bar", ms, act); // Live captions over an app (4.10.1)
   ch.onmessage = (e) => { const d = e.data || {}; if (!d.click) return; hide(); const f = acts.get(d.click); acts.clear(); if (f && NX.me) { try { f(); } catch (x) { /* fine */ } } else if (NX.xfront) NX.realFocus(NX.xfront); };
@@ -19,7 +26,14 @@
   const kb = new BroadcastChannel("nx-osk"), osk = NX.osk; let kbOn = false; const look = () => { const r = document.documentElement; kb.postMessage({ look: { theme: r.dataset.theme, cls: r.className.replace(/\bnx-float\b/, ""), css: r.style.cssText.replace(/--wall:[^;]*;?/, "") } }); };
   const kbOff = () => { if (kbOn) { kbOn = false; api("/osk", { on: false }); } };
   if (osk) NX.osk = (want) => { if (kbOn) { if (want !== true) kbOff(); return; } if (NX.xfront && want !== false) { osk(false); kbOn = true; const k = devicePixelRatio || 1; NX.api("POST", "/osk", { on: true, w: Math.min(860, innerWidth) * k, h: 300 * k }).then(look).catch((e) => { kbOn = false; NX.toast(e.message); }); return; } osk(want); };
-  kb.onmessage = (e) => { const d = e.data || {}; if (d.hello) return look(); if (!kbOn || !NX.me) return; if (d.key === "close") return kbOff(); if (d.key || d.text) api("/osk/key", d.text ? { text: d.text } : { key: d.key }); };
+  let word = "", wordWin = null, q = Promise.resolve(); const send = (b) => (q = q.then(() => api("/osk/key", b)));
+  const offer = () => kb.postMessage({ sug: NX.words && word ? NX.words.suggest(word) : [] });
+  kb.onmessage = (e) => { const d = e.data || {}; if (d.hello) return look(); if (!kbOn || !NX.me) return; if (d.key === "close") return kbOff();
+    if (NX.xfront !== wordWin) { word = ""; wordWin = NX.xfront; }
+    if (d.pick) { const w = String(d.pick); if (!/^[A-Za-z']{1,30}$/.test(w)) return; for (let i = 0; i < word.length; i++) send({ key: "bs" }); send({ text: w + " ", word: true }); word = ""; offer(); return; }
+    if (d.text) { word = /^[A-Za-z']$/.test(d.text) ? (word + d.text).slice(-30) : ""; send({ text: d.text }); }
+    else if (d.key) { word = d.key === "bs" ? word.slice(0, -1) : ""; send({ key: d.key }); }
+    offer(); };
   document.addEventListener("nx:signin", () => setTimeout(() => { if (NX.me) api("/pop/ready"); }, 500)); // (the window is made once, behind everything)
   const L = document.getElementById("lock"); if (L) new MutationObserver(() => { if (!NX.me) { hide(); kbOff(); } }).observe(L, { attributes: true, attributeFilter: ["hidden"] });
 })();

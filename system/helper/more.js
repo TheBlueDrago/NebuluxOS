@@ -577,7 +577,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (oskNow) await oskNow.catch(() => {}); if (!oskId) return { ok: true }; await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "remove,above"], 3000); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "add,below"], 3000); return { ok: true }; // (it waits behind everything, for next time)
   };
   api["POST /osk/key"] = async (b) => {
-    const text = typeof b.text === "string" ? [...b.text].slice(0, 2).join("") : "", k = OKEYS[b.key]; if (!text && !k) throw new Error("That key isn't there."); if (FAKE) { popLog.push("osk " + (k || text)); return { ok: true }; } if (wins.isLocked()) return { ok: false };
+    const text = typeof b.text === "string" ? (b.word && /^[A-Za-z']{1,30} ?$/.test(b.text) ? b.text : [...b.text].slice(0, 2).join("")) : "", k = OKEYS[b.key]; if (!text && !k) throw new Error("That key isn't there."); if (FAKE) { popLog.push("osk " + (k || text)); return { ok: true }; } if (wins.isLocked()) return { ok: false };
     const r = oskSeq.then(() => (text ? run("env", ["LC_ALL=C.UTF-8", "xdotool", "type", "--delay", "8", "--", text], 4000) : run("xdotool", ["key", k], 4000))); oskSeq = r.catch(() => {}); return { ok: (await r).ok };
   };
   if (FAKE) api["POST /fake/pop"] = async () => { const l = popLog; popLog = []; return { log: l }; };
@@ -1055,6 +1055,9 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./gestures.js")({ api, FAKE, event: event || (() => {}) });
   require("./mousekeys.js")({ api, run, FAKE });
   require("./netconn.js")({ api, run, FAKE, HOME });
+  require("./mic.js")({ api, run, FAKE });
+  require("./timesync.js")({ api, run, FAKE });
+  require("./notify.js")({ api, FAKE, event: event || (() => {}) });
   require("./kblang.js")({ api, run, FAKE, event: event || (() => {}) });
   require("./rdp.js")({ api, FAKE, HOME, event: event || (() => {}) });
   require("./tasks.js")({ api, run, FAKE });

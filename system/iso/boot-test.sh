@@ -96,10 +96,17 @@ boot() { # BIOS or UEFI
   case "$DM" in [1-9]*) echo "ok   ($MODE): Display resolution reads the screen's sizes ($DM)" ;; *) echo "note ($MODE): Display resolution didn't read the screen (${DM:-no answer})" ;; esac
   MK=$(grep -ao "NEBULUX-DIAG mousekeys=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   if [ "$MK" = ok ]; then echo "ok   ($MODE): Mouse keys turn on and off"; else echo "note ($MODE): Mouse keys didn't switch (${MK:-no answer})"; fi
+  for _ in $(seq 1 30); do grep -aq "NEBULUX-DIAG kblang=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   KL=$(grep -ao "NEBULUX-DIAG kblang=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   if [ "$KL" = ok ]; then echo "ok   ($MODE): Two keyboards, and the next one is chosen"; else echo "note ($MODE): Keyboard languages didn't switch (${KL:-no answer})"; fi
   NC=$(grep -ao "NEBULUX-DIAG netconn=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$NC" in ok-*) echo "ok   ($MODE): Metered connection turns on and off ($NC)" ;; *) echo "note ($MODE): Metered connection didn't switch (${NC:-no answer})" ;; esac
+  for _ in $(seq 1 30); do grep -aq "NEBULUX-DIAG notify=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
+  NT=$(grep -ao "NEBULUX-DIAG notify=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
+  case "$NT" in ok-*) echo "ok   ($MODE): Notifications from apps come through the session bus ($NT)" ;; *) echo "note ($MODE): Notifications from apps didn't come through (${NT:-no answer})" ;; esac
+  for _ in $(seq 1 30); do grep -aq "NEBULUX-DIAG mic=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
+  MC=$(grep -ao "NEBULUX-DIAG mic=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
+  case "$MC" in ok-*) echo "ok   ($MODE): Microphone volume changes ($MC)" ;; *) echo "note ($MODE): Microphone volume didn't change (${MC:-no answer})" ;; esac
   FK=$(grep -ao "NEBULUX-DIAG filterkeys=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   if [ "$FK" = ok ]; then echo "ok   ($MODE): Filter keys turn on and off"; else echo "note ($MODE): Filter keys didn't switch (${FK:-no answer})"; fi
   # Screen and sleep reads how long the keyboard and mouse were idle (xprintidle)
@@ -109,6 +116,7 @@ boot() { # BIOS or UEFI
   NL=$(grep -ao "NEBULUX-DIAG night=[a-z]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2)
   if [ "$NL" = ok ]; then echo "ok   ($MODE): Night light changes the whole display"; else echo "note ($MODE): Night light didn't reach the display (${NL:-no answer})"; fi
   # Snipping Tool's Copy text reads the words on the screen (Tesseract)
+  for _ in $(seq 1 30); do grep -aq "NEBULUX-DIAG ocr=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   OC=$(grep -ao "NEBULUX-DIAG ocr=-\?[0-9]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2)
   if [ "${OC:--1}" -gt 2 ] 2>/dev/null; then echo "ok   ($MODE): Copy text reads $OC words from a screenshot"; elif [ "${OC:--1}" -ge 0 ] 2>/dev/null; then echo "note ($MODE): Copy text found only $OC words"; else echo "FAIL ($MODE): Copy text can't read screenshots (${OC:-no answer})"; FAILS=$((FAILS + 1)); fi
   # Task Manager > Processes reads the real programs, and knows which belong to Nebulux OS (the screen above all)

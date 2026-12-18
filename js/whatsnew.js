@@ -1,8 +1,15 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.10.1";
+  NX.version = "4.10.2";
   NX.whatsNew = [
+    ["Notifications from websites", "Gmail, chats and other websites and apps can show their notifications as Nebulux OS messages, and they wait in the notification center. Click one, as it shows or later in the notification center, to open what it is about. Turn off any one website or app in Settings > Accessibility > Notifications from apps and websites."],
+    ["Text suggestions", "The on-screen keyboard shows words to finish what you're typing: tap one to type it. It learns the words you use, only on this computer and never from password boxes. Settings > Accessibility can turn it off or forget them."],
+    ["Microphone settings", "Settings > System > Sound > Input picks the microphone, turns a quiet one up to 150%, mutes it, and Test your microphone shows a bar that moves when you speak."],
+    ["Sync the clock", "Settings > Time & language shows the time server that sets the clock, and Sync now sets it right away (Sync now comes with the Nebulux OS 4.10.2 USB)."],
+    ["Energy recommendations", "Settings > System > Power lists simple changes that make the battery last longer, like turning the screen off sooner. Apply one, or all of them at once."],
+    ["Clean up Downloads", "Storage Sense can move files you haven't touched in Downloads for 14, 30 or 60 days to the Recycle Bin."],
+    ["A calmer background", "The living background rests when nobody has used the computer for three minutes, or when it's locked, so the fan stays quiet and the battery lasts longer."],
     ["Feedback", "Tell the makers about a problem or an idea. Save it as a file, or open it ready-made on the Nebulux OS GitHub page to send it yourself. Device details never include names, files or accounts."],
     ["Reset settings", "Settings > System > Recovery puts every setting back the way it came. Your files, apps, pinned apps and sign-ins stay."],
     ["Get Help", "Press F1, or type a question in Start like \"my wifi doesn't work\" or \"no sound\", for short steps to fix it, with buttons that open the right setting or run the checks for you. It works with no internet."],
@@ -508,6 +515,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Family"); // what came before 4.10.1 (4.9.9 and older; 4.10.0 was never released, so its news is in this one) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Feedback"); // what came before 4.10.2 (4.10.1 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
