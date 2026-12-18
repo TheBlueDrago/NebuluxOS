@@ -899,14 +899,14 @@ async function part(b, name, fn) {
     const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
     await call("GET", "/fake/notify"); await p.evaluate(() => { NX.closeAll(); NX.setPref("dnd", false); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); });
     const { id } = await call("POST", "/fake/notify", { app: "Chromium", title: "New email from Sam", body: "mail.example.com\n\n<b>Lunch</b> plans" });
-    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes("mail.example.com: New email from Sam - Lunch plans"))), "a website's notification shows as a message");
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast.rich")].some((t) => t.querySelector(".nt-head").textContent === "mail.example.com" && t.querySelector(".nt-title").textContent === "New email from Sam" && t.querySelector(".nt-body").textContent === "Lunch plans")), "a website's notification shows as a message: the website, the title in bold, the message");
     ok(await p.evaluate(() => NX.notes.some((n) => /New email from Sam/.test(n.text))), "and is kept in the notification center");
     await p.evaluate(() => [...document.querySelectorAll("#toasts .toast")].find((t) => t.textContent.includes("New email from Sam")).click());
     ok(await (async () => { for (let k = 0; k < 30; k++) { const s = (await call("GET", "/fake/notify")).signals; if (s.includes("ActionInvoked " + id + " default")) return true; await wait(100); } return false; })(), "clicking it tells the website, so it opens the email");
     await call("POST", "/fake/notify", { app: "Chromium", title: "Picture test", body: "pic.example.com\n\nhello", image: [4, 4, 16, true, 8, 4, Array(64).fill(0).map((x, i) => (i % 4 === 3 ? 255 : 120))] });
     ok(await until(() => { const t = [...document.querySelectorAll("#toasts .toast")].find((t) => t.textContent.includes("Picture test")); const i = t && t.querySelector("img.nt-pic"); return !!i && i.complete && i.naturalWidth === 4; }), "a website notification shows the website's own picture");
     await call("POST", "/fake/notify", { app: "Backup Tool", title: "Backup done", body: "", actions: [] });
-    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes("Backup Tool: Backup done"))), "a Linux app's notification shows its name");
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.querySelector(".nt-head") && t.querySelector(".nt-head").textContent === "Backup Tool" && t.querySelector(".nt-title").textContent === "Backup done")), "a Linux app's notification shows its name");
     await p.evaluate(() => NX.setPref("dnd", true));
     await call("POST", "/fake/notify", { app: "Chromium", title: "Quiet please", body: "" });
     await wait(600);
