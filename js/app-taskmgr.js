@@ -80,7 +80,7 @@
       async function end(k) {
         if (tab === "details") { const p = (procs || []).find((x) => "p" + x.pid === k); if (!p) return; sel = null; await endPids([p.pid], p.name); draw(); return; }
         const g = items.get(k); if (!canEnd(g)) return; sel = null; endB.disabled = true;
-        if (g.win) NX.close(g.win); else { if (g.app && NX.nativeRunning && NX.nativeRunning.has(g.app) && NX.nativeClose) NX.nativeClose(g.app); if (g.pids.length) await endPids(g.pids, g.name); }
+        if (g.win) NX.close(g.win); else { if (g.app && NX.nativeRunning && NX.nativeRunning.has(g.app) && (NX.nativeEnd || NX.nativeClose)) { if (NX.nativeEnd) await NX.nativeEnd(g.app); else NX.nativeClose(g.app); } if (g.pids.length) await endPids(g.pids, g.name); }
         draw(); setTimeout(() => { if (NX.wins.get("taskmgr") === win) draw(); }, 350);
       }
       const goTo = (g) => { if (!g) return; if (g.win) NX.focus(g.win); else if (g.app) NX.open(g.app); };

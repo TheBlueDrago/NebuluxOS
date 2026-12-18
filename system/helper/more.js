@@ -1092,6 +1092,19 @@ module.exports = function more({ api, run, FAKE, event }) {
     // another app opened while this one was closing: leave that app in front (raising the OS screen hid it)
     if (gen === appShownGen) await shellFocus(); return { ok: true };
   };
+  // End task (5.0.1): an app that froze doesn't answer Close, so its windows are cut off from the screen (xkill), which
+  // ends the program that owns them, like Windows' End task. Only that app's own windows are touched.
+  let fakeEnded = [];
+  api["POST /native/end"] = async (b) => {
+    if (!okWm(b.wm)) throw new Error("That app name doesn't look right.");
+    if (FAKE) { fakeEnded.push(b.wm); fakeRunning.delete(b.wm); fakeOthers = fakeOthers.filter((o) => o.key !== b.wm); return { ok: true, ended: 1 }; }
+    const wins = mineOf(await windows(), b.wm); if (!wins.length) throw new Error("That app isn't open any more.");
+    let n = 0; for (const x of wins) { const r = await run("xkill", ["-id", x.id], 4000); if (r.ok) n++; }
+    if (!n) throw new Error("That app couldn't be ended.");
+    const gen = appShownGen; await new Promise((ok) => setTimeout(ok, 300)); if (gen === appShownGen) await shellFocus();
+    return { ok: true, ended: n };
+  };
+  if (FAKE) api["GET /fake/ended"] = async () => { const l = fakeEnded; fakeEnded = []; return { ended: l }; };
   api["POST /webapp/reload"] = async (b) => {
     if (!okWm(b.wm) || !/^nebuluxapp-/.test(String(b.wm))) throw new Error("That app name doesn't look right.");
     if (FAKE) { fakeReloads.push(b.wm); return { ok: true }; }

@@ -1071,6 +1071,21 @@ async function part(b, name, fn) {
     await call("POST", "/update/install"); await wait(1600); ok((await call("GET", "/update")).available === false, "(the test update is put back)");
     await p.evaluate(() => { NX.set("upd-pause", null); NX.set("upd-active", null); document.querySelectorAll(".upd-pop").forEach((x) => x.remove()); NX.closeAll(); });
   });
+  await part(b, "End task on the taskbar", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    await call("POST", "/fake/webapps-on", { on: true }); await p.evaluate(() => fetch("/api/webapp", { headers: { "x-nx": window.NX_NATIVE.token } }).then((r) => r.json()).then((r) => { NX.webAppOK = r.available; NX.drmReady = r.drm; }));
+    await call("GET", "/fake/ended"); await p.evaluate(() => { NX.closeAll(); NX.open("poki"); });
+    ok(await until(() => !!document.querySelector("#tb-apps [data-app=poki].run"), 8000), "a web app is open on the taskbar");
+    const menu = () => p.evaluate(() => { const b = document.querySelector("#tb-apps [data-app=poki]"), r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5 })); });
+    await menu(); ok(await p.evaluate(() => [...document.querySelectorAll("#ctx button")].some((b) => /End task/.test(b.textContent))), "its right-click menu has End task");
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /End task/.test(b.textContent)).click());
+    ok(await until(async () => true) && (await call("GET", "/fake/ended")).ended.join() === "nebuluxapp-poki", "End task ends only that app");
+    ok(await until(() => !document.querySelector("#tb-apps [data-app=poki].run")), "and it leaves the taskbar");
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => /Poki was ended/.test(t.textContent))), "a message says it was ended");
+    const bad = await call("POST", "/native/end", { wm: "x; rm -rf /" }); ok(!!bad.error, "a strange app name is refused", bad);
+    await call("POST", "/fake/webapps-on", { on: false }); await p.evaluate(() => NX.closeAll());
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
