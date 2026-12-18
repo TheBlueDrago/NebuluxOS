@@ -85,10 +85,14 @@
   const metered = async () => { try { return !!(NX.native && (await NX.api("GET", "/netconn/metered")).metered); } catch (e) { return false; } };
   // left on overnight: installs between 2 and 4 in the morning, when nobody has touched the computer for 20 minutes
   let lastUse = Date.now(); ["pointerdown", "keydown", "pointermove"].forEach((t) => addEventListener(t, () => (lastUse = Date.now()), { capture: true, passive: true }));
+  // 5.0.1, like Windows: Pause updates for 1 to 5 weeks (nothing installs or asks by itself until then), and Active
+  // hours (an update left on overnight installs only outside them; not set: between 2 and 4 in the morning)
+  const paused = () => { const t = +NX.get("upd-pause", 0) || 0; return t > Date.now() ? t : 0; };
+  const nightOK = (h) => { const a = NX.get("upd-active", null); if (!a || !Number.isInteger(a.from) || !Number.isInteger(a.to) || a.from === a.to) return h >= 2 && h < 4; return a.from < a.to ? h < a.from || h >= a.to : h >= a.to && h < a.from; };
   function night() {
     clearInterval(nightT);
     nightT = setInterval(async () => {
-      const h = new Date().getHours(); if (h < 2 || h >= 4 || Date.now() - lastUse < 20 * 60000) return;
+      const h = new Date().getHours(); if (paused() || !nightOK(h) || Date.now() - lastUse < 20 * 60000) return;
       const u = await check(); if (!u || !u.available || NX.get("upd-skip", null) === u.latest) return;
       if (await metered()) return;
       clearInterval(nightT); install().catch(() => night());
@@ -96,6 +100,7 @@
   }
   // the computer just started: install a waiting update before anyone signs in (shown as the Updating screen)
   async function atStart() {
+    if (paused()) return;
     const u = await check(); if (!u || !u.available || u.configured === false || NX.get("upd-skip", null) === u.latest || NX.me) return;
     if (await metered()) return;
     installing(u.latest); install().catch(() => { const o = $("#off"); if (o) { o.hidden = true; o.innerHTML = ""; } });
@@ -103,7 +108,7 @@
 
   // after sign-in and every few hours: is there an update, and what did the person choose before?
   async function consider() {
-    if (!NX.me) return;
+    if (!NX.me || paused()) return;
     const u = await check(); if (!u || !u.available) return;
     if (NX.get("upd-skip", null) === u.latest) return; // Never
     const r = NX.get("upd-remind", 0); if (r > Date.now()) { clearTimeout(remindT); remindT = setTimeout(consider, r - Date.now() + 500); return; }
@@ -158,7 +163,7 @@
       else if (!u.available) { now.textContent = "You're up to date. Last checked just now."; c.innerHTML = `<button class="btn" id="s-updcheck">Check for updates</button>`; }
       else {
         const sk = NX.get("upd-skip", null) === u.latest;
-        now.textContent = "Nebulux OS " + u.latest + " is ready" + (sk ? ". You skipped it." : ". It installs by itself the next time the computer starts.");
+        now.textContent = "Nebulux OS " + u.latest + " is ready" + (sk ? ". You skipped it." : paused() ? ". Updates are paused, so it waits until you update." : ". It installs by itself the next time the computer starts.");
         c.innerHTML = `<button class="btn primary" id="s-updgo">Update now</button>`;
         if (box) box.innerHTML = (u.notes || []).length ? `<h3>In ${NX.esc(u.latest)}</h3><div class="s-card">${u.notes.map((n) => `<p class="s-note">${NX.esc(n)}</p>`).join("")}</div>` : "";
       }
@@ -166,8 +171,25 @@
       const go = q$("#s-updgo"); if (go) go.onclick = async () => { go.disabled = true; go.textContent = "Updating..."; try { await install((t) => { if (q$("#s-updnow")) now.textContent = t; }); } catch (e) { go.disabled = false; go.textContent = "Try again"; } };
     };
     check().then(draw);
-    back(q$); history(q$);
+    back(q$); history(q$); opts(q$);
   }
+  const day = (t) => new Date(t).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  const hour = (h) => (h % 12 || 12) + (h < 12 ? " AM" : " PM");
+  function opts(q$) {
+    const box = q$("#s-updopts"); if (!box) return;
+    const p = paused(), a = NX.get("upd-active", null), hrs = (sel) => Array.from({ length: 24 }, (_, h) => `<option value="${h}" ${sel === h ? "selected" : ""}>${hour(h)}</option>`).join("");
+    box.innerHTML = `<h3>More options</h3><div class="s-card">
+      <div class="s-row"><span class="s-ri" data-ri="time">${NX.icon("pause", 18)}</span><div class="s-rt"><b>Pause updates</b><small id="s-updpz">${p ? "Paused until " + NX.esc(day(p)) + ". Nothing installs or asks by itself until then." : "Nothing installs or asks by itself for a while"}</small></div>
+        ${p ? `<button class="btn" id="s-updres">Resume updates</button>` : `<select class="s-sel" id="s-updpause" aria-label="Pause updates"><option value="">Pause for...</option>${[1, 2, 3, 4, 5].map((w) => `<option value="${w}">${w} week${w > 1 ? "s" : ""}</option>`).join("")}</select>`}</div>
+      <div class="s-row"><span class="s-ri" data-ri="time">${NX.icon("time", 18)}</span><div class="s-rt"><b>Active hours</b><small>${a ? "Updates don't install by themselves from " + hour(a.from) + " to " + hour(a.to) + "." : "Not set: an update left waiting installs between 2 and 4 in the morning, if nobody is using the computer."}</small></div>
+        <span class="s-ah"><select class="s-sel" id="s-ahfrom" aria-label="Active hours start"><option value="">Not set</option>${hrs(a ? a.from : -1)}</select>${a ? `<span>to</span><select class="s-sel" id="s-ahto" aria-label="Active hours end">${hrs(a.to)}</select>` : ""}</span></div></div>`;
+    const pz = q$("#s-updpause"); if (pz) pz.onchange = () => { const w = +pz.value; if (!w) return; const until = Date.now() + w * 7 * 86400000; NX.set("upd-pause", until); NX.toast("Updates are paused until " + day(until) + "."); opts(q$); fillNow(q$); };
+    const rs = q$("#s-updres"); if (rs) rs.onclick = () => { NX.set("upd-pause", null); NX.toast("Updates are on again."); opts(q$); fillNow(q$); setTimeout(consider, 1500); };
+    const af = q$("#s-ahfrom"), at = q$("#s-ahto");
+    if (af) af.onchange = () => { if (af.value === "") NX.set("upd-active", null); else { const f = +af.value, t = a ? a.to : (f + 9) % 24; NX.set("upd-active", { from: f, to: t === f ? (f + 1) % 24 : t }); } opts(q$); };
+    if (at) at.onchange = () => { const t = +at.value; NX.set("upd-active", { from: a.from, to: t === a.from ? (t + 1) % 24 : t }); opts(q$); };
+  }
+  const fillNow = (q$) => { const now = q$("#s-updnow"); if (now && info && info.available && NX.get("upd-skip", null) !== info.latest) now.textContent = "Nebulux OS " + info.latest + " is ready" + (paused() ? ". Updates are paused, so it waits until you update." : ". It installs by itself the next time the computer starts."); };
 
   // 4.10.1: Update history. Every version so far with what it brought, newest first, and which ones this computer has had.
   const cmp = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
@@ -200,5 +222,5 @@
     };
   }
 
-  NX.update = { check, install, ask, consider, fillSettings, whatsNew, get info() { return info; } };
+  NX.update = { check, install, ask, consider, fillSettings, whatsNew, paused, nightOK, get info() { return info; } };
 })();

@@ -1040,6 +1040,37 @@ async function part(b, name, fn) {
     await call("POST", "/audio/app-volume", { id: 7, vol: 80, muted: false }); await call("POST", "/audio", { id: "sink:speakers" }); await call("POST", "/fake/tv", { on: false });
     await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setPref("volume", 60); });
   });
+  await part(b, "Pause updates", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.set("upd-pause", null); NX.set("upd-active", null); NX.set("upd-skip", null); NX.set("upd-remind", null); document.querySelectorAll(".upd-pop").forEach((x) => x.remove()); NX.open("settings", { page: "update" }); }); await wait(900);
+    ok(await until(() => !!document.querySelector("#s-updpause")), "Settings > Nebulux Update has Pause updates");
+    ok(await p.evaluate(() => [...document.querySelectorAll("#s-updpause option")].map((o) => o.textContent).slice(1).join() === "1 week,2 weeks,3 weeks,4 weeks,5 weeks"), "for 1 to 5 weeks");
+    await p.select("#s-updpause", "2"); await wait(300);
+    const until2 = await p.evaluate(() => NX.get("upd-pause", 0) - Date.now());
+    ok(until2 > 13.9 * 86400000 && until2 < 14.1 * 86400000, "2 weeks pauses them for 14 days", until2);
+    ok(await until(() => /Paused until/.test(document.getElementById("s-updpz").textContent) && !!document.getElementById("s-updres")), "it says until when, with Resume updates");
+    // an update is there, but nothing asks or installs by itself
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    await call("POST", "/fake/update-reset"); ok((await call("GET", "/update")).available === true, "(an update is waiting)");
+    await p.evaluate(() => NX.update.consider()); await wait(4500);
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "update" }); });
+    ok(await until(() => /paused, so it waits/.test((document.getElementById("s-updnow") || {}).textContent || "") && !!document.getElementById("s-updres")), "Settings says the waiting update waits");
+    ok(await p.evaluate(() => !document.querySelector(".upd-pop")), "while paused, the update doesn't ask");
+    ok(await p.evaluate(() => NX.update.paused() > Date.now() && [0, 2, 3, 12].every((h) => NX.update.nightOK(h) === (h === 2 || h === 3))), "(overnight it would only install from 2 to 4 AM, and not while paused)");
+    await p.click("#s-updres"); await wait(300);
+    ok(await p.evaluate(() => !NX.get("upd-pause", 0) && !!document.getElementById("s-updpause")), "Resume updates turns them back on");
+    // active hours
+    await p.select("#s-ahfrom", "9"); await wait(300);
+    ok(await until(() => !!document.getElementById("s-ahto")), "Active hours: picking a start shows the end");
+    await p.select("#s-ahto", "17"); await wait(300);
+    ok(await p.evaluate(() => { const a = NX.get("upd-active", null); return a && a.from === 9 && a.to === 17; }), "9 AM to 5 PM is kept");
+    ok(await p.evaluate(() => [9, 12, 16].every((h) => !NX.update.nightOK(h)) && [17, 23, 3, 8].every((h) => NX.update.nightOK(h))), "updates install by themselves only outside active hours");
+    ok(await p.evaluate(() => /9 AM to 5 PM/.test(document.getElementById("s-updopts").textContent)), "and Settings says so");
+    await p.evaluate(() => NX.set("upd-active", { from: 22, to: 6 })); ok(await p.evaluate(() => [23, 2, 5].every((h) => !NX.update.nightOK(h)) && [6, 12, 21].every((h) => NX.update.nightOK(h))), "active hours that cross midnight work too");
+    await p.select("#s-ahfrom", ""); await wait(300); ok(await p.evaluate(() => NX.get("upd-active", null) === null), "Not set clears them");
+    await call("POST", "/update/install"); await wait(1600); ok((await call("GET", "/update")).available === false, "(the test update is put back)");
+    await p.evaluate(() => { NX.set("upd-pause", null); NX.set("upd-active", null); document.querySelectorAll(".upd-pop").forEach((x) => x.remove()); NX.closeAll(); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

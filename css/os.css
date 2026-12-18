@@ -1166,6 +1166,7 @@ kbd{display:inline-block;min-width:24px;padding:3px 8px;border-radius:6px;backgr
 .qs-np{display:flex;align-items:center;gap:10px;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
 .qs-npa{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none;background:var(--card2)}.qs-npapp{font-style:normal}.qs-np [data-np=prev],.qs-np [data-np=next]{color:var(--fg)}
 .qs-npi{flex:none}
+.s-ah{display:flex;align-items:center;gap:8px;flex:none}.s-ah span{color:var(--sub);font-size:13px}
 /* 5.0.1: the media box for the media keys */
 #mfly{position:fixed;left:50%;bottom:calc(var(--tb) + 18px);transform:translateX(-50%);z-index:4951;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 10px;border-radius:14px;background:var(--glass);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:var(--shadow);transition:opacity .25s;width:min(360px,calc(100vw - 24px));animation:osdin .28s var(--ease-spring,ease)}#mfly.out{opacity:0}
 #mfly .mf-pic{width:48px;height:48px;border-radius:10px;object-fit:cover;flex:none;display:grid;place-items:center;background:var(--card2)}
