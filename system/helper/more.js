@@ -611,6 +611,61 @@ module.exports = function more({ api, run, FAKE, event }) {
     await new Promise((ok) => setTimeout(ok, 700)); await fitBrowser(); if (mode !== "extend") await gather();
     return displays();
   };
+  // ---------- 4.10.1: resolution, refresh rate and orientation for each screen (Settings > System > Display) ----------
+  // Each mode line of xrandr is "  1920x1080     60.01*+  59.97    48.00", so the rates of each size are read too. What was
+  // picked is kept in ~/.config/nebulux-display.json and put back when Nebulux OS starts.
+  const DISPF = path.join(HOME, ".config", "nebulux-display.json");
+  const ROT = ["normal", "left", "right", "inverted"];
+  const fakeModes = {
+    "eDP-1": { cur: "1920x1080@60", rot: "normal", list: [["1920x1080", [60, 48], true], ["1680x1050", [60]], ["1600x900", [60]], ["1366x768", [60]], ["1280x720", [60]], ["1024x768", [60]]] },
+    "HDMI-1": { cur: "3840x2160@60", rot: "normal", list: [["3840x2160", [60, 30], true], ["2560x1440", [60]], ["1920x1080", [120, 60, 50]], ["1280x720", [60]]] },
+  };
+  function modesOf(out) {
+    const L = []; let cur = null, rot = "normal";
+    const head = new RegExp("^" + out.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " connected(?: primary)?(?: \\d+x\\d+\\+\\d+\\+\\d+)? ?(left|right|inverted|normal)? ?\\(");
+    return async () => {
+      const r = await run("xrandr", ["--query"], 8000); let on = false;
+      for (const line of (r.out || "").split("\n")) {
+        if (/^\S/.test(line)) { on = line.startsWith(out + " "); if (on) { const m = head.exec(line); if (m && m[1]) rot = m[1]; } continue; }
+        if (!on) continue; const m = /^\s+(\d+x\d+)i?\s+(.*)$/.exec(line); if (!m) continue;
+        const rates = []; let pref = false; for (const x of m[2].matchAll(/(\d+\.\d+)(\*?)(\+?)/g)) { rates.push(+x[1]); if (x[2]) cur = m[1] + "@" + x[1]; if (x[3]) pref = true; }
+        const have = L.find((y) => y[0] === m[1]); if (have) { for (const q of rates) if (!have[1].includes(q)) have[1].push(q); have[2] = have[2] || pref; } else L.push([m[1], rates, pref]);
+      }
+      return { cur, rot, list: L };
+    };
+  }
+  const shape = (name, m) => {
+    const [cw, ch] = (m.cur || "0x0@0").split("@")[0].split("x").map(Number), rate = +(m.cur || "@0").split("@")[1];
+    return { name, w: cw, h: ch, rate, rotate: m.rot, sizes: m.list.map(([s, rates, pref]) => { const [w, h] = s.split("x").map(Number); return { w, h, rates: [...rates].sort((a, b) => b - a), recommended: !!pref }; }).sort((a, b) => b.w * b.h - a.w * a.h) };
+  };
+  const readDisp = () => { try { return JSON.parse(fs.readFileSync(DISPF, "utf8")); } catch (e) { return {}; } };
+  api["POST /display/modes"] = async (b) => {
+    const d = await displays(), outs = d.outputs.filter((o) => o.active);
+    const L = []; for (const o of outs) L.push({ ...shape(o.name, FAKE ? fakeModes[o.name] : await modesOf(o.name)()), label: o.label });
+    return { screens: L };
+  };
+  async function applyMode(name, w, h, rate, rotate) {
+    if (FAKE) { const m = fakeModes[name]; if (!m) throw new Error("That screen isn't there."); m.cur = w + "x" + h + "@" + rate; m.rot = rotate; return; }
+    const a = ["--output", name, "--mode", w + "x" + h, "--rotate", rotate]; if (rate) a.push("--rate", String(rate));
+    let r = await run("xrandr", a, 15000); if (!r.ok && rate) r = await run("xrandr", a.slice(0, -2), 15000);
+    if (!r.ok) throw new Error("The screen couldn't be changed. " + ((r.err || "").split("\n")[0] || ""));
+    // two screens side by side stay side by side at the new size
+    const d = await displays(); if (d.mode === "extend" && d.inner && d.ext) await run("xrandr", ["--output", d.ext, d.side === "left" ? "--left-of" : "--right-of", d.inner], 10000);
+    await new Promise((ok) => setTimeout(ok, 600)); await fitBrowser(); await gather();
+  }
+  api["POST /display/mode"] = async (b) => {
+    const name = String(b.name || ""), w = Math.round(+b.w), h = Math.round(+b.h), rate = +b.rate || 0, rotate = ROT.includes(b.rotate) ? b.rotate : "normal";
+    if (!/^[\w.-]{1,32}$/.test(name) || !(w >= 320 && w <= 16384 && h >= 200 && h <= 16384)) throw new Error("Pick a size.");
+    const now = (await api["POST /display/modes"]({})).screens.find((s) => s.name === name); if (!now) throw new Error("That screen isn't there.");
+    if (!now.sizes.some((s) => s.w === w && s.h === h)) throw new Error("This screen can't show that size.");
+    await applyMode(name, w, h, rate, rotate);
+    if (!b.trial) { const all = readDisp(); all[name] = { w, h, rate, rotate }; fs.mkdirSync(path.dirname(DISPF), { recursive: true }); fs.writeFileSync(DISPF, JSON.stringify(all)); }
+    return { ok: true, before: { w: now.w, h: now.h, rate: now.rate, rotate: now.rotate } };
+  };
+  // keeping a tried size writes it down; "Revert" puts the old one back (both from the "Keep these display settings?" box)
+  api["POST /display/keep"] = async (b) => { const name = String(b.name || ""), all = readDisp(); const s = (await api["POST /display/modes"]({})).screens.find((x) => x.name === name); if (!s) return { ok: false }; all[name] = { w: s.w, h: s.h, rate: s.rate, rotate: s.rotate }; fs.mkdirSync(path.dirname(DISPF), { recursive: true }); fs.writeFileSync(DISPF, JSON.stringify(all)); return { ok: true }; };
+  // at start-up: the sizes picked before come back (only for screens that are plugged in and can show them)
+  if (!FAKE) setTimeout(async () => { try { const all = readDisp(), have = (await api["POST /display/modes"]({})).screens; for (const s of have) { const p = all[s.name]; if (p && (p.w !== s.w || p.h !== s.h || p.rotate !== s.rotate || (p.rate && Math.abs(p.rate - s.rate) > .05)) && s.sizes.some((z) => z.w === p.w && z.h === p.h)) await applyMode(s.name, p.w, p.h, p.rate, p.rotate); } } catch (e) { /* the screen stays as it starts */ } }, 4000);
   api["POST /fake/tv"] = async (b) => { if (!FAKE) throw new Error("Not found"); fakeDisp.tv = !!b.on; if (!b.on) fakeDisp.mode = "internal"; return { ok: true }; };
 
   // ---------- sound output: the speakers, headphones or the TV ----------
