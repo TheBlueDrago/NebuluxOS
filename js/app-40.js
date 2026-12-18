@@ -157,7 +157,7 @@
     show();
   };
 
-  // ---------- The App Grid: every app, big, on the whole screen (Nebulux + G, or a hot corner) ----------
+  // ---------- The App Grid: every app, big, on the whole screen (Nebulux + Shift + G, or a hot corner) ----------
   NX.appGrid = () => {
     if (!NX.me) return; let o = $("#nx-grid"); if (o) { o.remove(); return; }
     if (NX.shell) NX.shell.closeFlyouts();
@@ -415,11 +415,11 @@
   addEventListener("keydown", capsCheck, true); addEventListener("keyup", capsCheck, true);
   addEventListener("focusout", (e) => { const n = e.target && e.target.nextElementSibling; if (n && n.classList && n.classList.contains("nx-caps")) n.remove(); }, true);
 
-  // ---------- keys: Nebulux + Space (Quick Search) and Nebulux + G (App Grid); on the USB they come from the window manager ----------
+  // ---------- keys: Nebulux + Space (Quick Search) and Nebulux + Shift + G (App Grid); on the USB they come from the window manager ----------
   addEventListener("keydown", (e) => {
     const win = e.metaKey || (e.getModifierState && e.getModifierState("OS"));
     if (win && e.key === " ") { e.preventDefault(); NX.quickSearch(); }
-    else if (win && /^g$/i.test(e.key)) { e.preventDefault(); NX.appGrid(); }
+    else if (win && e.shiftKey && /^g$/i.test(e.key)) { e.preventDefault(); NX.appGrid(); } // 4.10.0: Nebulux + G is Game Bar
     else if (win && (e.key === "+" || e.key === "=")) { e.preventDefault(); NX.magnifier.zoom(1); }
     else if (win && (e.key === "-" || e.key === "_")) { e.preventDefault(); NX.magnifier.zoom(-1); }
     else if (win && e.key === "Escape" && NX.magnifier.level() > 1) { e.preventDefault(); NX.magnifier.zoom(0); }

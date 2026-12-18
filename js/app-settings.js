@@ -114,6 +114,7 @@
           <h3>More</h3>${link("info", "About", "Device specifications, kernel and version", "about")}`;
         if (pg === "network") return `<h3>Wi-Fi</h3>${NX.native ? nativeWifi(p) : `${row("wifi", "Wi-Fi", p.airplane ? "Airplane mode is on" : !p.wifi ? "Off: web searches and web apps won't open" : NX.online() ? "Connected to the internet (through this computer's connection)" : "Not connected: this computer is offline", toggle("wifi", p.wifi && !p.airplane))}`}
           <h3>More</h3>${row("plane", "Airplane mode", "Turns off Wi-Fi and Bluetooth", toggle("airplane", p.airplane))}
+          ${NX.native ? `<h3>VPN</h3><div class="s-card s-hw" id="s-vpn"><p class="s-note">Checking...</p></div>` : ""}
           ${NX.native ? `<h3>Mobile hotspot</h3><div class="s-card s-hw" id="s-hot"><p class="s-note">Checking...</p></div>` : ""}
           ${NX.native ? `<h3>Known networks</h3><div class="s-card s-hw" id="s-known"><p class="s-note">Checking...</p></div>
           <div class="s-card s-hw"><div class="s-bth"><span class="s-hwt">${NX.icon("wifi", 20)}<b>Join a hidden network</b></span><span class="s-hwc"><button class="btn" id="s-hidgo">Join</button></span></div><form class="s-hidf" id="s-hidf" hidden><input name="ssid" maxlength="32" placeholder="Network name" aria-label="Network name" autocomplete="off"><input name="pw" type="password" maxlength="63" placeholder="Password (leave empty if it has none)" aria-label="Password" autocomplete="off"><button class="btn primary" type="submit">Connect</button><p class="s-msg" id="s-hidmsg"></p></form></div>` : ""}
@@ -502,7 +503,7 @@
           } catch (e) { m.textContent = e && e.name === "NotFoundError" ? "No device was picked." : e && e.name === "SecurityError" ? "The browser blocked Bluetooth here. Open Nebulux OS from a web address (https) to use it." : "Couldn't reach Bluetooth: " + (e && e.message || "unknown error"); }
         };
         body.querySelectorAll("[data-btrm]").forEach((b) => (b.onclick = () => { const L = NX.data("bt-devices", []); L.splice(+b.dataset.btrm, 1); NX.setData("bt-devices", L); draw(); }));
-        if (NX.native && page === "network") { fillWifi(); wireTrouble(); fillKnown(); wireHidden(); fillHot(); }
+        if (NX.native && page === "network") { fillWifi(); wireTrouble(); fillKnown(); wireHidden(); fillHot(); if (NX.vpnFill) NX.vpnFill(body.querySelector("#s-vpn")); }
         if (NX.native && page === "devices") { fillBt(); fillPrinters(); }
         { const sb = body.querySelector("#s-scan"); if (sb) sb.onclick = () => NX.open("scan"); }
         { const fb = body.querySelector("#s-family"); if (fb) fb.onclick = () => NX.open("family"); }

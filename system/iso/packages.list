@@ -141,3 +141,7 @@ ufw
 clamav clamav-freshclam
 # Scan: scanners and all-in-one printers, on the network or by USB (4.9.8)
 sane-utils sane-airscan
+# VPN: OpenVPN files from VPN services (WireGuard is built into NetworkManager) (4.10.0)
+network-manager-openvpn
+# Remote Desktop Connection: use a Windows PC from here (4.10.0)
+freerdp2-x11
