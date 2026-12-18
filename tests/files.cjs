@@ -1191,7 +1191,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => NX.macBin()); await wait(100);
   ok(await p.evaluate(() => !!document.querySelector("#tb-macbin") && getComputedStyle(document.querySelector("#icons .dbin") || document.body).display !== "block"), "the dock ends with the Recycle Bin");
   await p.evaluate(() => NX.aboutPC()); await wait(200);
-  ok(await p.evaluate(() => { const o = document.querySelector("#nx-about"); const ok = !!o && /Version 4/.test(o.textContent); if (o) o.remove(); return ok; }), "About This PC shows the version");
+  ok(await p.evaluate(() => { const o = document.querySelector("#nx-about"); const ok = !!o && new RegExp("Version " + NX.version.replace(/\./g, "\\.")).test(o.textContent); if (o) o.remove(); return ok; }), "About This PC shows the version");
   await p.keyboard.down("Control"); await p.keyboard.press("ArrowUp"); await p.keyboard.up("Control"); await wait(300);
   ok(await p.evaluate(() => { const t = document.querySelector("#taskview"); const ok = !!t && !t.hidden; NX.shell.closeFlyouts(); if (t) t.hidden = true; return ok; }), "Ctrl + Up shows all windows, like Mission Control");
   await p.evaluate(() => { NX.closeAll(); document.querySelector("#tb-start").click(); }); await wait(300);
