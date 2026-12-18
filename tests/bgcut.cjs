@@ -45,4 +45,7 @@ ok(bgCut(pic(300, 200, (x, y) => [100 + x * 0.3, 120, 140])) === null, "a pictur
 // 11. two things on one background both stay
 { const W = 500, H = 300, a = circle(140, 150, 70), b = circle(360, 150, 60), inn = (x, y) => a(x, y) || b(x, y); judge("two things", pic(W, H, (x, y) => a(x, y) ? [30, 30, 200] : b(x, y) ? [200, 120, 0] : [245, 245, 240]), inn); }
 
+// 12. a busy picture with no clear background: it says so instead of keeping nearly everything
+{ seed = 11; const im = pic(400, 300, (x, y) => { const k = (Math.floor(x / 9) * 7 + Math.floor(y / 11) * 13) % 5; return [[200, 40, 40], [40, 160, 60], [30, 60, 200], [230, 210, 40], [20, 20, 20]][k]; });
+  ok(bgCut(im) === null, "a busy picture with no clear background gives nothing (Paint and Photos say why)"); }
 console.log(pass + " passed, " + fail + " failed in " + ((Date.now() - t0) / 1000).toFixed(1) + " s"); process.exitCode = fail ? 1 : 0;

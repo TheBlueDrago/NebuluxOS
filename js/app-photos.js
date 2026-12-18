@@ -256,7 +256,7 @@
             const bm = await createImageBitmap(await (await fetch(im.dataset.orig)).blob()), W = bm.width, H = bm.height, cv = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
             const s = cv(W, H), sg = s.getContext("2d", { willReadFrequently: true }); sg.drawImage(bm, 0, 0); const id = sg.getImageData(0, 0, W, H);
             if (!bgMask) { await new Promise((ok) => setTimeout(ok, 30)); bgMask = NX.bgCut(id) || false; }
-            if (!bgMask) { NX.toast("Photos couldn't tell the background from the rest of this picture."); ed.bg = was; return; }
+            if (!bgMask) { NX.toast("Photos couldn't find a clear background in this picture. It works best when the background is plain, faded or blurry."); ed.bg = was; return; }
             for (let q = 0; q < bgMask.length; q++) id.data[q * 4 + 3] = id.data[q * 4 + 3] * bgMask[q] / 255; sg.putImageData(id, 0, 0);
             const o = cv(W, H), og = o.getContext("2d");
             if (k === "blur") { const r = Math.max(4, Math.round(Math.max(W, H) / 90)); og.filter = "blur(" + r + "px)"; og.drawImage(bm, -r * 2, -r * 2, W + r * 4, H + r * 4); og.filter = "none"; }

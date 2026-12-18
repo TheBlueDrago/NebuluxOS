@@ -80,7 +80,7 @@
       let s = 0; for (let dy = -W; dy <= W; dy += W) s += M[i + dy - 1] + M[i + dy] + M[i + dy + 1]; S[i] = s / 9; }
     M.set(S);
     let kept = 0; for (let i = 0; i < N; i++) if (M[i] > 127) kept++;
-    if (kept < N * 0.002) return null;
+    if (kept < N * 0.002 || kept > N * 0.94) return null; // nothing found, or no clear background (a busy room behind someone)
     return M;
   }
 

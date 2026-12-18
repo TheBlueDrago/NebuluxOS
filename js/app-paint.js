@@ -91,7 +91,7 @@
       // 5.0.4: the background is found from the picture's edges (js/bgcut.js), so fades, shadows and grainy walls go too, and the edge is soft
       function backdrop() {
         drop(); const im = g().getImageData(0, 0, W, H), m = NX.bgCut ? NX.bgCut(im) : null;
-        if (!m) { NX.toast("Paint couldn't tell the background from the rest of the picture."); return; }
+        if (!m) { NX.toast("Paint couldn't find a clear background in this picture. It works best when the background is plain, faded or blurry."); return; }
         snap(); const d = im.data; for (let i = 0; i < m.length; i++) d[i * 4 + 3] = d[i * 4 + 3] * m[i] / 255;
         g().putImageData(im, 0, 0); L[cur].kept = null; NX.toast("The background is see-through. Save as .png to keep it that way. Ctrl + Z brings it back.");
       }
