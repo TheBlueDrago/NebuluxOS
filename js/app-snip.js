@@ -30,11 +30,11 @@
       // ---- one picture, with what you put on it ----
       const acts = () => v.querySelector(".sn-acts");
       async function load(path) {
-        if (!(await safe())) return; file = path; marks = []; redo = []; saved = true; cropping = false; v.className = "sn-view snx-ed"; v.innerHTML = `<div class="snx-pic"><img alt="Your screenshot" draggable="false"><canvas></canvas></div><div class="sn-acts"></div>`;
+        if (!(await safe())) return; file = path; qrHit = null; marks = []; redo = []; saved = true; cropping = false; v.className = "sn-view snx-ed"; v.innerHTML = `<div class="snx-pic"><img alt="Your screenshot" draggable="false"><canvas></canvas></div><div class="sn-acts"></div>`;
         img = v.querySelector("img"); img.src = await NX.fs.url(path); await img.decode().catch(() => {}); if (!img || !img.naturalWidth) { NX.toast("That picture can't be opened."); return home(); }
         const c = v.querySelector("canvas"); c.width = img.naturalWidth; c.height = img.naturalHeight; hook(c); drawBar(); main(); fit(); paint();
         // like a phone's camera: a QR code in the screenshot is noticed by itself, and a button shows what it says
-        qrHit = null; const mine = path; if (NX.qrFromPicture) setTimeout(async () => { const r = await NX.qrFromPicture(img.src, 2000); if (dead || file !== mine || !r) return; qrHit = r; if (!cropping) { main(); fit(); } }, 60);
+        const mine = path; if (NX.qrFromPicture) setTimeout(async () => { const r = await NX.qrFromPicture(img.src, 2000); if (dead || file !== mine || !r) return; qrHit = r; if (!cropping) { main(); fit(); } }, 60);
       }
       function fit() { const p = v.querySelector(".snx-pic"); if (!p || !img || !img.naturalWidth) return; const a = acts(), k = Math.min(1, (v.clientWidth - 28) / img.naturalWidth, (v.clientHeight - (a ? a.offsetHeight : 0) - 40) / img.naturalHeight); p.style.width = Math.max(20, img.naturalWidth * k) + "px"; p.style.height = Math.max(20, img.naturalHeight * k) + "px"; }
       const ro = new ResizeObserver(fit); ro.observe(v);
