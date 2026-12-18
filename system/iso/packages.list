@@ -72,6 +72,8 @@ dosfstools
 xdotool
 # touchpad gestures (4.10.1): libinput debug-events reads the swipes
 libinput-tools
+# Mouse keys (4.10.1): the number pad moves the pointer
+xkbset
 xclip
 wmctrl
 flatpak

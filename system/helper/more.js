@@ -1053,6 +1053,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./power.js")({ api, run, FAKE });
   require("./voicetype.js")({ api, run, FAKE, event: event || (() => {}) });
   require("./gestures.js")({ api, FAKE, event: event || (() => {}) });
+  require("./mousekeys.js")({ api, run, FAKE });
   require("./rdp.js")({ api, FAKE, HOME, event: event || (() => {}) });
   require("./tasks.js")({ api, run, FAKE });
   require("./printers.js")({ api, run, FAKE, HOME });

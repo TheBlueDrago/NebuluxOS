@@ -506,6 +506,19 @@ async function part(b, name, fn) {
     ok(await until(() => { const i = document.querySelector("#s-gest [data-pref=gestures]"); return i && i.checked && /Three fingers up shows every window/.test(document.querySelector("#s-gest").textContent); }, 8000), "Settings > Bluetooth & devices > Touchpad has the gestures switch");
     await p.evaluate(() => { while (NX.desks.list().length > 1) NX.desks.remove(NX.desks.list()[1].id); NX.closeAll(); });
   });
+  await part(b, "Mouse keys", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const st = async () => (await p.evaluate(async (q) => (await fetch("/api/mousekeys", { headers: q })).json(), H)).on;
+    await p.evaluate(() => NX.open("settings", { page: "access" }));
+    ok(await until(() => !!document.querySelector("#s-mkeys [data-pref=mouseKeys]"), 8000), "Settings > Accessibility > Keyboard has Mouse keys");
+    await p.evaluate(() => document.querySelector("#s-mkeys [data-pref=mouseKeys]").click());
+    ok(await until(async (q) => (await (await fetch("/api/mousekeys", { headers: q })).json()).on, 4000, H), "turning it on turns on the number pad pointer");
+    ok(await p.evaluate(() => NX.prefs().mouseKeys === true && /On/.test(document.querySelector("#s-mkeys .tg span").textContent)), "and it's kept");
+    await p.evaluate(() => document.querySelector("#s-mkeys [data-pref=mouseKeys]").click());
+    ok(await until(async (q) => !(await (await fetch("/api/mousekeys", { headers: q })).json()).on, 4000, H), "and off");
+    ok(!(await st()), "off at the end");
+    await p.evaluate(() => NX.closeAll());
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
