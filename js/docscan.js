@@ -43,6 +43,8 @@
     let c = [[0, 0, Infinity], [0, 0, -Infinity], [0, 0, -Infinity], [0, 0, Infinity]];
     for (const p of top) { const x = p % w + .5, y = ((p / w) | 0) + .5, a = x + y, b = x - y;
       if (a < c[0][2]) c[0] = [x, y, a]; if (b > c[1][2]) c[1] = [x, y, b]; if (a > c[2][2]) c[2] = [x, y, a]; if (b < c[3][2]) c[3] = [x, y, b]; }
+    // a hair inside the edge, so none of the table shows along the scan's sides
+    const cx = (c[0][0] + c[1][0] + c[2][0] + c[3][0]) / 4, cy = (c[0][1] + c[1][1] + c[2][1] + c[3][1]) / 4; c = c.map(([x, y, z]) => [x + (cx - x) * .012, y + (cy - y) * .012, z]);
     const Q = c.map(([x, y]) => [x / w, y / h]), area = Math.abs(Q.reduce((s, p, i) => { const q = Q[(i + 1) % 4]; return s + p[0] * q[1] - q[0] * p[1]; }, 0)) / 2;
     if (area < .1) return null;
     // the page's own light against what is around it: if they are close, it is not a page on a table

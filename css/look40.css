@@ -3277,3 +3277,6 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .cam-dochow{display:flex;gap:4px;padding:4px;border-radius:20px;background:#ffffff12}
 .cam-dochow button{padding:6px 14px;border-radius:16px;font-size:13px;font-weight:600;color:#cfc8ee}.cam-dochow button.on{background:#fff;color:#111}
 .cam-docsp{flex:1}
+.cam-shoot.gone{visibility:hidden}
+.cam-modes button{white-space:nowrap}
+.cam.cam-editing .cam-bar{display:none}

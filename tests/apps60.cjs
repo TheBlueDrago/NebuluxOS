@@ -1466,7 +1466,7 @@ async function part(b, name, fn) {
     ok(await p.evaluate((C) => !!document.querySelector(C + '.cam-modes [data-mode="qr"]'), C), "there is a QR code mode next to Photo and Video");
     ok(await p.evaluate((C) => document.querySelector(C + ".cam-qr").hidden, C), "nothing is read in Photo mode");
     await p.click(C + '.cam-modes [data-mode="qr"]');
-    ok(await p.evaluate((C) => document.querySelector(C + ".cam-shoot").hidden, C), "in QR code mode the shutter button goes away");
+    ok(await p.evaluate((C) => getComputedStyle(document.querySelector(C + ".cam-shoot")).visibility === "hidden", C), "in QR code mode the shutter button goes away");
     ok(await until((C) => { const x = document.querySelector(C + ".cam-qr"); return x && !x.hidden && /Wi-Fi network/.test(x.textContent) && /Neighbor 5G/.test(x.textContent); }, 8000, C), "pointing it at a Wi-Fi code shows the network's name",
       await p.evaluate((C) => document.querySelector(C + ".cam-qr").textContent, C));
     ok(await p.evaluate((C) => !/rightpass1/.test(document.querySelector(C + ".cam-qr").textContent), C), "the password is not shown on screen");
@@ -1477,15 +1477,16 @@ async function part(b, name, fn) {
     await p.evaluate(() => { NX.wins.get("camera").cam.qrShow("https://example.com/menu"); });
     ok(await p.evaluate((C) => { const x = document.querySelector(C + ".cam-qr"); return /Website/.test(x.textContent) && /example\.com\/menu/.test(x.textContent) && !!x.querySelector('[data-qr="open"]'); }, C), "a link shows Website with Open");
     await p.click(C + '.cam-modes [data-mode="photo"]');
-    ok(await p.evaluate((C) => document.querySelector(C + ".cam-qr").hidden && !document.querySelector(C + ".cam-shoot").hidden, C), "back in Photo mode the card goes and the shutter comes back");
+    ok(await p.evaluate((C) => document.querySelector(C + ".cam-qr").hidden && getComputedStyle(document.querySelector(C + ".cam-shoot")).visibility === "visible", C), "back in Photo mode the card goes and the shutter comes back");
     await p.evaluate(() => NX.closeAll());
     // Photos: Read QR code on a saved picture of a code
     const up = await p.evaluate(async () => {
       const q = qrcode(0, "M"); q.addData("https://example.com/menu"); q.make(); const n = q.getModuleCount(), s = 8, c = document.createElement("canvas"); c.width = c.height = (n + 8) * s + 60; const g = c.getContext("2d");
       g.fillStyle = "#e8e3d8"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#fff"; g.fillRect(30, 30, (n + 8) * s, (n + 8) * s); g.fillStyle = "#222"; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(30 + (x + 4) * s, 30 + (y + 4) * s, s, s);
-      const r = await NX.fs.upload("/Pictures", "Menu code.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Menu code.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
     ok(await until(() => !!document.querySelector(".win[data-app=photos] .ph-more") && document.querySelector(".win[data-app=photos] .ph-more").offsetWidth > 0, 8000), "Photos shows the picture");
-    await p.click(".win[data-app=photos] .ph-more"); await wait(200);
+    await wait(500); await p.click(".win[data-app=photos] .ph-more");
+    if (!(await until(() => [...document.querySelectorAll("#ctx button[data-i]")].some((b) => /Read QR code/.test(b.textContent)), 3000))) { await wait(800); await p.click(".win[data-app=photos] .ph-more"); await wait(400); }
     const item = await p.evaluateHandle(() => [...document.querySelectorAll("#ctx button[data-i]")].find((b) => /Read QR code/.test(b.textContent)));
     ok(!!(await item.evaluate((b) => !!b)), "its More menu has Read QR code");
     await item.evaluate((b) => b.click());
@@ -1505,14 +1506,14 @@ async function part(b, name, fn) {
     ok(await until(() => { const v = document.querySelector(".win[data-app=camera] video"); return v && v.videoWidth > 0; }), "the Camera shows the picture");
     const C = ".win[data-app=camera] ";
     await p.click(C + '.cam-modes [data-mode="doc"]');
-    ok(await until((C) => { const s = document.querySelector(C + ".cam-page"); return s && !s.hidden && (s.querySelector("polygon").getAttribute("points") || "").split(" ").length === 4; }, 6000, C), "Document mode outlines the page as it sees it");
+    ok(await until((C) => { const s = document.querySelector(C + ".cam-page"); return s && getComputedStyle(s).display !== "none" && s.getBoundingClientRect().width > 100 && (s.querySelector("polygon").getAttribute("points") || "").split(" ").length === 4; }, 6000, C), "Document mode outlines the page as it sees it");
     await p.click(C + ".cam-shoot");
     ok(await until((C) => { const d = document.querySelector(C + ".cam-doc"); return d && !d.hidden && d.querySelectorAll("circle").length === 4; }, 4000, C), "the shutter keeps the picture still, with four corners to move");
     const Q = await p.evaluate(() => NX.wins.get("camera").cam.docCorners());
     const want = [[200, 70], [450, 90], [430, 440], [170, 420]].map(([x, y]) => [x / 640, y / 480]);
     ok(Q.every(([x, y], k) => Math.hypot(x - want[k][0], y - want[k][1]) < .04), "the corners start on the page's corners", Q.map((q) => q.map((n) => +n.toFixed(3))));
     // a corner moved with the keyboard
-    await p.focus(C + '.cam-doc circle[data-k="0"]'); await p.keyboard.press("ArrowLeft");
+    await p.evaluate((C) => document.querySelector(C + '.cam-doc circle[data-k="0"]').focus(), C); await p.keyboard.press("ArrowLeft");
     const Q2 = await p.evaluate(() => NX.wins.get("camera").cam.docCorners());
     ok(Q2[0][0] < Q[0][0] - .005, "the arrow keys move a corner");
     await p.evaluate(() => NX.wins.get("camera").cam.docCorners([[200, 70], [450, 90], [430, 440], [170, 420]].map(([x, y]) => [x / 640, y / 480])));

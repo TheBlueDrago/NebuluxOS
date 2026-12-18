@@ -25,7 +25,8 @@
       let fx = NX.data("cam-fx", "none"), mirror = NX.data("cam-mirror", true); if (!FX.some((x) => x[0] === fx)) fx = "none";
       const fxCss = () => (FX.find((x) => x[0] === fx) || FX[0])[2];
       const fxBox = $(".cam-fx", body), fxBtn = $(".cam-fxb", body);
-      const fxApply = () => { v.style.filter = fxCss() === "none" ? "" : fxCss(); v.style.transform = `scale(${mirror ? -zoom : zoom},${zoom})`; fxBtn.classList.toggle("on", fx !== "none");
+      const flat = () => mode === "doc" || mode === "qr"; // pages and codes are shown the right way round, never mirrored
+      const fxApply = () => { v.style.filter = fxCss() === "none" ? "" : fxCss(); v.style.transform = `scale(${mirror && !flat() ? -zoom : zoom},${zoom})`; fxBtn.classList.toggle("on", fx !== "none");
         fxBox.innerHTML = FX.map(([k, t]) => `<button data-fx="${k}" role="radio" aria-checked="${k === fx}" class="${k === fx ? "on" : ""}"><i style="filter:${(FX.find((x) => x[0] === k) || FX[0])[2]}"></i><span>${t}</span></button>`).join("") + `<button data-mirror class="cam-mir${mirror ? " on" : ""}" aria-pressed="${mirror}"><span>Mirror</span></button>`; };
       fxBtn.onclick = () => { fxBox.hidden = !fxBox.hidden; fxBtn.setAttribute("aria-expanded", !fxBox.hidden); };
       fxBox.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.hasAttribute("data-mirror")) { mirror = !mirror; NX.setData("cam-mirror", mirror); } else { fx = b.dataset.fx; NX.setData("cam-fx", fx); } fxApply(); };
@@ -111,11 +112,11 @@
         const W = v.videoWidth, H = v.videoHeight, s = Math.min(1, 320 / Math.max(W, H)), w = W / zoom, h = H / zoom; docC.width = Math.round(W * s); docC.height = Math.round(H * s);
         const g = docC.getContext("2d", { willReadFrequently: true }); g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h, 0, 0, docC.width, docC.height);
         docQ = NX.docScan.findPage(g.getImageData(0, 0, docC.width, docC.height));
-        if (!docQ) { pageSvg.hidden = true; docHint.hidden = false; return; }
-        const R = vidRect(); pageSvg.hidden = false; docHint.hidden = true; pageSvg.setAttribute("viewBox", "0 0 " + $(".cam-view", body).clientWidth + " " + $(".cam-view", body).clientHeight);
-        pagePoly.setAttribute("points", docQ.map(([x, y]) => (R.x + (mirror ? 1 - x : x) * R.w).toFixed(1) + "," + (R.y + y * R.h).toFixed(1)).join(" "));
+        if (!docQ) { pageSvg.toggleAttribute("hidden", true); docHint.hidden = false; return; }
+        const R = vidRect(); pageSvg.toggleAttribute("hidden", false); docHint.hidden = true; pageSvg.setAttribute("viewBox", "0 0 " + $(".cam-view", body).clientWidth + " " + $(".cam-view", body).clientHeight);
+        pagePoly.setAttribute("points", docQ.map(([x, y]) => (R.x + x * R.w).toFixed(1) + "," + (R.y + y * R.h).toFixed(1)).join(" "));
       };
-      const docMode = () => { clearInterval(docT); docT = 0; const on = mode === "doc"; pageSvg.hidden = true; docHint.hidden = !on; if (on) docT = setInterval(docTick, 350); else docBox.hidden = true; };
+      const docMode = () => { clearInterval(docT); docT = 0; const on = mode === "doc"; pageSvg.toggleAttribute("hidden", true); docHint.hidden = !on; if (on) docT = setInterval(docTick, 350); else docBox.hidden = true; };
       // the shutter in Document mode: the picture stays still and its corners can be moved
       const docShoot = async () => {
         if (!stream || !v.videoWidth || busy) return;
@@ -125,7 +126,7 @@
         docBox.innerHTML = `<div class="cam-docpic"><canvas></canvas><svg><polygon/>${[0, 1, 2, 3].map((k) => `<circle r="11" data-k="${k}" tabindex="0" role="slider" aria-label="${["Top left", "Top right", "Bottom right", "Bottom left"][k]} corner" aria-valuetext="Move with the arrow keys"/>`).join("")}</svg></div>
           <div class="cam-docbar"><div class="cam-dochow" role="radiogroup" aria-label="Look">${[["clean", "Clean"], ["bw", "Black and white"], ["photo", "Photo"]].map(([k, t]) => `<button data-how="${k}" role="radio" aria-checked="${k === how}" class="${k === how ? "on" : ""}">${t}</button>`).join("")}</div>
           <span class="cam-docsp"></span><button class="btn" data-d="retake">Retake</button><button class="btn primary" data-d="save">Save scan</button></div>`;
-        docBox.hidden = false; pageSvg.hidden = true; docHint.hidden = true; shoot.hidden = true;
+        docBox.hidden = false; body.classList.add("cam-editing"); pageSvg.toggleAttribute("hidden", true); docHint.hidden = true; shoot.hidden = true;
         const cv = $("canvas", docBox), svg = $("svg", docBox), poly = $("polygon", svg), dots = [...svg.querySelectorAll("circle")], pic = $(".cam-docpic", docBox);
         const fit = () => { const r = pic.getBoundingClientRect(), s = Math.min(r.width / W, r.height / H) || 1; cv.style.width = svg.style.width = W * s + "px"; cv.style.height = svg.style.height = H * s + "px"; return { w: W * s, h: H * s }; };
         cv.width = W; cv.height = H; cv.getContext("2d").drawImage(full, 0, 0);
@@ -136,7 +137,7 @@
         svg.onpointermove = (e) => { if (drag < 0) return; const r = svg.getBoundingClientRect(); Q[drag] = [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; drawQ(); };
         svg.onpointerup = svg.onpointercancel = () => { drag = -1; };
         svg.onkeydown = (e) => { const d = e.target.closest("circle"); if (!d) return; const k = +d.dataset.k, st = e.shiftKey ? .05 : .01, m = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key]; if (!m) return; e.preventDefault(); e.stopPropagation(); Q[k] = [Math.max(0, Math.min(1, Q[k][0] + m[0])), Math.max(0, Math.min(1, Q[k][1] + m[1]))]; drawQ(); };
-        const close = () => { ro.disconnect(); docBox.hidden = true; docBox.innerHTML = ""; shoot.hidden = false; docHint.hidden = mode !== "doc"; };
+        const close = () => { ro.disconnect(); body.classList.remove("cam-editing"); docBox.hidden = true; docBox.innerHTML = ""; shoot.hidden = false; docHint.hidden = mode !== "doc"; };
         win.cam.docCorners = (q) => { if (q) { Q = q.map((p) => p.slice()); drawQ(); } return Q.map((p) => p.slice()); };
         docBox.onclick = async (e) => {
           const hb = e.target.closest("[data-how]"); if (hb) { how = hb.dataset.how; NX.setData("cam-doc-how", how); docBox.querySelectorAll("[data-how]").forEach((x) => { x.classList.toggle("on", x === hb); x.setAttribute("aria-checked", x === hb); }); return; }
@@ -153,9 +154,9 @@
           } catch (er) { NX.toast(er.message || "The scan couldn't be saved."); b.disabled = false; b.textContent = "Save scan"; } finally { busy = false; }
         };
       };
-      const qrMode = () => { clearInterval(qrT); qrT = 0; const on = mode === "qr"; shoot.hidden = on; qrHint.hidden = !on || !qrBox.hidden; if (!on) { qrBox.hidden = true; qrLast = ""; } else qrT = setInterval(qrTick, 280); };
+      const qrMode = () => { clearInterval(qrT); qrT = 0; const on = mode === "qr"; shoot.classList.toggle("gone", on); shoot.setAttribute("aria-hidden", on); shoot.tabIndex = on ? -1 : 0; qrHint.hidden = !on || !qrBox.hidden; if (!on) { qrBox.hidden = true; qrLast = ""; } else qrT = setInterval(qrTick, 280); };
       shoot.onclick = () => { if (document.activeElement === shoot) shoot.blur(); return mode === "photo" ? photo() : mode === "video" ? video() : mode === "doc" ? docShoot() : null; };
-      body.querySelector(".cam-modes").onclick = (e) => { const b = e.target.closest("[data-mode]"); if (!b || (rec && rec.state !== "inactive")) return; b.blur(); mode = b.dataset.mode; body.querySelectorAll("[data-mode]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); shoot.classList.toggle("video", mode === "video"); shoot.setAttribute("aria-label", mode === "photo" ? "Take a photo" : "Start recording"); qrMode(); docMode(); };
+      body.querySelector(".cam-modes").onclick = (e) => { const b = e.target.closest("[data-mode]"); if (!b || (rec && rec.state !== "inactive")) return; b.blur(); mode = b.dataset.mode; body.querySelectorAll("[data-mode]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); shoot.classList.toggle("video", mode === "video"); shoot.setAttribute("aria-label", mode === "photo" ? "Take a photo" : "Start recording"); qrMode(); docMode(); fxApply(); };
       $(".cam-timer", body).onclick = (e) => { timer = { 0: 3, 3: 10, 10: 0 }[timer]; const b = e.currentTarget; $("span", b).textContent = timer ? timer + "s" : "Off"; b.setAttribute("aria-label", "Self-timer: " + (timer ? timer + " seconds" : "off")); b.classList.toggle("on", !!timer); };
       $(".cam-last", body).onclick = () => NX.open("photos");
       start();
