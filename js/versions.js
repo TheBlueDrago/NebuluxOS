@@ -2,7 +2,7 @@
 // Made from the release tags by a script; the newest first.
 "use strict";
 window.NX = window.NX || {};
-NX.versions = [["5.0.4","2026-12-18",["QR codes in Camera","Scan documents","Read QR codes in Photos","Background in Photos","QR codes in screenshots","Better Take out the background","Make a PDF in Photos"]],
+NX.versions = [["5.0.4","2026-12-18",["QR codes in Camera","Scan documents","Read QR codes in Photos","Background in Photos","Take things out of a picture in Paint","QR codes in screenshots","Better Take out the background","Make a PDF in Photos"]],
   ["5.0.3","2026-12-18",["Restore points","Snap groups","Recently added apps","More in Quick Settings","Edit in Paint","Copy progress on the taskbar"]],
   ["5.0.2","2026-12-18",["App history","Battery usage by app","Linux apps from the internet","Share Wi-Fi","Resize pictures","Group by","Folder size","Ask me to sign in again","Low battery warnings","File Explorer check boxes","Keyboard repeat","Cleanup recommendations","Startup apps"]],
   ["5.0.1","2026-12-18",["Media controls","Sound in Quick Settings","Pause updates","End task","Quiet over full screen","Clearer notifications"]],

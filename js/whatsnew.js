@@ -6,6 +6,7 @@
     ["QR codes in Camera", "Camera has a QR code mode. Point it at a code and it shows what is inside, with a button to open the link, join the Wi-Fi network, write the email or copy the text. Wi-Fi passwords are never shown."],
     ["Scan documents", "Camera's Document mode finds the page, straightens it and makes it clean and easy to read. Move the corners if you need to, pick Clean, Black and white or Photo, and save it in Documents. Then make it a PDF with one click."],
     ["Read QR codes in Photos", "Right-click a picture in Photos, or open its More menu, and pick Read QR code to see what a code in a saved picture says."],
+    ["Take things out of a picture in Paint", "Select a speck, a wire or a sign, then pick Image, Fill the selection from around it. Paint fills that part in from the colors around it."],
     ["Background in Photos", "Edit a picture in Photos and pick Blur, Take out or White under Background. Photos finds the person or thing in the picture by itself, on the computer."],
     ["QR codes in screenshots", "Snipping Tool notices a QR code in a screenshot by itself and shows a QR code button that says what it is."],
     ["Better Take out the background", "In Paint, Image > Take out the background now also takes away skies that fade, soft shadows and grainy walls, keeps what touches the edge of the picture, and leaves a soft edge."],

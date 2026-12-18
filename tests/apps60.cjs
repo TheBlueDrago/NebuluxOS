@@ -1517,7 +1517,7 @@ async function part(b, name, fn) {
     // a yellow ball in front of a sky that fades, with a little grain: the old way (filling from the corners) left most of the sky
     const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 480; c.height = 320; const g = c.getContext("2d"), s = g.createLinearGradient(0, 0, 0, 320); s.addColorStop(0, "#7fb2ef"); s.addColorStop(1, "#f2f6fb"); g.fillStyle = s; g.fillRect(0, 0, 480, 320);
       const im = g.getImageData(0, 0, 480, 320); let k = 3; for (let i = 0; i < im.data.length; i += 4) { k = (k * 1103515245 + 12345) & 0x7fffffff; const n = (k % 13) - 6; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
-      g.fillStyle = "#e8b020"; g.beginPath(); g.arc(240, 170, 90, 0, 7); g.fill();
+      g.fillStyle = "#e8b020"; g.beginPath(); g.arc(240, 170, 90, 0, 7); g.fill(); g.fillStyle = "#101010"; g.fillRect(55, 55, 10, 10);
       const r = await NX.fs.upload(await NX.folder("Pictures"), "Ball in the sky.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("paint", { path: r.path }); return r.path; });
     ok(await until(() => { const w = NX.wins.get("paint"); return w && w.paintTest && w.paintTest.size()[0] === 480; }), "Paint opens the picture");
     await p.evaluate(() => NX.wins.get("paint").paintTest.cutBg()); await wait(300);
@@ -1525,6 +1525,14 @@ async function part(b, name, fn) {
     ok(r.mid === 255, "the ball stays", r.mid); ok(r.corners.every((a) => a < 20), "the whole fading, grainy sky goes", r.corners);
     await p.evaluate(() => NX.wins.get("paint").paintTest.undo()); await wait(200);
     ok(await p.evaluate(() => NX.wins.get("paint").paintTest.alpha(3, 3) === 255), "Ctrl + Z brings the background back");
+    // Fill the selection from around it: the dark speck in the sky goes, and nothing outside the selection changes
+    const spot = await p.evaluate(() => { const t = NX.wins.get("paint").paintTest; return { dark: t.pixel(60, 60), sky: t.pixel(40, 60), out: t.pixel(30, 30) }; });
+    ok(spot.dark.every((v) => v < 40), "the test picture has a dark speck in the sky", spot);
+    await p.evaluate(() => NX.wins.get("paint").paintTest.fillFrom(52, 52, 16, 16)); await wait(200);
+    const after = await p.evaluate(() => { const t = NX.wins.get("paint").paintTest; return { mid: t.pixel(60, 60), out: t.pixel(30, 30), sel: t.sel() }; });
+    ok(after.mid.every((v, k) => Math.abs(v - spot.sky[k]) < 24) && after.out.join() === spot.out.join() && !after.sel, "Fill the selection from around it: the speck becomes sky, and only there", { spot, after });
+    await p.evaluate(() => NX.wins.get("paint").paintTest.undo()); await wait(100);
+    ok(await p.evaluate(() => NX.wins.get("paint").paintTest.pixel(60, 60).every((v) => v < 40)), "and Ctrl + Z brings the speck back");
     await p.evaluate(async (path) => { const w = NX.wins.get("paint"); w.mayClose = async () => true; NX.close("paint", true); await NX.fs.remove([path], true); }, path);
   });
   await part(b, "Photos background: blur, take out, white", async (p) => {
