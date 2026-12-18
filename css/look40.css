@@ -3194,3 +3194,12 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .ok-sug button:hover{background:color-mix(in srgb,var(--accent) 30%,transparent)}
 /* 4.10.2: the on-screen keyboard keeps its centering while it slides in (it used to jump sideways as it opened) */
 @keyframes oskIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translateX(-50%)}}
+/* 5.0.2: Task Manager's App history and Settings' Battery usage by app */
+.hist .tm-hd,.hist .tm-row{grid-template-columns:minmax(0,1fr) 104px 104px}.tm.tiny .hist .tm-hd,.tm.tiny .hist .tm-row{grid-template-columns:minmax(0,1fr) 78px 78px}
+.tm-hist{display:flex;align-items:center;gap:10px;padding:8px 10px 8px 18px;border-bottom:1px solid var(--line);font-size:12.5px;color:var(--sub)}.tm-hist>span{flex:1;min-width:0}.tm-hist .tm-cmd{flex:none}
+.tm.tiny .tm-hist{padding-left:12px}.tm.tiny .tm-hist .tm-cmd{width:auto;padding:0 10px}.tm.tiny .tm-hist .tm-cmd span{display:inline}
+.s-bapps{display:flex;flex-direction:column;gap:4px}.s-bah{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:4px}.s-bah>span{flex:1 1 200px;display:flex;flex-direction:column;gap:2px;min-width:0}.s-bah small{color:var(--sub);font-size:12px}
+.s-bal{display:flex;flex-direction:column}.s-bal .s-note{margin:4px 0}.s-bam{font-size:12px}
+.s-bar{display:flex;align-items:center;gap:12px;padding:8px 4px;border-top:1px solid var(--line)}.s-bar:first-of-type{border-top:0}.s-bai{flex:none;display:grid;place-items:center;width:28px}
+.s-bat{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.s-bat b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.s-bat small{color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-bat i{display:block;height:4px;border-radius:2px;background:linear-gradient(90deg,var(--accent) var(--w),color-mix(in srgb,var(--sub) 22%,transparent) var(--w))}.s-bap{flex:none;min-width:58px;text-align:right;font-variant-numeric:tabular-nums;font-size:13px}

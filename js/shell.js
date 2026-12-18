@@ -190,11 +190,13 @@
   // after the computer sleeps, sign in again (Guest has no password, so it just carries on)
   // startup apps (Settings > Apps): opened once each time someone signs in (not when coming back from the lock screen)
   document.addEventListener("nx:signin", (e) => { if (e.detail && e.detail.back) return; const L = (NX.prefs().startup || []).filter((id) => NX.apps[id] && !NX.wins.has(id)); if (!L.length) return; setTimeout(() => L.forEach((id, i) => setTimeout(() => NX.me && NX.open(id), i * 250)), 1200); });
-  document.addEventListener("nx:resumed", () => { if (NX.me && !NX.me.guest && $("#lock").hidden) lockKeep(); });
+  // 5.0.2: Settings > Accounts > "Ask me to sign in again" can be Never, so waking up goes straight back to the desktop
+  const wakeAsks = () => NX.prefs().wakeSignIn !== "never";
+  document.addEventListener("nx:resumed", () => { if (NX.me && !NX.me.guest && $("#lock").hidden && wakeAsks()) lockKeep(); });
   function lockKeep() { if (!NX.me) return; lockedBy = NX.me.id; if (NX.lockNextSave) NX.lockNextSave(); closeFlyouts(); lock(true); }
   // Sleep: the computer sleeps (on the real OS); press a key or click to wake it, then sign in again
   function sleep() {
-    closeFlyouts(); lockKeep();
+    closeFlyouts(); if (wakeAsks() || (NX.me && NX.me.guest)) lockKeep();
     if (NX.native) { setTimeout(() => NX.api("POST", "/power", { kind: "sleep" }).catch((e) => NX.toast(e.message)), 400); return; }
     const o = $("#off"); o.hidden = false; o.innerHTML = ""; o.classList.add("sleeping");
     const wake = () => { o.hidden = true; o.classList.remove("sleeping"); removeEventListener("keydown", wake, true); o.removeEventListener("pointerdown", wake); };

@@ -6,6 +6,7 @@
   const NX = window.NX, esc = NX.esc, ic = (d) => `<svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const TABS = [["procs", "Processes", '<rect x="4" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="4" width="6.500" height="6.500" rx="1.500"/><rect x="4" y="13.500" width="6.500" height="6.500" rx="1.500"/><rect x="13.500" y="13.500" width="6.500" height="6.500" rx="1.500"/>'],
     ["perf", "Performance", '<rect x="3.500" y="4.500" width="17" height="15" rx="2.500"/><path d="M6.500 13h2.500l2-4.500 2.500 7 1.700-2.500h2.300"/>'],
+    ["hist", "App history", '<path d="M4 12a8 8 0 1 0 2.400-5.700"/><path d="M4 4.500V9h4.500"/><path d="M12 8v4.500l3 1.800"/>'],
     ["startup", "Startup apps", '<path d="M12 3.500a8.500 8.500 0 1 0 8.500 8.500"/><path d="M12 7.500V12l3 2"/><path d="M16 3.500h4.500V8M20.500 3.500l-5 5"/>'],
     ["details", "Details", '<path d="M8.500 6.500H20M8.500 12H20M8.500 17.500H20"/><path d="M4.300 6.500h.01M4.300 12h.01M4.300 17.500h.01" stroke-width="2.600"/>'],
     ["services", "Services", '<circle cx="12" cy="12" r="3"/><path d="M12 3.500v2.300M12 18.200v2.300M3.500 12h2.300M18.200 12h2.300M6 6l1.600 1.600M16.400 16.400L18 18M18 6l-1.600 1.600M7.600 16.400L6 18"/>']];
@@ -17,6 +18,7 @@
   const plain = (s) => String(s || "").toLowerCase().replace(/[-.]?bin$/, "").replace(/[^a-z0-9]/g, ""), KNOWN = { soffice: "libreoffice", oosplash: "libreoffice", telegramdesktop: "telegram", thunderbirdesr: "thunderbird", steamwebhelper: "steam", code: "vscode", gimp210: "gimp", gimp30: "gimp" };
   // which app in Nebulux OS a running program is
   const appOf = (n) => { const k = plain(n); if (!k) return null; const id = KNOWN[k] || Object.keys(NX.apps).find((i) => NX.apps[i].native && (i === k || plain(NX.apps[i].name) === k)); return id && NX.apps[id] ? id : null; };
+  NX.taskAppOf = appOf;
 
   NX.apps.taskmgr = { name: "Task Manager", icon: "taskmgr", builtIn: true, w: 900, h: 620, minW: 360, minH: 380, desc: "See open apps, end one that's stuck, and watch how busy the computer is.",
     open(body, win, opts) {
@@ -88,6 +90,25 @@
         if (!NX.native) return only("Every process shows here on the real Nebulux OS."); if (!procs) return only(err || "Looking at what's running...");
         const L = procs.filter(found).sort(by), host = frame(heads([["name", "Name"], ["pid", "ID"], ["cpu", "CPU"], ["mem", "Memory"]]), "det"); cnt.textContent = q ? L.length + " found" : (total || procs.length) + " running";
         rows(host, L.map((p) => ({ k: "p" + p.pid, c: "tm-row tm-pr" + ("p" + p.pid === sel ? " on" : ""), t: p.cmd, h: `<span class="tm-app"><b>${esc(p.name)}</b><em class="l">${esc(p.cmd || "")}</em></span><span class="tm-n">${p.pid}</span><span class="tm-n">${p.cpu.toFixed(1)}%</span><span class="tm-n">${size(p.mem)}</span>` }))); none(L.length ? "" : `Nothing running matches "${q}".`); ends();
+      }
+      // ---------- App history (5.0.2): how long each app kept the processor busy in the last 7 days, in all and on battery ----------
+      let usage = null, usageAt = 0, usageBusy = false;
+      async function drawHist() {
+        endB.disabled = true; if (!NX.native) return only("App history shows here on the real Nebulux OS.");
+        if (!usage || Date.now() - usageAt > 30000) {
+          if (usageBusy) return; usageBusy = true; if (!usage) only("Looking...");
+          try { usage = await NX.appUse(7); usageAt = Date.now(); } catch (e) { usageBusy = false; if (tab === "hist") only(e.message); return; }
+          usageBusy = false; if (tab !== "hist") return;
+        }
+        const u = usage, L = u.rows.filter((g) => g.sec >= 0.5 && (!q || g.name.toLowerCase().includes(q))).map((g) => ({ ...g, cpu: g.sec })).sort(by);
+        const host = frame(`<div class="tm-hist"><span>Since ${esc(NX.appUseSince(u.since))}, how long each app kept the processor busy</span><button class="tm-cmd" data-a="clearhist">${NX.icon("trash", 15)}<span>Delete usage history</span></button></div>` + heads([["name", "Name"], ["cpu", "CPU time"], ["bat", "On battery"]]), "hist");
+        cnt.textContent = q ? L.length + " found" : "";
+        rows(host, L.map((g) => ({ k: "h" + g.k, c: "tm-row", t: g.sub || "", h: `<span class="tm-app">${NX.icon(g.icon, 22)}<b>${esc(g.name)}</b></span><span class="tm-n tm-h" style="${heat(g.sec, u.rows[0] ? u.rows[0].sec : 1)}">${NX.cpuTime(g.sec)}</span><span class="tm-n">${g.bat >= 0.5 ? NX.cpuTime(g.bat) : "-"}</span>` })));
+        none(L.length ? "" : q ? `No app matches "${q}".` : "Nothing has been counted yet. Apps show here after Nebulux OS has been on for a few minutes.");
+      }
+      async function clearHist() {
+        const yes = await NX.ask(body, { title: "Delete usage history?", text: "App history and Battery usage by app start counting again from now.", ok: "Delete", danger: true }); if (!yes) return;
+        try { await NX.api("POST", "/appuse/clear", {}); usage = null; NX.toast("Usage history deleted."); } catch (e) { NX.toast(e.message); } if (tab === "hist") draw();
       }
       async function drawServices() {
         endB.disabled = true; if (!NX.native) return only("Services show here on the real Nebulux OS.");
@@ -186,9 +207,9 @@
         } catch (e) { /* try again next time */ } finally { busy = false; }
         if (NX.wins.get("taskmgr") === win && tab !== "startup" && tab !== "services") draw();
       }
-      const draw = () => ({ procs: drawProcs, perf: drawPerf, startup: drawStartup, details: drawDetails, services: drawServices })[tab]();
+      const draw = () => ({ procs: drawProcs, perf: drawPerf, hist: drawHist, startup: drawStartup, details: drawDetails, services: drawServices })[tab]();
       function setTab(t) {
-        if (!TABS.some((x) => x[0] === t)) t = "procs"; if (t !== tab) { q = ""; qi.value = ""; sel = null; services = null; } tab = t; body.dataset.at = t; if ((sort === "pid" && t === "procs") || (sort === "io" && t === "details")) sort = "cpu";
+        if (!TABS.some((x) => x[0] === t)) t = "procs"; if (t !== tab) { q = ""; qi.value = ""; sel = null; services = null; } tab = t; body.dataset.at = t; if ((sort === "pid" && t === "procs") || (sort === "io" && t === "details") || (sort === "bat" && t !== "hist") || (t === "hist" && !["name", "cpu", "bat"].includes(sort))) sort = "cpu";
         body.querySelectorAll("[data-tab]").forEach((b) => { const on = b.dataset.tab === t; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
         $(".tm-top h2").textContent = TABS.find((x) => x[0] === t)[1]; cnt.textContent = ""; draw(); if ((t === "details" || t === "procs") && NX.native) tick();
       }
@@ -206,7 +227,7 @@
         const s = e.target.closest("[data-sort]"); if (s) { if (sort === s.dataset.sort) desc = !desc; else { sort = s.dataset.sort; desc = true; } NX.setData("tm-sort", sort === "pid" ? "cpu" : sort); return draw(); }
         const g = e.target.closest("[data-part]"); if (g) { const k = g.dataset.part; if (shut.has(k)) shut.delete(k); else shut.add(k); NX.setData("tm-shut", [...shut]); return draw(); }
         const l = e.target.closest("[data-look]"); if (l) { look = l.dataset.look; return drawPerf(); }
-        const a = e.target.closest("[data-a]"), k = a && a.dataset.a; if (k === "run") return NX.runBox && NX.runBox(); if (k === "end") return end(sel); if (k === "each") { each = !each; NX.setData("tm-each", each); return drawPerf(); } if (k === "more") return settings(a);
+        const a = e.target.closest("[data-a]"), k = a && a.dataset.a; if (k === "run") return NX.runBox && NX.runBox(); if (k === "end") return end(sel); if (k === "each") { each = !each; NX.setData("tm-each", each); return drawPerf(); } if (k === "more") return settings(a); if (k === "clearhist") return clearHist();
         const r = e.target.closest(".tm-pr"); if (r) { pick(r.dataset.k); box.focus({ preventScroll: true }); }
       });
       box.addEventListener("dblclick", (e) => { const r = e.target.closest(".tm-pr"); if (r && tab === "procs") goTo(items.get(r.dataset.k)); });
