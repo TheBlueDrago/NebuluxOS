@@ -1,4 +1,4 @@
-// Nebulux OS system helper: the real command line behind Terminal (4.9.7). Each tab is a real shell in its own screen of letters.
+// Nebulux OS system helper: the real command line behind Terminal (4.9.6). Each tab is a real shell in its own screen of letters.
 // What it writes goes to the page over the same live line as the shortcuts (as base64, so nothing gets lost), in small
 // bundles; when a program writes faster than the page can show, it waits. No extra software: the system's own "script" makes
 // the screen, "stty" gives it a new size. The shell runs as the person who is signed in, never as root.

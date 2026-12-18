@@ -1,4 +1,4 @@
-// The heart of Terminal (4.9.7): a screen of letters that understands what command-line programs write (colors, moving the
+// The heart of Terminal (4.9.6): a screen of letters that understands what command-line programs write (colors, moving the
 // cursor, full-screen programs like editors and top, wide letters, lines you can scroll back to). No drawing here, so it can
 // be tested on its own: node tests/term.cjs. js/app-term.js shows it.
 "use strict";

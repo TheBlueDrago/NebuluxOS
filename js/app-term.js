@@ -1,4 +1,4 @@
-// Terminal, made new in 4.9.7: a real command line in tabs. Any command-line program runs in it, in full color, full-screen ones
+// Terminal, made new in 4.9.6: a real command line in tabs. Any command-line program runs in it, in full color, full-screen ones
 // too. js/term-core.js understands what programs write, system/helper/term.js runs the shell, this file draws and listens.
 // "Easy commands" (the Terminal from before, in js/app-46.js) is still here as its own kind of tab, and is what the browser version uses.
 // What's kept: "tx-set" { scheme, size, cursor, blink, bell }
@@ -89,11 +89,11 @@
     const openLink = (u) => NX.open("google", { url: u });
     // programs that use the mouse (file managers, monitors) hear about it; with Shift held the mouse picks text instead
     const tell = (e, b, up) => { const [y, x] = cell(e), row = y - abs() + 1, cc = Math.min(t.cols, x + 1); if (row < 1 || row > t.rows) return; b += (e.altKey ? 8 : 0) + (e.ctrlKey ? 16 : 0); if (t.m.sgr) type(`\x1b[<${b};${cc};${row}${up ? "m" : "M"}`); else if (cc < 223 && row < 223) type("\x1b[M" + String.fromCharCode(32 + (up ? 3 : b), 32 + cc, 32 + row)); };
-    let held = null, auto = 0;
+    let held = null, auto = 0, clicks = 0, lastAt = 0, lastXY = [0, 0];
     sc.addEventListener("pointerdown", (e) => {
       if (e.target === sc && e.offsetX > sc.clientWidth) return; // the scroll bar
       if (e.button !== 2) { e.preventDefault(); inp.focus({ preventScroll: true }); } if (e.pointerType === "touch") return; const [y, x] = cell(e); if (e.ctrlKey && e.button === 0) { const l = linkAt(y, x); if (l) return openLink(l[3]); } if (t.m.mouse && !e.shiftKey && !ended) { if (e.button === 2) e.preventDefault(); tell(e, e.button); held = { mouse: e.button }; sc.setPointerCapture(e.pointerId); return; }
-      if (e.button === 1) { e.preventDefault(); if (sel) copyText(selText()); return paste(); } if (e.button !== 0) return; const c = cell(e, true); if (e.shiftKey && sel) { sel = [sel[0], sel[1], c[0], c[1]]; held = { from: [sel[0], sel[1]] }; } else if (e.detail >= 3) { let a = y, b = y; while (lineAt(a - 1) && lineAt(a - 1).wrap) a--; while (lineAt(b) && lineAt(b).wrap) b++; sel = [a, 0, b, t.cols]; held = null; } else if (e.detail === 2) { sel = word(y, x); held = null; } else { sel = null; held = { from: c }; } try { sc.setPointerCapture(e.pointerId); } catch (x2) { /* gone */ } draw();
+      if (e.button === 1) { e.preventDefault(); if (sel) copyText(selText()); return paste(); } if (e.button !== 0) return; const c = cell(e, true), now = performance.now(); clicks = now - lastAt < 450 && Math.abs(e.clientX - lastXY[0]) < 5 && Math.abs(e.clientY - lastXY[1]) < 5 ? clicks + 1 : 1; lastAt = now; lastXY = [e.clientX, e.clientY]; if (e.shiftKey && sel) { sel = [sel[0], sel[1], c[0], c[1]]; held = { from: [sel[0], sel[1]] }; } else if (clicks >= 3) { let a = y, b = y; while (lineAt(a - 1) && lineAt(a - 1).wrap) a--; while (lineAt(b) && lineAt(b).wrap) b++; sel = [a, 0, b, t.cols]; held = null; } else if (clicks === 2) { sel = word(y, x); held = null; } else { sel = null; held = { from: c }; } try { sc.setPointerCapture(e.pointerId); } catch (x2) { /* gone */ } draw();
     });
     sc.addEventListener("pointermove", (e) => {
       if (held && held.from) { const c = cell(e, true), r = sc.getBoundingClientRect(); sel = c[0] === held.from[0] && c[1] === held.from[1] ? null : [held.from[0], held.from[1], c[0], c[1]]; clearInterval(auto); const d = e.clientY < r.top ? -1 : e.clientY > r.bottom ? 1 : 0; if (d) auto = setInterval(() => { sc.scrollTop += d * ch * 2; const q = cell(e, true); if (held && held.from) sel = [held.from[0], held.from[1], q[0], q[1]]; draw(); }, 40); return draw(); }
@@ -113,7 +113,7 @@
     // ---------- typing ----------
     const copy = () => { const s = selText(); if (s) { copyText(s); sel = null; draw(); } return !!s; }, all = () => { const n = total(); sel = [t.gone, 0, t.gone + n - 1, t.cols]; draw(); };
     const put = (s) => { s = s.replace(/\r\n?|\n/g, "\r").replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]/g, ""); stick = true; type(t.m.paste ? "\x1b[200~" + s + "\x1b[201~" : s); };
-    async function paste() { const s = await pasteText(); inp.focus(); if (!s) return; const L = s.replace(/\s+$/, "").split("\n").length; if (L > 1 && !t.m.paste && !(await NX.ask(host.closest(".win-body") || host, { title: "Paste " + L + " lines?", text: "Each line starts to run as soon as it's pasted. Only paste commands you understand.", ok: "Paste" }))) return; put(L > 1 ? s : s.replace(/[\r\n]+$/, "")); }
+    async function paste() { const s = await pasteText(); inp.focus(); if (!s) return; const L = s.replace(/\s+$/, "").split("\n").length; if (L > 1 && !t.m.paste && !(await NX.ask(host.closest(".win-body") || host, { title: "Paste " + L + " lines?", text: "Each line starts to run as soon as it's pasted. Only paste commands you understand.", ok: "Paste" }))) { inp.focus({ preventScroll: true }); return; } inp.focus({ preventScroll: true }); put(L > 1 ? s : s.replace(/[\r\n]+$/, "")); }
     inp.addEventListener("keydown", (e) => {
       if (e.isComposing || e.keyCode === 229 || e.metaKey) return; const k = e.key, c = e.ctrlKey && !e.altKey, stop = () => { e.preventDefault(); e.stopPropagation(); }; if ((e.altKey && (k === "F4" || k === "Tab")) || k === "F11" || k === "PrintScreen") return; if (o.key && o.key(e)) return stop();
       if (ended) { if (k === "Enter") { stop(); o.again && o.again(); } return; } if (c && /^c$/i.test(k) && (e.shiftKey || sel)) { stop(); copy(); return; } if (c && /^v$/i.test(k)) { stop(); paste(); return; } if (c && k === "Insert") { stop(); copy(); return; } if (e.shiftKey && k === "Insert") { stop(); paste(); return; }
