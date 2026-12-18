@@ -3139,3 +3139,27 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .s-useo span{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #s-dns{max-width:260px}
 @media (max-width:600px){.s-dnsf,.s-useo{padding-left:14px}#s-dns{max-width:100%}}
+/* Feedback */
+.fb{height:100%;overflow:auto}
+.fb-in{max-width:640px;margin:0 auto;padding:24px 28px 32px}
+.fb-in h1{display:flex;align-items:center;gap:12px;margin:0 0 6px;font-size:24px;font-weight:600}
+.fb-sub{margin:0 0 18px;color:var(--sub);font-size:14px}
+.fb-form{display:flex;flex-direction:column;gap:14px}
+.fb-form label{display:flex;flex-direction:column;gap:6px;font-size:13px;font-weight:600}
+.fb-form select,.fb-form input[name=title],.fb-form textarea{font:inherit;font-weight:400;font-size:14px;color:var(--txt);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:9px 11px;outline:none}
+.fb-form select:focus,.fb-form input[name=title]:focus,.fb-form textarea:focus{border-color:var(--accent)}
+.fb-form textarea{resize:vertical;min-height:110px}
+.fb-what{align-self:flex-start}
+.fb-what button{display:inline-flex;align-items:center;gap:6px}
+.fb-form .fb-chk{flex-direction:row;align-items:center;gap:8px;font-weight:400}
+.fb-prev summary{cursor:pointer;font-size:13px;color:var(--accent)}
+.fb-prev pre{margin:8px 0 0;padding:10px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:12px;white-space:pre-wrap}
+.fb-msg{margin:0;min-height:18px;font-size:13px;color:var(--accent)}
+.fb-btns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.fb-btns .btn{display:inline-flex;align-items:center;gap:6px;min-height:40px}
+.fb-note{margin:0;font-size:12px;color:var(--sub)}
+.fb-in h2{margin:26px 0 10px;font-size:16px;font-weight:600}
+.fb-list{display:flex;flex-direction:column;gap:8px}
+.fb-item{display:flex;flex-direction:column;gap:2px;padding:10px 14px;border-radius:8px;background:var(--card);border:1px solid var(--line)}
+.fb-item small{color:var(--sub)}
+@media (max-width:520px){.fb-in{padding:18px 16px 24px}.fb-btns .btn{flex:1;justify-content:center}}

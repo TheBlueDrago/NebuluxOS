@@ -48,6 +48,7 @@
     ["clock","Display","The time or time zone is wrong","time wrong clock time zone date wrong",["Open Settings > Time & language.","Turn on Set time zone automatically, or pick your time zone."],[["Time & language","settings:time"]]],
     ["scan","Devices","Scan a page","scan scanner scanning document photo all in one",["Put the page on the scanner and open Scan.","Pick the scanner and press Scan. Save it as a PDF or a picture."],[["Open Scan","app:scan"]]],
     ["keys","Using it","See every keyboard shortcut","keyboard shortcuts keys hotkeys shortcut list",["Press Ctrl + / to see every shortcut.","Get Started has them too, with what's new."],[["Open Get Started","app:tips"]]],
+    ["feedback","Using it","Report a problem or share an idea","report bug problem idea suggestion feedback tell makers complain broken send feedback",["Open Feedback from Start, or Help > Send Feedback.","Say what happened, then save it as a file or open it on GitHub to send it."],[["Open Feedback","app:feedback"]]],
     ["phone", "Devices", "Send files to and from my phone", "phone share send files photos iphone android transfer", ["Open Phone Share and scan its code with your phone's camera.", "Files you send show up in Downloads."], [["Open Phone Share", "app:phoneshare"]]],
   ];
   const TOPICS = [["Internet", "wifi"], ["Sound", "volume"], ["Display", "display"], ["Devices", "bt"], ["Files", "folder"], ["Apps", "apps"], ["Accounts", "user"], ["Power", "battery"], ["Updates", "reload"], ["Safety", "shield"], ["Using it", "window"], ["Accessibility", "access"]];
@@ -102,7 +103,7 @@
         if (b.dataset.id) { if (!q.value.trim() && back !== "topic") { back = "home"; } return show(b.dataset.id); }
         if (b.classList.contains("gh-back")) { if (main.querySelector(".gh-art") && back === "topic") return topic(backArg); if (main.querySelector(".gh-art") && q.value.trim()) return results(q.value.trim()); back = "home"; return home(); }
         if (b.hasAttribute("data-yes")) { b.parentElement.innerHTML = "<span>Glad it helped.</span>"; return; }
-        if (b.hasAttribute("data-no")) { b.parentElement.innerHTML = `<span>Sorry about that. Try asking in other words above, or pick a topic.</span>`; q.focus(); }
+        if (b.hasAttribute("data-no")) { b.parentElement.innerHTML = `<span>Sorry about that. Try asking in other words above, or tell us what went wrong.</span><button class="btn sm" data-act="app:feedback">Send feedback</button>`; q.focus(); }
       };
       let t = 0; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { const s = q.value.trim(); back = s ? "search" : "home"; if (s) results(s); else home(); }, 150); };
       q.onkeydown = (e) => { if (e.key === "Enter") { const f = main.querySelector(".gh-item"); if (f) f.click(); } };

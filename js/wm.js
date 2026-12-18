@@ -173,7 +173,7 @@
       const up = () => { document.documentElement.classList.remove("nx-drag"); removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); };
       addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
     }));
-    try { if (app.open) app.open(el.querySelector(".win-body"), w, opts || {}); else NX.webView(el.querySelector(".win-body"), w, Object.assign({ url: app.url }, opts || {})); } catch (e) { console.error(e); el.querySelector(".win-body").innerHTML = `<div class="app-error">${NX.esc(app.name)} couldn't start: ${NX.esc(e.message)}</div>`; }
+    try { if (app.open) app.open(el.querySelector(".win-body"), w, opts || {}); else NX.webView(el.querySelector(".win-body"), w, Object.assign({ url: app.url }, opts || {})); } catch (e) { console.error(e); el.querySelector(".win-body").innerHTML = `<div class="app-error">${NX.esc(app.name)} couldn't start: ${NX.esc(e.message)}${id !== "feedback" && NX.apps.feedback ? `<br><button class="btn sm" data-fbk>Tell us about it</button>` : ""}</div>`; const fb = el.querySelector("[data-fbk]"); if (fb) fb.onclick = () => NX.open("feedback", { area: "Apps", title: app.name + " doesn't start", text: app.name + " showed: " + String(e && e.message || e).slice(0, 300) }); }
     NX.shell && NX.shell.recent(id); NX.shell && NX.shell.taskbar();
     document.dispatchEvent(new CustomEvent("nx:winopen", { detail: id }));
     return w;

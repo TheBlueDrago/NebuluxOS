@@ -3,6 +3,8 @@
 (function () {
   NX.version = "4.10.1";
   NX.whatsNew = [
+    ["Feedback", "Tell the makers about a problem or an idea. Save it as a file, or open it ready-made on the Nebulux OS GitHub page to send it yourself. Device details never include names, files or accounts."],
+    ["Reset settings", "Settings > System > Recovery puts every setting back the way it came. Your files, apps, pinned apps and sign-ins stay."],
     ["Get Help", "Press F1, or type a question in Start like \"my wifi doesn't work\" or \"no sound\", for short steps to fix it, with buttons that open the right setting or run the checks for you. It works with no internet."],
     ["Metered connections, DNS and data usage", "Settings > Network & internet now shows how much data each network used, can make a phone hotspot metered so updates wait, and can pick the DNS server, including a family-safe one that blocks adult sites."],
     ["Voice access", "Use the whole computer with your voice: press Nebulux + Ctrl + S, then say things like open Notepad, scroll down, click Save, or show numbers to pick anything on the screen. Say what can I say for every command."],

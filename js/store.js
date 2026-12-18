@@ -118,6 +118,10 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
     installed: [], pinned: ["files", "settings", "google", "youtube", "store"], desktop: ["files", "settings", "google", "youtube", "store"], recent: [], wifi: true, bt: true, airplane: false, mouse: 5, saver: false, saverAuto: true };
   NX.prefs = () => Object.assign({}, DEF, NX.me ? NX.get("prefs:" + NX.me.id, {}) : {});
   NX.setPref = (k, v) => { if (!NX.me) return; const p = NX.get("prefs:" + NX.me.id, {}); p[k] = v; NX.set("prefs:" + NX.me.id, p); document.dispatchEvent(new CustomEvent("nx:prefs", { detail: k })); };
+  // Settings > System > Recovery: every setting goes back to how it came; apps, pins, the desktop and sign-ins stay
+  NX.resetPrefs = () => { if (!NX.me) return; const old = NX.get("prefs:" + NX.me.id, {}), keep = {};
+    ["installed", "pinned", "desktop", "recent", "googleSignedIn", "startOrder", "startup", "stacks", "startFolders", "deskWidgets"].forEach((k) => { if (k in old) keep[k] = old[k]; });
+    NX.set("prefs:" + NX.me.id, keep); Object.keys(old).filter((k) => !(k in keep)).forEach((k) => document.dispatchEvent(new CustomEvent("nx:prefs", { detail: k }))); };
   NX.data = (k, d) => { const all = NX.me ? NX.get("data:" + NX.me.id, {}) : {}; return k in all ? all[k] : d; };
   NX.setData = (k, v) => { if (!NX.me) return; const all = NX.get("data:" + NX.me.id, {}); all[k] = v; NX.set("data:" + NX.me.id, all); };
   NX.me = null;

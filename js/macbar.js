@@ -24,7 +24,7 @@
       ["View", [["Zoom In", () => w && NX.winZoom && NX.winZoom(w, 1)], ["Zoom Out", () => w && NX.winZoom && NX.winZoom(w, -1)], ["Actual Size", () => w && NX.winZoom && NX.winZoom(w, 0)], ["", null], ["Enter Full Screen", () => w && NX.toggleMax(w.id)]]],
       ["Window", [["Minimize", () => w && NX.minimize(w.id)], ["Zoom", () => w && NX.toggleMax(w.id)], ["Tile Left", () => w && NX.snap(w.id, "left")], ["Tile Right", () => w && NX.snap(w.id, "right")], ["", null], ["Show All Windows", () => NX.taskView && NX.taskView()], ["Show Desktop", () => NX.showDesktop && NX.showDesktop()], ["", null],
         ...[...NX.wins.values()].map((o) => [(o === w ? "* " : "") + ((o.app && o.app.name) || o.id), () => NX.focus(o.id)])]],
-      ["Help", [["Keyboard Shortcuts", () => NX.shortcuts && NX.shortcuts()], ["Get Help", () => NX.open("help")], ["Get Started", () => NX.open("tips")], ["What's New", () => NX.open("settings", { page: "about" })]]],
+      ["Help", [["Keyboard Shortcuts", () => NX.shortcuts && NX.shortcuts()], ["Get Help", () => NX.open("help")], ["Send Feedback", () => NX.open("feedback")], ["Get Started", () => NX.open("tips")], ["What's New", () => NX.open("settings", { page: "about" })]]],
     ];
   };
   let openM = null;
