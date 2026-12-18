@@ -3293,3 +3293,10 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .ph-spotrow[hidden]{display:none}
 .ph-spotrow label{flex:1;display:flex;flex-direction:column;gap:4px}
 .ph-edacts .btn.on{background:var(--accent);color:#fff;border-color:transparent}
+.nx-caretind{position:fixed;z-index:2147483000;pointer-events:none;width:0}
+.nx-caretind[hidden],.nx-caretbar[hidden]{display:none}
+.nx-caretind i{position:absolute;left:0;top:0;width:var(--cs);height:var(--cs);background:var(--ci);border-radius:50% 50% 50% 50%/60% 60% 40% 40%;transform:translate(-50%,-70%);box-shadow:0 0 0 1px rgba(0,0,0,.3)}
+.nx-caretind i+i{top:100%;transform:translate(-50%,-30%) rotate(180deg)}
+.nx-caretbar{position:fixed;z-index:2147483000;pointer-events:none;border-radius:1px;animation:nx-cblink 1.06s step-end infinite}
+@keyframes nx-cblink{50%{opacity:0}}
+.s-ccols button i{display:block;width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.25)}

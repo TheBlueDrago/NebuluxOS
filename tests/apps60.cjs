@@ -1587,6 +1587,31 @@ async function part(b, name, fn) {
     ok(await p.evaluate((W) => !document.querySelector(W + ".ph-view").classList.contains("ph-spotting") && !document.querySelector(W + ".ph-spotcv"), W), "Cancel ends Spot fix");
     await p.evaluate(async (path) => { await NX.fs.remove([path], true); NX.closeAll(); }, path);
   });
+  await part(b, "Text cursor indicator and thickness", async (p) => {
+    // a text box in a plain window: the marks sit on the text cursor, and follow it
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("caretInd", true); NX.setPref("caretSize", 4); NX.setPref("caretColor", "#2fd36a");
+      const d = document.createElement("div"); d.id = "ci-test"; d.style.cssText = "position:fixed;left:200px;top:200px;z-index:9999;background:#fff;padding:20px"; d.innerHTML = '<input id="ci-in" style="font:16px monospace;width:300px;padding:4px 6px"><textarea id="ci-ta" style="font:16px/20px monospace;width:300px;height:80px;display:block;margin-top:10px"></textarea><div id="ci-ce" contenteditable="true" style="font:16px monospace;width:300px;min-height:24px;margin-top:10px">abc</div>'; document.body.appendChild(d); });
+    await p.focus("#ci-in"); await p.keyboard.type("hello"); await wait(250);
+    const r1 = await p.evaluate(() => { const b = document.querySelector(".nx-caretind"), bar = document.querySelector(".nx-caretbar"), i = document.getElementById("ci-in").getBoundingClientRect(); return { show: !!b && !b.hidden, x: parseFloat(b.style.left), y: parseFloat(b.style.top), h: parseFloat(b.style.height), bar: !!bar && !bar.hidden && bar.offsetWidth, col: getComputedStyle(b.querySelector("i")).backgroundColor, il: i.left, it: i.top, ib: i.bottom }; });
+    ok(r1.show && r1.x > r1.il + 40 && r1.x < r1.il + 70 && r1.y >= r1.it && r1.y + r1.h <= r1.ib + 1, "in a text box the marks sit on the text cursor (after 5 letters)", r1);
+    ok(r1.bar === 4 && r1.col === "rgb(47, 211, 106)", "the cursor is 4 dots wide and the marks are the chosen color", r1);
+    await p.keyboard.press("Home"); await wait(250);
+    ok(await p.evaluate((x0) => parseFloat(document.querySelector(".nx-caretind").style.left) < x0 - 30, r1.x), "they follow the text cursor (Home)");
+    await p.focus("#ci-ta"); await p.keyboard.type("one"); await p.keyboard.press("Enter"); await p.keyboard.type("two"); await wait(250);
+    const r2 = await p.evaluate(() => { const b = document.querySelector(".nx-caretind"), i = document.getElementById("ci-ta").getBoundingClientRect(); return { show: !b.hidden, y: parseFloat(b.style.top), it: i.top }; });
+    ok(r2.show && r2.y > r2.it + 18 && r2.y < r2.it + 50, "in a box with lines, on the second line", r2);
+    await p.click("#ci-ce"); await p.keyboard.press("End"); await wait(250);
+    const r3 = await p.evaluate(() => { const b = document.querySelector(".nx-caretind"), i = document.getElementById("ci-ce").getBoundingClientRect(); return { show: !b.hidden, x: parseFloat(b.style.left), il: i.left }; });
+    ok(r3.show && r3.x > r3.il + 20 && r3.x < r3.il + 45, "and where you type in documents (after abc)", r3);
+    await p.evaluate(() => document.activeElement.blur()); await wait(250);
+    ok(await p.evaluate(() => document.querySelector(".nx-caretind").hidden && document.querySelector(".nx-caretbar").hidden), "nothing shows when no text box has the cursor");
+    await p.evaluate(() => { NX.setPref("caretInd", false); NX.setPref("caretSize", 1); }); await p.focus("#ci-in"); await wait(250);
+    ok(await p.evaluate(() => document.querySelector(".nx-caretind").hidden && document.querySelector(".nx-caretbar").hidden), "turned off, nothing shows");
+    await p.evaluate(() => { document.getElementById("ci-test").remove(); NX.setPref("caretColor", "accent"); NX.open("settings", { page: "access" }); });
+    await wait(900);
+    ok(await p.evaluate(() => { const w = NX.wins.get("settings"); return !!w && /Text cursor indicator/.test(w.el.textContent) && !!w.el.querySelector('[data-pref="caretSize"]') && w.el.querySelectorAll("[data-ccol]").length === 6; }), "Settings > Accessibility has Text cursor indicator, its color and thickness");
+    await p.evaluate(() => NX.closeAll());
+  });
   await part(b, "Camera Document mode", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
     // a made-up camera filming a sheet with lines of writing on a wooden table, a little turned (never the real camera)
