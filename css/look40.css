@@ -539,6 +539,7 @@ body:has(#lock:not([hidden]):not(.out)) #toasts{display:none}
 /* ---------- notifications: an icon for each, and a dismiss button ---------- */
 .nc-item{position:relative;align-items:center;transition:opacity .2s,transform .2s}
 .nc-item.gone{opacity:0;transform:translateX(30px)}
+.nc-item.nc-go{cursor:pointer;border-radius:8px}.nc-item.nc-go:hover{background:var(--hover,rgba(127,127,127,.12))}.nc-item.nc-go:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .nc-ic{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 18%,var(--card2));flex:none}
 .nc-item>span:nth-child(2){flex:1;min-width:0}
 .nc-x{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;opacity:0;color:var(--sub);transition:opacity .15s}

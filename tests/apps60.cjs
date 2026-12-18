@@ -879,6 +879,56 @@ async function part(b, name, fn) {
 
     await p.evaluate(() => { NX.osk(false); document.querySelector("#pwtest").remove(); });
   });
+  await part(b, "See more in File Explorer", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const d = path.join(os.tmpdir(), "nx-fake-home", "Documents", "Pick test"); fs.rmSync(d, { recursive: true, force: true }); fs.mkdirSync(d, { recursive: true });
+    for (const n of ["one.txt", "two.txt", "three.txt"]) fs.writeFileSync(path.join(d, n), n);
+    await p.evaluate(async () => { NX.closeAll(); NX.open("files", { path: NX.fs.join(await NX.folder("Documents"), "Pick test") }); });
+    ok(await until(() => document.querySelectorAll(".fx-item").length === 3 && !!document.querySelector(".fx-tools [data-t=more]")), "File Explorer has a See more button");
+    const pick = async (name) => { await p.evaluate(() => document.querySelector(".fx-tools [data-t=more]").click()); await until(() => !!document.querySelector(".ctx")); await p.evaluate((n) => [...document.querySelectorAll(".ctx button")].find((b) => b.textContent.trim() === n).click(), name); await wait(150); };
+    const nsel = () => p.evaluate(() => document.querySelectorAll(".fx-item.sel").length);
+    await pick("Select all"); ok(await nsel() === 3, "Select all picks all three");
+    await pick("Invert selection"); ok(await nsel() === 0, "Invert selection then picks none");
+    await p.evaluate(() => document.querySelector(".fx-item").click()); await wait(150);
+    await pick("Invert selection"); ok(await nsel() === 2, "with one picked, Invert selection picks the other two");
+    await pick("Select none"); ok(await nsel() === 0, "Select none picks none");
+    fs.rmSync(d, { recursive: true, force: true });
+  });
+  await part(b, "Notifications from websites", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    await call("GET", "/fake/notify"); await p.evaluate(() => { NX.closeAll(); NX.setPref("dnd", false); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); });
+    const { id } = await call("POST", "/fake/notify", { app: "Chromium", title: "New email from Sam", body: "mail.example.com\n\n<b>Lunch</b> plans" });
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes("mail.example.com: New email from Sam - Lunch plans"))), "a website's notification shows as a message");
+    ok(await p.evaluate(() => NX.notes.some((n) => /New email from Sam/.test(n.text))), "and is kept in the notification center");
+    await p.evaluate(() => [...document.querySelectorAll("#toasts .toast")].find((t) => t.textContent.includes("New email from Sam")).click());
+    ok(await (async () => { for (let k = 0; k < 30; k++) { const s = (await call("GET", "/fake/notify")).signals; if (s.includes("ActionInvoked " + id + " default")) return true; await wait(100); } return false; })(), "clicking it tells the website, so it opens the email");
+    await call("POST", "/fake/notify", { app: "Backup Tool", title: "Backup done", body: "", actions: [] });
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes("Backup Tool: Backup done"))), "a Linux app's notification shows its name");
+    await p.evaluate(() => NX.setPref("dnd", true));
+    await call("POST", "/fake/notify", { app: "Chromium", title: "Quiet please", body: "" });
+    await wait(600);
+    ok(await p.evaluate(() => ![...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes("Quiet please")) && NX.notes.some((n) => n.text.includes("Quiet please"))), "with Do not disturb on, it waits quietly in the notification center");
+    await p.evaluate(() => NX.setPref("dnd", false));
+    // clicking one in the notification center opens it too
+    await call("GET", "/fake/notify");
+    const r2 = await call("POST", "/fake/notify", { app: "Chromium", title: "Your order shipped", body: "shop.example.com\n\nTrack it" });
+    await until(() => NX.notes.some((n) => n.text.includes("Your order shipped")));
+    await p.evaluate(() => { document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); document.querySelector("#tb-clock, .tb-clock, [data-tb=clock]").click(); });
+    ok(await until(() => [...document.querySelectorAll("#cal .nc-item.nc-go")].some((i) => i.textContent.includes("Your order shipped"))), "the notification center shows it, clickable");
+    await p.evaluate(() => [...document.querySelectorAll("#cal .nc-item.nc-go")].find((i) => i.textContent.includes("Your order shipped")).click());
+    ok(await (async () => { for (let k = 0; k < 30; k++) { const s = (await call("GET", "/fake/notify")).signals; if (s.includes("ActionInvoked " + r2.id + " default")) return true; await wait(100); } return false; })(), "and clicking it there opens it as well");
+    ok(await p.evaluate(() => !NX.notes.some((n) => n.text.includes("Your order shipped"))), "then it leaves the list");
+    // Settings: turn off one website
+    await p.evaluate(() => NX.open("settings", { page: "access" })); await wait(700);
+    ok(await until(() => !!document.querySelector("[data-noff=\"shop.example.com\"]")), "Settings lists the websites that sent notifications");
+    await p.evaluate(() => document.querySelector("[data-noff=\"shop.example.com\"]").click()); await wait(300);
+    ok(await p.evaluate(() => (NX.prefs().notifyOff || []).includes("shop.example.com")), "one can be turned off");
+    await call("POST", "/fake/notify", { app: "Chromium", title: "Sale today", body: "shop.example.com\n\n50% off" }); await wait(700);
+    ok(await p.evaluate(() => !NX.notes.some((n) => n.text.includes("Sale today"))), "and its notifications don't show at all");
+    ok((await call("GET", "/fake/notify")).signals.some((s) => /^NotificationClosed \d+ 2$/.test(s)), "(the website is told it was closed)");
+    await p.evaluate(() => { NX.setPref("notifyOff", []); NX.setPref("notifySeen", []); NX.closeAll(); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

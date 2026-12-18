@@ -12,6 +12,13 @@
   }
   const toast = NX.toast; NX.toast = (text, act) => { toast(text, act); if (!NX.me || NX.prefs().dnd || !NX.xfront) return; const go = typeof act === "function" ? act : null; show(document.querySelector("#toasts .toast:last-child"), "msg", Math.max(3.2, +NX.prefs().toastSecs || 3.2) * 1000, go); };
   NX.popEl = (el, ms, act) => show(el, "msg", ms, act);
+  // 4.10.2: notifications from websites (Gmail, chats...) and Linux apps come in through the helper; clicking one opens
+  // what it was about (the app that sent it is told)
+  NX.extNotify = (n) => { if (!n || !NX.me) return; const p = NX.prefs(), seen = (p.notifySeen || []).filter((x) => x !== n.app);
+    if ((p.notifySeen || [])[0] !== n.app) NX.setPref("notifySeen", [n.app, ...seen].slice(0, 24)); // listed in Settings > System > Notifications
+    if ((p.notifyOff || []).includes(n.app)) { NX.api("POST", "/notify/close", { id: n.id }).catch(() => {}); return; } // you turned that one off
+    const head = n.app === "Website" ? "" : n.app + ": ", text = (head + n.title + (n.body ? " - " + n.body : "")).slice(0, 180);
+    NX.toast(text, n.click ? () => NX.api("POST", "/notify/act", { id: n.id }).catch(() => {}) : undefined); };
   NX.onOsd = (el) => show(el, "bar", 1400);
   NX.popBar = (el, ms, act) => show(el, "bar", ms, act); // Live captions over an app (4.10.1)
   ch.onmessage = (e) => { const d = e.data || {}; if (!d.click) return; hide(); const f = acts.get(d.click); acts.clear(); if (f && NX.me) { try { f(); } catch (x) { /* fine */ } } else if (NX.xfront) NX.realFocus(NX.xfront); };
