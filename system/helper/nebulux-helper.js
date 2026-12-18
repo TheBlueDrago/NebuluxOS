@@ -314,6 +314,10 @@ const api = {
       api["GET /processes"]().then((r) => { const L = r.processes || []; fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG procs=" + (r.total || L.length) + " core=" + L.filter((x) => x.core).length + " shell=" + (r.shell ? 1 : 0) + "\n", () => {}); }).catch(() => fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG procs=0\n", () => {}));
       // and Screen and sleep's idle reading (xprintidle)
       api["GET /idle"]().then((r) => fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG idle=" + (r.known ? "ok" : "none") + "\n", () => {})).catch(() => fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG idle=none\n", () => {}));
+      // 4.10.1: Display resolution reads the screen's sizes and rates (only read: the boot test's pictures need the screen as it is)
+      (async () => { let r = "none"; try { const d = await api["POST /display/modes"]({}), s = (d.screens || [])[0]; if (s) r = s.sizes.length + "," + s.w + "x" + s.h + "@" + s.rate + "," + s.rotate; } catch (e) { r = "fail:" + String(e.message).replace(/\s+/g, "-").slice(0, 60); } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG modes=" + r + "\n", () => {}); })();
+      // and Mouse keys: on, then off again
+      (async () => { let r = "fail"; try { if (api["POST /mousekeys"]) { await api["POST /mousekeys"]({ on: true }); const a = await api["GET /mousekeys"](); await api["POST /mousekeys"]({ on: false }); const b2 = await api["GET /mousekeys"](); r = a.on && !b2.on ? "ok" : "no-change"; } } catch (e) { r = "fail:" + String(e.message).replace(/\s+/g, "-").slice(0, 60); } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG mousekeys=" + r + "\n", () => {}); })();
       // and Night light on the whole display (on, then back off)
       (async () => { let r = "fail"; try { const a = await api["POST /night"]({ on: true, strength: 50 }); await api["POST /night"]({ on: false }); r = a.screens > 0 ? "ok" : "noscreen"; } catch (e) { r = "fail"; } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG night=" + r + "\n", () => {}); })();
       // and Copy text: a screenshot of the desktop has words in it (the taskbar, the icons), which Tesseract should read

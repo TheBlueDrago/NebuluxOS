@@ -54,6 +54,9 @@ module.exports = function vpn({ api, FAKE }) {
       const mod = ["connection", "modify", "uuid", id, "connection.id", name, "connection.autoconnect", "no"];
       if (kind === "openvpn" && user) mod.push("+vpn.data", "username=" + user, "+vpn.data", "password-flags=0", "vpn.secrets", "password=" + pw);
       const m = await nm(mod); if (!m.ok) { await nm(["connection", "delete", "uuid", id]); throw new Error(friendly(m.err)); }
+      // 4.10.1: NetworkManager turns an imported VPN on at once (4.10.0's boot test found it on). It is added off, and only
+      // Settings or Quick Settings turn it on; watched for 3 seconds, because it may still be starting.
+      for (let i = 0; i < 6; i++) { const s = await nm(["-t", "-f", "GENERAL.STATE", "connection", "show", "uuid", id], 5000); if (/activat/i.test(s.out)) await nm(["connection", "down", "uuid", id], 15000); else if (i >= 2) break; await new Promise((ok) => setTimeout(ok, 500)); }
       return { id, kind: kind === "wireguard" ? "WireGuard" : "OpenVPN" };
     } finally { fs.rmSync(dir, { recursive: true, force: true }); }
   };

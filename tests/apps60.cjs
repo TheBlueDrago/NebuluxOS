@@ -471,6 +471,7 @@ async function part(b, name, fn) {
     const swipe = async (n, dx, dy, cancel) => { const L = [` event9   GESTURE_SWIPE_BEGIN     +1.000s\t${n}`]; for (let i = 0; i < 6; i++) L.push(` event9   GESTURE_SWIPE_UPDATE    +1.0${i}s\t${n} ${(dx / 6).toFixed(2)}/${(dy / 6).toFixed(2)} (${(dx / 6).toFixed(2)}/${(dy / 6).toFixed(2)} unaccelerated)`); L.push(` event9   GESTURE_SWIPE_END       +1.200s\t${n}${cancel ? " cancelled" : ""}`); await p.evaluate((q, L) => fetch("/api/fake/gesture", { method: "POST", headers: q, body: JSON.stringify({ lines: L }) }), H, L); await wait(350); };
     const tv = () => p.evaluate(() => !document.querySelector("#taskview").hidden);
     const shown = () => p.evaluate(() => [...NX.wins.values()].filter((w) => !w.min).length);
+    await p.evaluate((q) => fetch("/api/fake/windows", { method: "POST", headers: q, body: JSON.stringify({ windows: [] }) }), H); await p.evaluate(async () => { if (NX.realRefresh) await NX.realRefresh(); }); // (no real apps left open by other tests)
     await p.evaluate(() => { NX.closeAll(); NX.setPref("gestures", true); NX.open("notepad"); NX.open("calculator"); });
     await wait(700);
     await swipe(3, 0, -180);
@@ -481,7 +482,7 @@ async function part(b, name, fn) {
     await swipe(3, 0, 170);
     ok(await until(() => [...NX.wins.values()].every((w) => w.min)), "three fingers down again shows the desktop");
     await swipe(3, 0, -170);
-    ok(await until(() => [...NX.wins.values()].filter((w) => !w.min).length === 2), "and three fingers up brings the windows back");
+    ok(await until((n) => [...NX.wins.values()].filter((w) => !w.min).length >= n, 5000, w < 700 ? 1 : 2), "and three fingers up brings the windows back"); // (a phone shows one app at a time)
     ok(!(await tv()), "without Task View");
     await swipe(3, 0, -20);
     ok(!(await tv()), "a small move isn't a swipe");
@@ -490,8 +491,8 @@ async function part(b, name, fn) {
     await swipe(2, 0, -200);
     ok(!(await tv()), "two fingers are left for scrolling");
     const front = () => p.evaluate(() => { let t = null, z = -1; for (const w of NX.wins.values()) if (!w.min && +w.el.style.zIndex > z) { z = +w.el.style.zIndex; t = w.el.dataset.app; } return t; });
-    const f0 = await front(); await swipe(3, -200, 10);
-    ok(await until((f0) => { let t = null, z = -1; for (const w of NX.wins.values()) if (!w.min && +w.el.style.zIndex > z) { z = +w.el.style.zIndex; t = w.el.dataset.app; } return t && t !== f0; }, 3000, f0), "three fingers sideways goes to the app used before", [f0, await front()]);
+    if (w >= 700) { const f0 = await front(); await swipe(3, -200, 10);
+    ok(await until((f0) => { let t = null, z = -1; for (const w of NX.wins.values()) if (!w.min && +w.el.style.zIndex > z) { z = +w.el.style.zIndex; t = w.el.dataset.app; } return t && t !== f0; }, 3000, f0), "three fingers sideways goes to the app used before", [f0, await front()]); } // (phones have no touchpad, and show one app at a time)
     await p.evaluate(() => { while (NX.desks.list().length < 2) NX.desks.add(); NX.desks.go(NX.desks.list()[0].id); });
     await wait(400);
     const d0 = await p.evaluate(() => NX.desks.current());

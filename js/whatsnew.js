@@ -1,8 +1,13 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.10.0";
+  NX.version = "4.10.1";
   NX.whatsNew = [
+    ["Live captions", "Press Nebulux + Ctrl + L to see words for what is said in videos, calls and anything else the computer plays. It works with no internet, at the top or bottom of the screen, and hides swear words unless you turn that off."],
+    ["Screen resolution", "Settings > System > Display can now change the resolution, the refresh rate and the orientation of each screen. If the screen looks wrong, it goes back by itself after 15 seconds."],
+    ["Touchpad gestures", "Swipe up with three fingers to see every window, down for the desktop, and sideways for the app you used before. Four fingers change desktops. Comes with the Nebulux OS 4.10.1 USB."],
+    ["Mouse keys", "Move the pointer with the number pad in every app: turn it on in Settings > Accessibility > Keyboard. Comes with the Nebulux OS 4.10.1 USB."],
+    ["Go back after an update", "If something stops working after an update, Settings > Nebulux Update can go back to the version before. Your files, apps and settings stay."],
     ["Voice typing", "Press Nebulux + H in any text box and speak: your words are typed where the cursor is, in every app. Say period, comma, question mark or new line for those. It all happens on this computer, with no internet."],
     ["VPN", "Add a VPN from your VPN service (a WireGuard or OpenVPN file) in Settings > Network & internet, and connect it from Quick Settings with one click."],
     ["Remote Desktop Connection", "Use a Windows PC from here: type its name, your user name and password, and its screen opens in a window. Full screen, copy and paste, sound and your files can go along."],
@@ -495,6 +500,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Family"); // what came before 4.10.0 (4.9.9 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Family"); // what came before 4.10.1 (4.9.9 and older; 4.10.0 was never released, so its news is in this one) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();

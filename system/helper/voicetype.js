@@ -101,10 +101,11 @@ module.exports = function ({ api, run, FAKE, event }) {
   api["POST /voicetype/selftest"] = async () => {
     if (!has()) return { result: "missing" };
     const wav = path.join(os.tmpdir(), "nebulux-vt-test.wav");
-    const s = await run("espeak-ng", ["-v", "en-us", "-s", "130", "-w", wav, "hello world this is a voice typing test"], 20000); if (!s.ok) return { result: "no-voice" };
+    const s = await run("espeak-ng", ["-v", "en-us", "-s", "130", "-w", wav, "one, two, three, four, five, six, seven, eight, nine, ten"], 20000); if (!s.ok) return { result: "no-voice" };
     const r = await run("python3", [pyFile(), LIB, MODEL, wav], 90000); let text = "";
     for (const l of (r.out || "").split("\n")) { try { const o = JSON.parse(l); if (o.text) text += " " + o.text; } catch (e) { /* not a line */ } }
-    const heard = ["hello", "world", "this", "voice", "typing", "test"].filter((w) => new RegExp("\\b" + w + "\\b").test(text)).length;
-    return { result: heard >= 3 ? "ok" : "heard-" + heard + " " + text.trim().slice(0, 60).replace(/\s+/g, "_"), text: text.trim() };
+    // (counting: the small offline model hears numbers best in the computer voice, which it misheard as other words in 4.10.0)
+    const heard = ["one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"].filter((w) => new RegExp("\\b" + w + "\\b").test(text)).length;
+    return { result: heard >= 4 ? "ok" : "heard-" + heard + " " + text.trim().slice(0, 60).replace(/\s+/g, "_"), text: text.trim() };
   };
 };

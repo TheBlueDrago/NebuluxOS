@@ -50,15 +50,24 @@ if [ "$MODE" = label ]; then
   udevadm trigger --action=change "$DEV" >/dev/null 2>&1; udevadm settle -t 10 >/dev/null 2>&1 || true
   echo ok; exit 0
 fi
-# let go of it, then format
-if findmnt -rno TARGET --source "$DEV" >/dev/null 2>&1; then umount "$DEV" 2>/dev/null || no 5 "A file on the drive is still open. Close it and try again."; fi
+# let go of it, then format (4.10.1: let go again and try once more if something picked the drive up in between,
+# and say what the formatter answered if it still fails)
+letgo() { if findmnt -rno TARGET --source "$DEV" >/dev/null 2>&1; then umount "$DEV" 2>/dev/null || return 1; fi; return 0; }
+letgo || no 5 "A file on the drive is still open. Close it and try again."
 SIZE=$(lsblk -bdno SIZE "$DEV" 2>/dev/null | tr -d ' ')
-wipefs -aq "$DEV" >/dev/null 2>&1 || true
-case "$FS" in
-  fat32) L=$(printf '%s' "${LABEL:-USB DRIVE}" | tr '[:lower:]' '[:upper:]' | cut -c1-11)
-         if [ "${SIZE:-0}" -ge 268435456 ]; then mkfs.vfat -F 32 -n "$L" "$DEV" >/dev/null 2>&1; else mkfs.vfat -n "$L" "$DEV" >/dev/null 2>&1; fi ;;
-  exfat) mkfs.exfat -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-15)" "$DEV" >/dev/null 2>&1 ;;
-  ntfs)  mkfs.ntfs -f -Q -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-32)" "$DEV" >/dev/null 2>&1 ;;
-esac || no 6 "The drive couldn't be formatted. It may be locked, or broken."
+ERR=$(mktemp) || no 6 "The drive couldn't be formatted."; trap 'rm -f "$ERR"' EXIT
+mk() {
+  wipefs -aq "$DEV" >/dev/null 2>&1 || true
+  case "$FS" in
+    fat32) L=$(printf '%s' "${LABEL:-USB DRIVE}" | tr '[:lower:]' '[:upper:]' | cut -c1-11)
+           if [ "${SIZE:-0}" -ge 268435456 ]; then mkfs.vfat -F 32 -n "$L" "$DEV" >/dev/null 2>"$ERR"; else mkfs.vfat -n "$L" "$DEV" >/dev/null 2>"$ERR"; fi ;;
+    exfat) mkfs.exfat -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-15)" "$DEV" >"$ERR" 2>&1 ;;
+    ntfs)  mkfs.ntfs -f -Q -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-32)" "$DEV" >/dev/null 2>"$ERR" ;;
+  esac
+}
+if ! mk; then
+  udevadm settle -t 10 >/dev/null 2>&1 || true; sleep 2; letgo || true
+  mk || no 6 "The drive couldn't be formatted. It may be locked, or broken. ($(grep -v '^\s*$' "$ERR" | tail -1 | cut -c1-80))"
+fi
 udevadm settle -t 10 >/dev/null 2>&1 || true
 echo ok
