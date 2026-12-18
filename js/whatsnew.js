@@ -1,8 +1,10 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.9.6";
+  NX.version = "4.9.7";
   NX.whatsNew = [
+    ["Mail", "Your email in its own app. Add Gmail, Yahoo, iCloud, AOL or any email with IMAP, then read and write emails, keep drafts, open and save attachments, and sort mail into folders. Pictures from the web stay hidden until you say so, so senders can't tell when you read their email."],
+    ["Mail everywhere", "Right-click files in File Explorer and pick Send by email. The Email button in Contacts starts a new email. A note pops up when new mail comes in, and clicking it opens the email."],
     ["Terminal, made new", "A real command line in tabs, in color. Programs that fill the whole window work, like text editors and live lists. Scroll back through what came before, find words, pick and copy, and Ctrl + click a web address to open it. Common commands like dir, cls and ipconfig work too."],
     ["Terminal your way", "Five color sets, a bigger or smaller text size, and a bar, block or underline cursor. Easy commands are still there as their own tab, for anyone who wants plain words like calc and date."],
     ["PDF Viewer writes and signs", "Type on a PDF, sign it, highlight, draw, add check marks, dates, shapes and pictures, or white something out. Draw your signature once and it's there next time. It's all saved as a new file, so the first one stays as it was."],
@@ -477,6 +479,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "PDF Viewer writes and signs"); // what came before 4.9.6 (4.9.5 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Terminal, made new"); // what came before 4.9.7 (4.9.6 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
