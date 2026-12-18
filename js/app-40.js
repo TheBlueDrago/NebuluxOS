@@ -1032,7 +1032,15 @@ NX.holidayGreeting = () => {
     const limit = (now || Date.now()) - 30 * 86400000;
     const old = ((await NX.fs.trash().catch(() => ({ entries: [] }))).entries || []).filter((e) => { const t = Date.parse(e.deleted); return isFinite(t) && t < limit; }).map((e) => e.id);
     if (old.length) { await NX.trashPurge(old); if (NX.binCheck) NX.binCheck(); }
-    return old.length;
+    // 4.10.2: and, if picked, moves files in Downloads that haven't changed for that many days to the Recycle Bin
+    let moved = 0; const days = +NX.prefs().dlClean || 0;
+    if (days > 0 && NX.folder && NX.fs.remove) try {
+      const D = await NX.folder("Downloads"), cut = (now || Date.now()) - days * 86400000;
+      const L = ((await NX.fs.list(D)).entries || []).filter((e) => !e.dir && e.mtime && e.mtime < cut && !/\.(part|crdownload|tmp)$/i.test(e.name)).map((e) => e.path).slice(0, 500);
+      if (L.length) { await NX.fs.remove(L, false); moved = L.length; if (NX.binCheck) NX.binCheck(); }
+    } catch (e) { /* Downloads can't be read: nothing to move */ }
+    NX.storageSense.moved = moved;
+    return old.length + moved;
   };
   document.addEventListener("nx:signin", () => setTimeout(() => NX.storageSense(), 6000));
   setInterval(() => NX.storageSense(), 6 * 3600000);

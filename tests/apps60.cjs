@@ -767,6 +767,24 @@ async function part(b, name, fn) {
     await p.evaluate(() => document.querySelector(".gh-art [data-no]").click());
     ok(await until(() => !!document.querySelector('.gh-ok [data-act="app:feedback"]')), "Get Help offers Send feedback when an answer didn't help");
   });
+  await part(b, "Clean up Downloads", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const D = await p.evaluate(async () => NX.folder("Downloads"));
+    await p.evaluate(async (d) => { await NX.fs.write(NX.fs.join(d, "old-setup.txt"), "old"); await NX.fs.write(NX.fs.join(d, "new-photo.txt"), "new"); await NX.fs.write(NX.fs.join(d, "big.part"), "partial"); }, D);
+    const home = path.join(os.tmpdir(), "nx-fake-home", "Downloads"), past = Date.now() / 1000 - 40 * 86400;
+    for (const f of ["old-setup.txt", "big.part"]) fs.utimesSync(path.join(home, f), past, past);
+    await p.evaluate(() => NX.open("settings", { page: "system" }));
+    ok(await until(() => !!document.querySelector("[data-dlclean]") && document.querySelector("[data-dlclean]").value === "0"), "Storage has Clean up Downloads, Never at first");
+    await p.evaluate(() => { const s = document.querySelector("[data-dlclean]"); s.value = "30"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    ok(await until(() => /Turn on Storage Sense too/.test(document.body.textContent)), "with Storage Sense off it says to turn it on, and moves nothing");
+    ok(await p.evaluate(async (d) => (await NX.fs.list(d)).entries.some((e) => e.name === "old-setup.txt"), D), "the old file is still there");
+    await p.evaluate(() => { NX.setPref("storageSense", true); const s = document.querySelector("[data-dlclean]"); s.value = "14"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    ok(await until(() => /1 old file moved from Downloads to the Recycle Bin/.test(document.body.textContent)), "with it on, 1 old file goes to the Recycle Bin");
+    const names = await p.evaluate(async (d) => (await NX.fs.list(d)).entries.map((e) => e.name).sort().join(","), D);
+    ok(names === "big.part,new-photo.txt", "a new file and a download still coming in stay", names);
+    ok(await p.evaluate(async () => ((await NX.fs.trash()).entries || []).some((e) => e.name === "old-setup.txt")), "and the old one can be put back from the Recycle Bin");
+    ok(await p.evaluate(() => NX.prefs().dlClean === 14), "the choice is kept");
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
