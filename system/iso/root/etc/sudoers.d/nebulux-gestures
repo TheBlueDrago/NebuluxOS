@@ -1,0 +1,2 @@
+# Nebulux OS: touchpad gestures (three and four finger swipes), read by root
+nebulux ALL=(root) NOPASSWD: /usr/local/sbin/nebulux-gestures

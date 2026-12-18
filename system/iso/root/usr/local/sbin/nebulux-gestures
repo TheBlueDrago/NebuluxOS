@@ -1,0 +1,5 @@
+#!/bin/sh
+# Nebulux OS: touchpad gestures (4.10.1). Run by root (only root can read the touchpad) for the Nebulux helper, which
+# uses only the swipe lines. libinput hides which keys are pressed in this output.
+command -v libinput >/dev/null 2>&1 || exit 3
+exec libinput debug-events

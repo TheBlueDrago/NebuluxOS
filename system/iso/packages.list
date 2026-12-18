@@ -70,6 +70,8 @@ ntfs-3g
 exfatprogs
 dosfstools
 xdotool
+# touchpad gestures (4.10.1): libinput debug-events reads the swipes
+libinput-tools
 xclip
 wmctrl
 flatpak
