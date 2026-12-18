@@ -377,7 +377,8 @@
 
   // ---------- Living wallpaper: a few stars slowly twinkle and drift over the background (Settings > Personalization).
   // Off when there's no graphics chip (lite glass), when motion is turned down, and while windows fill the screen.
-  let star = null, starT = 0, starW = 0;
+  let star = null, starT = 0, starW = 0, starIn = Date.now();
+  for (const ev of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(ev, () => { starIn = Date.now(); }, { passive: true, capture: true });
   function livingWall() {
     const d = document.getElementById("desktop"), want = !!(NX.me && (NX.prefs().living === true || (NX.prefs().living !== false && !NX.softGPU)) && !document.documentElement.classList.contains("nx-lite") && !document.documentElement.classList.contains("noanim") && !matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (!want) { if (star) { cancelAnimationFrame(starT); clearTimeout(starW); star.cv.remove(); star = null; } return; }
@@ -388,11 +389,13 @@
     const size = () => { cv.width = innerWidth; cv.height = innerHeight; star.pts = Array.from({ length: Math.round(innerWidth * innerHeight / 22000) }, () => ({ x: rnd(0, innerWidth), y: rnd(0, innerHeight), r: rnd(.4, 1.6), s: rnd(.02, .09), ph: rnd(0, 6.28), sp: rnd(.6, 1.8) })); };
     size(); addEventListener("resize", size);
     let last = 0;
-    const next = () => { if (!star) return; if (star.sh) starT = requestAnimationFrame(frame); else starW = setTimeout(() => { starT = requestAnimationFrame(frame); }, 80); };
+    const next = () => { if (!star) return; if (star.sh) starT = requestAnimationFrame(frame); else starW = setTimeout(() => { starT = requestAnimationFrame(frame); }, star.rest ? 1000 : 80); }; // resting: one look a second
     const frame = (t) => { if (!star) return; next();
       if (t - last < (star.sh ? 0 : 70)) return; last = t; // 4.8.6: about 12 frames a second is plenty for slow twinkling (a shooting star gets full speed)
       // a window that covers (almost) the whole screen hides it anyway, so it rests (4.8.6: not only maximized ones)
-      const cover = NX.topWin && NX.topWin(); if (cover && (cover.max || (cover.el && !cover.min && cover.el.offsetWidth * cover.el.offsetHeight > innerWidth * innerHeight * 0.8))) return;
+      // 4.10.2: it also rests while the screen is locked and after 3 minutes with no mouse or keys (saves battery)
+      star.rest = true; if (Date.now() - starIn > 180000 || !(document.getElementById("lock") || {}).hidden) return;
+      const cover = NX.topWin && NX.topWin(); if (cover && (cover.max || (cover.el && !cover.min && cover.el.offsetWidth * cover.el.offsetHeight > innerWidth * innerHeight * 0.8))) return; star.rest = false;
       g.clearRect(0, 0, cv.width, cv.height);
       for (const p of star.pts) { p.y -= p.s; p.x += p.s * .35; if (p.y < -4) { p.y = cv.height + 4; p.x = rnd(0, cv.width); } if (p.x > cv.width + 4) p.x = -4;
         const a = .25 + .55 * (.5 + .5 * Math.sin(t / 1000 * p.sp + p.ph)); g.globalAlpha = a; g.fillStyle = "#fff"; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 7); g.fill();
