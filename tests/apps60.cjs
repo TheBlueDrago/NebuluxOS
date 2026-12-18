@@ -270,8 +270,12 @@ async function part(b, name, fn) {
     ok(await until((B) => /MY USB/.test(document.querySelector(B + ".fx-crumbs").textContent) && /MY USB/.test(document.querySelector(B + ".fx-side").textContent), 5000, B), "and File Explorer stays in the drive under its new name");
     await p.evaluate(() => { const w = document.querySelector(".win[data-app=diskmgmt]"); w.style.width = "420px"; }); await wait(500);
     ok(await p.evaluate((A) => document.querySelector(A + ".dm").classList.contains("one"), A), "a narrow window stacks the disks");
-    await p.evaluate(() => { const w = document.querySelector(".win[data-app=files]"); if (w) w.remove(); });
+    await p.evaluate(() => { for (const [id, x] of NX.wins) if (x.el.dataset.app === "files") NX.close(id, true); });
     await p.screenshot({ path: __dirname + "/shots/apps60-disks-narrow-" + w + ".png" });
+    await p.evaluate(() => { for (const [id, x] of NX.wins) if (x.el.dataset.app === "diskmgmt") NX.close(id, true); NX.open("settings", { page: "system" }); });
+    ok(await until(() => !!document.querySelector("#s-stdisks"), 8000), "Settings > Storage has Disks and volumes");
+    await p.evaluate(() => document.querySelector("#s-stdisks").click());
+    ok(await until(() => !!document.querySelector(".win[data-app=diskmgmt] .dm-disk"), 5000), "which opens Disk Management");
     await p.evaluate((q) => fetch("/api/fake/reset-files", { method: "POST", headers: q }), H);
   });
   fs.rmSync(dir, { recursive: true, force: true });
