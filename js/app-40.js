@@ -1067,6 +1067,19 @@ NX.holidayGreeting = () => {
   };
 })();
 
+// ---------- 5.0.2: low battery: a message at 10% and again at 5%, once each time it runs down (plugging in starts over) ----------
+(function () {
+  let told = 100;
+  NX.lowBattCheck = () => {
+    const b = NX.batt && NX.batt(); if (!b || b.percent == null || !NX.me) return;
+    if (b.charging || b.percent > 10) { told = 100; return; }
+    const lv = b.percent <= 5 ? 5 : 10; if (lv >= told) return; told = lv;
+    const go = () => NX.open("settings", { page: "system" });
+    NX.toast((lv === 5 ? "Battery very low: " : "Battery low: ") + b.percent + "% left. Plug in the charger" + (lv === 5 ? " now and save your work." : "."), go, "", { head: "Battery", title: lv === 5 ? "Battery very low" : "Battery low", body: b.percent + "% left. " + (lv === 5 ? "Plug in the charger now and save your work." : "Plug in the charger soon." + (NX.saverOn && NX.saverOn() ? " Battery saver is on." : "")) });
+  };
+  document.addEventListener("nx:prefs", (e) => { if (e.detail === "battery") NX.lowBattCheck(); });
+})();
+
 // ---------- reopen my apps when I sign in (Settings > Apps): the built-in apps that were open come back ----------
 (function () {
   const save = () => { if (!NX.me || !NX.prefs().reopenApps) return; const ids = [...NX.wins.values()].filter((w) => !w.el.classList.contains("closing")).map((w) => w.id).filter((id) => NX.apps[id] && !NX.apps[id].url && !NX.apps[id].browser && id !== "settings"); NX.setData("open-apps", ids.slice(0, 8)); };

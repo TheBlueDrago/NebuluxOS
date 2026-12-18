@@ -1145,6 +1145,20 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => (NX.settingsWords.accounts || "").includes("ask me to sign in again")), "searching Settings finds it");
     await p.evaluate(() => { NX.setPref("wakeSignIn", "wake"); NX.closeAll(); });
   });
+  await part(b, "Low battery messages", async (p) => {
+    const setB = (percent, charging) => p.evaluate((a) => { NX.battery = { present: true, percent: a[0], charging: a[1] }; document.dispatchEvent(new CustomEvent("nx:prefs", { detail: "battery" })); }, [percent, charging]);
+    const lows = () => p.evaluate(() => NX.notes.filter((n) => n.rich && /^Battery (very )?low$/.test(n.rich.title)).map((n) => n.rich.title + " " + n.rich.body.split("%")[0]));
+    await p.evaluate(() => { NX.closeAll(); NX.notes.length = 0; });
+    await setB(60, false); await setB(30, false); ok((await lows()).length === 0, "no message while there's plenty left");
+    await setB(10, false); ok((await lows()).join() === "Battery low 10", "at 10% a message says the battery is low", await lows());
+    await setB(9, false); await setB(8, false); ok((await lows()).length === 1, "only once, not every time it goes down", await lows());
+    await setB(5, false); ok((await lows())[0] === "Battery very low 5", "at 5% it says very low", await lows());
+    await setB(4, false); ok((await lows()).length === 2, "and again only once", await lows());
+    await setB(6, true); await setB(9, false); ok((await lows())[0] === "Battery low 9", "after the charger was plugged in, running down again warns again", await lows());
+    await p.evaluate(() => { const n = NX.notes.find((x) => x.rich && x.rich.title === "Battery low"); n.act(); }); await wait(700);
+    ok(await p.evaluate(() => !!document.querySelector(".win[data-app=settings]")), "clicking it opens the power settings");
+    await p.evaluate(() => { NX.battery = null; document.dispatchEvent(new CustomEvent("nx:prefs", { detail: "battery" })); NX.closeAll(); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
