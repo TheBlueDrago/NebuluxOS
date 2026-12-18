@@ -929,6 +929,38 @@ async function part(b, name, fn) {
     ok((await call("GET", "/fake/notify")).signals.some((s) => /^NotificationClosed \d+ 2$/.test(s)), "(the website is told it was closed)");
     await p.evaluate(() => { NX.setPref("notifyOff", []); NX.setPref("notifySeen", []); NX.closeAll(); });
   });
+  await part(b, "Quiet while full screen", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    const shows = (s) => p.evaluate((s) => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes(s)), s), kept = (s) => p.evaluate((s) => NX.notes.some((n) => n.text.includes(s)), s);
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("dnd", false); NX.setPref("dndFull", undefined); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); });
+    // a full-screen video in a web window in front
+    await call("POST", "/fake/windows", { windows: [{ id: 301, title: "Movie", app: "google", full: true }], event: { windows: 1, active: 301 } });
+    ok(await until(() => NX.xfront === 301), "a full-screen window is in front");
+    await call("POST", "/fake/notify", { app: "Chromium", title: "Ping one", body: "chat.example.com\n\nhi" }); await wait(900);
+    ok(!(await shows("Ping one")) && (await kept("Ping one")), "its notification waits quietly in the notification center");
+    await call("POST", "/fake/windows", { windows: [], event: { windows: 1, active: 0 } }); await until(() => !NX.xfront);
+    // a video or game full screen inside the OS
+    await p.evaluate(() => { const b = document.createElement("button"); b.id = "fs-t"; b.textContent = "full"; b.style.cssText = "position:fixed;left:5px;top:5px;z-index:99999"; b.onclick = () => document.documentElement.requestFullscreen().catch(() => {}); document.body.appendChild(b); });
+    await p.click("#fs-t"); await until(() => !!document.fullscreenElement, 3000);
+    if (await p.evaluate(() => !!document.fullscreenElement)) { await p.evaluate(() => NX.toast("Own note while full")); await wait(300); ok(!(await shows("Own note while full")) && (await kept("Own note while full")), "full screen inside the OS: messages wait too"); await p.evaluate(() => document.exitFullscreen()); await wait(400); }
+    else console.log("note: this browser can't go full screen here");
+    await p.evaluate(() => document.getElementById("fs-t").remove());
+    await call("POST", "/fake/windows", { windows: [{ id: 301, title: "Movie", app: "google", full: true }], event: { windows: 1, active: 301 } }); await until(() => NX.xfront === 301);
+    // not full screen any more
+    await call("POST", "/fake/windows", { windows: [{ id: 301, title: "Movie", app: "google", full: false }], event: { windows: 1, active: 301 } }); await wait(400);
+    await call("POST", "/fake/notify", { app: "Chromium", title: "Ping two", body: "chat.example.com\n\nhi" });
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes("Ping two"))), "out of full screen, notifications show again");
+    // turned off in Settings
+    await p.evaluate(() => NX.open("settings", { page: "access" })); await wait(700);
+    ok(await until(() => !!document.querySelector("[data-pref=dndFull]") && document.querySelector("[data-pref=dndFull]").checked), "Settings has it, on by default");
+    await p.evaluate(() => document.querySelector("[data-pref=dndFull]").click()); await wait(300);
+    await call("POST", "/fake/windows", { windows: [{ id: 301, title: "Movie", app: "google", full: true }], event: { windows: 1, active: 301 } }); await wait(400);
+    await call("POST", "/fake/notify", { app: "Chromium", title: "Ping three", body: "chat.example.com\n\nhi" });
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes("Ping three"))), "turned off, they show even over full screen");
+    await p.evaluate(() => { NX.setPref("dndFull", undefined); NX.setPref("notifySeen", []); NX.closeAll(); NX.xFull = 0; });
+    await call("POST", "/fake/windows", { windows: [], event: { windows: 1, active: 0 } });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

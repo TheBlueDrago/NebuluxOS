@@ -10,14 +10,17 @@
     const c = el.cloneNode(true); c.classList.remove("out"); c.hidden = false; ch.postMessage({ html: c.outerHTML, id, look: { theme: root.dataset.theme, cls: root.className, css: root.style.cssText.replace(/--wall:[^;]*;?/, "") } });
     const w = Math.ceil((el.offsetWidth || r.width) * k), h = Math.ceil((el.offsetHeight || r.height) * k), key = kind + w + "x" + h; if (on !== key) { on = key; api("/pop", { on: true, kind, w, h }); } clearTimeout(off); off = setTimeout(hide, ms);
   }
-  const toast = NX.toast; NX.toast = (text, act) => { toast(text, act); if (!NX.me || NX.prefs().dnd || !NX.xfront) return; const go = typeof act === "function" ? act : null; show(document.querySelector("#toasts .toast:last-child"), "msg", Math.max(3.2, +NX.prefs().toastSecs || 3.2) * 1000, go); };
+  const toast = NX.toast; NX.toast = (text, act) => { toast(text, act); if (!NX.me || NX.prefs().dnd || !NX.xfront || NX.autoQuiet()) return; const go = typeof act === "function" ? act : null, el = document.querySelector("#toasts .toast:last-child"), ms = Math.max(3.2, +NX.prefs().toastSecs || 3.2) * 1000;
+    // over a full-screen video or game it waits in the notification center instead (4.10.3)
+    if (NX.prefs().dndFull === false) { show(el, "msg", ms, go); return; } NX.api("GET", "/windows/fullfront").catch(() => ({})).then((r) => { if (!r.full && el && el.isConnected) show(el, "msg", ms, go); }); };
   NX.popEl = (el, ms, act) => show(el, "msg", ms, act);
   // 4.10.2: notifications from websites (Gmail, chats...) and Linux apps come in through the helper; clicking one opens
   // what it was about (the app that sent it is told)
-  NX.extNotify = (n) => { if (!n || !NX.me) return; const p = NX.prefs(), seen = (p.notifySeen || []).filter((x) => x !== n.app);
-    if ((p.notifySeen || [])[0] !== n.app) NX.setPref("notifySeen", [n.app, ...seen].slice(0, 24)); // listed in Settings > System > Notifications
+  NX.extNotify = async (n) => { if (!n || !NX.me) return; const p = NX.prefs(), seen = (p.notifySeen || []).filter((x) => x !== n.app);
+    if ((p.notifySeen || [])[0] !== n.app) NX.setPref("notifySeen", [n.app, ...seen].slice(0, 24)); // listed in Settings > Accessibility > Notifications from apps and websites
     if ((p.notifyOff || []).includes(n.app)) { NX.api("POST", "/notify/close", { id: n.id }).catch(() => {}); return; } // you turned that one off
-    const head = n.app === "Website" ? "" : n.app + ": ", text = (head + n.title + (n.body ? " - " + n.body : "")).slice(0, 180);
+    const head = n.app === "Website" ? "" : n.app + ": ", text = (head + n.title + (n.body ? " - " + n.body : "")).slice(0, 180), go = n.click ? () => NX.api("POST", "/notify/act", { id: n.id }).catch(() => {}) : null;
+    if (NX.xfront && NX.prefs().dndFull !== false && (await NX.api("GET", "/windows/fullfront").catch(() => ({}))).full) { NX.notes.unshift({ text, at: Date.now(), act: go }); NX.notes.length = Math.min(NX.notes.length, 30); NX.unread = (NX.unread || 0) + 1; const c = document.getElementById("tb-badge"); if (c) { c.textContent = NX.unread > 9 ? "9+" : NX.unread; c.hidden = false; } return; } // full screen: it waits in the notification center
     NX.toast(text, n.click ? () => NX.api("POST", "/notify/act", { id: n.id }).catch(() => {}) : undefined); };
   NX.onOsd = (el) => show(el, "bar", 1400);
   NX.popBar = (el, ms, act) => show(el, "bar", ms, act); // Live captions over an app (4.10.1)

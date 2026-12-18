@@ -6,10 +6,13 @@
   const visibleApps = () => { const p = NX.prefs(); return Object.keys(NX.apps).filter((id) => NX.apps[id].builtIn || p.installed.includes(id)); };
   NX.fmtTime = (d, sec) => d.toLocaleTimeString([], { hour: NX.prefs().clock24 ? "2-digit" : "numeric", minute: "2-digit", second: sec ? "2-digit" : undefined, hour12: !NX.prefs().clock24 });
   NX.notes = [];
+  // Do not disturb comes on by itself while a video, game or app is full screen (Settings > Accessibility, 4.10.3);
+  // (an outside window in front that is full screen: js/pops.js asks the helper before showing anything over it)
+  NX.autoQuiet = () => !!NX.me && NX.prefs().dndFull !== false && !!document.fullscreenElement;
   NX.toast = (text, act) => { // act: optional, what clicking the message does (4.8.3), here or later in the notification center (4.10.2)
     NX.notes.unshift({ text: String(text), at: Date.now(), act: typeof act === "function" ? act : null }); NX.notes.length = Math.min(NX.notes.length, 30); NX.unread = (NX.unread || 0) + 1;
     if (NX.me) { const c = document.getElementById("tb-badge"); if (c) { c.textContent = NX.unread > 9 ? "9+" : NX.unread; c.hidden = false; } }
-    if (NX.me && NX.prefs().dnd) return; // Do not disturb: kept in the notification center, not shown
+    if (NX.me && (NX.prefs().dnd || NX.autoQuiet())) return; // Do not disturb (or something full screen): kept in the notification center, not shown
     if (NX.onToast) NX.onToast(text);
     const box = $("#toasts"), t = document.createElement("div"); t.className = "toast"; t.innerHTML = `${NX.icon(NX.noteIcon ? NX.noteIcon(text) : "logo", 18)}<span>${NX.esc(text)}</span>`;
     box.appendChild(t); while (box.children.length > 3) box.firstChild.remove();
