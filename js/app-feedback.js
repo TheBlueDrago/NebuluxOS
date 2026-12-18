@@ -12,7 +12,7 @@
     "Processor threads " + (navigator.hardwareConcurrency || "unknown") + ", memory " + (navigator.deviceMemory ? navigator.deviceMemory + " GB or more" : "unknown"),
     "Language " + (navigator.language || "unknown"),
   ];
-  const report = (f) => [f.what === "idea" ? "An idea" : "A problem", "Area: " + f.area, "", f.text.trim(), ...(f.dev ? ["", "Device:", ...device().map((x) => "- " + x)] : [])].join("\n");
+  const report = (f) => [f.what === "idea" ? "An idea" : "A problem", "Area: " + f.elements.area, "", f.elements.text.trim(), ...(f.elements.dev ? ["", "Device:", ...device().map((x) => "- " + x)] : [])].join("\n");
   const stamp = (t) => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + " " + String(d.getHours()).padStart(2, "0") + "." + String(d.getMinutes()).padStart(2, "0"); };
   NX.feedbackReport = report;
 
@@ -39,10 +39,10 @@
           </form>
           ${L.length ? `<h2>Your feedback</h2><div class="fb-list">${L.slice().reverse().map((x) => `<div class="fb-item"><b>${NX.esc(x.title)}</b><small>${x.what === "idea" ? "Idea" : "Problem"} · ${NX.esc(x.area)} · ${NX.esc(stamp(x.t))} · ${x.how === "github" ? "Opened on GitHub" : "Saved as a file"}</small></div>`).join("")}</div>` : ""}</div>`;
         const f = body.querySelector(".fb-form"); let what = "problem";
-        f.querySelectorAll("[data-what]").forEach((b) => b.onclick = () => { what = b.dataset.what; f.querySelectorAll("[data-what]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); f.title.placeholder = what === "idea" ? "Like: A dark mode for Calendar" : "Like: The sound stops after sleep"; });
-        if (opts && opts.area && AREAS.includes(opts.area)) f.area.value = opts.area;
-        if (!msg && opts && opts.title) { f.title.value = String(opts.title).slice(0, 90); f.text.value = String(opts.text || "").slice(0, 4000); }
-        const read = () => { const title = f.title.value.trim(); if (!title) { f.querySelector(".fb-msg").textContent = "Give it a short title first."; f.title.focus(); return null; } return { what, area: f.area.value, title, text: f.text.value, dev: f.dev.checked }; };
+        f.querySelectorAll("[data-what]").forEach((b) => b.onclick = () => { what = b.dataset.what; f.querySelectorAll("[data-what]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); f.elements.title.placeholder = what === "idea" ? "Like: A dark mode for Calendar" : "Like: The sound stops after sleep"; });
+        if (opts && opts.area && AREAS.includes(opts.area)) f.elements.area.value = opts.area;
+        if (!msg && opts && opts.title) { f.elements.title.value = String(opts.title).slice(0, 90); f.elements.text.value = String(opts.text || "").slice(0, 4000); }
+        const read = () => { const title = f.elements.title.value.trim(); if (!title) { f.querySelector(".fb-msg").textContent = "Give it a short title first."; f.elements.title.focus(); return null; } return { what, area: f.elements.area.value, title, text: f.elements.text.value, dev: f.elements.dev.checked }; };
         const keep = (x, how) => { const L2 = mine(); L2.push({ title: x.title, what: x.what, area: x.area, t: Date.now(), how }); NX.setData("feedback", L2.slice(-30)); };
         f.onsubmit = (e) => {
           e.preventDefault(); const x = read(); if (!x) return;
@@ -56,7 +56,7 @@
           try { await NX.fs.write(name, x.title + "\n\n" + report(x) + "\n"); keep(x, "file"); draw("Saved in Documents as " + name.slice(11) + "."); }
           catch (er) { f.querySelector(".fb-msg").textContent = "It couldn't be saved: " + (er && er.message || er); }
         };
-        if (!msg) setTimeout(() => f.title.focus(), 60);
+        if (!msg) setTimeout(() => f.elements.title.focus(), 60);
       }
       draw();
     },
