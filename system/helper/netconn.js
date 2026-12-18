@@ -24,7 +24,7 @@ module.exports = ({ api, run, FAKE, HOME }) => {
   }
   // ---------- data usage: bytes per network per day, counted from the network chip's own counters ----------
   const FILE = path.join(HOME || "/tmp", ".config", "nebulux", "netusage.json");
-  let use = {}; try { use = JSON.parse(fs.readFileSync(FILE, "utf8")) || {}; } catch (e) { use = {}; }
+  let use = {}; if (!FAKE) try { use = JSON.parse(fs.readFileSync(FILE, "utf8")) || {}; } catch (e) { use = {}; }
   let last = null, dirty = false;
   const day = (t) => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0"); };
   function add(name, n) {
@@ -47,7 +47,7 @@ module.exports = ({ api, run, FAKE, HOME }) => {
     try { fs.mkdirSync(path.dirname(FILE), { recursive: true }); fs.writeFileSync(FILE + ".tmp", JSON.stringify(use)); fs.renameSync(FILE + ".tmp", FILE); } catch (e) { dirty = true; }
   }
   if (!FAKE) { setTimeout(tick, 5000); setInterval(tick, 60000).unref(); setInterval(save, 5 * 60000).unref(); }
-  process.on("exit", save);
+  if (!FAKE) process.on("exit", save);
   const sum = (name, days) => { const o = use[name] || {}, cut = day(Date.now() - (days - 1) * 864e5); return Object.entries(o).filter(([k]) => k >= cut).reduce((s, [, v]) => s + v, 0); };
 
   api["GET /netconn"] = async () => {
