@@ -379,7 +379,8 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (d.mount) await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000);
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", d.dev, fsys, name], 15 * 60000);
     if (!r.ok) throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be formatted.");
-    let mount = null; try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* formatted, just not opened */ }
+    // the system looks at the stick again after formatting, so opening it can fail for a few seconds: try again for a while
+    let mount = null; for (let k = 0; k < 10 && !mount; k++) { if (k) await new Promise((ok) => setTimeout(ok, 800)); try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* not ready yet */ } }
     const now = (await drives()).find((x) => x.dev === d.dev) || {};
     return { ok: true, label: now.label || name, mount };
   };
@@ -387,9 +388,10 @@ module.exports = function more({ api, run, FAKE, event }) {
   api["POST /drives/format-selftest"] = async () => {
     const d = (await drives()).find((x) => x.label === "FORMATME"); if (!d) return "no test stick";
     const r = await api["POST /drives/format"]({ dev: d.dev, fs: "exfat", name: "Nebulux USB" });
-    const now = (await drives()).find((x) => x.dev === d.dev) || {};
-    if (!(r.ok && now.fs === "exfat" && now.label === "Nebulux USB" && r.mount)) return "wrong: " + JSON.stringify(now);
-    const n = await api["POST /drives/rename"]({ dev: d.dev, name: "Renamed 2" }); const after = (await drives()).find((x) => x.dev === d.dev) || {};
+    // right after formatting, the system looks at the stick again: give it up to 15 seconds to show up with its new name
+    let now = {}; for (let k = 0; k < 30; k++) { now = (await drives()).find((x) => x.dev === d.dev) || {}; if (now.fs === "exfat" && now.label === "Nebulux USB") break; await new Promise((ok) => setTimeout(ok, 500)); }
+    if (!(r.ok && now.fs === "exfat" && now.label === "Nebulux USB" && r.mount)) return "wrong: " + JSON.stringify(now) + " format said " + JSON.stringify(r);
+    const n = await api["POST /drives/rename"]({ dev: d.dev, name: "Renamed 2" }); let after = {}; for (let k = 0; k < 30; k++) { after = (await drives()).find((x) => x.dev === d.dev) || {}; if (after.label === "Renamed 2") break; await new Promise((ok) => setTimeout(ok, 500)); }
     const disk = ((await api["GET /disks"]()).disks || []).find((k) => k.parts.some((p) => p.dev === d.dev));
     return after.label === "Renamed 2" && n.mount ? "exfat-ok renamed" + (disk && disk.kind === "usb" ? " listed" : " not-listed") : "rename-wrong: " + JSON.stringify(after);
   };
@@ -408,7 +410,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     const was = d.mount; if (was) await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000);
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", "--label", d.dev, name], 60000);
     if (!r.ok) { if (was) await api["POST /drives/mount"]({ dev: d.dev }).catch(() => {}); throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be renamed."); }
-    let mount = null; if (was) try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* renamed, just not opened */ }
+    let mount = null; if (was) for (let k = 0; k < 10 && !mount; k++) { if (k) await new Promise((ok) => setTimeout(ok, 800)); try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* not ready yet */ } }
     const now = (await drives()).find((x) => x.dev === d.dev) || {};
     return { ok: true, label: now.label || name, mount };
   };
