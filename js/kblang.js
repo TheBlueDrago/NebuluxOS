@@ -23,7 +23,8 @@
     const c = document.getElementById("ctx"); if (c && !c.hidden) { const h = c.offsetHeight, wd = c.offsetWidth; c.style.top = Math.max(8, r.top - 8 - h) + "px"; c.style.left = Math.max(8, Math.min(innerWidth - wd - 8, r.right - wd)) + "px"; }
   }
   async function pick(i) {
-    if (NX.native) { try { await NX.api("POST", "/keyboard/group", { group: i }); } catch (e) { NX.toast(e.message); return; } }
+    if (NX.native) { // 5.0.3: if the computer has an older list of keyboards (changed on another computer, say), send ours and try once more
+      try { await NX.api("POST", "/keyboard/group", { group: i }); } catch (e) { try { await NX.api("POST", "/keyboard", { layouts: list() }); await NX.api("POST", "/keyboard/group", { group: i }); } catch (e2) { NX.toast(e2.message); return; } } }
     group = i; draw();
   }
   // sends this person's keyboards to the computer (sign-in, and Settings)

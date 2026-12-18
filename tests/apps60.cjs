@@ -1368,7 +1368,7 @@ async function part(b, name, fn) {
     await p.evaluate(() => document.querySelector("#s-rpnew").click());
     ok(await until(() => document.querySelectorAll("#s-rplist .s-rp").length === 2), "Create now makes another, because settings changed");
     await p.evaluate(() => document.querySelector("#s-rpnew").click()); await wait(200);
-    ok(await p.evaluate(() => document.querySelectorAll("#s-rplist .s-rp").length === 2), "pressing it again with nothing changed adds nothing");
+    ok(await p.evaluate(() => document.querySelectorAll("#s-rplist .s-rp").length === 2), "pressing it again with nothing changed adds nothing"); await p.evaluate(() => NX.setPref("accent", "#22aa66"));
     await p.evaluate(() => { const L = document.querySelectorAll("#s-rplist [data-rpgo]"); L[L.length - 1].click(); });
     ok(await until(() => !!document.querySelector(".nx-ask")), "Go back asks first");
     await p.evaluate(() => document.querySelector(".nx-ask [type=submit]").click());
