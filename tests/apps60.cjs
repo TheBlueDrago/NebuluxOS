@@ -597,7 +597,7 @@ async function part(b, name, fn) {
     const first = await p.evaluate(() => { const d = document.querySelector("#s-updhist .s-hist"); return [d.open, d.querySelector(".s-hv").textContent, d.querySelector("small").textContent, d.querySelectorAll("li").length]; });
     ok(first[0] && first[1] === "Nebulux OS " + (await p.evaluate(() => NX.version)) && /This version/.test(first[2]) && /On this computer since/.test(first[2]) && first[3] > 2, "this version first, open, with what's new in it", first);
     const second = await p.evaluate(() => { const d = document.querySelectorAll("#s-updhist .s-hist")[1]; return [d.open, d.querySelector(".s-hv").textContent, d.querySelector("small").textContent, d.querySelectorAll("li").length]; });
-    ok(!second[0] && /^Nebulux OS 4\./.test(second[1]) && /Came out [A-Z][a-z]{2} \d+, 20\d\d/.test(second[2]) && second[3] > 0, "the one before, closed, with when it came out", second);
+    ok(!second[0] && /^Nebulux OS \d+\.\d+\.\d+$/.test(second[1]) && second[1] !== first[1] && /Came out [A-Z][a-z]{2} \d+, 20\d\d/.test(second[2]) && second[3] > 0, "the one before, closed, with when it came out", second);
     await p.evaluate(() => document.querySelector("#s-histall").click());
     ok(await until(() => document.querySelectorAll("#s-updhist .s-hist").length > 15 && !document.querySelector("#s-histall")), "Show all lists every version");
     await p.evaluate(() => document.querySelectorAll("#s-updhist .s-hist summary")[1].click());
