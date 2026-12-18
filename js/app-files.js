@@ -807,7 +807,7 @@
         const b = ev.target.closest(".fx-item"); if (!b) { if (ev.target === listEl || ev.target.closest(".fx-empty")) { sel.clear(); marks(); } return; }
         const k = b.dataset.k, e = all().find((x) => (x.path || x.id) === k);
         if (ev.ctrlKey || ev.metaKey) { sel.has(k) ? sel.delete(k) : sel.add(k); }
-        else if (ev.shiftKey && lastClick) { const keys = items.map((x) => x.path || x.id), a = keys.indexOf(lastClick), z = keys.indexOf(k); sel = new Set(keys.slice(Math.min(a, z), Math.max(a, z) + 1)); }
+        else if (ev.shiftKey && lastClick) { const keys = [...listEl.querySelectorAll(".fx-item")].map((x) => x.dataset.k), a = keys.indexOf(lastClick), z = keys.indexOf(k); sel = a < 0 ? new Set([k]) : new Set(keys.slice(Math.min(a, z), Math.max(a, z) + 1)); }
         else { if (sel.size === 1 && sel.has(k) && ev.detail === 1 && ev.pointerType === "touch") { openItem(e); return; } sel = new Set([k]); }
         lastClick = k; marks(); if (ev.pointerType === "touch" && !ev.ctrlKey) openItem(e);
       });
