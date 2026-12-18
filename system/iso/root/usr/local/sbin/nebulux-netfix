@@ -7,6 +7,7 @@
 #   nebulux-netfix powerkey WHAT    what the power button does: suspend, poweroff or ignore
 #   nebulux-netfix lid WHAT         what closing a laptop's lid does: suspend, poweroff or ignore (4.10.0)
 #   nebulux-netfix timezone ZONE    the time zone, like America/Chicago
+#   nebulux-netfix timesync         ask the time server for the right time now (Settings > Time & language)
 set -u
 case "${1:-}" in
   unblock) exec /usr/sbin/rfkill unblock all ;;
@@ -31,5 +32,6 @@ case "${1:-}" in
     case "$z" in *..*|/*) echo "not a time zone" >&2; exit 2 ;; esac
     echo "$z" | grep -Eq "^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$" && [ -f "/usr/share/zoneinfo/$z" ] || { echo "not a time zone" >&2; exit 2; }
     exec /usr/bin/timedatectl set-timezone "$z" ;;
-  *) echo "usage: nebulux-netfix unblock|ideapad|reload DRIVER|restart-nm|powerkey WHAT|lid WHAT|timezone ZONE" >&2; exit 2 ;;
+  timesync) /usr/bin/timedatectl set-ntp true; exec /usr/bin/systemctl restart systemd-timesyncd ;;
+  *) echo "usage: nebulux-netfix unblock|ideapad|reload DRIVER|restart-nm|powerkey WHAT|lid WHAT|timezone ZONE|timesync" >&2; exit 2 ;;
 esac

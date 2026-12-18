@@ -826,6 +826,27 @@ async function part(b, name, fn) {
     ok(await until(() => /couldn't be used|Speak and watch/.test(document.querySelector(".s-micmsg").textContent)), "Test your microphone starts, or says why it can't", await p.evaluate(() => document.querySelector(".s-micmsg").textContent));
     await p.evaluate(() => document.querySelector("#s-mic").scrollIntoView({ block: "center" })); await p.screenshot({ path: __dirname + "/shots/apps60-mic-" + w + ".png" });
   });
+  await part(b, "Sync the clock", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const fk = (o) => p.evaluate(async (a) => (await fetch("/api/fake/timesync", { method: "POST", headers: a[0], body: JSON.stringify(a[1]) })).json(), [H, o]);
+    await fk({ reset: true });
+    await p.evaluate(() => NX.open("settings", { page: "time" }));
+    ok(await until(() => !!document.querySelector("#s-tsnow")), "Time & language shows Set time automatically with Sync now");
+    ok(await p.evaluate(() => /The clock is right: it is set from time\.nebulux\.test/.test(document.querySelector("#s-tsync").textContent)), "and says the clock is set from the time server");
+    await fk({ synced: false });
+    await p.evaluate(() => NX.open("settings", { page: "network" })); await wait(300); await p.evaluate(() => NX.open("settings", { page: "time" }));
+    ok(await until(() => /Not synced yet/.test((document.querySelector("#s-tsync") || {}).textContent || "")), "when it isn't synced, it says so");
+    await p.evaluate(() => document.querySelector("#s-tsnow").click());
+    ok(await until(() => /Last synced at .*The clock is right/.test(document.querySelector("#s-tsync").textContent)), "Sync now syncs it and says when");
+    await fk({ fail: true });
+    await p.evaluate(() => document.querySelector("#s-tsnow").click());
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((t) => /time server didn't answer/.test(t.textContent))), "with no answer it says to check the internet");
+    ok(await until(() => { const b = document.querySelector("#s-tsnow"); return b && !b.disabled && b.textContent === "Sync now"; }), "and the button comes back");
+    await fk({ reset: true });
+    await p.evaluate(() => { const i = document.querySelector(".s-search input, input[placeholder='Find a setting']"); i.value = "sync now"; i.dispatchEvent(new Event("input", { bubbles: true })); });
+    ok(await until(() => /Time/.test((document.querySelector(".s-results, .s-sres, .s-nav") || document.body).textContent)), "Find a setting finds it");
+    await p.screenshot({ path: __dirname + "/shots/apps60-timesync-" + w + ".png" });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
