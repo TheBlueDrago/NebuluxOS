@@ -1058,6 +1058,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./mic.js")({ api, run, FAKE });
   require("./timesync.js")({ api, run, FAKE });
   require("./notify.js")({ api, FAKE, event: event || (() => {}) });
+  require("./media.js")({ api, FAKE, event: event || (() => {}) });
   require("./kblang.js")({ api, run, FAKE, event: event || (() => {}) });
   require("./rdp.js")({ api, FAKE, HOME, event: event || (() => {}) });
   require("./tasks.js")({ api, run, FAKE });

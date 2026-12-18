@@ -101,6 +101,9 @@ boot() { # BIOS or UEFI
   if [ "$KL" = ok ]; then echo "ok   ($MODE): Two keyboards, and the next one is chosen"; else echo "note ($MODE): Keyboard languages didn't switch (${KL:-no answer})"; fi
   NC=$(grep -ao "NEBULUX-DIAG netconn=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$NC" in ok-*) echo "ok   ($MODE): Metered connection turns on and off ($NC)" ;; *) echo "note ($MODE): Metered connection didn't switch (${NC:-no answer})" ;; esac
+  for _ in $(seq 1 30); do grep -aq "NEBULUX-DIAG media=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
+  MD=$(grep -ao "NEBULUX-DIAG media=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
+  case "$MD" in ok) echo "ok   ($MODE): Media controls find a player on the session bus and pause it" ;; *) echo "note ($MODE): Media controls didn't work on the bus (${MD:-no answer})" ;; esac
   for _ in $(seq 1 30); do grep -aq "NEBULUX-DIAG notify=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   NT=$(grep -ao "NEBULUX-DIAG notify=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$NT" in ok-*) echo "ok   ($MODE): Notifications from apps come through the session bus ($NT)" ;; *) echo "note ($MODE): Notifications from apps didn't come through (${NT:-no answer})" ;; esac

@@ -963,6 +963,43 @@ async function part(b, name, fn) {
     await p.evaluate(() => { NX.setPref("dndFull", undefined); NX.setPref("notifySeen", []); NX.closeAll(); NX.xFull = 0; });
     await call("POST", "/fake/windows", { windows: [], event: { windows: 1, active: 0 } });
   });
+  await part(b, "Media controls", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    const openQs = async () => { await p.evaluate(() => { NX.closeAll(); NX.shell.closeFlyouts(); document.querySelector("#tb-qs").click(); }); await wait(400); };
+    const card = () => p.evaluate(() => { const c = document.querySelector("#qs .qs-np"); return c ? { t: c.querySelector(".qs-npt b").textContent, s: c.querySelector(".qs-npt small").textContent, img: (c.querySelector("img.qs-npa") || {}).src || "", btn: [...c.querySelectorAll("[data-np]")].map((x) => x.dataset.np + ":" + x.getAttribute("aria-label")).join(",") } : null; });
+    const key = (k) => p.evaluate((k) => document.dispatchEvent(new CustomEvent("nx:key", { detail: k })), k);
+    await call("POST", "/fake/media", { reset: true }); await call("GET", "/fake/media");
+    await openQs(); ok(!(await card()), "nothing playing: no media card in Quick Settings");
+    await key("media-play"); ok(await until(() => /Nothing is playing/.test((document.getElementById("osd") || {}).textContent || "")), "the Play key says nothing is playing");
+    // a YouTube video plays in a web window
+    const pic = "data:image/png;base64," + "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQoAAB0EAQK1rLkoAAAAAElFTkSuQmCC";
+    await call("POST", "/fake/media", { players: [{ id: "org.mpris.MediaPlayer2.chromium.instance9", name: "Chromium", app: "google", title: "Ocean waves for sleep", artist: "Calm Channel", art: "https://i.example.com/v.jpg", status: "Playing" }] });
+    ok(await until(() => NX.outPlayers.length === 1 && NX.outPlayers[0].title === "Ocean waves for sleep"), "the screen hears what a web window plays");
+    ok(await until(() => !!document.querySelector("#qs .qs-np")), "Quick Settings, already open, shows it at once");
+    let c = await card();
+    ok(c && c.t === "Ocean waves for sleep" && /Calm Channel/.test(c.s) && /Google/.test(c.s) && c.img === "https://i.example.com/v.jpg", "with the title, channel, where it plays and its picture", c);
+    ok(c && c.btn === "prev:Previous,play:Pause,next:Next", "and Previous, Pause and Next", c && c.btn);
+    await p.click("#qs [data-np=play]"); await wait(400);
+    let log = (await call("GET", "/fake/media")).log; ok(log.join() === "PlayPause org.mpris.MediaPlayer2.chromium.instance9", "Pause goes to the web window", log);
+    ok(await until(() => { const b = document.querySelector("#qs [data-np=play]"); return b && b.getAttribute("aria-label") === "Play"; }), "and the button turns into Play");
+    await p.click("#qs [data-np=next]"); await wait(300); await p.click("#qs [data-np=prev]"); await wait(300);
+    log = (await call("GET", "/fake/media")).log; ok(log.join() === "Next org.mpris.MediaPlayer2.chromium.instance9,Previous org.mpris.MediaPlayer2.chromium.instance9", "Next and Previous too", log);
+    // the keyboard's media keys, with Quick Settings closed
+    await p.evaluate(() => NX.shell.closeFlyouts()); await key("media-play"); await wait(300);
+    ok(((await call("GET", "/fake/media")).log).join() === "PlayPause org.mpris.MediaPlayer2.chromium.instance9", "the Play/Pause key works with nothing open");
+    ok(await until(() => /Playing: /.test((document.getElementById("osd") || {}).textContent || "")), "and says what it plays");
+    await key("media-next"); await wait(300); ok(((await call("GET", "/fake/media")).log).join() === "Next org.mpris.MediaPlayer2.chromium.instance9", "the Next key works");
+    // two players: the one playing wins
+    await call("POST", "/fake/media", { players: [{ id: "org.mpris.MediaPlayer2.chromium.instance9", name: "Chromium", app: "google", title: "Ocean waves for sleep", artist: "Calm Channel", status: "Paused" }, { id: "org.mpris.MediaPlayer2.vlc", name: "VLC media player", title: "Song two", artist: "Band", status: "Playing", art: pic }] });
+    await openQs(); c = await card(); ok(c && c.t === "Song two" && c.img.startsWith("data:image/png"), "with two players, the one playing is shown", c);
+    await call("POST", "/fake/media", { players: [{ id: "org.mpris.MediaPlayer2.vlc", gone: true }, { id: "org.mpris.MediaPlayer2.chromium.instance9", gone: true }] });
+    ok(await until(() => !document.querySelector("#qs .qs-np")), "when the windows close, the card goes away");
+    // something that isn't a player on the bus can't be controlled
+    const r = await call("POST", "/media", { id: "org.example.Nope", act: "toggle" }); ok(r && r.error, "a player that isn't there is refused", r);
+    const r2 = await call("POST", "/media", { id: "x", act: "quit" }); ok(r2 && /Pick/.test(r2.error || ""), "and so is anything but play, pause, next and previous", r2);
+    await p.evaluate(() => { NX.shell.closeFlyouts(); NX.closeAll(); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

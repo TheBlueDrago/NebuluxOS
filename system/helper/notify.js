@@ -119,6 +119,7 @@ function connect(onCall) {
       let d; while (stage === "on" && (d = (() => { try { return decode(buf); } catch (e) { s.destroy(); return null; } })())) {
         buf = buf.subarray(d.used); const m = d.msg;
         if ((m.type === 2 || m.type === 3) && waits.has(m.reply)) { const w = waits.get(m.reply); waits.delete(m.reply); if (m.type === 3) w.no(new Error(m.error + ": " + (m.body[0] || ""))); else w.ok(m); }
+        else if (m.type === 4 && bus.onsignal) { try { bus.onsignal(m); } catch (e) { /* one bad signal changes nothing */ } }
         else if (m.type === 1 && onCall) { try { onCall(bus, m); } catch (e) { bus.error(m, "org.freedesktop.DBus.Error.Failed", String(e.message)); } }
       }
     });
@@ -213,4 +214,4 @@ module.exports = ({ api, FAKE, event, VERSION }) => {
   // (exported for the tests of the wire format)
   return { encode, decode, W, R };
 };
-module.exports.wire = { encode, decode, W, R, split, png, picture };
+module.exports.wire = { encode, decode, W, R, split, png, picture, connect, busPath };
