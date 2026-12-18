@@ -1,8 +1,14 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "5.0.0";
+  NX.version = "5.0.1";
   NX.whatsNew = [
+    ["Media controls", "Songs and videos playing in Google, YouTube, Spotify and other apps show in Quick Settings and on the lock screen with their picture, and Play/Pause, Next and Previous. The keyboard's media keys work over every app and show a small media box."],
+    ["Sound in Quick Settings", "The arrow next to the volume in Quick Settings picks the speakers, headphones or TV, and sets each app's own volume or mutes it."],
+    ["Pause updates", "Settings > Nebulux Update can pause updates for 1 to 5 weeks. Active hours keep an update from installing by itself while you usually use the computer."],
+    ["End task", "Right-click an app on the taskbar and pick End task to close one that stopped answering. Task Manager's End task does the same."],
+    ["Quiet over full screen", "Notifications wait quietly in the notification center while a video, game or app is full screen. Settings > Accessibility can turn this off."],
+    ["Clearer notifications", "Notifications from websites and apps show who sent them, the title in bold, the message under it, and the website's own picture."],
     ["Notifications from websites", "Gmail, chats and other websites and apps can show their notifications as Nebulux OS messages, and they wait in the notification center. Click one, as it shows or later in the notification center, to open what it is about. Turn off any one website or app in Settings > Accessibility > Notifications from apps and websites."],
     ["Text suggestions", "The on-screen keyboard shows words to finish what you're typing: tap one to type it. It learns the words you use, only on this computer and never from password boxes. Settings > Accessibility can turn it off or forget them."],
     ["Microphone settings", "Settings > System > Sound > Input picks the microphone, turns a quiet one up to 150%, mutes it, and Test your microphone shows a bar that moves when you speak."],
@@ -515,6 +521,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Feedback"); // what came before 5.0.0 (4.10.1 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Notifications from websites"); // what came before 5.0.1 (5.0.0 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
