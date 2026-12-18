@@ -107,6 +107,9 @@ boot() { # BIOS or UEFI
   for _ in $(seq 1 20); do grep -aq "NEBULUX-DIAG appuse=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   AU=$(grep -ao "NEBULUX-DIAG appuse=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$AU" in ok) echo "ok   ($MODE): App history counts how much of the processor Nebulux OS used" ;; *) echo "note ($MODE): App history didn't count anything (${AU:-no answer})" ;; esac
+  for _ in $(seq 1 20); do grep -aq "NEBULUX-DIAG appimage=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
+  AI=$(grep -ao "NEBULUX-DIAG appimage=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
+  case "$AI" in ok) echo "ok   ($MODE): An AppImage in Downloads is made runnable and starts" ;; *) echo "note ($MODE): An AppImage didn't start (${AI:-no answer})" ;; esac
   for _ in $(seq 1 30); do grep -aq "NEBULUX-DIAG notify=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   NT=$(grep -ao "NEBULUX-DIAG notify=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$NT" in ok-*) echo "ok   ($MODE): Notifications from apps come through the session bus ($NT)" ;; *) echo "note ($MODE): Notifications from apps didn't come through (${NT:-no answer})" ;; esac
