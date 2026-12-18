@@ -80,7 +80,7 @@
       body.classList.add("settings");
       // Ctrl + F or Ctrl + E: straight to "Find a setting"
       body.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && /^[fe]$/i.test(e.key)) { const s = body.querySelector(".s-search input"); if (s) { e.preventDefault(); e.stopPropagation(); s.focus(); s.select(); } } });
-      let drawnPage = null; // 4.10.2: redrawing the same page keeps its scroll place (Apply, Reset, Clear...)
+      let drawnPage = null; // 5.0.0: redrawing the same page keeps its scroll place (Apply, Reset, Clear...)
       const draw = () => {
         if (!PAGES.some((x) => x.id === page)) page = "home";
         const was = body.querySelector(".s-main"), keepY = was && drawnPage === page ? was.scrollTop : 0; // a page that doesn't exist (an old link, a typo) opens Home instead of failing
@@ -419,7 +419,7 @@
         box.querySelectorAll("[data-stgo]").forEach((b) => (b.onclick = async () => { const g = b.dataset.stgo; if (g === "apps") { NX.open("settings", { page: "apps" }); return; } if (g === "bin") { NX.open("files", { path: "::trash" }); return; } try { NX.open("files", { path: await NX.folder(g.slice(2)) }); } catch (e) { NX.toast(e.message); } }));
         const cl = q$("#s-stclean"); if (cl) cl.onclick = async () => { cl.disabled = true; cl.textContent = "Cleaning up..."; try { const r = await NX.api("POST", "/storage/clean"); NX.toast(r.freed > 0 ? "Cleaned up " + gb(r.freed) + "." : "Cleaned up. There wasn't much to free."); } catch (e) { NX.toast(e.message); } fillStorage(); };
       }
-      // 4.10.2: Input: which microphone, how loud it records, mute, and a meter to test it
+      // 5.0.0: Input: which microphone, how loud it records, mute, and a meter to test it
       let micStream = null; const micStop = () => { if (micStream) { micStream.getTracks().forEach((t) => t.stop()); micStream = null; } };
       async function fillMic() {
         const box = q$("#s-mic"); if (!box) return; let m;
@@ -447,7 +447,7 @@
             requestAnimationFrame(tick); };
           tick(); };
       }
-      // 4.10.2: the clock: set from a time server, and Sync now
+      // 5.0.0: the clock: set from a time server, and Sync now
       async function fillTimeSync() {
         const box = q$("#s-tsync"); if (!box) return; let s;
         try { s = await NX.api("GET", "/timesync"); } catch (e) { return; }

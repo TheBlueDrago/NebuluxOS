@@ -1,6 +1,6 @@
 // Nebulux OS helper: the clock. Is it set from a time server, which one, and Sync now (Settings > Time & language).
 // Reading needs no rights; Sync now restarts the time service through nebulux-netfix, which has "timesync" from the
-// 4.10.2 USB on (an update doesn't change that script, so older USBs say so).
+// 5.0.0 USB on (an update doesn't change that script, so older USBs say so).
 "use strict";
 const fs = require("fs");
 module.exports = ({ api, run, FAKE }) => {
@@ -16,7 +16,7 @@ module.exports = ({ api, run, FAKE }) => {
   api["GET /timesync"] = state;
   api["POST /timesync"] = async () => {
     if (FAKE) { if (fake.fail) throw new Error("The time server didn't answer. Check the internet connection."); fake.synced = true; fake.last = Date.now(); return state(); }
-    if (!canSync()) throw new Error("Sync now comes with the Nebulux OS 4.10.2 USB. The clock still sets itself from the internet when you connect.");
+    if (!canSync()) throw new Error("Sync now comes with the Nebulux OS 5.0.0 USB. The clock still sets itself from the internet when you connect.");
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-netfix", "timesync"], 10000); if (!r.ok) throw new Error("The time service couldn't be started.");
     for (let k = 0; k < 20; k++) { await new Promise((ok) => setTimeout(ok, 500)); const s = (await run("timedatectl", ["show-timesync", "-p", "NTPMessage", "--value"], 4000)).out; if (/ReceiveTimestamp=\S/.test(s) || /Stratum=[1-9]/.test(s)) { last = Date.now(); return state(); } }
     throw new Error("The time server didn't answer. Check the internet connection, then try again.");

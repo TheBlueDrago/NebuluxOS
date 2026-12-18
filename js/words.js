@@ -1,4 +1,4 @@
-// Text suggestions for the on-screen keyboard (4.10.2): common English words, most used first, plus the words you type
+// Text suggestions for the on-screen keyboard (5.0.0): common English words, most used first, plus the words you type
 // yourself (kept on this computer for each account, never from password boxes). Settings > Time & language > Typing.
 "use strict";
 (function () {

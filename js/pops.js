@@ -12,7 +12,7 @@
   }
   const toast = NX.toast; NX.toast = (text, act) => { toast(text, act); if (!NX.me || NX.prefs().dnd || !NX.xfront) return; const go = typeof act === "function" ? act : null; show(document.querySelector("#toasts .toast:last-child"), "msg", Math.max(3.2, +NX.prefs().toastSecs || 3.2) * 1000, go); };
   NX.popEl = (el, ms, act) => show(el, "msg", ms, act);
-  // 4.10.2: notifications from websites (Gmail, chats...) and Linux apps come in through the helper; clicking one opens
+  // 5.0.0: notifications from websites (Gmail, chats...) and Linux apps come in through the helper; clicking one opens
   // what it was about (the app that sent it is told)
   NX.extNotify = (n) => { if (!n || !NX.me) return; const p = NX.prefs(), seen = (p.notifySeen || []).filter((x) => x !== n.app);
     if ((p.notifySeen || [])[0] !== n.app) NX.setPref("notifySeen", [n.app, ...seen].slice(0, 24)); // listed in Settings > System > Notifications

@@ -1,4 +1,4 @@
-// Nebulux OS helper (4.10.2): notifications from websites and Linux apps. Web apps like Gmail or WhatsApp, and other
+// Nebulux OS helper (5.0.0): notifications from websites and Linux apps. Web apps like Gmail or WhatsApp, and other
 // programs, send their notifications to whoever owns "org.freedesktop.Notifications" on the session message bus
 // (D-Bus). Nebulux OS owns it, so they show as Nebulux OS messages (and in the notification center), and clicking one
 // takes you to it. This speaks the D-Bus wire protocol itself, so it needs no extra packages (older USBs get it too).
