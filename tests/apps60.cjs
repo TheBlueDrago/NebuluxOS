@@ -1271,6 +1271,8 @@ async function part(b, name, fn) {
     const heads = () => p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-grp")].map((h) => h.textContent.replace(/\s+/g, " ").trim()).join("|"));
     ok(await heads() === "Today 3|A long time ago 2", "View > Group by > Date changed puts the files under Today and A long time ago, with how many", await heads());
     ok(await p.evaluate(() => { const L = [...document.querySelectorAll(".win[data-app=files] .fx-grp, .win[data-app=files] .fx-item")].map((x) => x.classList.contains("fx-grp") ? "#" : x.title); return L.join() === "#,notes.txt,photo.png,today.txt,#,Old folder,old.txt"; }), "each group keeps the sort order (folders first, then by name)");
+    await p.evaluate(() => { const L = [...document.querySelectorAll(".win[data-app=files] .fx-item")], at = (n) => L.find((x) => x.title === n); at("notes.txt").click(); at("Old folder").dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true })); });
+    ok(await p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-item.sel")].map((x) => x.title).join() === "notes.txt,photo.png,today.txt,Old folder"), "Shift + click picks what is between on the screen");
     await pick("Type");
     ok(await heads() === "Folders 1|PNG files 1|TXT files 3", "Group by > Type puts folders first, then each kind of file", await heads());
     ok(await p.evaluate(() => NX.data("fx-group") === "type"), "the choice is kept");
