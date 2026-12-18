@@ -107,6 +107,11 @@ boot() { # BIOS or UEFI
   for _ in $(seq 1 20); do grep -aq "NEBULUX-DIAG appuse=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   AU=$(grep -ao "NEBULUX-DIAG appuse=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$AU" in ok) echo "ok   ($MODE): App history counts how much of the processor Nebulux OS used" ;; *) echo "note ($MODE): App history didn't count anything (${AU:-no answer})" ;; esac
+  for _ in $(seq 1 20); do grep -aq "NEBULUX-DIAG cleanrec=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
+  KR=$(grep -ao "NEBULUX-DIAG keyrep=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
+  case "$KR" in ok) echo "ok   ($MODE): Keyboard repeat delay and rate change on the real keyboard" ;; *) echo "note ($MODE): Keyboard repeat didn't change (${KR:-no answer})" ;; esac
+  CR=$(grep -ao "NEBULUX-DIAG cleanrec=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
+  case "$CR" in ok-*) echo "ok   ($MODE): Cleanup recommendations look through the folders ($CR)" ;; *) echo "note ($MODE): Cleanup recommendations didn't answer (${CR:-no answer})" ;; esac
   for _ in $(seq 1 20); do grep -aq "NEBULUX-DIAG appimage=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   AI=$(grep -ao "NEBULUX-DIAG appimage=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$AI" in ok) echo "ok   ($MODE): An AppImage in Downloads is made runnable and starts" ;; *) echo "note ($MODE): An AppImage didn't start (${AI:-no answer})" ;; esac
