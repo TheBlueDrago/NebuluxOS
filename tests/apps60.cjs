@@ -1,4 +1,4 @@
-// What came with 4.10.0: VPN in Settings, Remote Desktop Connection, and Game Bar. node tests/apps60.cjs [W H] [theme] (port 9333, muted)
+// What came with 4.10.0: VPN in Settings, Remote Desktop Connection, Game Bar and Event Viewer. node tests/apps60.cjs [W H] [theme] (port 9333, muted)
 const puppeteer = require("C:/nebulux-orbit/node_modules/puppeteer-core"), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OS = "http://127.0.0.1:7777/";
 const fs = require("fs"), os = require("os"), path = require("path"), crypto = require("crypto");
 const w = +process.argv[2] || 1366, h = +process.argv[3] || 768, theme = process.argv[4] || "dark"; let failed = 0;
@@ -133,6 +133,41 @@ async function part(b, name, fn) {
     await p.click('#gbar [data-c="shot"]'); await wait(1200);
     ok(await p.evaluate(() => !document.getElementById("gbar")), "Screenshot closes the bar and takes the picture");
     ok(await p.evaluate(() => NX.icon("gamebar", 20).includes("svg")), "the icon draws");
+  });
+  await part(b, "Event Viewer", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const A = ".win[data-app=eventvwr] ", n = () => p.evaluate((A) => document.querySelectorAll(A + ".ev-row").length, A);
+    await p.evaluate(() => NX.open("eventvwr"));
+    ok(await until((A) => document.querySelectorAll(A + ".ev-row").length > 5, 5000, A), "Event Viewer opens on the System log, newest first");
+    ok(await p.evaluate((A) => { const t = [...document.querySelectorAll(A + ".ev-t")].map((x) => x.textContent); return /errors?/.test(document.querySelector(A + ".ev-sum").textContent) && t.length > 1; }, A), "with how many errors, warnings and information at the top");
+    const all = await n(); await p.click(A + '[data-lv="error"]');
+    ok(await until(([A, all]) => { const r = document.querySelectorAll(A + ".ev-row"); return r.length && r.length < all && [...r].every((x) => /Error|Critical/.test(x.querySelector(".ev-lvl").textContent)); }, 4000, [A, all]), "Errors shows only errors");
+    await p.click(A + '[data-lv="all"]'); await wait(400);
+    await p.type(A + ".ev-find input", "wlan0");
+    ok(await until((A) => { const r = document.querySelectorAll(A + ".ev-row"); return r.length >= 1 && [...r].every((x) => /wlan0/.test(x.textContent)); }, 4000, A), "search finds the events that mention it");
+    await p.click(A + ".ev-row");
+    ok(await until((A) => !document.querySelector(A + ".ev-det").hidden && /wlan0/.test(document.querySelector(A + ".ev-pre").textContent) && /NetworkManager/.test(document.querySelector(A + ".ev-det").textContent), 4000, A), "clicking one shows all of it, with the service it came from");
+    await p.evaluate((A) => { const i = document.querySelector(A + ".ev-find input"); i.value = ""; i.dispatchEvent(new Event("input")); }, A); await wait(500);
+    await p.click(A + '[data-log="hardware"]');
+    ok(await until((A) => /usb 2-1/.test(document.querySelector(A + ".ev-rows").textContent) && document.querySelector(A + '[data-log="hardware"]').classList.contains("on"), 4000, A), "the Hardware log shows drivers and USB");
+    await p.click(A + '[data-log="security"]');
+    ok(await until((A) => /sudo/.test(document.querySelector(A + ".ev-rows").textContent), 4000, A), "the Security log shows permission changes");
+    ok(await until((A) => document.querySelectorAll(A + ".ev-boot option").length === 2, 3000, A), "earlier start-ups can be picked");
+    await p.select(A + ".ev-boot select", "-1");
+    ok(await until((A) => /earlier start-up/.test(document.querySelector(A + ".ev-sum").textContent), 4000, A), "and show that start-up's events");
+    await p.click(A + '[data-a="save"]');
+    ok(await until(() => /Saved \d+ events to Documents/.test(document.body.textContent), 4000), "Save as text puts the log in Documents");
+    const f = await p.evaluate(async (q) => { const pl = await NX.fs.places(); const r = await NX.fs.list(pl.home + pl.sep + "Documents"); const e = r.entries.find((x) => /^Events security/.test(x.name)); return e ? { name: e.name, path: e.path } : null; }, H);
+    ok(f && /\.txt$/.test(f.name), "a text file, named for the log and the time", f);
+    if (f) await p.evaluate((x) => NX.fs.remove([x], true), f.path);
+    await p.select(A + ".ev-boot select", "0"); await p.click(A + '[data-log="system"]'); await wait(600);
+    await p.focus(A + ".ev-tbl"); await p.keyboard.press("ArrowDown"); await p.keyboard.press("ArrowDown");
+    ok(await p.evaluate((A) => document.querySelector(A + ".ev-row.on") && document.querySelector(A + ".ev-row.on").dataset.i === "1" && !document.querySelector(A + ".ev-det").hidden, A), "the arrow keys go through the events");
+    await p.screenshot({ path: __dirname + "/shots/apps60-events-" + w + ".png" });
+    await p.evaluate(() => { const w = document.querySelector(".win[data-app=eventvwr]"); w.style.width = "420px"; }); await wait(400);
+    ok(await p.evaluate((A) => document.querySelector(A + ".ev").classList.contains("one"), A), "a narrow window puts the logs on top");
+    await p.screenshot({ path: __dirname + "/shots/apps60-events-narrow-" + w + ".png" });
+    ok(await p.evaluate(() => NX.icon("eventvwr", 20).includes("svg")), "the icon draws");
   });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
