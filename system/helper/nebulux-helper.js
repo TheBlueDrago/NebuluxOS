@@ -162,6 +162,22 @@ const api = {
     if (FAKE) { fake.known = (fake.known || ["Home Wi-Fi", "School Wi-Fi"]).filter((n) => n !== b.name); return { ok: true }; }
     const r = await run("nmcli", ["connection", "delete", "id", b.name], 15000); if (!r.ok) throw new Error(cleanErr(r.err)); return { ok: true };
   },
+  // 5.0.2: a saved network's password, to share it (Settings asks for the person's own password first). The QR code
+  // needs the network's real name (the saved connection can be named differently), so that comes back too.
+  async "POST /wifi/secret"(b) {
+    if (!okSSID(b.name)) throw new Error("That network name doesn't look right.");
+    if (FAKE) { const k = (fake.known || ["Home Wi-Fi", "School Wi-Fi"]); if (!k.includes(b.name)) throw new Error("That network isn't saved any more.");
+      if (b.name === "School Wi-Fi") return { ssid: b.name, enterprise: true }; return { ssid: b.name, password: b.name === "Home Wi-Fi" ? "sunflower;42" : "", open: b.name !== "Home Wi-Fi" }; }
+    const r = await run("nmcli", ["-s", "-t", "connection", "show", "id", b.name], 10000);
+    if (!r.ok) throw new Error("That network isn't saved any more.");
+    const v = {}; for (const line of r.out.split("\n")) { const i = line.indexOf(":"); if (i > 0) v[line.slice(0, i)] = line.slice(i + 1).replace(/\\(.)/g, "$1"); }
+    const km = v["802-11-wireless-security.key-mgmt"] || "", ssid = v["802-11-wireless.ssid"] || b.name;
+    if (/eap|ieee8021x/.test(km)) return { ssid, enterprise: true };
+    if (!km || km === "none" && !v["802-11-wireless-security.wep-key0"]) return { ssid, password: "", open: true };
+    const pw = v["802-11-wireless-security.psk"] || v["802-11-wireless-security.wep-key0"] || "";
+    if (!pw || pw === "<hidden>") throw new Error("Nebulux OS couldn't read this network's password.");
+    return { ssid, password: pw, wep: km === "none" };
+  },
   async "POST /wifi/hidden"(b) {
     if (!okSSID(b.ssid)) throw new Error("Type the network's name.");
     if (!okPass(b.password)) throw new Error("Wi-Fi passwords are 8 to 63 characters.");

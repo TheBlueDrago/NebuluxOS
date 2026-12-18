@@ -1191,6 +1191,28 @@ async function part(b, name, fn) {
     const bad = await call("POST", "/appimage/open", { path: D + "/discord-0.0.40.deb" }); ok(!!bad.error, "only an AppImage can be started this way", bad);
     await p.evaluate(async (d) => { NX.closeAll(); await NX.fs.remove([NX.fs.join(d, "Obsidian-1.5.3-x86_64.AppImage"), NX.fs.join(d, "discord-0.0.40.deb")], true).catch(() => {}); }, D);
   });
+  await part(b, "Share a saved Wi-Fi network", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "network" }); });
+    ok(await until(() => [...document.querySelectorAll("#s-known [data-share]")].length === 2), "each saved network has Share");
+    await p.evaluate(() => document.querySelector("#s-known [data-share='0']").click());
+    ok(await until(() => { const f = document.querySelector(".s-wshare form"); return !!f && /Share Home Wi-Fi/.test(f.textContent) && !!f.querySelector("input[type=password]"); }), "Share asks for your own password first");
+    await p.type(".s-wshare input[type=password]", "wrong-one"); await p.keyboard.press("Enter");
+    ok(await until(() => /wrong|isn't right|incorrect/i.test(document.querySelector(".s-wshare .s-msg").textContent) && !document.querySelector(".s-wspw")), "a wrong password shows nothing");
+    await p.type(".s-wshare input[type=password]", "nebula1"); await p.keyboard.press("Enter");
+    ok(await until(() => { const c = document.querySelector(".s-wspw"); return !!c && c.textContent === "sunflower;42" && !!document.querySelector(".s-wshare .s-qr svg"); }), "then it shows the password and a QR code");
+    ok(await p.evaluate(() => { const r = document.querySelector(".s-wshare .nx-ask-card").getBoundingClientRect(), w = document.querySelector(".win[data-app=settings]").getBoundingClientRect(); return r.left >= w.left - 1 && r.right <= w.right + 1 && r.top >= w.top - 1 && r.bottom <= w.bottom + 1; }), "the card fits in the Settings window");
+    await p.evaluate(() => document.querySelector(".s-wshare [data-x]").click());
+    ok(await until(() => !document.querySelector(".s-wshare")), "Done closes it");
+    await p.evaluate(() => document.querySelector("#s-known [data-share='1']").click());
+    await p.type(".s-wshare input[type=password]", "nebula1"); await p.keyboard.press("Enter");
+    ok(await until(() => /own username and password for each person/.test((document.querySelector(".s-wshare") || {}).textContent || "") && !document.querySelector(".s-wshare .s-qr")), "a school or work network explains why there's nothing to share");
+    await p.keyboard.press("Escape"); ok(await until(() => !document.querySelector(".s-wshare")), "Escape closes it");
+    const bad = await p.evaluate(async (h) => (await fetch("/api/wifi/secret", { method: "POST", headers: h, body: JSON.stringify({ name: "Not saved" }) })).json(), H);
+    ok(!!bad.error && !bad.password, "a network that isn't saved gives nothing", bad);
+    ok(await p.evaluate(async () => { const r = await fetch("/api/wifi/secret", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Home Wi-Fi" }) }).then((x) => x.json()).catch(() => ({})); return !r.password; }), "a page without the shell's key can't read it");
+    await p.evaluate(() => NX.closeAll());
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
