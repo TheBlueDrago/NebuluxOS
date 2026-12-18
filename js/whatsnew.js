@@ -1,8 +1,11 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "5.0.3";
+  NX.version = "5.0.4";
   NX.whatsNew = [
+    ["QR codes in Camera", "Camera has a QR code mode. Point it at a code and it shows what is inside, with a button to open the link, join the Wi-Fi network, write the email or copy the text. Wi-Fi passwords are never shown."],
+    ["Scan documents", "Camera's Document mode finds the page, straightens it and makes it clean and easy to read. Move the corners if you need to, pick Clean, Black and white or Photo, and save it in Documents. Then make it a PDF with one click."],
+    ["Read QR codes in Photos", "Right-click a picture in Photos, or open its More menu, and pick Read QR code to see what a code in a saved picture says."],
     ["Restore points", "Settings > System > Recovery keeps copies of your settings, made before updates, before Reset settings and once a day. Go back to one if something changed that you did not want. Your files stay as they are."],
     ["Snap groups", "Windows you snap side by side stay together: point at one of them on the taskbar and pick Snap group to bring them all back where they were."],
     ["Recently added apps", "Apps you add from the Store show first in Start under Recommended until you open them. Settings > Personalization can turn it off."],
@@ -540,6 +543,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "App history"); // what came before 5.0.3 (5.0.2 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Restore points"); // what came before 5.0.4 (5.0.3 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
