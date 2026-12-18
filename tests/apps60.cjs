@@ -97,6 +97,8 @@ async function part(b, name, fn) {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     await p.evaluate(() => NX.setData("gamebar", null));
     await p.keyboard.down("Meta"); await p.keyboard.press("g"); await p.keyboard.up("Meta"); await wait(500);
+    ok(await p.evaluate(() => document.querySelector("#start").hidden), "Start doesn't open after Nebulux + G");
+    ok(await p.evaluate(() => { const R = [...document.querySelectorAll("#gbar .gb-w")].map((x) => x.getBoundingClientRect()); return R.every((a, i) => R.every((b, j) => i === j || a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top)); }), "no card covers another");
     ok(await p.evaluate(() => !!document.querySelector("#gbar .gb-top") && document.querySelectorAll("#gbar .gb-w").length === 3 && !document.querySelector("#nx-grid")), "Nebulux + G opens Game Bar with Capture, Audio and Performance (not the App Grid)");
     ok(await until(() => /\d+%/.test(document.querySelector("#gbar .gb-big b").textContent) && document.querySelectorAll("#gbar .gb-ms b").length === 4, 4000), "Performance shows how busy the processor is, from the computer");
     await wait(1600);
@@ -112,8 +114,10 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => NX.prefs().volume === 37), "and unmutes back to where it was");
     await p.evaluate((v) => NX.setPref("volume", v), vol0);
     const hd = await p.$('#gbar .gb-w[data-k="cap"] .gb-wh'), r = await hd.boundingBox();
-    await p.mouse.move(r.x + 60, r.y + 15); await p.mouse.down(); await p.mouse.move(r.x + 260, r.y + 135, { steps: 6 }); await p.mouse.up(); await wait(200);
-    ok(await p.evaluate(() => { const s = NX.data("gamebar").pos.cap; return s && s[0] > 200 && s[1] > 180; }), "a card can be dragged, and stays where it's put");
+    const dx = w < 700 ? 0 : 200, dy = w < 700 ? 90 : 120;
+    await p.mouse.move(r.x + 60, r.y + 15); await p.mouse.down(); await p.mouse.move(r.x + 60 + dx, r.y + 15 + dy, { steps: 6 }); await p.mouse.up(); await wait(200);
+    const r2 = await (await p.$('#gbar .gb-w[data-k="cap"] .gb-wh')).boundingBox();
+    ok(await p.evaluate(() => !!(NX.data("gamebar").pos || {}).cap) && Math.abs(r2.y - r.y - dy) < 30 && Math.abs(r2.x - r.x - dx) < 30, "a card can be dragged, and stays where it's put", [r.x, r.y, r2.x, r2.y]);
     await p.click('#gbar [data-w="aud"]'); await wait(200);
     ok(await p.evaluate(() => !document.querySelector('#gbar .gb-w[data-k="aud"]') && NX.data("gamebar").show.aud === false), "a card can be hidden from the top bar");
     await p.click("#gbar [data-pin]"); await wait(300);
@@ -261,13 +265,17 @@ async function part(b, name, fn) {
     // File Explorer's own Rename
     const B = ".win[data-app=files] ";
     await until((B) => !!document.querySelector(B + ".fx-side [data-go$='PHOTOS 2026']"), 5000, B);
-    const r = await p.evaluate((B) => { const e = document.querySelector(B + ".fx-side [data-go$='PHOTOS 2026']").getBoundingClientRect(); return [e.x + 30, e.y + e.height / 2]; }, B);
+    // on a phone the side list is hidden: the drive tiles on File Explorer's Home page have the same menu
+    const side = await p.evaluate((B) => { const e = document.querySelector(B + ".fx-side [data-go$='PHOTOS 2026']"); return !!e && e.getBoundingClientRect().width > 20; }, B);
+    if (!side) { await p.evaluate(() => { for (const [id, x] of NX.wins) if (x.el.dataset.app === "files") NX.close(id, true); NX.open("files"); }); await until((B) => [...document.querySelectorAll(B + ".fx-drv[data-ddev]")].some((x) => /PHOTOS 2026/.test(x.textContent)), 5000, B); }
+    const r = await p.evaluate(([B, side]) => { const e = side ? document.querySelector(B + ".fx-side [data-go$='PHOTOS 2026']") : [...document.querySelectorAll(B + ".fx-drv[data-ddev]")].find((x) => /PHOTOS 2026/.test(x.textContent)); e.scrollIntoView({ block: "center" }); const b = e.getBoundingClientRect(); return [b.x + Math.min(30, b.width / 2), b.y + b.height / 2]; }, [B, side]);
     await p.mouse.click(r[0], r[1], { button: "right" }); await wait(250);
     ok(await p.evaluate(() => [...document.querySelectorAll("#ctx button[data-i]")].some((x) => /^Rename/.test(x.textContent.trim()))), "File Explorer's drive menu has Rename too");
     await p.evaluate(() => [...document.querySelectorAll("#ctx button[data-i]")].find((x) => /^Rename/.test(x.textContent.trim())).click());
     await until(() => [...document.querySelectorAll(".nx-ask-card")].some((c) => /Rename PHOTOS 2026/.test(c.textContent)));
     await p.evaluate(() => { const c = [...document.querySelectorAll(".nx-ask-card")].find((c) => /Rename PHOTOS 2026/.test(c.textContent)); c.querySelector("input").value = "My USB"; c.querySelector("[type=submit]").click(); });
-    ok(await until((B) => /MY USB/.test(document.querySelector(B + ".fx-crumbs").textContent) && /MY USB/.test(document.querySelector(B + ".fx-side").textContent), 5000, B), "and File Explorer stays in the drive under its new name");
+    if (side) ok(await until((B) => /MY USB/.test(document.querySelector(B + ".fx-crumbs").textContent) && /MY USB/.test(document.querySelector(B + ".fx-side").textContent), 5000, B), "and File Explorer stays in the drive under its new name");
+    else ok(await until((B) => [...document.querySelectorAll(B + ".fx-drv[data-ddev]")].some((x) => /MY USB/.test(x.textContent)), 5000, B), "and File Explorer shows the drive under its new name");
     await p.evaluate(() => { const w = document.querySelector(".win[data-app=diskmgmt]"); w.style.width = "420px"; }); await wait(500);
     ok(await p.evaluate((A) => document.querySelector(A + ".dm").classList.contains("one"), A), "a narrow window stacks the disks");
     await p.evaluate(() => { for (const [id, x] of NX.wins) if (x.el.dataset.app === "files") NX.close(id, true); });
@@ -277,6 +285,84 @@ async function part(b, name, fn) {
     await p.evaluate(() => document.querySelector("#s-stdisks").click());
     ok(await until(() => !!document.querySelector(".win[data-app=diskmgmt] .dm-disk"), 5000), "which opens Disk Management");
     await p.evaluate((q) => fetch("/api/fake/reset-files", { method: "POST", headers: q }), H);
+  });
+  await part(b, "Graphics chip for Nebulux OS", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const api = (m, u, body) => p.evaluate(async ([m, u, body, q]) => (await fetch("/api" + u, { method: m, headers: q, body: body ? JSON.stringify(body) : undefined })).json(), [m, u, body, H]);
+    const st = async (want) => { for (let i = 0; i < 40; i++) { if ((await api("GET", "/shellgpu")).state === want) return true; await wait(150); } return false; };
+    await api("POST", "/fake/shellgpu", { state: "off" });
+    await p.evaluate(() => NX.open("settings", { page: "system" }));
+    ok(await until(() => !!document.querySelector("#s-shellgpu-t"), 8000), "Settings > System > Display has Use the graphics chip for Nebulux OS");
+    ok(await p.evaluate(() => !document.querySelector("#s-shellgpu-t").checked), "it starts off");
+    await p.evaluate(() => document.querySelector("#s-shellgpu").scrollIntoView({ block: "center" })); await wait(200);
+    await p.evaluate(() => document.querySelector("#s-shellgpu-t").click());
+    ok(await until(() => [...document.querySelectorAll(".nx-ask-card")].some((c) => /Try the graphics chip\?/.test(c.textContent) && /Save your work first/.test(c.textContent))), "turning it on says the screen starts again, and to save work first");
+    await p.screenshot({ path: __dirname + "/shots/apps60-gpu-ask-" + w + ".png" });
+    await p.evaluate(() => [...document.querySelectorAll(".nx-ask-card")].find((c) => /Try the graphics chip/.test(c.textContent)).querySelector("[type=submit]").click());
+    ok(await st("trial"), "then it's tried at the next start");
+    // the next start: "Keep these graphics?"
+    await api("POST", "/fake/shellgpu", { state: "trying" }); await p.evaluate(() => NX.shellGpuCheck());
+    ok(await until(() => [...document.querySelectorAll(".gpu-keep .nx-ask-card")].some((c) => /Keep these graphics\?/.test(c.textContent) && /Going back in \d+ seconds/.test(c.textContent))), "the screen asks Keep these graphics?, with a countdown");
+    const n1 = await p.evaluate(() => +document.querySelector(".gk-n").textContent); await wait(2200); const n2 = await p.evaluate(() => +document.querySelector(".gk-n").textContent);
+    ok(n2 < n1, "the countdown counts down", [n1, n2]);
+    await p.screenshot({ path: __dirname + "/shots/apps60-gpu-keep-" + w + ".png" });
+    await p.evaluate(() => document.querySelector(".gpu-keep [type=submit]").click());
+    ok(await st("on"), "Keep it keeps it");
+    await api("POST", "/fake/shellgpu", { state: "trying" }); await p.evaluate(() => NX.shellGpuCheck());
+    await until(() => !!document.querySelector(".gpu-keep"));
+    await p.evaluate(() => document.querySelector(".gpu-keep [data-x]").click());
+    ok(await st("off"), "Go back turns it off");
+    // no answer: it goes back by itself
+    await api("POST", "/fake/shellgpu", { state: "trying" }); await p.evaluate(() => NX.shellGpuCheck());
+    await until(() => !!document.querySelector(".gpu-keep"));
+    await p.evaluate(() => { const s = document.querySelector(".gk-n"); s.textContent = "1"; });
+    ok(await until(() => !document.querySelector(".gpu-keep"), 25000) && await st("off"), "with no answer it goes back by itself");
+    // after the session went back on its own
+    await api("POST", "/fake/shellgpu", { state: "failed" }); await p.evaluate(() => NX.shellGpuCheck());
+    ok(await until(() => /graphics chip was turned off again/.test(document.body.textContent), 4000), "and says so after the session had to go back");
+    ok(await st("off"), "once");
+  });
+  await part(b, "Voice typing", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll && NX.closeAll(); NX.open("notepad"); });
+    ok(await until(() => { const t = [...document.querySelectorAll(".win[data-app=notepad] textarea")].pop(); return !!t; }), "Notepad is open");
+    await p.evaluate(() => { const t = [...document.querySelectorAll(".win[data-app=notepad] textarea")].pop(); t.value = ""; t.focus(); });
+    await p.keyboard.down("Meta"); await p.keyboard.press("h"); await p.keyboard.up("Meta");
+    ok(await until(() => !!document.querySelector("#vt-bar")), "Nebulux + H shows the voice typing bar");
+    await wait(300); ok(await p.evaluate(() => document.querySelector("#start").hidden), "and Start doesn't open after it");
+    ok(await until(() => /Listening|hello/i.test((document.querySelector("#vt-bar .vt-txt") || {}).textContent || "")), "it listens and shows the words as they are heard");
+    await p.screenshot({ path: __dirname + "/shots/apps60-voice-" + w + ".png" });
+    ok(await until(() => { const t = [...document.querySelectorAll(".win[data-app=notepad] textarea")].pop(); return /it works$/.test(t.value); }, 8000), "the words are typed in Notepad");
+    const v = await p.evaluate(() => [...document.querySelectorAll(".win[data-app=notepad] textarea")].pop().value);
+    ok(v === "Hello from voice typing. This is a test, it works", "with capitals, spaces, a period and a comma said as words", v);
+    ok(await p.evaluate(() => document.activeElement && document.activeElement.tagName === "TEXTAREA"), "the text cursor stays in Notepad");
+    ok(await p.evaluate(() => document.querySelector("#vt-bar").dataset.state === "on" && !!document.querySelector("#vt-bar .vt-mic")), "the microphone shows it's listening");
+    await p.keyboard.down("Meta"); await p.keyboard.press("h"); await p.keyboard.up("Meta");
+    ok(await until(() => !document.querySelector("#vt-bar")), "Nebulux + H again closes it");
+    await wait(400); ok(!(await p.evaluate(async (q) => (await fetch("/api/voicetype", { headers: q })).json(), H)).on, "and stops listening");
+    // nothing to type into
+    await p.evaluate(() => { document.activeElement && document.activeElement.blur && document.activeElement.blur(); NX.closeAll && NX.closeAll(); });
+    await p.evaluate(() => NX.voiceType.toggle());
+    ok(await until(() => /Click where you want to type/.test((document.querySelector("#vt-bar") || {}).textContent || "")), "with no text box it says where to click first");
+    await p.evaluate(() => NX.voiceType.close());
+    // a search box in an app works too, and Close stops it
+    await p.evaluate(() => NX.open("settings"));
+    ok(await until(() => !!document.querySelector(".win[data-app=settings] input[type=search], .win[data-app=settings] input.s-search, .win[data-app=settings] input")), "Settings is open");
+    await p.evaluate(() => { const i = document.querySelector(".win[data-app=settings] input[type=search], .win[data-app=settings] input.s-search, .win[data-app=settings] input"); i.value = ""; i.focus(); NX.voiceType.toggle(); });
+    ok(await until(() => /Hello from voice typing/.test((document.querySelector(".win[data-app=settings] input[type=search], .win[data-app=settings] input.s-search, .win[data-app=settings] input") || {}).value || "")), "it types into a search box");
+    await p.evaluate(() => document.querySelector("#vt-bar .vt-x").click());
+    ok(await until(() => !document.querySelector("#vt-bar")), "the close button closes it");
+    await p.evaluate(() => NX.closeAll && NX.closeAll());
+  });
+  await part(b, "Closing the lid", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => NX.open("settings", { page: "system" }));
+    ok(await until(() => document.querySelectorAll("[data-lid]").length === 3), "Settings > System > Power has When I close the lid, with three choices");
+    ok(await p.evaluate(() => document.querySelector("[data-lid=sleep]").classList.contains("on")), "Sleep at first");
+    await p.evaluate(() => document.querySelector("[data-lid=nothing]").click());
+    ok(await until(() => NX.prefs().lidClose === "nothing" && document.querySelector("[data-lid=nothing]").classList.contains("on")), "Do nothing can be picked");
+    await p.evaluate(() => document.querySelector("[data-lid=sleep]").click());
+    ok(await until(() => NX.prefs().lidClose === "sleep"), "and Sleep again");
   });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);

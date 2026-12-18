@@ -274,6 +274,12 @@ const api = {
     if (FAKE) { fake.powerkey = what; return { ok: true }; }
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-netfix", "powerkey", what], 10000); if (!r.ok) throw new Error("That couldn't be changed on this computer."); return { ok: true };
   },
+  // 4.10.0: what closing a laptop's lid does (older USBs don't have this in their system part yet)
+  async "POST /lid"(b) {
+    const what = { sleep: "suspend", off: "poweroff", nothing: "ignore" }[b.what]; if (!what) throw new Error("Pick Sleep, Shut down or Do nothing.");
+    if (FAKE) { fake.lid = what; return { ok: true }; }
+    const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-netfix", "lid", what], 10000); if (!r.ok) throw new Error(/usage|suspend, poweroff/.test(r.err || r.out || "") ? "This comes with the Nebulux OS 4.10.0 USB. Make a new USB to change it." : "That couldn't be changed on this computer."); return { ok: true };
+  },
   async "GET /battery"() {
     if (FAKE) return { present: true, percent: 76, charging: false, minutes: 205, health: 93 };
     let list = []; try { list = fs.readdirSync("/sys/class/power_supply"); } catch (e) { return { present: false }; }
@@ -327,6 +333,7 @@ const api = {
         fs.appendFile("/dev/ttyS0", "NEBULUX-HW printing: " + (P.available && /is running/.test(ls.out) ? "ok, " + P.printers.length + " found" : "no (" + (ls.out + ls.err).trim().slice(0, 120) + ")") + "\nNEBULUX-HW zram: " + (/zram/.test(z) ? "ok" : "no") + "\nNEBULUX-HW earlyoom and avahi: " + e.out.trim().replace(/\s+/g, " ") + "\n", () => {}); } catch (er) { fs.appendFile("/dev/ttyS0", "NEBULUX-HW printing: error " + er.message + "\n", () => {}); }
       // 4.9.8: Nebulux Security: the firewall is on and the virus scanner finds its made-up sample
       if (api["POST /drives/format-selftest"]) setTimeout(() => api["POST /drives/format-selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW drive-format: " + s + "\n", () => {})).catch((e) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW drive-format: error " + e.message + "\n", () => {})), 4000);
+      if (api["POST /voicetype/selftest"]) api["POST /voicetype/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW voice-typing: " + s.result + "\n", () => {})).catch(() => {});
       if (api["POST /power/selftest"]) api["POST /power/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW power-mode: " + s + "\n", () => {})).catch(() => {});
       if (api["POST /eventlog/selftest"]) api["POST /eventlog/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW event-log: " + s + "\n", () => {})).catch(() => {});
       if (api["POST /rdp/selftest"]) api["POST /rdp/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW remote-desktop: " + s + "\n", () => {})).catch(() => {});

@@ -70,6 +70,8 @@
   function place(w, k) {
     const s = st().pos[k], W = innerWidth, H = innerHeight - 48;
     let [x, y] = s || DEF[k]; if (x < 0) x = W + x;
+    // a narrow screen (a phone or a small window): cards that weren't moved go one under another, so none hides another
+    if (!s && W < 700) { x = 12; y = 70; for (const o of bar.querySelectorAll(".gb-w")) { if (o === w) break; if (o.style.top) y = Math.max(y, parseFloat(o.style.top) + o.offsetHeight + 10); } }
     x = Math.max(8, Math.min(W - w.offsetWidth - 8, x)); y = Math.max(70, Math.min(H - w.offsetHeight - 8, y));
     w.style.left = x + "px"; w.style.top = y + "px";
   }
@@ -126,7 +128,7 @@
   NX.gameBar = { open, close, toggle, pin, isOpen: () => !!bar, sample };
 
   // Nebulux + G (on the USB the window manager sends it, so it works over full-screen games and Windows programs too)
-  addEventListener("keydown", (e) => { if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^g$/i.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); } }, true);
+  addEventListener("keydown", (e) => { if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^g$/i.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); if (NX.metaUsed) NX.metaUsed(); toggle(); } }, true);
   document.addEventListener("nx:key", (e) => { if (e.detail === "gamebar") toggle(); });
   document.addEventListener("nx:signin", () => { if (st().pin && !pinned) pin(true); });
   // Start, search and the Store open it like an app

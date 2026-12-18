@@ -5,6 +5,7 @@
 #   nebulux-netfix reload DRIVER    start the Wi-Fi driver again (only Wi-Fi drivers)
 #   nebulux-netfix restart-nm       start NetworkManager again
 #   nebulux-netfix powerkey WHAT    what the power button does: suspend, poweroff or ignore
+#   nebulux-netfix lid WHAT         what closing a laptop's lid does: suspend, poweroff or ignore (4.10.0)
 #   nebulux-netfix timezone ZONE    the time zone, like America/Chicago
 set -u
 case "${1:-}" in
@@ -20,10 +21,15 @@ case "${1:-}" in
     mkdir -p /etc/systemd/logind.conf.d
     printf '[Login]\nHandlePowerKey=%s\n' "$2" > /etc/systemd/logind.conf.d/90-nebulux-powerkey.conf
     exec /usr/bin/systemctl kill -s HUP systemd-logind ;;
+  lid)
+    case "${2:-}" in suspend|poweroff|ignore) ;; *) echo "suspend, poweroff or ignore" >&2; exit 2 ;; esac
+    mkdir -p /etc/systemd/logind.conf.d
+    printf '[Login]\nHandleLidSwitch=%s\nHandleLidSwitchExternalPower=%s\n' "$2" "$2" > /etc/systemd/logind.conf.d/91-nebulux-lid.conf
+    exec /usr/bin/systemctl kill -s HUP systemd-logind ;;
   timezone)
     z="${2:-}"
     case "$z" in *..*|/*) echo "not a time zone" >&2; exit 2 ;; esac
     echo "$z" | grep -Eq "^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$" && [ -f "/usr/share/zoneinfo/$z" ] || { echo "not a time zone" >&2; exit 2; }
     exec /usr/bin/timedatectl set-timezone "$z" ;;
-  *) echo "usage: nebulux-netfix unblock|ideapad|reload DRIVER|restart-nm|powerkey WHAT|timezone ZONE" >&2; exit 2 ;;
+  *) echo "usage: nebulux-netfix unblock|ideapad|reload DRIVER|restart-nm|powerkey WHAT|lid WHAT|timezone ZONE" >&2; exit 2 ;;
 esac

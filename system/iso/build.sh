@@ -16,7 +16,7 @@ say "Tools"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq --no-install-recommends live-build debootstrap squashfs-tools xorriso isolinux syslinux-common \
-  grub-efi-amd64-bin grub-pc-bin mtools dosfstools ca-certificates cpio rsync >/dev/null
+  grub-efi-amd64-bin grub-pc-bin mtools dosfstools ca-certificates cpio rsync curl unzip >/dev/null
 
 say "Config"
 rm -rf "$WORK"; mkdir -p "$WORK" "$OUT"; cd "$WORK"
@@ -56,6 +56,21 @@ echo "$VERSION" > config/includes.chroot/opt/nebulux/VERSION
 # where Nebulux OS looks for its own updates (an https link to update.json; empty turns updates off). The Nebulux OS
 # website serves the newest release's update.json and bundle (site/src/worker.js), so this address never has to change.
 echo "${NX_UPDATE_URL:-https://nebuluxos.thebluedragonstriker.workers.dev/update.json}" > config/includes.chroot/opt/nebulux/update-url
+# 4.10.0: Voice typing's speech engine (Vosk, Apache 2.0) and its small English model, so speech becomes text on the
+# computer itself. If they can't be fetched, the USB is still made, just without voice typing.
+say "Voice typing"
+VW=vosk-0.3.45-py3-none-manylinux_2_12_x86_64.manylinux2010_x86_64.whl
+VD=config/includes.chroot/opt/nebulux-voice
+mkdir -p "$VD"
+if curl -fsSL --retry 3 -o "/tmp/$VW" "https://files.pythonhosted.org/packages/fc/ca/83398cfcd557360a3d7b2d732aee1c5f6999f68618d1645f38d53e14c9ff/$VW" \
+  && echo "25e025093c4399d7278f543568ed8cc5460ac3a4bf48c23673ace1e25d26619f  /tmp/$VW" | sha256sum -c - \
+  && unzip -o -j -q "/tmp/$VW" 'vosk/libvosk.so' -d "$VD" \
+  && curl -fsSL --retry 3 -o /tmp/vmodel.zip https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip \
+  && rm -rf /tmp/vmodel && unzip -q /tmp/vmodel.zip -d /tmp/vmodel && mv /tmp/vmodel/vosk-model-small-en-us-0.15 "$VD/model"; then
+  printf 'Voice typing uses Vosk (https://alphacephei.com/vosk) and its small English model, under the Apache License 2.0.\n' > "$VD/NOTICE"
+  echo "voice typing: ready ($(du -sh "$VD" | cut -f1))"
+else echo "voice typing: not added"; rm -rf "$VD"; fi
+
 # setup steps run inside the system while it's built
 cp "$REPO/system/iso/nebulux.hook.chroot" config/hooks/normal/9000-nebulux.hook.chroot
 chmod +x config/hooks/normal/9000-nebulux.hook.chroot

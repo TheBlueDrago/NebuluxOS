@@ -22,7 +22,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   for (const id of ids) {
     const e0 = errs.length;
     const kind = await p.evaluate((id) => { const a = NX.apps[id]; return a.url || a.browser ? "web" : a.native && !a.url ? "native" : "win"; }, id);
-    if (kind === "native" || id.startsWith("wp-")) continue; // installed Windows programs (winapps.cjs) and real Flathub apps: installed from the Store, checked in native.cjs
+    if (kind === "native" || id.startsWith("wp-") || id === "gamebar") continue; // (Game Bar is a bar over the screen, not a window: apps60.cjs)
+    // (above: installed Windows programs (winapps.cjs) and real Flathub apps: installed from the Store, checked in native.cjs
     await p.evaluate((id) => { NX.closeAll(); NX.open(id); }, id); await wait(kind === "web" ? 400 : 900);
     if (kind === "web") { if (!(await opened()).includes(id)) badWeb.push(id); }
     else if (!(await p.evaluate((id) => { const w = document.querySelector(`.win[data-app="${id}"]`); return !!w && w.querySelectorAll("*").length > 8; }, id))) badWin.push(id);

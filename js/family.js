@@ -162,7 +162,7 @@
   const LIMITS = [[30, "30 min"], [60, "1 hr"], [90, "1 hr 30 min"], [120, "2 hr"], [150, "2 hr 30 min"], [180, "3 hr"], [240, "4 hr"], [300, "5 hr"], [360, "6 hr"], [480, "8 hr"]];
   const TIMES = []; for (let h = 0; h < 24; h++) for (const m of [0, 30]) TIMES.push(String(h).padStart(2, "0") + ":" + (m ? "30" : "00"));
 
-  NX.apps.family = { name: "Family", icon: "family", builtIn: true, category: "Utilities & tools", rating: "4.7", size: "1 MB", w: 1000, h: 700, minW: 360, minH: 460,
+  NX.apps.family = { name: "Family", icon: "family", builtIn: true, category: "Utilities", rating: "4.7", size: "1 MB", w: 1000, h: 700, minW: 360, minH: 460,
     desc: "Accounts for children: screen time limits, the hours they can use the computer, the apps and websites they can open, and what they did.",
     open(body, win) {
       let sel = null, tab = "home", alive = true;

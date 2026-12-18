@@ -146,3 +146,9 @@ network-manager-openvpn
 # Remote Desktop Connection: use a Windows PC from here (4.10.0)
 freerdp2-x11
 power-profiles-daemon
+# 4.10.0: Voice typing runs its speech engine with Python
+python3
+# 4.10.0: videos are decoded by the graphics chip (less battery, no stutter): AMD, newer Intel, older Intel
+mesa-va-drivers
+intel-media-va-driver
+i965-va-driver

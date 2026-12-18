@@ -749,6 +749,7 @@
   function init() {
     $("#lock").addEventListener("click", (e) => { if ($("#lock").className === "locked" && !e.target.closest("button")) reveal(); });
     let winAlone = false, sw = null;
+    NX.metaUsed = () => { winAlone = false; }; // a shortcut that stops the key itself (Game Bar, voice typing) says the Nebulux key wasn't pressed alone
     // Alt + Tab: a row of your open windows; let go of Alt to switch
     // 4.0: each item shows a live picture of its window above its icon and name (built once; Tab only moves the highlight)
     const swDraw = () => { const el = document.getElementById("switcher");

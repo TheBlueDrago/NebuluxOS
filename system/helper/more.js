@@ -70,7 +70,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (!mpvOK()) throw new Error("The system video player isn't on this copy of Nebulux OS.");
     if (FAKE) { fakePlayed = p; return { ok: true }; }
     const before = new Set((await windows()).map((w) => w.id));
-    const pl = spawn("mpv", ["--force-window=immediate", "--keep-open=no", "--image-display-duration=inf", "--osc=yes", "--autofit-larger=90%x90%", "--title=" + path.basename(p) + " - Video player", "--", p], { detached: true, stdio: "ignore" });
+    const pl = spawn("mpv", ["--hwdec=auto-safe", "--force-window=immediate", "--keep-open=no", "--image-display-duration=inf", "--osc=yes", "--autofit-larger=90%x90%", "--title=" + path.basename(p) + " - Video player", "--", p], { detached: true, stdio: "ignore" });
     pl.on("error", () => {}); pl.unref();
     // bring the player's window to the front once it shows (like the web app windows)
     (async () => { for (let k = 0; k < 40; k++) { await new Promise((ok) => setTimeout(ok, 150)); const w = (await windows()).filter((x) => !before.has(x.id) && /mpv/.test(x.cls)); if (w.length) { await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); return; } } })().catch(() => {});
@@ -817,6 +817,34 @@ module.exports = function more({ api, run, FAKE, event }) {
   const GPU_BAD = path.join(HOME, ".config", "nebulux", "app-gpu-off");
   const appGpuBlocked = () => fs.existsSync(GPU_BAD) || fs.existsSync("/etc/nebulux/no-gpu");
   const appGpuAuto = () => { try { return fs.readdirSync("/sys/class/drm").filter((d) => /^card\d+$/.test(d)).some((d) => { try { return /^(i915|xe|amdgpu|radeon)$/.test(path.basename(fs.readlinkSync("/sys/class/drm/" + d + "/device/driver"))); } catch (e) { return false; } }); } catch (e) { return false; } };
+  // 4.10.0: the graphics chip for Nebulux OS itself (Settings > System > Display). Off at first, because some chips
+  // showed a white screen with it. Turning it on is a try: the screen starts again and asks "Keep it?". With no yes
+  // within a minute (say the screen stayed white), the session goes back to safe graphics by itself.
+  const SHELLGPU = path.join(HOME, ".config", "nebulux-gpu");
+  const shellGpu = () => { try { const v = fs.readFileSync(SHELLGPU, "utf8").trim(); return ["on", "trial", "trying", "failed", "off"].includes(v) ? v : "off"; } catch (e) { return "off"; } };
+  const setShellGpu = (v) => { fs.mkdirSync(path.dirname(SHELLGPU), { recursive: true }); fs.writeFileSync(SHELLGPU, v); };
+  // an older USB that updated itself has the old start-up script, which never tries the chip: the setting stays hidden there
+  const shellGpuWorks = () => { try { return fs.readFileSync("/usr/local/bin/nebulux-session", "utf8").includes(".config/nebulux-gpu"); } catch (e) { return false; } };
+  api["GET /shellgpu"] = async () => ({ state: shellGpu(), chip: FAKE ? true : appGpuAuto(), forced: !FAKE && fs.existsSync("/etc/nebulux/use-gpu"), works: FAKE || shellGpuWorks() });
+  api["POST /shellgpu"] = async (b) => {
+    const was = shellGpu(), on = !!b.on;
+    if (on && was === "on") return { state: "on", restart: false };
+    if (!on && (was === "off" || was === "failed")) { setShellGpu("off"); return { state: "off", restart: false }; }
+    setShellGpu(on ? "trial" : "off");
+    if (!FAKE) setTimeout(() => run("pkill", ["-f", "class=NebuluxShell"]), 900); // the session starts the screen again
+    return { state: on ? "trial" : "off", restart: !FAKE };
+  };
+  // the "Keep it?" answer: yes keeps it; no (or Go back) starts the screen again with safe graphics
+  api["POST /shellgpu/keep"] = async (b) => {
+    if (shellGpu() !== "trying") return { state: shellGpu() };
+    if (b.keep) { setShellGpu("on"); return { state: "on" }; }
+    setShellGpu("off"); if (!FAKE) setTimeout(() => run("pkill", ["-f", "class=NebuluxShell"]), 500);
+    return { state: "off", restart: !FAKE };
+  };
+  // the note after an automatic go-back has been seen
+  api["POST /shellgpu/seen"] = async () => { if (shellGpu() === "failed") setShellGpu("off"); return { state: shellGpu() }; };
+  if (FAKE) api["POST /fake/shellgpu"] = async (b) => { setShellGpu(b.state); return { state: shellGpu() }; };
+
   api["GET /webapp/gpu"] = async () => ({ chip: FAKE ? true : appGpuAuto(), on: FAKE ? !fs.existsSync(GPU_BAD) : appGpuAuto() && !appGpuBlocked() });
   api["POST /webapp/gpu"] = async (b) => { if (b.on) { try { fs.unlinkSync(GPU_BAD); } catch (e) {} } else { fs.mkdirSync(path.dirname(GPU_BAD), { recursive: true }); fs.writeFileSync(GPU_BAD, "turned off in Settings\n"); } return { on: !!b.on }; };
   api["POST /webapp/open"] = async (b) => {
@@ -968,6 +996,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./vpn.js")({ api, FAKE });
   require("./events.js")({ api, FAKE, HOME });
   require("./power.js")({ api, run, FAKE });
+  require("./voicetype.js")({ api, run, FAKE, event: event || (() => {}) });
   require("./rdp.js")({ api, FAKE, HOME, event: event || (() => {}) });
   require("./tasks.js")({ api, run, FAKE });
   require("./printers.js")({ api, run, FAKE, HOME });
