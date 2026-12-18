@@ -1612,6 +1612,24 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => { const w = NX.wins.get("settings"); return !!w && /Text cursor indicator/.test(w.el.textContent) && !!w.el.querySelector('[data-pref="caretSize"]') && w.el.querySelectorAll("[data-ccol]").length === 6; }), "Settings > Accessibility has Text cursor indicator, its color and thickness");
     await p.evaluate(() => NX.closeAll());
   });
+  await part(b, "Stay awake", async (p) => {
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("screenOffMin", 1); NX.awake.set(0); });
+    // nobody touches the computer for 2 minutes: the screen goes off, unless Stay awake is on
+    const idle = (on) => p.evaluate(async (on) => { const o = document.getElementById("nx-screenoff"); if (o) o.remove(); NX.awake.set(on ? -1 : 0); const real = Date.now; Date.now = () => real() + 120000; try { await NX.idleTick(); } finally { Date.now = real; } const off = !!document.getElementById("nx-screenoff"); const o2 = document.getElementById("nx-screenoff"); if (o2) o2.remove(); return off; }, on);
+    ok(await idle(true) === false, "with Stay awake on, the screen stays on");
+    ok(await idle(false) === true, "with it off, the screen turns off as set");
+    await p.evaluate(() => NX.shell.closeFlyouts()); await p.click("#tb-qs"); await wait(400);
+    const tile = await p.evaluate(() => { const b = document.querySelector('#qs [data-k="awake"]'); return b ? b.textContent.trim() : null; });
+    ok(tile === "Stay awake", "Quick Settings has a Stay awake tile", tile);
+    await p.evaluate(() => document.querySelector('#qs [data-k="awake"]').click()); await wait(300);
+    ok(await p.evaluate(() => NX.awake.until() === -1 && document.querySelector('#qs [data-k="awake"]').classList.contains("on") && /Staying awake/.test(document.querySelector('#qs [data-k="awake"]').textContent)), "pressing it keeps the computer awake until it's turned off");
+    await p.evaluate(() => document.querySelector('#qs [data-k="awake"]').click()); await wait(200);
+    ok(await p.evaluate(() => !NX.awake.on()), "and pressing it again turns it off");
+    await p.evaluate(() => { NX.shell.closeFlyouts(); NX.open("settings", { page: "system" }); }); await wait(900);
+    const st = await p.evaluate(() => { const s = document.querySelector(".win[data-app=settings] #s-awake"); if (!s) return null; s.value = "30"; s.dispatchEvent(new Event("change", { bubbles: true })); return true; }); await wait(400);
+    ok(st && await p.evaluate(() => NX.awake.until() > Date.now() + 29 * 60000 && /30 min left|29 min left/.test(NX.awake.left()) && /min left/.test(document.querySelector(".win[data-app=settings] #s-awake").selectedOptions[0].textContent)), "Settings > Power: Stay awake for 30 minutes", st);
+    await p.evaluate(() => { NX.awake.set(0); NX.setPref("screenOffMin", 0); NX.closeAll(); });
+  });
   await part(b, "Camera Document mode", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
     // a made-up camera filming a sheet with lines of writing on a wooden table, a little turned (never the real camera)
