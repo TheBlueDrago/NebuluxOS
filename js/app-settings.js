@@ -220,9 +220,9 @@
         b.querySelectorAll("[data-ds]").forEach((x) => (x.onclick = async () => { b.querySelectorAll("button").forEach((y) => (y.disabled = true)); NX.setData("tv-side", x.dataset.ds); try { await NX.api("POST", "/display/set", { mode: "extend", side: x.dataset.ds }); } catch (e) { NX.toast(e.message); } fillScreens(); }));
       }
       // a QR code phones scan to join a Wi-Fi network (the standard WIFI: format; qrcode-generator, MIT, in js/vendor)
-      const hotQR = (name, pw) => {
+      const hotQR = (name, pw, kind) => {
         if (typeof qrcode !== "function") return "";
-        const e = (s) => String(s).replace(/([\\;,:"])/g, "\\$1"), q = qrcode(0, "M"); q.addData("WIFI:T:WPA;S:" + e(name) + ";P:" + e(pw) + ";;"); q.make();
+        const e = (s) => String(s).replace(/([\\;,:"])/g, "\\$1"), q = qrcode(0, "M"); q.addData(pw ? "WIFI:T:" + (kind || "WPA") + ";S:" + e(name) + ";P:" + e(pw) + ";;" : "WIFI:T:nopass;S:" + e(name) + ";;"); q.make();
         return '<span class="s-qr" role="img" aria-label="QR code to join ' + NX.esc(name) + '">' + q.createSvgTag({ cellSize: 5, margin: 2, scalable: true }) + "</span>";
       };
       // Mobile hotspot: share this computer's internet over Wi-Fi (its name and password are kept for next time)
@@ -272,9 +272,8 @@
         const end = () => box.remove();
         box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); end(); } });
         const show = (r) => {
-          const qr = r.enterprise ? "" : r.open ? hotQR(r.ssid, "").replace("WIFI:T:WPA", "WIFI:T:nopass") : hotQR(r.ssid, r.password);
-          box.innerHTML = `<div class="nx-ask-card" role="dialog" aria-label="Share ${NX.esc(name)}"><b>Share ${NX.esc(r.ssid)}</b>${r.enterprise ? `<p>This network has its own username and password for each person, so there's no single password to share.</p>` : `<div class="s-wsq">${r.open ? "" : qr}<div><p>${r.open ? "This network has no password. Anyone nearby can join it." : "Point a phone's camera at the code to join. Or type the password:"}</p>${r.open ? "" : `<div class="s-wsp"><code class="s-wspw">${NX.esc(r.password)}</code><button class="btn" data-copy>Copy</button></div>`}</div></div>`}<div><button class="btn primary" data-x>Done</button></div></div>`;
-          if (r.open && !r.enterprise) { const qq = box.querySelector(".s-wsq"); if (qq && qr) qq.insertAdjacentHTML("afterbegin", qr); }
+          const qr = r.enterprise ? "" : hotQR(r.ssid, r.open ? "" : r.password, r.wep ? "WEP" : "WPA");
+          box.innerHTML = `<div class="nx-ask-card" role="dialog" aria-label="Share ${NX.esc(name)}"><b>Share ${NX.esc(r.ssid)}</b>${r.enterprise ? `<p>This network has its own username and password for each person, so there's no single password to share.</p>` : `<div class="s-wsq">${qr}<div><p>${r.open ? "This network has no password. Anyone nearby can join it." : "Point a phone's camera at the code to join. Or type the password:"}</p>${r.open ? "" : `<div class="s-wsp"><code class="s-wspw">${NX.esc(r.password)}</code><button class="btn" data-copy>Copy</button></div>`}</div></div>`}<div><button class="btn primary" data-x>Done</button></div></div>`;
           box.querySelector("[data-x]").onclick = end; box.querySelector("[data-x]").focus();
           const c = box.querySelector("[data-copy]"); if (c) c.onclick = async () => { try { await navigator.clipboard.writeText(r.password); NX.toast("Password copied."); } catch (e) { NX.toast("It couldn't be copied. Select it and press Ctrl + C."); } };
         };
