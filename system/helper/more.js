@@ -1072,7 +1072,7 @@ module.exports = function more({ api, run, FAKE, event }) {
       const tail = () => { let s = ""; try { const b2 = fs.readFileSync(log); s = b2.slice(-3000).toString(); } catch (e) { /* none */ } fs.rm(log, { force: true }, () => {}); return s; };
       const fin = (f) => { if (done) return; done = true; f(); };
       c.on("error", (e) => fin(() => { tail(); no(new Error(e.code === "EACCES" ? "It can't be opened from this drive. Copy it to Downloads first, then open it there." : "It couldn't start.")); }));
-      c.on("exit", (code) => fin(() => { const err = tail(); if (!code) return ok({ ok: true }); const lib = /error while loading shared libraries: ([^:\s]+)/.exec(err);
+      c.on("exit", (code, sig) => fin(() => { const err = tail(); if (!code && !sig) return ok({ ok: true }); const lib = /error while loading shared libraries: ([^:\s]+)/.exec(err);
         no(new Error(lib ? "It needs " + lib[1] + ", which Nebulux OS doesn't have. Look for it in the Nebulux Store instead." : "It closed right away, so it may not work on Nebulux OS. Look for it in the Nebulux Store instead.")); }));
       // still running after a few seconds: it started
       setTimeout(() => fin(() => { c.unref(); fs.rm(log, { force: true }, () => {}); ok({ ok: true, started: true }); }), 4000);
