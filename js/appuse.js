@@ -31,7 +31,7 @@
   let days = 1;
   NX.appUseFill = async (box) => {
     if (!box) return;
-    box.innerHTML = `<div class="s-card s-bapps"><div class="s-bah"><span><b>Battery usage by app</b><small>How long each app kept the processor busy while on battery</small></span><select class="s-bad" aria-label="Show battery usage for"><option value="1"${days === 1 ? " selected" : ""}>Last 24 hours</option><option value="7"${days === 7 ? " selected" : ""}>Last 7 days</option></select></div><div class="s-bal" aria-live="polite"><p class="s-note">Looking...</p></div></div>`;
+    box.innerHTML = `<div class="s-card s-bapps"><div class="s-bah"><span><b>Battery usage by app</b><small>How long each app kept the processor busy while on battery</small></span><select class="s-sel s-bad" aria-label="Show battery usage for"><option value="1"${days === 1 ? " selected" : ""}>Last 24 hours</option><option value="7"${days === 7 ? " selected" : ""}>Last 7 days</option></select></div><div class="s-bal" aria-live="polite"><p class="s-note">Looking...</p></div></div>`;
     box.querySelector(".s-bad").onchange = (e) => { days = +e.target.value; NX.appUseFill(box); };
     const L = box.querySelector(".s-bal");
     let u; try { u = await NX.appUse(days); } catch (e) { L.innerHTML = `<p class="s-note">${esc(NX.native ? e.message : "Battery usage shows here on the real Nebulux OS.")}</p>`; return; }
