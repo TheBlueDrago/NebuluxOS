@@ -736,7 +736,7 @@ const OUT = path.join(__dirname, "shots"), W = +process.argv[2] || 1366, H = +pr
   // ---------- they're in Start and the Store ----------
   ok(await p.evaluate(() => ["translate", "radio", "journal", "study", "typing", "today", "habits", "money", "recipes", "podcasts", "space", "piano", "trivia", "countdowns", "elements", "wordhunt", "atlas", "pairs", "four", "math", "guess"].every((a) => NX.apps[a] && NX.apps[a].builtIn && /<svg/.test(NX.icon(a, 20)))), "all the new apps are built in, each with its own icon");
   ok(await p.evaluate(() => NX.apps.gtranslate && NX.apps.gtranslate.webapp && NX.apps.gtranslate.name === "Google Translate" && !NX.apps.translate.webapp), "Google Translate is still in the Store next to Nebulux Translate");
-  ok(await p.evaluate(() => NX.version === "4.9.9" && NX.whatsNew[0][0] === "Family" && NX.whatsNew.length === 4 && NX.whatsNewBefore[0][0] === "Nebulux Security"), "What's new shows this version, and the one before is under Earlier updates");
+  ok(await p.evaluate(() => NX.version === "4.10.0" && NX.whatsNew[0][0] === "Voice typing" && NX.whatsNew.length === 8 && NX.whatsNewBefore[0][0] === "Family"), "What's new shows this version, and the one before is under Earlier updates");
   ok(!errs.length, "no errors" + (errs.length ? ": " + errs.slice(0, 3).join(" | ") : ""));
   console.log(failed ? failed + " FAILED" : "all passed"); await c.close(); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
