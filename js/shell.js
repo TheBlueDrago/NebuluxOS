@@ -300,10 +300,18 @@
   }, true);
 
   // ---------- taskbar ----------
+  // 5.0.3, like Windows: an app doing something long (File Explorer copying) shows a green bar under its taskbar icon.
+  // NX.tbProgress(id, percent) shows or moves it; NX.tbProgress(id, null) takes it away.
+  const tbProg = new Map();
+  NX.tbProgress = (id, pc) => {
+    if (pc == null) tbProg.delete(id); else tbProg.set(id, Math.max(2, Math.min(100, Math.round(pc))));
+    const b = document.querySelector(`#tb-apps .tb-app[data-app="${id}"]`); if (!b) return; let s = b.querySelector(".tb-prog");
+    if (pc == null) { if (s) s.remove(); return; } if (!s) { s = document.createElement("s"); s.className = "tb-prog"; b.appendChild(s); } s.style.setProperty("--p", tbProg.get(id) + "%");
+  };
   function taskbar() {
     if (!NX.me) return; const p = NX.prefs(), running = [...NX.wins.values()].filter(((w) => !w.desk || !NX.desks || w.desk === NX.desks.current())).map((w) => w.id), ids = [...p.pinned.filter((id) => NX.apps[id] && (NX.apps[id].builtIn || p.installed.includes(id))), ...running.filter((id) => !p.pinned.includes(id)), ...[...(NX.nativeRunning || [])].filter((id) => NX.apps[id] && !p.pinned.includes(id) && !running.includes(id))];
     const top = [...NX.wins.values()].filter((w) => !w.min).sort((a, b) => (+b.el.style.zIndex) - (+a.el.style.zIndex))[0];
-    $("#tb-apps").innerHTML = ids.map((id) => { const w = NX.wins.get(id) || (id === "google" && NX.browserRunning ? { browser: true } : null) || (NX.nativeRunning && NX.nativeRunning.has(id) ? { nat: true } : null); return `<button class="tb-app ${w ? "run" : ""} ${w && (top === w || (w.browser && NX.browserShown) || (w.nat && NX.nativeActive.has(id))) ? "act" : ""}" data-app="${id}" title="${NX.esc(NX.apps[id].name)}" aria-label="${NX.esc(NX.apps[id].name)}">${NX.icon(NX.apps[id].icon || id, 26)}<span class="tb-lbl">${NX.esc((w && w.el && w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : NX.apps[id].name).replace(/ - [^-]+$/, ""))}</span><i></i>${NX.appBadge && NX.appBadge(id) ? `<b class="tb-cnt">${NX.appBadge(id)}</b>` : ""}</button>`; }).join("");
+    $("#tb-apps").innerHTML = ids.map((id) => { const w = NX.wins.get(id) || (id === "google" && NX.browserRunning ? { browser: true } : null) || (NX.nativeRunning && NX.nativeRunning.has(id) ? { nat: true } : null); return `<button class="tb-app ${w ? "run" : ""} ${w && (top === w || (w.browser && NX.browserShown) || (w.nat && NX.nativeActive.has(id))) ? "act" : ""}" data-app="${id}" title="${NX.esc(NX.apps[id].name)}" aria-label="${NX.esc(NX.apps[id].name)}">${NX.icon(NX.apps[id].icon || id, 26)}<span class="tb-lbl">${NX.esc((w && w.el && w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : NX.apps[id].name).replace(/ - [^-]+$/, ""))}</span><i></i>${NX.appBadge && NX.appBadge(id) ? `<b class="tb-cnt">${NX.appBadge(id)}</b>` : ""}${tbProg.has(id) ? `<s class="tb-prog" style="--p:${tbProg.get(id)}%"></s>` : ""}</button>`; }).join("");
     $("#tb-apps").querySelectorAll(".tb-app").forEach((b) => {
       b.onclick = () => { const id = b.dataset.app, w = NX.wins.get(id); closeFlyouts(); if (id === "google" && NX.browserOK && NX.browserRunning) { NX.browserToggle(); return; }
         if (NX.nativeRunning && NX.nativeRunning.has(id)) { NX.nativeToggle(id); return; } if (NX.browserHide) NX.browserHide(); if (!w) NX.open(id); else if (!w.min && w === top && !NX.xfront) NX.minimize(id); else NX.focus(id); };

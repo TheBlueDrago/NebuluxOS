@@ -286,12 +286,12 @@
         const secs = t0 ? (performance.now() - t0) / 1000 : 0, rate = secs > 1.5 ? (g.done - d0) / secs : 0, left = rate > 0 ? (g.total - g.done) / rate : 0;
         const eta = !rate ? "" : left < 5 ? ", almost done" : left < 60 ? ", about " + Math.ceil(left / 5) * 5 + " seconds left" : ", about " + Math.round(left / 60) + (Math.round(left / 60) === 1 ? " minute left" : " minutes left");
         card.querySelector("small").textContent = g.total ? fmt(g.done) + " of " + fmt(g.total) + eta : "Getting ready...";
-        card.querySelector(".cc-bar i").style.width = pc + "%";
+        card.querySelector(".cc-bar i").style.width = pc + "%"; if (NX.tbProgress) NX.tbProgress("files", pc);
       }
       setTimeout(tick, 400);
     };
     setTimeout(tick, 700);
-    const end = () => { done = true; if (card) { card.classList.add("out"); const c = card; setTimeout(() => c.remove(), 300); } };
+    const end = () => { done = true; if (NX.tbProgress) NX.tbProgress("files", null); if (card) { card.classList.add("out"); const c = card; setTimeout(() => c.remove(), 300); } };
     return req.then((r) => { end(); return r; }, (e) => { end(); throw e; });
   }
 

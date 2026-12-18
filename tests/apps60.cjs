@@ -1440,6 +1440,18 @@ async function part(b, name, fn) {
     ok(await until((b2) => NX.kbLang.current() !== b2, 8000, before), "a tap moves to the next keyboard", await p.evaluate(() => NX.kbLang.current()));
     await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setPref("keyboards", []); NX.kbLang.pick(0); });
   });
+  await part(b, "Taskbar progress", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.open("files"); });
+    ok(await until(() => !!document.querySelector('#tb-apps .tb-app[data-app="files"]')), "File Explorer is on the taskbar");
+    await p.evaluate(() => NX.tbProgress("files", 40));
+    ok(await p.evaluate(() => { const x = document.querySelector('#tb-apps .tb-app[data-app="files"] .tb-prog'); return !!x && x.style.getPropertyValue("--p") === "40%" && getComputedStyle(x, "::after").width !== "0px"; }), "a green bar shows how far a copy has got");
+    await p.evaluate(() => { NX.tbProgress("files", 75); NX.shell.taskbar(); });
+    ok(await p.evaluate(() => { const x = document.querySelector('#tb-apps .tb-app[data-app="files"] .tb-prog'); return !!x && x.style.getPropertyValue("--p") === "75%"; }), "it moves on, and stays when the taskbar is drawn again");
+    await p.evaluate(() => NX.tbProgress("files", null));
+    ok(await p.evaluate(() => !document.querySelector("#tb-apps .tb-prog")), "and goes away when the copy is done");
+    await p.evaluate(() => NX.closeAll());
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
