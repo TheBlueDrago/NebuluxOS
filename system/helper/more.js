@@ -374,7 +374,59 @@ module.exports = function more({ api, run, FAKE, event }) {
     const d = (await drives()).find((x) => x.label === "FORMATME"); if (!d) return "no test stick";
     const r = await api["POST /drives/format"]({ dev: d.dev, fs: "exfat", name: "Nebulux Test" });
     const now = (await drives()).find((x) => x.dev === d.dev) || {};
-    return r.ok && now.fs === "exfat" && now.label === "Nebulux Test" && r.mount ? "exfat-ok" : "wrong: " + JSON.stringify(now);
+    if (!(r.ok && now.fs === "exfat" && now.label === "Nebulux Test" && r.mount)) return "wrong: " + JSON.stringify(now);
+    const n = await api["POST /drives/rename"]({ dev: d.dev, name: "Renamed 2" }); const after = (await drives()).find((x) => x.dev === d.dev) || {};
+    const disk = ((await api["GET /disks"]()).disks || []).find((k) => k.parts.some((p) => p.dev === d.dev));
+    return after.label === "Renamed 2" && n.mount ? "exfat-ok renamed" + (disk && disk.kind === "usb" ? " listed" : " not-listed") : "rename-wrong: " + JSON.stringify(after);
+  };
+
+  // 4.10.0: Rename a USB drive (File Explorer and Disk Management). Nothing on it is erased.
+  api["POST /drives/rename"] = async (b) => {
+    const d = await findDrive(b.dev);
+    const max = d.fs === "vfat" ? 11 : d.fs === "exfat" ? 15 : /^ext/.test(d.fs) ? 16 : 32;
+    const name = String(b.name || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trim().slice(0, max); if (!name) throw new Error("Type a name, with letters and numbers.");
+    if (copyJob) throw new Error("Wait for the copy to finish before you rename a drive.");
+    if (FAKE) {
+      const label = d.fs === "vfat" ? name.toUpperCase() : name, dir = path.join(MEDIA, label);
+      if (fakeDrive.mounted && fakeDrive.mounted !== dir) { fs.renameSync(fakeDrive.mounted, dir); fakeDrive.mounted = dir; driveRoots.add(dir); }
+      fakeDrive.label = label; return { ok: true, label, mount: fakeDrive.mounted };
+    }
+    const was = d.mount; if (was) await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000);
+    const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", "--label", d.dev, name], 60000);
+    if (!r.ok) { if (was) await api["POST /drives/mount"]({ dev: d.dev }).catch(() => {}); throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be renamed."); }
+    let mount = null; if (was) try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* renamed, just not opened */ }
+    const now = (await drives()).find((x) => x.dev === d.dev) || {};
+    return { ok: true, label: now.label || name, mount };
+  };
+
+  // 4.10.0: Disk Management. Every disk and its parts; only USB drives can be changed (the computer's own disk is look-only).
+  const fakeDisks = () => [
+    { dev: "/dev/nvme0n1", model: "NVMe SSD 512GB", size: 512e9, kind: "internal", parts: [
+      { dev: "/dev/nvme0n1p1", size: 260e6, fs: "vfat", label: "SYSTEM", type: "EFI System" },
+      { dev: "/dev/nvme0n1p2", size: 16e6, fs: "", label: "", type: "Microsoft reserved" },
+      { dev: "/dev/nvme0n1p3", size: 509.6e9, fs: "ntfs", label: "Windows", type: "Microsoft basic data", used: 212e9 },
+      { dev: "/dev/nvme0n1p4", size: 1.1e9, fs: "ntfs", label: "WinRE", type: "Windows recovery environment" }] },
+    { dev: "/dev/sda", model: "SanDisk Ultra", size: 32e9, kind: "startup", parts: [
+      { dev: "/dev/sda1", size: 2.9e9, fs: "iso9660", label: "NEBULUX", type: "" },
+      { dev: "/dev/sda2", size: 4e6, fs: "vfat", label: "", type: "EFI System" }] },
+    ...(fakeDrive.plugged ? [{ dev: "/dev/sdb", model: "USB Flash Drive", size: fakeDrive.size, kind: "usb", parts: [{ dev: fakeDrive.dev, size: fakeDrive.size, fs: fakeDrive.fs, label: fakeDrive.label, type: "", mount: fakeDrive.mounted, used: fakeDrive.mounted ? 4.5e9 : null }] }] : []),
+  ];
+  api["GET /disks"] = async () => {
+    if (FAKE) return { disks: fakeDisks() };
+    const r = await run("lsblk", ["-J", "-b", "-o", "NAME,PATH,TYPE,SIZE,FSTYPE,LABEL,MOUNTPOINT,RM,HOTPLUG,TRAN,MODEL,PARTTYPENAME,FSUSED,PKNAME"], 8000);
+    let j; try { j = JSON.parse(r.out); } catch (e) { return { disks: [] }; }
+    const live = (await run("findmnt", ["-n", "-o", "SOURCE", "/run/live/medium"], 4000)).out.trim();
+    const usb = new Set((await drives()).map((x) => x.dev));
+    const disks = [];
+    for (const d of j.blockdevices || []) {
+      if (d.type !== "disk" || /^(loop|zram|sr|ram)/.test(d.name) || !(+d.size > 0)) continue;
+      const parts = (d.children || []).filter((c) => c.type === "part" || c.type === "crypt" || c.type === "lvm");
+      const isLive = live && (d.path === live || parts.some((c) => c.path === live));
+      const removable = d.rm === true || d.rm === "1" || d.hotplug === true || d.hotplug === "1" || d.tran === "usb";
+      const P = (parts.length ? parts : [Object.assign({}, d, { whole: true })]).map((c) => ({ dev: c.path, size: +c.size || 0, fs: c.fstype || "", label: c.label || "", type: c.parttypename || "", mount: c.mountpoint || null, used: c.fsused != null ? +c.fsused : null, usb: usb.has(c.path) }));
+      disks.push({ dev: d.path, model: (d.model || "").trim(), size: +d.size, kind: isLive ? "startup" : removable ? "usb" : "internal", parts: P });
+    }
+    return { disks };
   };
 
   // ---------- does this USB keep changes (a persistent partition made by Rufus)? ----------

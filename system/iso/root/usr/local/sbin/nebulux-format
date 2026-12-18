@@ -2,16 +2,17 @@
 # Nebulux OS: formats a USB drive or memory card (File Explorer > Format). It formats one volume, the way Windows does,
 # and only on a removable drive: never the drive Nebulux OS started from, never one the system is using.
 #   nebulux-format /dev/sdb1 fat32|exfat|ntfs LABEL
+#   nebulux-format --label /dev/sdb1 LABEL     (Rename: a new name, nothing erased)
 set -u
 PATH=/usr/sbin:/usr/bin:/sbin:/bin
-DEV="${1:-}"; FS="${2:-}"; LABEL="${3:-}"
+MODE=format; if [ "${1:-}" = --label ]; then MODE=label; shift; DEV="${1:-}"; FS=keep; LABEL="${2:-}"; else DEV="${1:-}"; FS="${2:-}"; LABEL="${3:-}"; fi
 no() { echo "$2" >&2; exit "$1"; }
 case "$DEV" in
   /dev/sd[a-z]|/dev/sd[a-z][0-9]|/dev/sd[a-z][0-9][0-9]|/dev/mmcblk[0-9]|/dev/mmcblk[0-9]p[0-9]|/dev/mmcblk[0-9]p[0-9][0-9]) ;;
   *) no 2 "That isn't a drive." ;;
 esac
 [ -b "$DEV" ] || no 2 "That drive isn't plugged in any more."
-case "$FS" in fat32|exfat|ntfs) ;; *) no 2 "Pick FAT32, exFAT or NTFS." ;; esac
+case "$FS" in fat32|exfat|ntfs|keep) ;; *) no 2 "Pick FAT32, exFAT or NTFS." ;; esac
 case "$LABEL" in *[!A-Za-z0-9\ _-]*) no 2 "Use letters, numbers, spaces, - and _ in the name." ;; esac
 TYPE=$(lsblk -dno TYPE "$DEV" 2>/dev/null)
 if [ "$TYPE" = part ]; then
@@ -34,6 +35,21 @@ if [ -n "$LIVE" ]; then
 fi
 # never a drive the system is using
 if lsblk -nro MOUNTPOINT "$DISK" 2>/dev/null | grep -Eq '^(/|/boot.*|/home.*|/usr.*|/var.*|/run/live.*|\[SWAP\])$'; then no 4 "The system is using that drive, so it can't be formatted."; fi
+# Rename: the same name rules, nothing is erased
+if [ "$MODE" = label ]; then
+  [ -n "$LABEL" ] || no 2 "Type a name."
+  T=$(lsblk -dno FSTYPE "$DEV" 2>/dev/null | tr -d ' ')
+  if findmnt -rno TARGET --source "$DEV" >/dev/null 2>&1; then umount "$DEV" 2>/dev/null || no 5 "A file on the drive is still open. Close it and try again."; fi
+  case "$T" in
+    vfat) fatlabel "$DEV" "$(printf '%s' "$LABEL" | tr '[:lower:]' '[:upper:]' | cut -c1-11)" >/dev/null 2>&1 ;;
+    exfat) exfatlabel "$DEV" "$(printf '%s' "$LABEL" | cut -c1-15)" >/dev/null 2>&1 ;;
+    ntfs|ntfs3) ntfslabel "$DEV" "$(printf '%s' "$LABEL" | cut -c1-32)" >/dev/null 2>&1 ;;
+    ext2|ext3|ext4) e2label "$DEV" "$(printf '%s' "$LABEL" | cut -c1-16)" >/dev/null 2>&1 ;;
+    *) no 2 "This kind of drive can't be renamed here." ;;
+  esac || no 6 "The drive couldn't be renamed."
+  udevadm trigger --action=change "$DEV" >/dev/null 2>&1; udevadm settle -t 10 >/dev/null 2>&1 || true
+  echo ok; exit 0
+fi
 # let go of it, then format
 if findmnt -rno TARGET --source "$DEV" >/dev/null 2>&1; then umount "$DEV" 2>/dev/null || no 5 "A file on the drive is still open. Close it and try again."; fi
 SIZE=$(lsblk -bdno SIZE "$DEV" 2>/dev/null | tr -d ' ')
