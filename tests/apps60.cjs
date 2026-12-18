@@ -1098,7 +1098,7 @@ async function part(b, name, fn) {
     ok(R.some((r) => r[0] === "YouTube") && R.some((r) => r[0] === "Nebulux OS") && R.some((r) => r[0] === "Google"), "web apps, Google and Nebulux OS each have their own line", R);
     ok(R.every((r) => /^\d+:\d\d:\d\d$/.test(r[1])) && R.some((r) => /^\d+:\d\d:\d\d$/.test(r[2])), "with the processor time in all and on battery", R);
     ok(R.some((r) => r[0] === "VLC" || r[0] === "VLC media player") && R.some((r) => r[0] === "mysteryapp"), "a Linux app shows by its app name, and an unknown program by its own name", R);
-    ok(R.findIndex((r) => r[0] === "YouTube") === 0, "the app that used the most is at the top", R);
+    { const sec = (s) => s.split(":").reduce((a, x) => a * 60 + +x, 0); ok(R.every((r) => sec(r[1]) <= sec(R[0][1])) && R.slice(1).every((r, i) => sec(r[1]) <= sec(R[i][1])), "the app that used the most is at the top, and the rest follow in order", R); }
     ok(await p.evaluate(() => /^Since /.test(document.querySelector(".tm-hist span").textContent)), "it says since when");
     await p.evaluate(() => [...document.querySelectorAll(".win[data-app=taskmgr] .tm-sort")].find((x) => /On battery/.test(x.textContent)).click()); await wait(300);
     R = await rows(); const secs = (t) => t === "-" ? 0 : t.split(":").reduce((n, x) => n * 60 + +x, 0);
@@ -1178,13 +1178,13 @@ async function part(b, name, fn) {
     await p.evaluate(async (d) => { NX.closeAll(); NX.setData("appimage-ok", []); await NX.fs.write(NX.fs.join(d, "Obsidian-1.5.3-x86_64.AppImage"), "app"); await NX.fs.write(NX.fs.join(d, "discord-0.0.40.deb"), "deb"); }, D);
     ok(await p.evaluate(() => [NX.linuxAppName("Obsidian-1.5.3-x86_64.AppImage"), NX.linuxAppName("code_1.85.1-1702462158_amd64.deb"), NX.linuxAppName("org.gimp.GIMP.flatpakref"), NX.linuxAppName("LM-Studio-0.2.10.AppImage")].join()) === "Obsidian,Code,GIMP,LM Studio", "the app's name is read from the file name");
     await call("GET", "/fake/appimages");
-    await p.evaluate((d) => NX.openFile({ name: "Obsidian-1.5.3-x86_64.AppImage", path: NX.fs.join(d, "Obsidian-1.5.3-x86_64.AppImage"), dir: false }), D);
+    await p.evaluate((d) => { NX.openFile({ name: "Obsidian-1.5.3-x86_64.AppImage", path: NX.fs.join(d, "Obsidian-1.5.3-x86_64.AppImage"), dir: false }); }, D);
     ok(await until(() => [...document.querySelectorAll("h2, h3, b, .ask-t")].some((x) => x.offsetParent && /Open this Linux app\?/.test(x.textContent))), "an AppImage asks first, like a Windows program");
     await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => x.offsetParent && x.textContent === "Open").click());
     ok(await until(async () => true) && await (async () => { const t = Date.now(); while (Date.now() - t < 4000) { const o = (await call("GET", "/fake/appimages")).opened; if (o.length) return o.join() === "Obsidian-1.5.3-x86_64.AppImage"; await wait(150); } return false; })(), "then it opens");
-    await p.evaluate((d) => NX.openFile({ name: "Obsidian-1.5.3-x86_64.AppImage", path: NX.fs.join(d, "Obsidian-1.5.3-x86_64.AppImage"), dir: false }), D); await wait(500);
+    await p.evaluate((d) => { NX.openFile({ name: "Obsidian-1.5.3-x86_64.AppImage", path: NX.fs.join(d, "Obsidian-1.5.3-x86_64.AppImage"), dir: false }); }, D); await wait(500);
     ok(!(await p.evaluate(() => [...document.querySelectorAll("button")].some((x) => x.offsetParent && x.textContent === "Don't open"))) && (await call("GET", "/fake/appimages")).opened.length === 1, "the second time it opens without asking");
-    await p.evaluate((d) => NX.openFile({ name: "discord-0.0.40.deb", path: NX.fs.join(d, "discord-0.0.40.deb"), dir: false }), D);
+    await p.evaluate((d) => { NX.openFile({ name: "discord-0.0.40.deb", path: NX.fs.join(d, "discord-0.0.40.deb"), dir: false }); }, D);
     ok(await until(() => [...document.querySelectorAll("button")].some((x) => x.offsetParent && x.textContent === "Find it in the Store")), "a .deb file offers the same app from the Nebulux Store");
     await p.evaluate(() => [...document.querySelectorAll("button")].find((x) => x.offsetParent && x.textContent === "Find it in the Store").click());
     ok(await until(() => { const i = document.querySelector(".win[data-app=store] .st-search input"); return !!i && i.value === "discord"; }), "the Store opens and searches for it");
@@ -1247,7 +1247,7 @@ async function part(b, name, fn) {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
     await p.evaluate(async (d) => { NX.closeAll(); await NX.fs.remove([NX.fs.join(d, "Size test")], true).catch(() => {}); await NX.fs.create(d, "Size test", true); const t = NX.fs.join(d, "Size test"); await NX.fs.create(t, "Inner", true);
-      await NX.fs.write(NX.fs.join(t, "a.txt"), "x".repeat(1500)); await NX.fs.write(NX.fs.join(t, "b.txt"), "y".repeat(500)); await NX.fs.write(NX.fs.join(t, "Inner", "c.txt"), "z".repeat(2096)); }, Dc);
+      await NX.fs.write(NX.fs.join(t, "a.txt"), "x".repeat(1500)); await NX.fs.write(NX.fs.join(t, "b.txt"), "y".repeat(500)); await NX.fs.write(NX.fs.join(NX.fs.join(t, "Inner"), "c.txt"), "z".repeat(2096)); }, Dc);
     const r = await p.evaluate(async (a) => (await fetch("/api/files/size", { method: "POST", headers: a[1], body: JSON.stringify({ path: a[0] + "/Size test" }) })).json(), [Dc, H]);
     ok(r.bytes === 4096 && r.files === 3 && r.folders === 1 && !r.partial, "a folder's size counts everything inside, all the way down", r);
     await p.evaluate((d) => NX.fxProps({ name: "Size test", path: NX.fs.join(d, "Size test"), dir: true }), Dc);

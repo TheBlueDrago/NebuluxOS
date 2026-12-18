@@ -25,7 +25,7 @@
   const RSZ = [["small", "Small", 854, 480], ["medium", "Medium", 1366, 768], ["large", "Large", 1920, 1080], ["phone", "Phone", 320, 568]];
   NX.canResize = (n) => /\.(png|jpe?g|webp|bmp)$/i.test(n || "");
   NX.resizePics = (paths, host) => new Promise((done) => {
-    const last = NX.data("resize-last", { size: "medium", w: 1280, h: 1280, up: false, replace: false }), n = paths.length;
+    const last = Object.assign({ size: "medium", w: 1280, h: 1280, up: false, replace: false }, NX.data("resize-last", null) || {}), n = paths.length;
     const box = document.createElement("div"); box.className = "nx-ask fx-rsz"; (host || document.body).appendChild(box);
     box.innerHTML = `<form class="nx-ask-card" role="dialog" aria-label="Resize pictures"><b>Resize ${n === 1 ? NX.esc(NX.fs.base(paths[0])) : n + " pictures"}</b><p>Pictures keep their shape. They're made to fit inside the size you pick.</p>
       <div class="fx-rszl" role="radiogroup" aria-label="Size">${RSZ.map(([id, nm, w, h]) => `<label><input type="radio" name="sz" value="${id}"${last.size === id ? " checked" : ""}><span><b>${nm}</b><small>${w} x ${h}</small></span></label>`).join("")}<label><input type="radio" name="sz" value="custom"${last.size === "custom" ? " checked" : ""}><span><b>Custom</b><small class="fx-rszc"><input name="w" type="number" min="16" max="10000" value="${+last.w || 1280}" aria-label="Width"> x <input name="h" type="number" min="16" max="10000" value="${+last.h || 1280}" aria-label="Height"></small></span></label></div>
