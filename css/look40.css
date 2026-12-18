@@ -3043,3 +3043,18 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 #vt-bar .vt-x:hover,#vt-bar .vt-mic:hover{filter:brightness(1.15)}
 #vt-bar .vt-x:hover{background:var(--hover);opacity:1}
 @media (prefers-reduced-motion:reduce){#vt-bar[data-state="on"] .vt-mic{animation:none}}
+
+/* 4.10.1 Live captions */
+#lc-bar{position:fixed;z-index:2147481000;left:50%;width:min(760px,calc(100vw - 24px));transform:translate(-50%,-6px);opacity:0;border-radius:12px;background:rgba(16,16,20,.92);color:#fff;border:1px solid rgba(255,255,255,.12);box-shadow:0 12px 34px rgba(0,0,0,.36);backdrop-filter:blur(20px);transition:opacity .16s,transform .16s;padding:6px 8px 10px 14px}
+#lc-bar[data-pos="top"]{top:10px}
+#lc-bar[data-pos="bottom"]{bottom:64px}
+#lc-bar.in{opacity:1;transform:translate(-50%,0)}
+#lc-bar .lc-head{display:flex;align-items:center;gap:8px;font-size:12px;opacity:.78;height:28px}
+#lc-bar .lc-head b{font-weight:600}
+#lc-bar .lc-sp{flex:1}
+#lc-bar .lc-btn{width:28px;height:28px;border-radius:7px;border:0;background:transparent;color:inherit;display:grid;place-items:center;cursor:pointer}
+#lc-bar .lc-btn:hover{background:rgba(255,255,255,.12)}
+#lc-bar .lc-text{font-size:19px;line-height:1.45;max-height:calc(19px * 1.45 * 2 + 2px);overflow:hidden;font-weight:500;letter-spacing:.1px}
+#lc-bar .lc-now{opacity:.82}
+#lc-bar .lc-wait{opacity:.7;font-size:15px;font-weight:400}
+@media (max-width:600px){#lc-bar .lc-text{font-size:16px;max-height:calc(16px * 1.45 * 3 + 2px)}}

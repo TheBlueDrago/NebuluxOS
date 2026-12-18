@@ -39,47 +39,58 @@ for chunk in src:
 say(lib.vosk_recognizer_final_result(rec), "text")
 `;
 
+// Live captions (4.10.1) use the same engine on the sound the computer plays (the speakers' "monitor"), not the microphone.
+// Swear words are hidden as *** by default in both, like on other computers (kids use Nebulux OS too).
+const BAD = /\b(f+u+c+k\w*|sh+i+t+\w*|bitch\w*|bastard\w*|asshole\w*|dick(head)?s?|cunt\w*|motherf\w*|bullshit|piss(ed)?|crap|damn\w*|slut\w*|whore\w*|wank\w*|twat\w*|prick\w*|nigg\w*|fag\w*|retard\w*)\b/gi;
+const clean = (t) => t.replace(BAD, (w) => w.charAt(0) + "*".repeat(Math.max(2, w.length - 1)));
+
 module.exports = function ({ api, run, FAKE, event }) {
   const has = () => FAKE || (fs.existsSync(LIB) && fs.existsSync(MODEL));
   const pyFile = () => { const f = path.join(os.tmpdir(), "nebulux-voicetype.py"); fs.writeFileSync(f, PY); return f; };
-  let cur = null, typing = Promise.resolve();
-  const stop = () => { if (!cur) return; const c = cur; cur = null; for (const p of [c.mic, c.py]) try { p.kill("SIGTERM"); } catch (e) { /* gone */ } clearTimeout(c.quiet); event({ vt: { on: false } }); };
+  const S = { vt: null, cap: null }; let typing = Promise.resolve();
+  const stop = (k) => { const c = S[k]; if (!c) return; S[k] = null; for (const p of [c.mic, c.py]) try { p.kill("SIGTERM"); } catch (e) { /* gone */ } clearTimeout(c.quiet); clearTimeout(c.fakeT); event({ [k]: { on: false } }); };
   // turns the engine's lower-case words into a sentence: a capital at the start, and "period", "comma"... as marks
-  const shape = (t, first) => {
+  const shape = (t, first, words, tidy) => {
     t = String(t || "").trim(); if (!t) return "";
-    t = t.replace(/\b(full stop|period)\b/g, ".").replace(/\bcomma\b/g, ",").replace(/\bquestion mark\b/g, "?").replace(/\bexclamation (mark|point)\b/g, "!").replace(/\b(new line|next line)\b/g, "\n").replace(/\b(new paragraph)\b/g, "\n\n")
-      .replace(/\s+([.,?!])/g, "$1").replace(/\bi\b/g, "I").replace(/\bi'(m|ll|ve|d)\b/g, "I'$1");
+    if (words) t = t.replace(/\b(full stop|period)\b/g, ".").replace(/\bcomma\b/g, ",").replace(/\bquestion mark\b/g, "?").replace(/\bexclamation (mark|point)\b/g, "!").replace(/\b(new line|next line)\b/g, "\n").replace(/\b(new paragraph)\b/g, "\n\n");
+    t = t.replace(/\s+([.,?!])/g, "$1").replace(/\bi\b/g, "I").replace(/\bi'(m|ll|ve|d)\b/g, "I'$1");
     t = t.replace(/([.?!]\s+|\n\s*)([a-z])/g, (m, a, b) => a + b.toUpperCase());
     if (first) t = t.charAt(0).toUpperCase() + t.slice(1);
-    return t;
+    return tidy === false ? t : clean(t);
   };
-  api["GET /voicetype"] = async () => ({ has: has(), on: !!cur });
-  api["POST /voicetype/start"] = async () => {
-    if (!has()) throw new Error("Voice typing comes with the Nebulux OS 4.10.0 USB. Make a new USB to use it.");
-    if (cur) return { on: true };
+  // one listening session: k is "vt" (voice typing, the microphone) or "cap" (Live captions, what the computer plays)
+  function start(k, tidy) {
+    if (!has()) throw new Error((k === "vt" ? "Voice typing" : "Live captions") + " comes with the Nebulux OS 4.10.0 USB. Make a new USB to use it.");
+    if (S[k]) return { on: true };
     if (FAKE) {
-      // a pretend voice for the tests: two sentences arrive word by word
-      const words = "hello from voice typing period this is a test comma it works".split(" "); let i = 0, said = "";
-      const c = cur = { fake: true, mic: { kill() {} }, py: { kill() {} } }; let first = true;
-      const step = () => { if (cur !== c) return; if (i < words.length) { said += (said ? " " : "") + words[i++]; event({ vt: { partial: said } }); if (/period|comma$/.test(words[i - 1]) || i === words.length) { event({ vt: { text: shape(said, first), first } }); first = false; said = ""; } c.quiet = setTimeout(step, 120); } };
-      setTimeout(() => { event({ vt: { on: true } }); step(); }, 100);
+      // a pretend voice for the tests: sentences arrive word by word
+      const said0 = k === "vt" ? "hello from voice typing period this is a test comma it works" : "welcome back to the show | today we talk about the moon | what the shit is that | it is made of rock and dust";
+      const words = said0.split(" "); let i = 0, said = "", first = true;
+      const c = S[k] = { mic: { kill() {} }, py: { kill() {} } };
+      const step = () => { if (S[k] !== c) return; if (i < words.length) { const wd = words[i++]; if (wd !== "|") { said += (said ? " " : "") + wd; event({ [k]: { partial: k === "vt" ? said : shape(said, true, false, tidy) } }); }
+        if (wd === "|" || (k === "vt" && /period|comma$/.test(wd)) || i === words.length) { event({ [k]: { text: k === "vt" ? shape(said, first, true, tidy) : shape(said, true, false, tidy), first } }); first = false; said = ""; } c.fakeT = setTimeout(step, k === "vt" ? 120 : 160); } };
+      c.fakeT = setTimeout(() => { event({ [k]: { on: true } }); step(); }, 100);
       return { on: true };
     }
-    const mic = spawn("parec", ["--format=s16le", "--rate=16000", "--channels=1", "--raw", "--latency-msec=100"], { stdio: ["ignore", "pipe", "ignore"] });
+    const mic = spawn("parec", [...(k === "cap" ? ["-d", "@DEFAULT_MONITOR@"] : []), "--format=s16le", "--rate=16000", "--channels=1", "--raw", "--latency-msec=100"], { stdio: ["ignore", "pipe", "ignore"] });
     const py = spawn("python3", [pyFile(), LIB, MODEL], { stdio: ["pipe", "pipe", "ignore"] });
-    mic.stdout.pipe(py.stdin); py.stdin.on("error", () => {}); mic.on("error", () => stop()); py.on("error", () => stop());
-    const c = cur = { mic, py, first: true }; let buf = "";
-    // ten quiet seconds with nothing said turn it off, like the voice typing bar on other computers
-    const quiet = () => { clearTimeout(c.quiet); c.quiet = setTimeout(() => { if (cur === c) stop(); }, 10000); }; quiet();
-    py.stdout.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); let o; try { o = JSON.parse(line); } catch (e) { continue; } if (cur !== c) return;
-      if (o.ready) event({ vt: { on: true } });
-      else if (o.error) { event({ vt: { error: "Voice typing couldn't start its speech model." } }); stop(); }
-      else if (o.partial) { quiet(); event({ vt: { partial: o.partial } }); }
-      else if (o.text) { quiet(); event({ vt: { text: shape(o.text, c.first), first: c.first } }); c.first = false; } } });
-    py.on("exit", () => { if (cur === c) stop(); });
+    mic.stdout.pipe(py.stdin); py.stdin.on("error", () => {}); mic.on("error", () => stop(k)); py.on("error", () => stop(k));
+    const c = S[k] = { mic, py, first: true }; let buf = "";
+    // voice typing: ten quiet seconds with nothing said turn it off, like the voice typing bar on other computers
+    const quiet = () => { if (k !== "vt") return; clearTimeout(c.quiet); c.quiet = setTimeout(() => { if (S[k] === c) stop(k); }, 10000); }; quiet();
+    py.stdout.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); let o; try { o = JSON.parse(line); } catch (e) { continue; } if (S[k] !== c) return;
+      if (o.ready) event({ [k]: { on: true } });
+      else if (o.error) { event({ [k]: { error: (k === "vt" ? "Voice typing" : "Live captions") + " couldn't start its speech model." } }); stop(k); }
+      else if (o.partial) { quiet(); event({ [k]: { partial: k === "vt" ? o.partial : shape(o.partial, true, false, tidy) } }); }
+      else if (o.text) { quiet(); event({ [k]: { text: shape(o.text, k === "vt" ? c.first : true, k === "vt", tidy), first: c.first } }); c.first = false; } } });
+    py.on("exit", () => { if (S[k] === c) stop(k); });
     return { on: true };
-  };
-  api["POST /voicetype/stop"] = async () => { stop(); return { on: false }; };
+  }
+  api["GET /voicetype"] = async () => ({ has: has(), on: !!S.vt, captions: !!S.cap });
+  api["POST /voicetype/start"] = async (b) => start("vt", !(b && b.clean === false));
+  api["POST /voicetype/stop"] = async () => { stop("vt"); return { on: false }; };
+  api["POST /captions/start"] = async (b) => start("cap", !(b && b.clean === false));
+  api["POST /captions/stop"] = async () => { stop("cap"); return { on: false }; };
   // the words go to the app in front (a web app or a Windows program); the OS's own apps get them in the page
   api["POST /voicetype/type"] = async (b) => {
     const text = String(b.text || "").slice(0, 2000); if (!text) return { ok: true };

@@ -24,7 +24,7 @@
   function close() { if (on) NX.api("POST", "/voicetype/stop").catch(() => {}); on = false; clearTimeout(hideT); if (bar) { bar.remove(); bar = null; } target = null; }
   async function listen() {
     draw("wait");
-    try { await NX.api("POST", "/voicetype/start"); on = true; } catch (e) { draw("off", e.message); return; }
+    try { await NX.api("POST", "/voicetype/start", { clean: NX.prefs().captionsClean !== false }); on = true; } catch (e) { draw("off", e.message); return; }
   }
   function stop() { NX.api("POST", "/voicetype/stop").catch(() => {}); on = false; draw("off"); }
   function start() {

@@ -364,6 +364,41 @@ async function part(b, name, fn) {
     await p.evaluate(() => document.querySelector("[data-lid=sleep]").click());
     ok(await until(() => NX.prefs().lidClose === "sleep"), "and Sleep again");
   });
+  await part(b, "Live captions", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const txt = () => p.evaluate(() => (document.querySelector("#lc-bar .lc-text") || {}).textContent || "");
+    await p.evaluate(() => { NX.closeAll(); NX.setData("captions-pos", "top"); NX.setPref("captionsClean", true); });
+    await p.keyboard.down("Meta"); await p.keyboard.down("Control"); await p.keyboard.press("l"); await p.keyboard.up("Control"); await p.keyboard.up("Meta");
+    ok(await until(() => !!document.querySelector("#lc-bar")), "Nebulux + Ctrl + L shows Live captions");
+    await wait(300); ok(await p.evaluate(() => document.querySelector("#start").hidden), "and Start doesn't open after it");
+    ok(await until(() => /Welcome back to the show\./.test(document.querySelector("#lc-bar .lc-text").textContent), 8000), "what is said shows as sentences", await txt());
+    ok(await until(() => /Today we talk about the moon\./.test(document.querySelector("#lc-bar .lc-text").textContent), 8000), "one after another", await txt());
+    ok(await until(() => /What the s\*\*\* is that\./.test(document.querySelector("#lc-bar .lc-text").textContent), 8000) && !/shit/.test(await txt()), "swear words are hidden", await txt());
+    await p.screenshot({ path: __dirname + "/shots/apps60-captions-" + w + ".png" });
+    const r = await p.evaluate(() => { const b = document.querySelector("#lc-bar").getBoundingClientRect(); return [b.top, b.bottom, innerHeight]; });
+    ok(r[0] < 40, "at the top of the screen", r);
+    // the settings menu: move them to the bottom
+    await p.evaluate(() => document.querySelector("#lc-bar [data-lc=set]").click());
+    ok(await until(() => [...document.querySelectorAll("#ctx button[data-i]")].some((x) => /At the bottom/.test(x.textContent))), "the gear has places to put them");
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button[data-i]")].find((x) => /At the bottom/.test(x.textContent)).click());
+    ok(await until(() => { const b = document.querySelector("#lc-bar").getBoundingClientRect(); return document.querySelector("#lc-bar").dataset.pos === "bottom" && b.bottom > innerHeight - 120 && b.bottom < innerHeight - 40; }), "and at the bottom they sit above the taskbar");
+    // showing swear words starts them again
+    await p.evaluate(() => { NX.setPref("captionsClean", false); NX.liveCaptions.restart(); });
+    ok(await until(() => /What the shit is that/.test(document.querySelector("#lc-bar .lc-text").textContent), 10000), "Hide swear words can be turned off");
+    await p.evaluate(() => { NX.setPref("captionsClean", true); });
+    // Settings > Accessibility shows they are on
+    await p.evaluate(() => NX.open("settings", { page: "access" }));
+    ok(await until(() => { const i = document.querySelector("[data-pref=_lc]"); return i && i.checked; }), "Settings > Accessibility shows Live captions on");
+    await p.evaluate(() => { const i = document.querySelector("[data-pref=_lc]"); i.click(); });
+    ok(await until(() => !document.querySelector("#lc-bar")), "and turns them off");
+    ok(await until(async () => true, 300) && !(await p.evaluate(async (q) => (await fetch("/api/voicetype", { headers: q })).json(), H)).captions, "which stops listening");
+    await p.evaluate(() => { const i = document.querySelector("[data-pref=_lc]"); i.click(); });
+    ok(await until(() => !!document.querySelector("#lc-bar")), "and on again");
+    await p.evaluate(() => { NX.closeAll(); document.querySelector("#lc-bar [data-lc=x]").click(); });
+    ok(await until(() => !document.querySelector("#lc-bar")), "the close button closes them");
+    ok(!(await p.evaluate(() => NX.data("captions-on", false))), "and they stay off at the next sign-in");
+    await p.evaluate(() => NX.setData("captions-pos", "top"));
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
