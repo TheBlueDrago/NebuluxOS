@@ -3090,3 +3090,10 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .s-hist small{color:var(--sub)}
 .s-hist ul{margin:0 0 10px;padding-left:34px;font-size:13px;line-height:1.6}
 .s-hists > .btn{align-self:flex-start;margin:4px 2px}
+/* 4.10.1: the keyboard language button on the taskbar (with more than one keyboard) */
+#tb-kb{display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05;padding:0 8px;min-width:40px;font-size:11.5px;letter-spacing:.02em}
+#tb-kb[hidden]{display:none}
+#tb-kb b{font-weight:600}
+#tb-kb small{font-size:10.5px;opacity:.8}
+.s-kbrow .s-rc{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media (max-width:600px){#tb-kb{min-width:34px;padding:0 4px}}
