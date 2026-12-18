@@ -16,6 +16,7 @@
   NX.install = (id) => {
     const p = NX.prefs(); if (p.installed.includes(id)) return;
     NX.setPref("installed", [...p.installed, id]);
+    NX.setData("app-added", Object.assign({}, NX.data("app-added", {}), { [id]: Date.now() })); // for Start's Recently added
     if (!p.desktop.includes(id)) NX.setPref("desktop", [...NX.prefs().desktop, id]);
     NX.shell && NX.shell.refresh();
   };

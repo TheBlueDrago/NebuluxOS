@@ -1399,6 +1399,25 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => !NX.snapGroupOf("notepad")), "maximizing one ends the group");
     await p.evaluate(() => NX.closeAll());
   });
+  await part(b, "Recently added apps", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const id = await p.evaluate(() => { NX.closeAll(); NX.setPref("showadded", true); const a = Object.keys(NX.apps).find((k) => !NX.apps[k].builtIn && !NX.apps[k].transient && !NX.prefs().installed.includes(k) && !NX.apps[k].native); NX.install(a); return a; });
+    ok(!!id, "an app is added from the Store", id);
+    const start = () => p.evaluate(() => { NX.shell.closeFlyouts(); NX.shell.toggleStart(true); });
+    const said = () => p.evaluate((a) => { const x = [...document.querySelectorAll(".sm-res[data-app]")].find((b2) => b2.dataset.app === a); return x ? x.querySelector("small").textContent : null; }, id);
+    await start();
+    ok(await until(() => !!document.querySelector(".sm-rec")), "Start opens");
+    ok(await said() === "Recently added", "Recommended shows it first as Recently added", await said());
+    await p.evaluate(() => NX.shell.closeFlyouts());
+    await p.evaluate((a) => { NX.setPref("recent", [a, ...NX.prefs().recent.filter((x) => x !== a)]); }, id);
+    await start(); await wait(300);
+    ok(await said() !== "Recently added", "once opened, it's just a recent app", await said());
+    await p.evaluate(() => NX.shell.closeFlyouts());
+    await p.evaluate((a) => { NX.setPref("recent", NX.prefs().recent.filter((x) => x !== a)); NX.setPref("showadded", false); }, id);
+    await start(); await wait(300);
+    ok(await said() !== "Recently added", "the setting turns it off", await said());
+    await p.evaluate((a) => { NX.shell.closeFlyouts(); NX.setPref("showadded", true); NX.uninstall(a); }, id);
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

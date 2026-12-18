@@ -510,8 +510,11 @@
   const FICON = { image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf" };
   function recHTML(rec) {
     const files = NX.prefs().showrecent === false ? [] : NX.data("recent-files", []).slice(0, 4), out = [];
-    files.forEach((f, i) => out.push(`<button class="sm-res" data-rfile="${i}">${NX.icon(FICON[f.kind] || "file", 30)}<span><b>${NX.esc(f.name)}</b><small>${ago(f.at)}</small></span></button>`));
-    rec.slice(0, 6 - out.length).forEach((id) => out.push(`<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 30)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>Recently opened</small></span></button>`));
+    // 5.0.3, like Windows: apps added in the last 3 days come first, marked Recently added, until they have been opened
+    const added = NX.prefs().showadded === false ? [] : Object.entries(NX.data("app-added", {})).filter(([id, t]) => NX.apps[id] && Date.now() - t < 3 * 864e5 && NX.prefs().installed.includes(id) && !(NX.prefs().recent || []).includes(id)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([id]) => id);
+    added.forEach((id) => out.push(`<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 30)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>Recently added</small></span></button>`));
+    files.slice(0, 4 - added.length).forEach((f, i) => out.push(`<button class="sm-res" data-rfile="${i}">${NX.icon(FICON[f.kind] || "file", 30)}<span><b>${NX.esc(f.name)}</b><small>${ago(f.at)}</small></span></button>`));
+    rec = rec.filter((id) => !added.includes(id)); rec.slice(0, 6 - out.length).forEach((id) => out.push(`<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 30)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>Recently opened</small></span></button>`));
     return out.length ? out.join("") : `<p class="sm-empty">The apps and files you open will show up here.</p>`;
   }
   // the bottom of Start: you, the folder shortcuts and the power button (both Start views)
