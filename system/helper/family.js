@@ -66,7 +66,7 @@ module.exports = function family({ api, FAKE }) {
 
   // the boot test's virtual computer: the filter turns on and off, and the rules are well formed
   api["POST /family/selftest"] = async () => {
-    const R = rules({ yt: true, block: ["example.com"] }); if (R.length !== 9 || new Set(R.map((r) => r.id)).size !== R.length) return "rules-bad";
+    const R = rules({ yt: true, block: ["example.com"] }); if (R.length !== 12 || new Set(R.map((r) => r.id)).size !== R.length || R.some((r) => (r.condition.regexFilter || "").length > 900)) return "rules-bad " + R.length; // 4.9.9: the grown-up word list is 4 short rules (one long one was too big for the browser)
     if (!fs.existsSync(SCRIPT)) return "missing";
     try { await run("on"); const a = fs.existsSync(CONF) && /1\.1\.1\.3/.test(fs.readFileSync(CONF, "utf8")); await run("off"); return a && !fs.existsSync(CONF) ? "on-off" : "odd"; } catch (e) { return "error " + e.message.slice(0, 60); }
   };
