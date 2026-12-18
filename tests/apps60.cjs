@@ -1479,6 +1479,55 @@ async function part(b, name, fn) {
     await p.click(C + '.cam-modes [data-mode="photo"]');
     ok(await p.evaluate((C) => document.querySelector(C + ".cam-qr").hidden && !document.querySelector(C + ".cam-shoot").hidden, C), "back in Photo mode the card goes and the shutter comes back");
     await p.evaluate(() => NX.closeAll());
+    // Photos: Read QR code on a saved picture of a code
+    const up = await p.evaluate(async () => {
+      const q = qrcode(0, "M"); q.addData("https://example.com/menu"); q.make(); const n = q.getModuleCount(), s = 8, c = document.createElement("canvas"); c.width = c.height = (n + 8) * s + 60; const g = c.getContext("2d");
+      g.fillStyle = "#e8e3d8"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#fff"; g.fillRect(30, 30, (n + 8) * s, (n + 8) * s); g.fillStyle = "#222"; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(30 + (x + 4) * s, 30 + (y + 4) * s, s, s);
+      const r = await NX.fs.upload("/Pictures", "Menu code.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
+    ok(await until(() => !!document.querySelector(".win[data-app=photos] .ph-more") && document.querySelector(".win[data-app=photos] .ph-more").offsetWidth > 0, 8000), "Photos shows the picture");
+    await p.click(".win[data-app=photos] .ph-more"); await wait(200);
+    const item = await p.evaluateHandle(() => [...document.querySelectorAll("#ctx button[data-i]")].find((b) => /Read QR code/.test(b.textContent)));
+    ok(!!(await item.evaluate((b) => !!b)), "its More menu has Read QR code");
+    await item.evaluate((b) => b.click());
+    ok(await until(() => { const a = document.querySelector(".win[data-app=photos] .nx-ask-card"); return a && /Website/.test(a.textContent) && /example\.com\/menu/.test(a.textContent) && /Open/.test(a.querySelector("[type=submit]").textContent); }, 6000), "it reads the code: a website, with Open");
+    await p.evaluate(() => document.querySelector(".win[data-app=photos] .nx-ask [data-x]").click());
+    await p.evaluate(async (path) => { await NX.fs.remove([path], true); NX.closeAll(); }, up);
+  });
+  await part(b, "Camera Document mode", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    // a made-up camera filming a sheet with lines of writing on a wooden table, a little turned (never the real camera)
+    await p.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { const cv = document.createElement("canvas"); cv.width = 640; cv.height = 480; const g = cv.getContext("2d");
+      const Q = [[200, 70], [450, 90], [430, 440], [170, 420]];
+      setInterval(() => { g.fillStyle = "#5c4634"; g.fillRect(0, 0, 640, 480); g.fillStyle = "#eeebe4"; g.beginPath(); Q.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
+        g.strokeStyle = "#222"; g.lineWidth = 3; for (let k = 0; k < 12; k++) { const t = .15 + k * .06, a = [Q[0][0] + (Q[3][0] - Q[0][0]) * t + 30, Q[0][1] + (Q[3][1] - Q[0][1]) * t], c = [Q[1][0] + (Q[2][0] - Q[1][0]) * t - 30, Q[1][1] + (Q[2][1] - Q[1][1]) * t]; g.beginPath(); g.moveTo(...a); g.lineTo(...c); g.stroke(); } }, 60);
+      return cv.captureStream(15); }; });
+    await p.evaluate(() => { document.querySelectorAll(".toast").forEach((x) => x.remove()); NX.closeAll(); NX.open("camera"); });
+    ok(await until(() => { const v = document.querySelector(".win[data-app=camera] video"); return v && v.videoWidth > 0; }), "the Camera shows the picture");
+    const C = ".win[data-app=camera] ";
+    await p.click(C + '.cam-modes [data-mode="doc"]');
+    ok(await until((C) => { const s = document.querySelector(C + ".cam-page"); return s && !s.hidden && (s.querySelector("polygon").getAttribute("points") || "").split(" ").length === 4; }, 6000, C), "Document mode outlines the page as it sees it");
+    await p.click(C + ".cam-shoot");
+    ok(await until((C) => { const d = document.querySelector(C + ".cam-doc"); return d && !d.hidden && d.querySelectorAll("circle").length === 4; }, 4000, C), "the shutter keeps the picture still, with four corners to move");
+    const Q = await p.evaluate(() => NX.wins.get("camera").cam.docCorners());
+    const want = [[200, 70], [450, 90], [430, 440], [170, 420]].map(([x, y]) => [x / 640, y / 480]);
+    ok(Q.every(([x, y], k) => Math.hypot(x - want[k][0], y - want[k][1]) < .04), "the corners start on the page's corners", Q.map((q) => q.map((n) => +n.toFixed(3))));
+    // a corner moved with the keyboard
+    await p.focus(C + '.cam-doc circle[data-k="0"]'); await p.keyboard.press("ArrowLeft");
+    const Q2 = await p.evaluate(() => NX.wins.get("camera").cam.docCorners());
+    ok(Q2[0][0] < Q[0][0] - .005, "the arrow keys move a corner");
+    await p.evaluate(() => NX.wins.get("camera").cam.docCorners([[200, 70], [450, 90], [430, 440], [170, 420]].map(([x, y]) => [x / 640, y / 480])));
+    await p.click(C + '.cam-doc [data-how="bw"]');
+    await p.click(C + '.cam-doc [data-d="save"]');
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((x) => /Saved in Documents as Scan /.test(x.textContent)), 8000), "Save scan saves it in Documents");
+    const info = await p.evaluate(async () => { const path = NX.wins.get("camera").cam.lastScan; if (!path) return null; const bm = await createImageBitmap(await (await fetch(await NX.fs.url(path))).blob()), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"); g.drawImage(bm, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data; let mid = 0, dark = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 70 && d[i] < 190) mid++; if (d[i] < 70) dark++; }
+      const edge = [g.getImageData(3, Math.round(c.height / 2), 1, 1).data[0], g.getImageData(c.width - 4, Math.round(c.height / 2), 1, 1).data[0]];
+      await NX.fs.remove([path], true); return { w: c.width, h: c.height, mid: mid / (d.length / 4), dark: dark / (d.length / 4), edge }; });
+    ok(info && info.h > info.w * 1.1, "the scan is a flat, tall page", info);
+    ok(info && info.edge[0] > 200 && info.edge[1] > 200, "its edges are paper, not table", info && info.edge);
+    ok(info && info.dark > .01 && info.mid < .08, "in Black and white the writing is black on white", info);
+    ok(await p.evaluate((C) => document.querySelector(C + ".cam-doc").hidden && !document.querySelector(C + ".cam-shoot").hidden, C), "then it is back to the camera");
+    await p.evaluate(() => NX.closeAll());
   });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);

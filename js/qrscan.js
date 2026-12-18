@@ -235,5 +235,22 @@
   }
   const api = { scan, meaning, _rs: rsMend, _alignPos: alignPos };
   if (root && root.NX) { root.NX.qrScan = scan; root.NX.qrMeaning = meaning; }
+  // what a code's text is, for people: a title, what to show (a Wi-Fi password is never shown) and the main button
+  function card(text) {
+    const m = meaning(text), T = { url: "Website", wifi: "Wi-Fi network", email: "Email address", phone: "Phone number", text: "Text" };
+    const what = m.kind === "url" ? m.url : m.kind === "wifi" ? m.ssid + (m.security && m.security !== "NOPASS" ? " (with a password)" : " (open)") : m.kind === "email" ? m.to : m.kind === "phone" ? m.number : m.text;
+    return { m, title: T[m.kind] || T.text, what };
+  }
+  // the main button's job; resolves to a short message for a toast
+  async function act(m, text, k) {
+    const N = typeof NX !== "undefined" ? NX : null; if (!N) return "";
+    if (k === "copy") { const t = m.kind === "wifi" ? m.password || m.ssid : text; navigator.clipboard.writeText(t).catch(() => {}); if (N.clip) N.clip.add(t); return m.kind === "wifi" ? (m.password ? "Copied the Wi-Fi password." : "Copied the network name.") : "Copied."; }
+    if (k === "open") { if (N.openWeb) N.openWeb(m.url); else window.open(m.url, "_blank", "noopener"); return ""; }
+    if (k === "mail") { N.open("mail", { to: m.to }); return ""; }
+    if (k === "join") { await N.api("POST", m.hidden ? "/wifi/hidden" : "/wifi/connect", { ssid: m.ssid, password: m.password }); return "Connected to " + m.ssid + "."; }
+    return "";
+  }
+  const mainKey = (m) => m.kind === "url" ? ["open", "Open"] : m.kind === "wifi" && typeof NX !== "undefined" && NX.native ? ["join", "Join"] : m.kind === "email" ? ["mail", "Write an email"] : null;
+  if (typeof NX !== "undefined") Object.assign(NX, { qrCard: card, qrAct: act, qrMain: mainKey });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : null);
