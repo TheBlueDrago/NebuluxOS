@@ -3128,3 +3128,14 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .gh-ok{display:flex;align-items:center;gap:8px;margin-top:26px;padding-top:14px;border-top:1px solid var(--line);opacity:.9}
 .gh-none{opacity:.75}
 @media (max-width:600px){.gh-top{padding:14px 14px 10px}.gh-top h1{font-size:20px}.gh-main{padding:4px 14px 20px}.gh-topics{grid-template-columns:1fr 1fr}}
+/* 4.10.1: This connection (Settings > Network & internet) */
+.s-dnsf{display:flex;flex-wrap:wrap;gap:8px;padding:0 14px 12px 46px}
+.s-dnsf[hidden]{display:none}
+.s-dnsf input{flex:1;min-width:150px;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:13px;outline:none}
+.s-dnsf input:focus{border-color:var(--accent)}
+.s-use{font-size:15px;font-weight:600}
+.s-useo{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:4px 18px;padding:0 14px 12px 46px;font-size:13px}
+.s-useo div{display:flex;justify-content:space-between;gap:10px;border-bottom:1px solid var(--line);padding:4px 0}
+.s-useo span{color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#s-dns{max-width:260px}
+@media (max-width:600px){.s-dnsf,.s-useo{padding-left:14px}#s-dns{max-width:100%}}

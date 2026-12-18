@@ -3,6 +3,12 @@
 (function () {
   NX.version = "4.10.1";
   NX.whatsNew = [
+    ["Get Help", "Press F1, or type a question in Start like \"my wifi doesn't work\" or \"no sound\", for short steps to fix it, with buttons that open the right setting or run the checks for you. It works with no internet."],
+    ["Metered connections, DNS and data usage", "Settings > Network & internet now shows how much data each network used, can make a phone hotspot metered so updates wait, and can pick the DNS server, including a family-safe one that blocks adult sites."],
+    ["Voice access", "Use the whole computer with your voice: press Nebulux + Ctrl + S, then say things like open Notepad, scroll down, click Save, or show numbers to pick anything on the screen. Say what can I say for every command."],
+    ["More than one keyboard", "Add up to four keyboards in Settings > Time & language, for typing in other languages. Alt + Shift or the new keyboard button on the taskbar changes them, in every app. Comes with the Nebulux OS 4.10.1 USB."],
+    ["Filter keys", "Settings > Accessibility > Keyboard can ignore short and repeated key presses, for shaky hands. Comes with the Nebulux OS 4.10.1 USB."],
+    ["Update history", "Settings > Nebulux Update lists every version, what came in each one, and when it arrived on this computer."],
     ["Live captions", "Press Nebulux + Ctrl + L to see words for what is said in videos, calls and anything else the computer plays. It works with no internet, at the top or bottom of the screen, and hides swear words unless you turn that off."],
     ["Screen resolution", "Settings > System > Display can now change the resolution, the refresh rate and the orientation of each screen. If the screen looks wrong, it goes back by itself after 15 seconds."],
     ["Touchpad gestures", "Swipe up with three fingers to see every window, down for the desktop, and sideways for the app you used before. Four fingers change desktops. Comes with the Nebulux OS 4.10.1 USB."],

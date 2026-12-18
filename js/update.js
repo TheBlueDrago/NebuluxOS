@@ -81,6 +81,8 @@
     const f = d.querySelector("[data-u=now]"); if (f) f.focus({ preventScroll: true });
   }
 
+  // 4.10.1: on a metered connection (Settings > Network & internet) updates don't download by themselves
+  const metered = async () => { try { return !!(NX.native && (await NX.api("GET", "/netconn/metered")).metered); } catch (e) { return false; } };
   // left on overnight: installs between 2 and 4 in the morning, when nobody has touched the computer for 20 minutes
   let lastUse = Date.now(); ["pointerdown", "keydown", "pointermove"].forEach((t) => addEventListener(t, () => (lastUse = Date.now()), { capture: true, passive: true }));
   function night() {
@@ -88,12 +90,14 @@
     nightT = setInterval(async () => {
       const h = new Date().getHours(); if (h < 2 || h >= 4 || Date.now() - lastUse < 20 * 60000) return;
       const u = await check(); if (!u || !u.available || NX.get("upd-skip", null) === u.latest) return;
+      if (await metered()) return;
       clearInterval(nightT); install().catch(() => night());
     }, 60000);
   }
   // the computer just started: install a waiting update before anyone signs in (shown as the Updating screen)
   async function atStart() {
     const u = await check(); if (!u || !u.available || u.configured === false || NX.get("upd-skip", null) === u.latest || NX.me) return;
+    if (await metered()) return;
     installing(u.latest); install().catch(() => { const o = $("#off"); if (o) { o.hidden = true; o.innerHTML = ""; } });
   }
 
