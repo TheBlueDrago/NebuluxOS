@@ -988,8 +988,18 @@ async function part(b, name, fn) {
     // the keyboard's media keys, with Quick Settings closed
     await p.evaluate(() => NX.shell.closeFlyouts()); await key("media-play"); await wait(300);
     ok(((await call("GET", "/fake/media")).log).join() === "PlayPause org.mpris.MediaPlayer2.chromium.instance9", "the Play/Pause key works with nothing open");
-    ok(await until(() => /Playing: /.test((document.getElementById("osd") || {}).textContent || "")), "and says what it plays");
+    ok(await until(() => { const m = document.getElementById("mfly"); return !!m && !m.hidden && /Playing - Google/.test(m.textContent) && /Ocean waves for sleep/.test(m.textContent) && !!m.querySelector("[data-mf=toggle][aria-label=Pause]"); }), "and a media box says what it plays, with buttons");
+    await p.click("#mfly [data-mf=toggle]"); await wait(300); ok(((await call("GET", "/fake/media")).log).join() === "PlayPause org.mpris.MediaPlayer2.chromium.instance9", "its Pause button works too");
+    ok(await until(() => /Paused/.test(document.querySelector("#mfly .mf-t small").textContent)), "and it says Paused");
     await key("media-next"); await wait(300); ok(((await call("GET", "/fake/media")).log).join() === "Next org.mpris.MediaPlayer2.chromium.instance9", "the Next key works");
+    // the lock screen shows it too, with the same buttons
+    await call("POST", "/fake/media", { players: [{ id: "org.mpris.MediaPlayer2.chromium.instance9", name: "Chromium", app: "google", title: "Ocean waves for sleep", artist: "Calm Channel", art: "https://i.example.com/v.jpg", status: "Playing" }] }); await call("GET", "/fake/media");
+    await p.evaluate(() => NX.shell.lockKeep());
+    ok(await until(() => { const n = document.querySelector("#lk-np"); return !!n && /Ocean waves for sleep/.test(n.textContent) && /Calm Channel/.test(n.textContent) && !!n.querySelector(".lknp-i img") && !n.querySelector("[data-lknp=prev]").hidden; }, 5000), "the lock screen shows the web window's song with its picture");
+    await p.evaluate(() => document.querySelector("#lk-np [data-lknp=play]").click()); await wait(300);
+    ok(((await call("GET", "/fake/media")).log).join() === "PlayPause org.mpris.MediaPlayer2.chromium.instance9", "and Pause on the lock screen pauses it");
+    await p.keyboard.press("Enter"); await wait(600); { const pw = await p.$("#lock input[type=password]"); if (pw) { await pw.type("nebula1"); await p.keyboard.press("Enter"); } } await until(() => document.querySelector("#lock").hidden && !!NX.me, 6000);
+    ok(await p.evaluate(() => !!NX.me), "(signed in again)");
     // two players: the one playing wins
     await call("POST", "/fake/media", { players: [{ id: "org.mpris.MediaPlayer2.chromium.instance9", name: "Chromium", app: "google", title: "Ocean waves for sleep", artist: "Calm Channel", status: "Paused" }, { id: "org.mpris.MediaPlayer2.vlc", name: "VLC media player", title: "Song two", artist: "Band", status: "Playing", art: pic }] });
     await openQs(); c = await card(); ok(c && c.t === "Song two" && c.img.startsWith("data:image/png"), "with two players, the one playing is shown", c);

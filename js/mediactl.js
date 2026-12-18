@@ -30,10 +30,27 @@
     const say = (icon, t) => (NX.osdText ? NX.osdText(icon, t) : NX.toast(t));
     if (!n) { say("media", "Nothing is playing"); return; }
     NX.mediaAct(n, what);
-    if (what === "toggle") say(n.playing ? "pause" : "play", (n.playing ? "Paused: " : "Playing: ") + n.title);
-    else if (what === "pause") say("pause", "Stopped: " + n.title);
-    else say("media", what === "next" ? "Next" : "Previous");
+    flyout(n, what === "toggle" ? (n.playing ? "Paused" : "Playing") : what === "pause" ? "Stopped" : what === "next" ? "Next" : "Previous");
   });
+  // the media box above the taskbar when a media key is pressed (like Windows 11): the picture, the title, what
+  // happened, and Previous, Play/Pause and Next to keep going with the mouse
+  let flyT = 0;
+  function flyout(n, said) {
+    let el = document.getElementById("mfly");
+    if (!el) { el = document.createElement("div"); el.id = "mfly"; el.setAttribute("role", "status"); document.body.appendChild(el);
+      el.addEventListener("click", (e) => { const b = e.target.closest("[data-mf]"); if (!b) return; e.stopPropagation(); const m = NX.mediaNow(); if (!m) return; const w = b.dataset.mf; NX.mediaAct(m, w); flyout(m, w === "play" || w === "toggle" ? (m.playing ? "Paused" : "Playing") : w === "next" ? "Next" : "Previous"); });
+      el.addEventListener("pointerenter", () => clearTimeout(flyT)); el.addEventListener("pointerleave", () => later(1500)); }
+    const playing = said === "Paused" || said === "Stopped" ? false : said === "Playing" ? true : n.playing;
+    const pic = n.art ? `<img class="mf-pic" src="${NX.esc(n.art)}" alt="" referrerpolicy="no-referrer">` : `<span class="mf-pic">${NX.icon(n.icon, 24)}</span>`;
+    el.innerHTML = `${pic}<span class="mf-t"><small>${NX.esc(said)} - ${NX.esc(n.app)}</small><b>${NX.esc(n.title)}</b>${n.sub && n.sub !== n.title && n.sub !== n.app ? `<i>${NX.esc(n.sub)}</i>` : ""}</span>` +
+      `${n.canPrev ? `<button data-mf="prev" aria-label="Previous">${SVG.prev}</button>` : ""}<button data-mf="toggle" aria-label="${playing ? "Pause" : "Play"}">${playing ? SVG.pause : SVG.play}</button>${n.canNext || n.own ? `<button data-mf="next" aria-label="Next">${SVG.next}</button>` : ""}`;
+    const o = document.getElementById("osd"); if (o) o.hidden = true;
+    el.hidden = false; el.classList.remove("out"); later(3200);
+    // over an app (a web window in front): the same box in front of it; clicking it plays or pauses
+    if (NX.popEl) NX.popEl(el, 3200, () => { const m = NX.mediaNow(); if (m) NX.mediaAct(m, "toggle"); });
+  }
+  function later(ms) { clearTimeout(flyT); flyT = setTimeout(() => { const el = document.getElementById("mfly"); if (!el) return; el.classList.add("out"); setTimeout(() => { if (el.classList.contains("out")) el.hidden = true; }, 250); }, ms); }
+  NX.mediaFlyout = (said) => { const n = NX.mediaNow(); if (n) flyout(n, said || (n.playing ? "Playing" : "Paused")); };
   // the card in Quick Settings (and wherever else it's wanted)
   const SVG = {
     play: '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>',
