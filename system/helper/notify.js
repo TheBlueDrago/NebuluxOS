@@ -128,6 +128,30 @@ function connect(onCall) {
 // ---------- the notification server ----------
 const IFACE = "org.freedesktop.Notifications", PATH = "/org/freedesktop/Notifications";
 const plain = (s) => String(s || "").replace(/<[^>]*>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, "\"").replace(/&apos;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ").trim();
+// the picture a notification brings (a website's icon or a person's photo), as a small PNG the screen can show:
+// raw pixels in the image-data hint (what web browsers send), or a PNG file named by image-path or app_icon
+const CRC = (() => { const T = new Int32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; T[n] = c; } return (b) => { let c = -1; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ -1) >>> 0; }; })();
+function png(w, h, stride, alpha, bits, ch, data) {
+  if (!(w > 0 && h > 0 && w <= 1024 && h <= 1024 && bits === 8 && (ch === 3 || ch === 4) && stride >= w * ch && data.length >= stride * (h - 1) + w * ch)) return "";
+  const step = Math.max(1, Math.ceil(Math.max(w, h) / 64)), W2 = Math.max(1, Math.floor(w / step)), H2 = Math.max(1, Math.floor(h / step)); // at most 64 pixels across
+  const raw = Buffer.alloc((W2 * 4 + 1) * H2); let o = 0;
+  for (let y = 0; y < H2; y++) { raw[o++] = 0; for (let x = 0; x < W2; x++) { const i = y * step * stride + x * step * ch; raw[o++] = data[i]; raw[o++] = data[i + 1]; raw[o++] = data[i + 2]; raw[o++] = ch === 4 && alpha ? data[i + 3] : 255; } }
+  const chunk = (type, body) => { const len = Buffer.alloc(4); len.writeUInt32BE(body.length); const tb = Buffer.concat([Buffer.from(type, "ascii"), body]), crc = Buffer.alloc(4); crc.writeUInt32BE(CRC(tb)); return Buffer.concat([len, tb, crc]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(W2, 0); ihdr.writeUInt32BE(H2, 4); ihdr[8] = 8; ihdr[9] = 6;
+  return "data:image/png;base64," + Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", ihdr), chunk("IDAT", require("zlib").deflateSync(raw)), chunk("IEND", Buffer.alloc(0))]).toString("base64");
+}
+function picture(icon, hints) {
+  try {
+    const H = new Map((hints || []).map(([k, v]) => [k, v && v[1]]));
+    const raw = H.get("image-data") || H.get("image_data") || H.get("icon_data");
+    if (Array.isArray(raw) && raw.length === 7) { const [w, h, stride, alpha, bits, ch, data] = raw; const s = png(w, h, stride, alpha, bits, ch, Buffer.from(data)); if (s) return s; }
+    for (const p of [H.get("image-path"), H.get("image_path"), icon]) {
+      const file = String(p || "").replace(/^file:\/\//, ""); if (!/^\/[^\0]+\.png$/i.test(file)) continue;
+      const st = fs.statSync(file); if (st.isFile() && st.size < 150000) return "data:image/png;base64," + fs.readFileSync(file).toString("base64");
+    }
+  } catch (e) { /* no picture, then */ }
+  return "";
+}
 const appName = (a) => { a = String(a || "").trim(); if (/^(chromium|chromium-browser|google-chrome|chrome)$/i.test(a)) return "Website"; return a.slice(0, 40) || "An app"; };
 
 module.exports = ({ api, FAKE, event, VERSION }) => {
@@ -142,7 +166,7 @@ module.exports = ({ api, FAKE, event, VERSION }) => {
     const acts = []; for (let k = 0; k + 1 < actions.length; k += 2) acts.push([String(actions[k]), String(actions[k + 1])]);
     // a web browser puts the website first in the text (mail.example.com, a blank line, then the message): show it by name
     let site = ""; const sm = /^\s*((?:[a-z0-9-]+\.)+[a-z]{2,})(?::\d+)?\s*\n/i.exec(String(body || "")); if (appName(app) === "Website" && sm) { site = sm[1].toLowerCase().replace(/^www\./, ""); body = String(body).slice(sm[0].length); }
-    const n = { id, app: site || appName(app), web: appName(app) === "Website", title: plain(summary).slice(0, 200), body: plain(body).slice(0, 400), actions: acts.filter(([k]) => k !== "default").slice(0, 3), click: acts.some(([k]) => k === "default") };
+    const n = { id, app: site || appName(app), web: appName(app) === "Website", title: plain(summary).slice(0, 200), body: plain(body).slice(0, 400), actions: acts.filter(([k]) => k !== "default").slice(0, 3), pic: picture(icon, hints), click: acts.some(([k]) => k === "default") };
     shown.set(id, n); if (shown.size > 60) shown.delete(shown.keys().next().value);
     if (event) event({ notify: n });
     if (timeout > 0) setTimeout(() => { if (shown.delete(id)) sig("NotificationClosed", "uu", [id, 1]); }, Math.min(timeout, 600000));
@@ -183,10 +207,10 @@ module.exports = ({ api, FAKE, event, VERSION }) => {
     catch (e) { if (c) c.close(); return "fail-" + String(e.message).replace(/\s+/g, "_").slice(0, 80); }
   };
   if (FAKE) {
-    api["POST /fake/notify"] = async (b) => ({ id: notify(b.app || "chromium", 0, "", b.title || "", b.body || "", b.actions || ["default", "Open"], [], b.timeout == null ? -1 : b.timeout) });
+    api["POST /fake/notify"] = async (b) => ({ id: notify(b.app || "chromium", 0, "", b.title || "", b.body || "", b.actions || ["default", "Open"], Array.isArray(b.image) ? [["image-data", ["(iiibiiay)", b.image]]] : [], b.timeout == null ? -1 : b.timeout) });
     api["GET /fake/notify"] = async () => { const l = fakeSignals.splice(0); return { signals: l }; };
   }
   // (exported for the tests of the wire format)
   return { encode, decode, W, R };
 };
-module.exports.wire = { encode, decode, W, R, split };
+module.exports.wire = { encode, decode, W, R, split, png, picture };

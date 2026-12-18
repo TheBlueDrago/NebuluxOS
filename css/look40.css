@@ -545,6 +545,7 @@ body:has(#lock:not([hidden]):not(.out)) #toasts{display:none}
 .nc-x{width:24px;height:24px;border-radius:7px;display:grid;place-items:center;opacity:0;color:var(--sub);transition:opacity .15s}
 .nc-item:hover .nc-x,.nc-x:focus-visible{opacity:1}.nc-x:hover{background:var(--hover);color:var(--txt)}
 .toast svg{flex:none}
+.nt-pic{width:20px;height:20px;border-radius:5px;object-fit:cover;flex:none}.nc-ic .nt-pic{width:22px;height:22px}
 #cal>.nc{max-height:min(24vh,230px)}
 
 /* ---------- taskbar items: search box / icon / hidden, Task view and Widgets buttons ---------- */
