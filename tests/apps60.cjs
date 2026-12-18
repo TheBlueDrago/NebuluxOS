@@ -1254,6 +1254,31 @@ async function part(b, name, fn) {
     ok(await until(() => { const t = (document.querySelector(".fx-props") || {}).textContent || ""; return /Size4\.0 KB \(4,096 bytes\)/.test(t) && /Contains3 files, 1 folder/.test(t); }), "Properties shows the folder's size and what it contains");
     await p.evaluate(async (d) => { document.querySelectorAll(".fx-props").forEach((x) => x.remove()); await NX.fs.remove([NX.fs.join(d, "Size test")], true).catch(() => {}); }, Dc);
   });
+  await part(b, "Group by in File Explorer", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const Dc = await p.evaluate(async () => NX.folder("Documents"));
+    const T = await p.evaluate(async (d) => { NX.closeAll(); NX.setData("fx-group", null); NX.setData("fx-group-dl", null); await NX.fs.remove([NX.fs.join(d, "Group test")], true).catch(() => {}); await NX.fs.create(d, "Group test", true); const t = NX.fs.join(d, "Group test");
+      await NX.fs.create(t, "Old folder", true); for (const n of ["today.txt", "notes.txt", "old.txt", "photo.png"]) await NX.fs.write(NX.fs.join(t, n), "x"); return t; }, Dc);
+    // the files' dates, straight on the disk: old.txt and Old folder from two years ago
+    const old = new Date(Date.now() - 2 * 365 * 864e5); fs.utimesSync(path.join(T, "old.txt"), old, old); fs.utimesSync(path.join(T, "Old folder"), old, old);
+    await p.evaluate((t) => NX.open("files", { path: t }), T);
+    ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 5), "the folder opens");
+    ok(await p.evaluate(() => !document.querySelector(".win[data-app=files] .fx-grp")), "an ordinary folder isn't grouped to start with");
+    const pick = async (label) => { await p.evaluate(() => { const b = [...document.querySelectorAll(".win[data-app=files] .fx-tools button")].find((x) => /View/.test(x.textContent) || /View/.test(x.title || "") || /view/i.test(x.getAttribute("aria-label") || "")); b.click(); }); await wait(250);
+      await p.evaluate(() => { const g = [...document.querySelectorAll("#ctx button")].find((x) => /Group by/.test(x.textContent)); g.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true })); g.click(); }); await wait(250);
+      await p.evaluate((l) => { const L = [...document.querySelectorAll("#ctx button, .ctx-sub button")].filter((x) => x.textContent.trim() === l); L[L.length - 1].click(); }, label); await wait(300); };
+    await pick("Date changed");
+    const heads = () => p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-grp")].map((h) => h.textContent.replace(/\s+/g, " ").trim()).join("|"));
+    ok(await heads() === "Today 3|A long time ago 2", "View > Group by > Date changed puts the files under Today and A long time ago, with how many", await heads());
+    ok(await p.evaluate(() => { const L = [...document.querySelectorAll(".win[data-app=files] .fx-grp, .win[data-app=files] .fx-item")].map((x) => x.classList.contains("fx-grp") ? "#" : x.title); return L.join() === "#,notes.txt,photo.png,today.txt,#,Old folder,old.txt"; }), "each group keeps the sort order (folders first, then by name)");
+    await pick("Type");
+    ok(await heads() === "Folders 1|PNG files 1|TXT files 3", "Group by > Type puts folders first, then each kind of file", await heads());
+    ok(await p.evaluate(() => NX.data("fx-group") === "type"), "the choice is kept");
+    await p.evaluate(() => { document.querySelector(".win[data-app=files] .fx-list").classList.remove("grid"); }); await p.evaluate(() => NX.closeAll());
+    await p.evaluate(async () => NX.open("files", { path: await NX.folder("Downloads") }));
+    ok(await until(() => !!document.querySelector(".win[data-app=files] .fx-grp") || !!document.querySelector(".win[data-app=files] .fx-empty")), "Downloads is grouped by date to start with, like Windows");
+    await p.evaluate(async (t) => { NX.closeAll(); NX.setData("fx-group", null); await NX.fs.remove([t], true).catch(() => {}); }, T);
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
