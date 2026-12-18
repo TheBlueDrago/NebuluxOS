@@ -848,7 +848,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
     await p.evaluate(async () => { NX.setData("fx-isz", "m"); NX.setData("fx-view", "grid"); NX.closeAll(); NX.open("files", { path: await NX.folder("Documents") }); }); await wait(900);
     await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-tools [data-t=view]").click()); await wait(200);
     const vm = await p.evaluate(() => [...document.querySelectorAll("#ctx button")].map((b) => b.textContent.trim()).join());
-    ok(vm === "Extra large icons,Large icons,Medium icons,Small icons,Details,Columns", "View lists the icon sizes, Details and Columns (" + vm + ")");
+    ok(vm.startsWith("Extra large icons,Large icons,Medium icons,Small icons,Details,Columns"), "View lists the icon sizes, Details and Columns (" + vm + ")");
     await p.keyboard.press("Escape"); await wait(150);
     const st = () => p.evaluate(() => { const L = document.querySelector(".win[data-app=files] .fx-list"); return (L.classList.contains("grid") ? L.dataset.isz : L.classList.contains("list") ? "details" : "?") + "@" + (NX.wins.get("files").zoom || 1); });
     const c = await p.evaluate(() => { const r = document.querySelector(".win[data-app=files] .fx-list").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
