@@ -1452,6 +1452,34 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => !document.querySelector("#tb-apps .tb-prog")), "and goes away when the copy is done");
     await p.evaluate(() => NX.closeAll());
   });
+  await part(b, "Camera QR codes", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    // a made-up camera that films a Wi-Fi QR code held a little crooked (never the real camera)
+    await p.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { const cv = document.createElement("canvas"); cv.width = 640; cv.height = 360; const g = cv.getContext("2d");
+      const q = qrcode(0, "M"); q.addData("WIFI:T:WPA;S:Neighbor 5G;P:rightpass1;;"); q.make(); const n = q.getModuleCount(); let t = 0;
+      setInterval(() => { t++; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#8a8f99"; g.fillRect(0, 0, 640, 360); g.translate(320, 180); g.rotate(.12 + Math.sin(t / 9) * .03); const s = 6, o = -(n + 8) * s / 2;
+        g.fillStyle = "#fff"; g.fillRect(o, o, (n + 8) * s, (n + 8) * s); g.fillStyle = "#111"; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(o + (x + 4) * s, o + (y + 4) * s, s, s); }, 60);
+      return cv.captureStream(15); }; });
+    await p.evaluate(() => { document.querySelectorAll(".toast").forEach((x) => x.remove()); NX.open("camera"); });
+    ok(await until(() => { const v = document.querySelector(".win[data-app=camera] video"); return v && v.videoWidth > 0; }), "the Camera shows the picture");
+    const C = ".win[data-app=camera] ";
+    ok(await p.evaluate((C) => !!document.querySelector(C + '.cam-modes [data-mode="qr"]'), C), "there is a QR code mode next to Photo and Video");
+    ok(await p.evaluate((C) => document.querySelector(C + ".cam-qr").hidden, C), "nothing is read in Photo mode");
+    await p.click(C + '.cam-modes [data-mode="qr"]');
+    ok(await p.evaluate((C) => document.querySelector(C + ".cam-shoot").hidden, C), "in QR code mode the shutter button goes away");
+    ok(await until((C) => { const x = document.querySelector(C + ".cam-qr"); return x && !x.hidden && /Wi-Fi network/.test(x.textContent) && /Neighbor 5G/.test(x.textContent); }, 8000, C), "pointing it at a Wi-Fi code shows the network's name",
+      await p.evaluate((C) => document.querySelector(C + ".cam-qr").textContent, C));
+    ok(await p.evaluate((C) => !/rightpass1/.test(document.querySelector(C + ".cam-qr").textContent), C), "the password is not shown on screen");
+    await p.click(C + '.cam-qr [data-qr="join"]');
+    ok(await until((C) => /Connected/.test(document.querySelector(C + '.cam-qr [data-qr="join"]').textContent), 6000, C), "Join connects to it");
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((x) => /Connected to Neighbor 5G/.test(x.textContent)), 3000), "and says so");
+    // a web link: a card with Open, and Copy
+    await p.evaluate(() => { NX.wins.get("camera").cam.qrShow("https://example.com/menu"); });
+    ok(await p.evaluate((C) => { const x = document.querySelector(C + ".cam-qr"); return /Website/.test(x.textContent) && /example\.com\/menu/.test(x.textContent) && !!x.querySelector('[data-qr="open"]'); }, C), "a link shows Website with Open");
+    await p.click(C + '.cam-modes [data-mode="photo"]');
+    ok(await p.evaluate((C) => document.querySelector(C + ".cam-qr").hidden && !document.querySelector(C + ".cam-shoot").hidden, C), "back in Photo mode the card goes and the shutter comes back");
+    await p.evaluate(() => NX.closeAll());
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

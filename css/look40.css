@@ -3249,3 +3249,15 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 #tb-apps .tb-app .tb-prog{position:absolute;left:6px;right:6px;bottom:1px;height:3px;border-radius:2px;background:rgba(127,127,127,.35);text-decoration:none;pointer-events:none;overflow:hidden}
 #tb-apps .tb-app .tb-prog::after{content:"";position:absolute;left:0;top:0;bottom:0;width:var(--p,0%);background:#3fb950;border-radius:2px;transition:width .3s}
 #tb-apps .tb-app:has(.tb-prog)>i{opacity:0}
+
+/* 5.0.4: Camera, QR code mode */
+.cam-qr{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);width:min(560px,calc(100% - 28px));display:flex;align-items:center;gap:12px;padding:12px 12px 12px 14px;border-radius:14px;background:#14102af2;color:#fff;box-shadow:0 12px 40px #0008,0 0 0 1px #ffffff1f;z-index:3}
+.cam-qr.go{animation:camQr .25s var(--ease-spring,cubic-bezier(.2,1.3,.4,1))}
+@keyframes camQr{from{opacity:0;transform:translate(-50%,10px)}}
+.cam-qri{flex:none;width:40px;height:40px;border-radius:10px;display:grid;place-items:center;background:#ffffff14}
+.cam-qrt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.cam-qrt b{font-size:13px;color:#cfc8ee;font-weight:600}
+.cam-qrt span{font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cam-qra{flex:none;display:flex;align-items:center;gap:6px}
+.cam-qrx{width:30px;height:30px;border-radius:8px;display:grid;place-items:center;color:#cfc8ee}.cam-qrx:hover{background:#ffffff1a}
+.cam-qrhint{position:absolute;left:50%;bottom:18px;transform:translateX(-50%);padding:8px 14px;border-radius:18px;background:#0009;color:#fff;font-size:13px;pointer-events:none}
+@media (max-width:520px){.cam-qr{flex-wrap:wrap}.cam-qra{width:100%;justify-content:flex-end}}
