@@ -100,6 +100,8 @@ boot() { # BIOS or UEFI
   if [ "$KL" = ok ]; then echo "ok   ($MODE): Two keyboards, and the next one is chosen"; else echo "note ($MODE): Keyboard languages didn't switch (${KL:-no answer})"; fi
   NC=$(grep -ao "NEBULUX-DIAG netconn=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$NC" in ok-*) echo "ok   ($MODE): Metered connection turns on and off ($NC)" ;; *) echo "note ($MODE): Metered connection didn't switch (${NC:-no answer})" ;; esac
+  MC=$(grep -ao "NEBULUX-DIAG mic=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
+  case "$MC" in ok-*) echo "ok   ($MODE): Microphone volume changes ($MC)" ;; *) echo "note ($MODE): Microphone volume didn't change (${MC:-no answer})" ;; esac
   FK=$(grep -ao "NEBULUX-DIAG filterkeys=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   if [ "$FK" = ok ]; then echo "ok   ($MODE): Filter keys turn on and off"; else echo "note ($MODE): Filter keys didn't switch (${FK:-no answer})"; fi
   # Screen and sleep reads how long the keyboard and mouse were idle (xprintidle)

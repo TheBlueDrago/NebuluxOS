@@ -303,8 +303,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => NX.close("settings")); await wait(300);
 
   await p.evaluate(() => NX.hwKey("mic-mute"));
-  ok(await until(async () => (await fake()).micMuted === true) && await p.evaluate(() => /Microphone off/.test(document.querySelector("#osd").textContent)), "the microphone key mutes the microphone, and says so");
-  await p.evaluate(() => NX.hwKey("mic-mute")); await until(async () => (await fake()).micMuted === false);
+  ok(await until(async () => (await p.evaluate(async () => (await NX.api("GET", "/mic")).muted)) === true) && await p.evaluate(() => /Microphone off/.test(document.querySelector("#osd").textContent)), "the microphone key mutes the microphone, and says so");
+  await p.evaluate(() => NX.hwKey("mic-mute")); await until(async () => (await p.evaluate(async () => (await NX.api("GET", "/mic")).muted)) === false);
 
   // ---------- 3.2: display scale ----------
   await p.evaluate(() => NX.open("settings", { page: "system" })); await wait(400);

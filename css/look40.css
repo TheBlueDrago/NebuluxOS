@@ -3172,3 +3172,13 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .s-en .s-rt small,.s-en-top .s-rt small{color:var(--sub)}
 .s-en-ok{display:inline-flex;align-items:center;gap:6px;color:var(--sub);font-size:13px;white-space:nowrap}
 .s-en .btn,.s-en-top .btn{min-height:34px;white-space:nowrap}
+/* Settings > System > Sound > Input */
+.s-microw{display:flex;align-items:center;gap:14px;min-height:44px;flex-wrap:wrap}
+.s-microw+.s-microw{border-top:1px solid var(--line)}
+.s-microw>span{flex:1;min-width:140px}
+.s-microw .sl{flex:0 1 220px;min-width:120px}
+.s-micv{min-width:44px;text-align:right;font-weight:600}
+.s-mictest{padding-top:6px}
+.s-micmeter{flex:1;min-width:120px;height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.s-micmeter i{display:block;height:100%;width:0;background:var(--accent);border-radius:4px;transition:width .08s linear}
+.s-micmsg{flex-basis:100%;color:var(--sub)}

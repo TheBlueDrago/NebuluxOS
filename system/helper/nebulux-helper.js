@@ -226,7 +226,8 @@ const api = {
     if (p.ok) { await run("pactl", ["set-sink-mute", "@DEFAULT_SINK@", v ? "0" : "1"], 4000); return { ok: true }; }
     await run("amixer", ["-q", "-M", "sset", "Master", v + "%", v ? "unmute" : "mute"]); return { ok: true };
   },
-  // the microphone: mute or unmute it (the laptop's microphone key)
+  // the microphone: mute or unmute it (the laptop's microphone key). 4.10.2: mic.js replaces this with one that
+  // also picks the microphone and its volume (and still takes { mute })
   async "POST /mic"(b) {
     const mute = !!b.mute; if (FAKE) { fake.micMuted = mute; return { ok: true, muted: mute }; }
     const p = await run("pactl", ["set-source-mute", "@DEFAULT_SOURCE@", mute ? "1" : "0"], 4000);
@@ -323,6 +324,7 @@ const api = {
       (async () => { let r = "fail"; try { if (api["POST /filterkeys"]) { await api["POST /filterkeys"]({ on: true, hold: 500 }); const a = await api["GET /filterkeys"](); await api["POST /filterkeys"]({ on: false }); const b2 = await api["GET /filterkeys"](); r = a.on && !b2.on ? "ok" : "no-change"; } } catch (e) { r = "fail:" + String(e.message).replace(/\s+/g, "-").slice(0, 60); } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG filterkeys=" + r + "\n", () => {}); })();
       // 4.10.1: This connection: Metered turns on and off on the real connection (DNS is left alone, other checks use the internet)
       setTimeout(async () => { let r = "fail"; try { if (api["GET /netconn"]) { const c0 = await api["GET /netconn"](); if (!c0.connected) r = "no-connection"; else { await api["POST /netconn"]({ metered: true }); const a = await api["GET /netconn"](); await api["POST /netconn"]({ metered: false }); const b2 = await api["GET /netconn"](); r = a.metered && !b2.metered ? "ok-" + c0.kind : "no-change"; } } } catch (e) { r = "fail:" + String(e.message).replace(/\s+/g, "-").slice(0, 60); } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG netconn=" + r + "\n", () => {}); }, 20000);
+      setTimeout(async () => { let r = "fail"; try { if (api["GET /mic"]) { const m0 = await api["GET /mic"](); if (!m0.inputs.length) r = "no-microphone"; else { await api["POST /mic"]({ volume: 65 }); const a = await api["GET /mic"](); await api["POST /mic"]({ volume: m0.volume || 100 }); r = a.volume === 65 ? "ok-" + m0.inputs.length : "no-change-" + a.volume; } } } catch (e) { r = "fail:" + String(e.message).replace(/\s+/g, "_").slice(0, 60); } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG mic=" + r + "\n", () => {}); }, 22000);
       // and Night light on the whole display (on, then back off)
       (async () => { let r = "fail"; try { const a = await api["POST /night"]({ on: true, strength: 50 }); await api["POST /night"]({ on: false }); r = a.screens > 0 ? "ok" : "noscreen"; } catch (e) { r = "fail"; } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG night=" + r + "\n", () => {}); })();
       // and Copy text: a screenshot of the desktop has words in it (the taskbar, the icons), which Tesseract should read

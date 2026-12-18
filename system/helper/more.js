@@ -1055,6 +1055,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./gestures.js")({ api, FAKE, event: event || (() => {}) });
   require("./mousekeys.js")({ api, run, FAKE });
   require("./netconn.js")({ api, run, FAKE, HOME });
+  require("./mic.js")({ api, run, FAKE });
   require("./kblang.js")({ api, run, FAKE, event: event || (() => {}) });
   require("./rdp.js")({ api, FAKE, HOME, event: event || (() => {}) });
   require("./tasks.js")({ api, run, FAKE });
