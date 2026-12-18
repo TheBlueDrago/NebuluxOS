@@ -10,7 +10,7 @@
 
   // ---------- Camera: photos and videos from the computer's camera, saved in Pictures > Camera and Videos ----------
   A.camera = { name: "Camera", icon: "camapp", builtIn: true, category: "Photo & video", w: 860, h: 600, minW: 360, minH: 360, desc: "Take photos and videos with your computer's camera, with zoom, effects, a grid and a self-timer, scan pages into Documents, and read QR codes.",
-    open(body, win) {
+    open(body, win, opts) {
       body.classList.add("cam");
       body.innerHTML = `<div class="cam-view"><video playsinline muted></video><div class="cam-msg" hidden></div><div class="cam-qr" hidden role="status" aria-live="polite"></div><div class="cam-qrhint" hidden>Point the camera at a QR code</div><svg class="cam-page" hidden aria-hidden="true"><polygon/></svg><div class="cam-dochint" hidden>Hold the whole page in the picture</div><div class="cam-doc" hidden role="dialog" aria-label="Your scan"></div><div class="cam-count" hidden></div><div class="cam-flash"></div><div class="cam-fx" hidden role="radiogroup" aria-label="Effects"></div><div class="cam-rec" hidden><i></i><span>0:00</span><button type="button" class="cam-pause" aria-label="Pause">Pause</button></div><div class="cam-grid" hidden></div><div class="cam-tools"><button type="button" data-ct="grid" aria-pressed="false" title="Lines that help you line things up">Grid</button><span class="cam-zoom" role="group" aria-label="Zoom"><button type="button" data-ct="out" aria-label="Zoom out">&minus;</button><b>1x</b><button type="button" data-ct="in" aria-label="Zoom in">+</button></span><button type="button" data-ct="flip" hidden title="Use the other camera">Switch camera</button></div></div>
         <div class="cam-bar"><div class="cam-modes" role="radiogroup" aria-label="Camera mode"><button class="on" data-mode="photo" role="radio" aria-checked="true">Photo</button><button data-mode="video" role="radio" aria-checked="false">Video</button><button data-mode="doc" role="radio" aria-checked="false">Document</button><button data-mode="qr" role="radio" aria-checked="false">QR code</button></div>
@@ -159,6 +159,9 @@
       body.querySelector(".cam-modes").onclick = (e) => { const b = e.target.closest("[data-mode]"); if (!b || (rec && rec.state !== "inactive")) return; b.blur(); mode = b.dataset.mode; body.querySelectorAll("[data-mode]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); shoot.classList.toggle("video", mode === "video"); shoot.setAttribute("aria-label", mode === "photo" ? "Take a photo" : "Start recording"); qrMode(); docMode(); fxApply(); };
       $(".cam-timer", body).onclick = (e) => { timer = { 0: 3, 3: 10, 10: 0 }[timer]; const b = e.currentTarget; $("span", b).textContent = timer ? timer + "s" : "Off"; b.setAttribute("aria-label", "Self-timer: " + (timer ? timer + " seconds" : "off")); b.classList.toggle("on", !!timer); };
       $(".cam-last", body).onclick = () => NX.open("photos");
+      // other apps (Get Help, Start search) can open Camera straight in a mode: { mode: "qr" | "doc" | "video" | "photo" }
+      const toMode = (o) => { const b = o && o.mode && body.querySelector('.cam-modes [data-mode="' + o.mode + '"]'); if (b && mode !== o.mode) b.click(); };
+      win.onopts = toMode; toMode(opts);
       start();
     } };
 

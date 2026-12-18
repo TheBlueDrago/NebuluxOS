@@ -47,6 +47,8 @@
     ["captions","Accessibility","Show words for what is said","captions subtitles live captions deaf hard of hearing words video",["Press Nebulux + Ctrl + L for live captions.","They work with no internet, for anything the computer plays."],[["Accessibility settings","settings:access"]]],
     ["eyes","Display","Easier on the eyes at night","night light blue light eyes tired dark warm screen at night",["Turn on Night light in Quick Settings: the screen gets warmer colors.","Settings > System > Display can turn it on by itself in the evening."],[["Display settings","settings:system"],["Open Quick Settings","qs"]]],
     ["clock","Display","The time or time zone is wrong","time wrong clock time zone date wrong",["Open Settings > Time & language.","Turn on Set time zone automatically, or pick your time zone."],[["Time & language","settings:time"]]],
+    ["camscan", "Devices", "Scan a page with the camera", "scan document page paper camera receipt homework pdf straighten", ["Open Camera and pick Document.", "Hold the page in view: a blue outline shows when the page is found. Press the round button.", "Move the corners if you need to, pick Clean, Black and white or Photo, and press Save scan. It goes in Documents, and the message that shows can make it a PDF."], [["Scan with the camera", "cam:doc"]]],
+    ["qr", "Devices", "Read a QR code", "qr code scan barcode wifi link menu read", ["Open Camera and pick QR code, then hold the code in view. It shows what the code says, with Open, Join or Copy.", "A QR code in a saved picture or screenshot: open it in Photos, right-click and pick Read QR code. Snipping Tool shows a QR code button by itself."], [["Read a QR code", "cam:qr"]]],
     ["scan","Devices","Scan a page","scan scanner scanning document photo all in one",["Put the page on the scanner and open Scan.","Pick the scanner and press Scan. Save it as a PDF or a picture."],[["Open Scan","app:scan"]]],
     ["keys","Using it","See every keyboard shortcut","keyboard shortcuts keys hotkeys shortcut list",["Press Ctrl + / to see every shortcut.","Get Started has them too, with what's new."],[["Open Get Started","app:tips"]]],
     ["feedback","Using it","Report a problem or share an idea","report bug problem idea suggestion feedback tell makers complain broken send feedback",["Open Feedback from Start, or Help > Send Feedback.","Say what happened, then save it as a file or open it on GitHub to send it."],[["Open Feedback","app:feedback"]]],
@@ -66,6 +68,7 @@
   function act(a) {
     const [k, v] = a.split(":");
     if (k === "settings") NX.open("settings", { page: v });
+    else if (k === "cam") { if (NX.apps.camera) NX.open("camera", { mode: v }); }
     else if (k === "app") { if (NX.apps[v]) NX.open(v); else NX.toast("That app isn't on this computer."); }
     else if (k === "fix") { if (NX.shell && NX.shell.troubleshoot) NX.shell.troubleshoot(); else NX.open("settings", { page: "network" }); }
     else if (k === "qs") { if (v === "wifi" && NX.shell && NX.shell.openWifi) NX.shell.openWifi(); else { const b = document.getElementById("tb-qs"); if (b) b.click(); } }
