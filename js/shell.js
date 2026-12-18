@@ -624,13 +624,23 @@
   }
   function toggleStart(focus) { if (NX.browserHide) NX.browserHide(); if (NX.nativeHideActive) NX.nativeHideActive(); const S = $("#start"); if (!S.hidden) { closeFlyouts(); return; } closeFlyouts("start"); smPage = 0; startDraw(""); S.hidden = false; if (focus) setTimeout(() => $(".sm-search input").focus(), 30); }
   var qsEdit = false; // Edit mode: tap tiles to show or hide them
+  // 5.0.3: Mobile hotspot in Quick Settings (needs Wi-Fi). Turning it on uses the name and password last used in Settings.
+  const qsHot = { on: false, wifi: false, busy: false };
+  async function qsHotCheck() { if (!NX.native) return; try { const h = await NX.api("GET", "/hotspot"), w = qsHot.wifi ? { device: true } : await NX.api("GET", "/wifi").catch(() => ({})); const was = qsHot.on + "," + qsHot.wifi; qsHot.on = !!h.on; qsHot.wifi = !!(w.device || h.on); if (was !== qsHot.on + "," + qsHot.wifi && qsMain() && !qsEdit) qsDraw(); } catch (e) { /* no helper */ } }
+  async function qsHotToggle() {
+    if (qsHot.busy) return; const saved = NX.data("hotspot", null);
+    if (!qsHot.on && !(saved && saved.name && saved.pw)) { closeFlyouts(); NX.open("settings", { page: "network" }); NX.toast("Give your hotspot a name and password once, then Quick Settings can turn it on."); return; }
+    qsHot.busy = true;
+    try { if (qsHot.on) { await NX.api("POST", "/hotspot", { on: false }); qsHot.on = false; NX.toast("Mobile hotspot is off."); } else { await NX.api("POST", "/hotspot", { on: true, name: saved.name, password: saved.pw }); qsHot.on = true; NX.toast("Mobile hotspot is on: " + saved.name + "."); } }
+    catch (e) { NX.toast(e.message); } finally { qsHot.busy = false; } if (qsMain()) qsDraw();
+  }
   // what is playing changed (a web window paused, the next song): Quick Settings shows it at once (5.0.1)
   document.addEventListener("nx:media", () => { if (qsMain() && !qsEdit) qsDraw(); });
   // Quick Settings is open on its main page (not the Wi-Fi, Bluetooth, sound or accessibility list, which stay put when a setting changes)
   function qsMain() { const q = document.getElementById("qs"); return !!q && !q.hidden && !q.querySelector(".qs-sub"); }
   function qsDraw() {
     const p = NX.prefs(), t = (k, icon, label, on, more) => more ? `<div class="qs-t qs-split ${on ? "on" : ""}"><button class="qs-main" data-k="${k}" aria-label="${label}">${NX.icon(icon, 18)}</button><button class="qs-more" data-more="${k}" aria-label="${label} list">${NX.icon("chevron", 12)}</button><span>${label}</span></div>` : `<button class="qs-t ${on ? "on" : ""}" data-k="${k}">${NX.icon(icon, 18)}<span>${label}</span></button>`;
-    const hide = p.qsHide || [], tiles = [["wifi", t("wifi", "wifi", "Wi-Fi", p.wifi && !p.airplane, true)], ["bt", t("bt", "bt", "Bluetooth", p.bt && !p.airplane, true)], ["airplane", t("airplane", "plane", "Airplane mode", p.airplane)], ["night", t("night", "moon", "Night light", p.night)], ["theme", t("theme", "contrast", p.theme === "dark" ? "Dark mode" : "Light mode", p.theme === "dark")], ["dnd", t("dnd", "bell", "Do not disturb", !!p.dnd)], ...(batt() ? [["saver", t("saver", "leaf", "Battery saver", NX.saverOn())]] : []), ["cast", t("cast", "cast", "Cast", false)], ["snip", t("snip", "shot", "Screenshot", false)], ["bigcursor", t("bigcursor", "mouse", "Large pointer", !!p.bigcursor)], ...(NX.native && NX.liveCaptions ? [["captions", t("captions", "cc", "Live captions", NX.liveCaptions.isOn())]] : []), ["access", t("access", "access", "Accessibility", !!(p.narrator || p.stickyKeys || p.bigfocus || (p.colorFilter && p.colorFilter !== "none")), true)], ...(NX.native && NX.vpnHas ? [["vpn", t("vpn", "shield", "VPN", !!NX.vpnOn)]] : [])];
+    const hide = p.qsHide || [], tiles = [["wifi", t("wifi", "wifi", "Wi-Fi", p.wifi && !p.airplane, true)], ["bt", t("bt", "bt", "Bluetooth", p.bt && !p.airplane, true)], ["airplane", t("airplane", "plane", "Airplane mode", p.airplane)], ["night", t("night", "moon", "Night light", p.night)], ["theme", t("theme", "contrast", p.theme === "dark" ? "Dark mode" : "Light mode", p.theme === "dark")], ["dnd", t("dnd", "bell", "Do not disturb", !!p.dnd)], ...(batt() ? [["saver", t("saver", "leaf", "Battery saver", NX.saverOn())]] : []), ["cast", t("cast", "cast", "Cast", false)], ...(NX.native && NX.project ? [["project", t("project", "extend", "Project", false)]] : []), ...(NX.native && qsHot.wifi ? [["hotspot", t("hotspot", "share", "Mobile hotspot", qsHot.on)]] : []), ...(NX.kbLang && NX.kbLang.list().length > 1 ? [["kbd", t("kbd", "keyboard", NX.esc(NX.kbLang.code(NX.kbLang.current()) || "Keyboard"), false)]] : []), ["snip", t("snip", "shot", "Screenshot", false)], ["bigcursor", t("bigcursor", "mouse", "Large pointer", !!p.bigcursor)], ...(NX.native && NX.liveCaptions ? [["captions", t("captions", "cc", "Live captions", NX.liveCaptions.isOn())]] : []), ["access", t("access", "access", "Accessibility", !!(p.narrator || p.stickyKeys || p.bigfocus || (p.colorFilter && p.colorFilter !== "none")), true)], ...(NX.native && NX.vpnHas ? [["vpn", t("vpn", "shield", "VPN", !!NX.vpnOn)]] : [])];
     $("#qs").innerHTML = `<div class="qs-grid ${qsEdit ? "qs-editing" : ""}">${tiles.filter(([k]) => qsEdit || !hide.includes(k)).map(([k, h]) => qsEdit ? h.replace(/class="qs-t/, `class="qs-t ${hide.includes(k) ? "qs-hid" : "qs-shown"}`) : h).join("")}</div>
       <label class="qs-sl">${NX.icon("sun", 18)}<input type="range" min="30" max="100" value="${p.brightness}" data-s="brightness" aria-label="Brightness"></label><label class="qs-sl">${NX.icon("volume", 18)}<input type="range" min="0" max="100" value="${p.volume}" data-s="volume" aria-label="Volume"><button class="qs-slm" data-qsnd="1" aria-label="Sound output and volume mixer" title="Sound output and volume mixer">${NX.icon("chevron", 14)}</button></label>
       ${NX.mediaCard ? NX.mediaCard() : ""}
@@ -644,6 +654,9 @@
       if (k === "bigcursor") { NX.setPref("bigcursor", !P.bigcursor); qsDraw(); return; }
       if (k === "store") { closeFlyouts(); NX.open("store"); return; }
       if (k === "cast") { qsMore("cast"); return; }
+      if (k === "project") { closeFlyouts(); NX.project(); return; }
+      if (k === "hotspot") { qsHotToggle(); return; }
+      if (k === "kbd") { const L = NX.kbLang.list(), i = Math.max(0, L.indexOf(NX.kbLang.current())); NX.kbLang.pick((i + 1) % L.length).then(() => { if (qsMain()) qsDraw(); }); return; }
       if (k === "access") { qsAccess(); return; }
       if (k === "vpn") { if (NX.vpnQuick) NX.vpnQuick(); return; }
       if (k === "captions") { if (NX.liveCaptions) NX.liveCaptions.toggle(); qsDraw(); return; }
@@ -899,7 +912,7 @@
     $("#tb-start").onclick = (e) => { e.stopPropagation(); toggleStart(false); };
     $("#tb-start").oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); quickLinks(e.clientX, e.clientY - 8); };
     $("#tb-search").onclick = (e) => { e.stopPropagation(); toggleStart(true); };
-    $("#tb-qs").onclick = (e) => { e.stopPropagation(); const q = $("#qs"); if (!q.hidden) { closeFlyouts(); return; } closeFlyouts("qs"); qsDraw(); q.hidden = false; };
+    $("#tb-qs").onclick = (e) => { e.stopPropagation(); const q = $("#qs"); if (!q.hidden) { closeFlyouts(); return; } closeFlyouts("qs"); qsDraw(); q.hidden = false; qsHotCheck(); };
     $("#tb-clock").onclick = (e) => { e.stopPropagation(); const c = $("#cal"); if (!c.hidden) { closeFlyouts(); return; } closeFlyouts("cal"); calM = null; calDraw(); c.hidden = false; };
     for (const id of ["start", "qs", "cal", "ctx", "widgets", "snapfly", "clip"]) $("#" + id).addEventListener("pointerdown", (e) => e.stopPropagation());
     // (the capture phase, so a click on a window edge that stops the event still closes flyouts)

@@ -1418,6 +1418,28 @@ async function part(b, name, fn) {
     ok(await said() !== "Recently added", "the setting turns it off", await said());
     await p.evaluate((a) => { NX.shell.closeFlyouts(); NX.setPref("showadded", true); NX.uninstall(a); }, id);
   });
+  await part(b, "Quick Settings hotspot and keyboard", async (p, H) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const hot = () => p.evaluate(async (h) => (await fetch("/api/hotspot", { headers: h })).json(), H);
+    await p.evaluate(() => { NX.closeAll(); NX.shell.closeFlyouts(); NX.setPref("wifi", true); NX.setData("hotspot", { name: "Test spot", pw: "12345678" }); NX.setPref("qsHide", []); });
+    await p.evaluate(async () => { await NX.api("POST", "/wifi/radio", { on: true }).catch(() => {}); await NX.api("POST", "/hotspot", { on: false }).catch(() => {}); });
+    await p.evaluate(() => document.querySelector("#tb-qs").click());
+    ok(await until(() => !!document.querySelector('#qs [data-k="hotspot"]')), "Quick Settings has Mobile hotspot");
+    ok(await until(() => !!document.querySelector('#qs [data-k="project"]')), "and Project");
+    await p.evaluate(() => document.querySelector('#qs [data-k="hotspot"]').click());
+    ok(await until(() => !!document.querySelector('#qs .qs-t.on[data-k="hotspot"]')), "a tap turns it on, with the name and password from Settings");
+    ok((await hot()).on === true, "the hotspot is really on", await hot());
+    await p.evaluate(() => document.querySelector('#qs [data-k="hotspot"]').click());
+    ok(await until(() => !document.querySelector('#qs .qs-t.on[data-k="hotspot"]')), "another tap turns it off");
+    ok((await hot()).on === false, "and it's off", await hot());
+    ok(await p.evaluate(() => !document.querySelector('#qs [data-k="kbd"]')), "with one keyboard there is no keyboard tile");
+    await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setPref("keyboard", "us"); NX.setPref("keyboards", ["de"]); document.querySelector("#tb-qs").click(); });
+    ok(await until(() => !!document.querySelector('#qs [data-k="kbd"]')), "with two keyboards there is one");
+    const before = await p.evaluate(() => NX.kbLang.current());
+    await p.evaluate(() => document.querySelector('#qs [data-k="kbd"]').click());
+    ok(await until((b2) => NX.kbLang.current() !== b2, 8000, before), "a tap moves to the next keyboard", await p.evaluate(() => NX.kbLang.current()));
+    await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setPref("keyboards", []); NX.kbLang.pick(0); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
