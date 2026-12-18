@@ -785,6 +785,19 @@ async function part(b, name, fn) {
     ok(await p.evaluate(async () => ((await NX.fs.trash()).entries || []).some((e) => e.name === "old-setup.txt")), "and the old one can be put back from the Recycle Bin");
     ok(await p.evaluate(() => NX.prefs().dlClean === 14), "the choice is kept");
   });
+  await part(b, "Energy recommendations", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.setPref("brightness", 100); NX.setPref("scrSaver", "bubbles"); NX.setPref("sleepMin", 0); NX.open("settings", { page: "system" }); });
+    ok(await until(() => document.querySelectorAll("#s-energy .s-en").length === 7), "Settings > System has 7 energy recommendations");
+    const left = await p.evaluate(() => document.querySelectorAll("#s-energy [data-en]").length);
+    ok(left >= 3 && await p.evaluate(() => /of 7 applied/.test(document.querySelector("#s-energy .s-en-top").textContent)), "it says how many are applied", left);
+    await p.evaluate(() => document.querySelector('#s-energy [data-en="bright"]').click());
+    ok(await until(() => NX.prefs().brightness === 70 && !document.querySelector('#s-energy [data-en="bright"]')), "Apply sets the brightness to 70% and shows it applied");
+    await p.evaluate(() => { const a = document.querySelector("#s-energy [data-enall]"); a.scrollIntoView({ block: "center" }); a.click(); });
+    ok(await until(() => { const q = NX.prefs(); return q.sleepMin === 15 && q.scrSaver === "off" && +q.screenOffMin === 5 && q.theme === "dark"; }), "Apply all applies the rest", await p.evaluate(() => NX.prefs()));
+    ok(await until(() => document.querySelector("#s-energy") && /All 7 applied/.test(document.querySelector("#s-energy").textContent) && document.querySelector('[data-idle="sleepMin"]').value === "15"), "then all 7 show applied, and the sleep setting above shows it too");
+    ok(await p.evaluate(() => document.querySelector(".s-main").scrollTop > 300), "and the page stays where it was"); await p.evaluate(() => document.querySelector("#s-energy").scrollIntoView({ block: "center" })); await p.screenshot({ path: __dirname + "/shots/apps60-energy-" + w + ".png" });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
