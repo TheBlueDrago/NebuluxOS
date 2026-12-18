@@ -19,6 +19,8 @@
   // which app in Nebulux OS a running program is
   const appOf = (n) => { const k = plain(n); if (!k) return null; const id = KNOWN[k] || Object.keys(NX.apps).find((i) => NX.apps[i].native && (i === k || plain(NX.apps[i].name) === k)); return id && NX.apps[id] ? id : null; };
   NX.taskAppOf = appOf;
+  // what can open by itself when you sign in: the built-in apps that open here, and every app you added (5.0.2: web apps and Linux apps too)
+  NX.startable = () => { const p = NX.prefs(); return Object.entries(NX.apps).filter(([id, a]) => id !== "settings" && id !== "taskmgr" && !a.hidden && (p.installed.includes(id) ? true : a.builtIn && !a.url && !a.browser && !a.webapp)); };
 
   NX.apps.taskmgr = { name: "Task Manager", icon: "taskmgr", builtIn: true, w: 900, h: 620, minW: 360, minH: 380, desc: "See open apps, end one that's stuck, and watch how busy the computer is.",
     open(body, win, opts) {
@@ -119,7 +121,7 @@
       // ---------- Startup: the same list as Settings > Apps > Startup apps ----------
       const suCount = () => { const n = (NX.prefs().startup || []).filter((id) => NX.apps[id]).length; cnt.textContent = n ? n + (n === 1 ? " app is on" : " apps are on") : "None are on"; };
       function drawStartup() {
-        const p = NX.prefs(), su = p.startup || [], L = Object.entries(NX.apps).filter(([id, a]) => (a.builtIn || p.installed.includes(id)) && !a.url && !a.browser && !a.webapp && id !== "settings" && id !== "taskmgr" && (!q || a.name.toLowerCase().includes(q))).sort((a, b) => (su.includes(b[0]) - su.includes(a[0])) || a[1].name.localeCompare(b[1].name));
+        const p = NX.prefs(), su = p.startup || [], mine = (id) => p.installed.includes(id), L = NX.startable().filter(([id, a]) => !q || a.name.toLowerCase().includes(q)).sort((a, b) => (su.includes(b[0]) - su.includes(a[0])) || (mine(b[0]) - mine(a[0])) || a[1].name.localeCompare(b[1].name));
         const host = frame(`<div class="tm-hd"><span class="l">Name</span><span class="l">When you sign in</span></div>`, "two"); suCount(); endB.disabled = true;
         rows(host, L.map(([id, a]) => ({ k: "u" + id, c: "tm-row", h: `<span class="tm-app">${NX.icon(a.icon || id, 22)}<b>${esc(a.name)}</b></span><label class="tg"><input type="checkbox" data-su="${id}" ${su.includes(id) ? "checked" : ""} aria-label="Open ${esc(a.name)} when you sign in"><i></i><span>${su.includes(id) ? "Opens" : "Off"}</span></label>` }))); none(L.length ? "" : `No app matches "${q}".`);
       }

@@ -1159,6 +1159,18 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => !!document.querySelector(".win[data-app=settings]")), "clicking it opens the power settings");
     await p.evaluate(() => { NX.battery = null; document.dispatchEvent(new CustomEvent("nx:prefs", { detail: "battery" })); NX.closeAll(); });
   });
+  await part(b, "Added apps at sign-in", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const was = await p.evaluate(() => ({ inst: NX.prefs().installed.slice(), su: (NX.prefs().startup || []).slice() }));
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("installed", [...new Set([...NX.prefs().installed, "spotify", "discord"])]); NX.setPref("startup", []); NX.open("taskmgr"); }); await wait(600);
+    await p.evaluate(() => document.querySelector('.win[data-app=taskmgr] [data-tab="startup"]').click());
+    ok(await until(() => [...document.querySelectorAll(".win[data-app=taskmgr] .tm-row b")].slice(0, 4).some((x) => x.textContent === "Spotify")), "Task Manager's Startup apps lists an app you added (a web app or a Linux app) near the top");
+    await p.evaluate(() => { const c = document.querySelector('.win[data-app=taskmgr] [data-su="spotify"]'); c.checked = true; c.dispatchEvent(new Event("change", { bubbles: true })); }); await wait(300);
+    ok(await p.evaluate(() => (NX.prefs().startup || []).includes("spotify")), "and it can be turned on");
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "apps" }); }); await wait(900);
+    ok(await until(() => { const L = [...document.querySelectorAll(".s-startup .s-su")]; return L.length >= 30 && L[0].querySelector("span").textContent === "Spotify" && L[0].querySelector("input").checked && L.some((x) => x.querySelector("span").textContent === "Discord"); }), "Settings > Apps shows it first, turned on, with the other apps you added");
+    await p.evaluate((w) => { NX.setPref("installed", w.inst); NX.setPref("startup", w.su); NX.closeAll(); }, was);
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
