@@ -128,6 +128,7 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   const rpKey = () => "rpoints:" + NX.me.id;
   NX.restorePoints = () => (NX.me ? NX.get(rpKey(), []) : []);
   NX.makeRestorePoint = (why) => { if (!NX.me) return null; const p = NX.get("prefs:" + NX.me.id, {}), L = NX.restorePoints(), s = JSON.stringify(p);
+    if (s.length > 2e5) return null; // (settings are small; never let copies fill the storage)
     if (L[0] && JSON.stringify(L[0].prefs) === s) return L[0]; // nothing changed since the last one
     const rp = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), why: String(why || "Made by you").slice(0, 80), prefs: JSON.parse(s) };
     NX.set(rpKey(), [rp, ...L].slice(0, 8)); return rp; };
