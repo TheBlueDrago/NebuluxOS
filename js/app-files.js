@@ -424,11 +424,14 @@
       const $ = (s) => body.querySelector(s), listEl = $(".fx-list");
       // 4.8.7: icon sizes (Small, Medium, Large, Extra large); the View menus list them with Details and Columns, and Ctrl + mouse wheel steps through them (below Small is Details)
       let isz = ["s", "m", "l", "xl"].includes(NX.data("fx-isz", "m")) ? NX.data("fx-isz", "m") : "m"; listEl.dataset.isz = isz;
+      // 5.0.2, like Windows: View > Compact view (less space between items) and Show > Item check boxes (tick items to pick several, handy with touch)
+      let compact = !!NX.data("fx-compact", false), checks = !!NX.data("fx-checks", false);
+      const looks = () => { listEl.classList.toggle("fx-compact", compact); listEl.classList.toggle("fx-checks", checks); };
       const SIZES = [["xl", "Extra large icons"], ["l", "Large icons"], ["m", "Medium icons"], ["s", "Small icons"]];
       const setLook = (v, z) => { if (z && z !== isz) { isz = z; listEl.dataset.isz = z; NX.setData("fx-isz", z); } if (view !== v) { view = v; NX.setData("fx-view", v); render(); } };
       // 4.8.7: the two buttons at the bottom right switch between Details and Icons, like Windows
       body.querySelectorAll("[data-vb]").forEach((b) => (b.onclick = () => setLook(b.dataset.vb)));
-      const viewItems = () => [...SIZES.map(([z, t]) => [t, () => setLook("grid", z), view === "grid" && isz === z ? "check" : "blank"]), ["", null], ["Details", () => setLook("list"), view === "list" ? "check" : "blank"], ["Columns", () => setLook("cols"), view === "cols" ? "check" : "blank"], ...(isHome() || isTrash() || isTag() || isRecent() || isGal() ? [] : [["", null], ["Group by", [["None", () => setGroup(""), groupBy() ? "blank" : "check"], ["Date changed", () => setGroup("date"), groupBy() === "date" ? "check" : "blank"], ["Type", () => setGroup("type"), groupBy() === "type" ? "check" : "blank"]], "sort"]])];
+      const viewItems = () => [...SIZES.map(([z, t]) => [t, () => setLook("grid", z), view === "grid" && isz === z ? "check" : "blank"]), ["", null], ["Details", () => setLook("list"), view === "list" ? "check" : "blank"], ["Columns", () => setLook("cols"), view === "cols" ? "check" : "blank"], ["", null], ["Compact view", () => { compact = !compact; NX.setData("fx-compact", compact); looks(); }, compact ? "check" : "blank"], ["Show", [["Item check boxes", () => { checks = !checks; NX.setData("fx-checks", checks); render(); }, checks ? "check" : "blank"], ["Preview pane", () => { NX.setData("fx-pv", !NX.data("fx-pv", false)); tools(); status(); }, NX.data("fx-pv", false) ? "check" : "blank"]], "eye"], ...(isHome() || isTrash() || isTag() || isRecent() || isGal() ? [] : [["", null], ["Group by", [["None", () => setGroup(""), groupBy() ? "blank" : "check"], ["Date changed", () => setGroup("date"), groupBy() === "date" ? "check" : "blank"], ["Type", () => setGroup("type"), groupBy() === "type" ? "check" : "blank"]], "sort"]])];
       let zoomT = 0;
       listEl.addEventListener("wheel", (ev) => { if (!ev.ctrlKey) return; ev.preventDefault(); const t = Date.now(); if (t - zoomT < 140) return; zoomT = t;
         const steps = ["list", "s", "m", "l", "xl"], at = view === "grid" ? steps.indexOf(isz) : 0, to = Math.max(0, Math.min(steps.length - 1, at + (ev.deltaY < 0 ? 1 : -1)));
@@ -439,11 +442,15 @@
       function tabsDraw() {
         const T = $(".fx-tabs");
         T.innerHTML = tabs.map((t, i) => `<div class="fx-tab ${i === ti ? "on" : ""}" role="tab" aria-selected="${i === ti}" data-tab="${i}" title="${NX.esc(tabName(t.cur))}">${NX.icon(t.cur === TRASH ? "recycle" : t.cur === HOME || !t.cur ? "home" : "folder", 14)}<span>${NX.esc(tabName(t.cur))}</span><button class="fx-tabx" data-tabx="${i}" aria-label="Close tab" title="Close tab">${NX.icon("close", 10)}</button></div>`).join("") + `<button class="fx-tabadd" aria-label="New tab" title="New tab (Ctrl + T)">${NX.icon("plus", 14)}</button>`;
-        T.querySelectorAll("[data-tab]").forEach((el) => { el.onclick = (e) => { if (e.target.closest("[data-tabx]")) return; tabTo(+el.dataset.tab); }; el.onauxclick = (e) => { if (e.button === 1) tabClose(+el.dataset.tab); }; });
+        T.querySelectorAll("[data-tab]").forEach((el) => { el.onclick = (e) => { if (e.target.closest("[data-tabx]")) return; tabTo(+el.dataset.tab); }; el.onauxclick = (e) => { if (e.button === 1) tabClose(+el.dataset.tab); };
+          el.oncontextmenu = (e) => { e.preventDefault(); const i = +el.dataset.tab; NX.menu(e.clientX, e.clientY, [["New tab", () => tabNew(), "plus"], ["Duplicate tab", () => tabDup(i), "copy"], ["", null], ["Close tab", () => tabClose(i), "close"], ...(tabs.length > 1 ? [["Close other tabs", () => tabKeep(i, false), "blank"]] : []), ...(i < tabs.length - 1 ? [["Close tabs to the right", () => tabKeep(i, true), "blank"]] : [])]); }; });
         T.querySelectorAll("[data-tabx]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); tabClose(+b.dataset.tabx); }));
         T.querySelector(".fx-tabadd").onclick = () => tabNew();
       }
       const tabSave = () => { tabs[ti] = { cur, back, fwd }; };
+      function tabDup(i) { if (tabs.length >= 12) { NX.toast("That's a lot of tabs. Close one first."); return; } tabSave(); const t = tabs[i]; tabs.splice(i + 1, 0, { cur: t.cur, back: [...t.back], fwd: [...t.fwd] }); ti = i + 1; ({ cur, back, fwd } = tabs[ti]); sel.clear(); q = ""; $(".fx-search input").value = ""; load(); }
+      // keep tab i and close the others (or only the ones to its right); they can come back with Ctrl + Shift + T
+      function tabKeep(i, right) { tabSave(); const gone = tabs.filter((t, j) => (right ? j > i : j !== i)); closedTabs = [...closedTabs, ...gone.filter((t) => t.cur).map((t) => t.cur)].slice(-10); tabs = right ? tabs.slice(0, i + 1) : [tabs[i]]; ti = right ? i : 0; ({ cur, back, fwd } = tabs[ti]); sel.clear(); q = ""; $(".fx-search input").value = ""; load(); }
       function tabTo(i) { if (i === ti || !tabs[i]) return; tabSave(); ti = i; ({ cur, back, fwd } = tabs[i]); sel.clear(); q = ""; $(".fx-search input").value = ""; load(); }
       function tabNew(p) { if (tabs.length >= 12) { NX.toast("That's a lot of tabs. Close one first."); return; } tabSave(); tabs.push({ cur: null, back: [], fwd: [] }); ti = tabs.length - 1; cur = null; back = []; fwd = []; go(p || HOME, true); }
       // for the keyboard shortcuts (js/keys.js): Ctrl + T, W, Tab, 1 to 9, Shift + T; F5 refreshes
@@ -621,12 +628,12 @@
         try { render2(shown); } finally { view = view0; }
       }
       function render2(shown) {
-        listEl.className = "fx-list " + view; tools(); status();
+        listEl.className = "fx-list " + view; looks(); tools(); status();
         const grp = shown.length ? groupBy() : "", G = grp ? grouped(shown, grp) : null; if (G) shown = G.list; listEl.classList.toggle("fx-grouped", !!G);
         if (!shown.length) { listEl.innerHTML = `<div class="fx-empty">${NX.icon(isTrash() ? "binempty" : isRecent() ? "frecent" : isGal() ? "fimage" : "folder", 64)}<p>${q ? "Nothing here matches." : isTrash() ? "The Recycle Bin is empty." : isGal() ? "No pictures yet. Pictures in Pictures, Desktop and Downloads show here." : "This folder is empty."}</p></div>`; return; }
         listEl.classList.toggle("fx-gal", isGal());
         listEl.innerHTML = (view === "list" ? `<div class="fx-head"><button data-sort="name">Name${arrow("name")}<i class="fx-colr" data-c="0" title="Drag to resize. Double-click to reset."></i></button><button data-sort="date">${isTrash() ? "Deleted" : "Date changed"}${arrow("date")}<i class="fx-colr" data-c="1" title="Drag to resize. Double-click to reset."></i></button><button data-sort="type">Type${arrow("type")}<i class="fx-colr" data-c="2" title="Drag to resize. Double-click to reset."></i></button><button data-sort="size">Size${arrow("size")}<i class="fx-colr" data-c="3" title="Drag to resize. Double-click to reset."></i></button></div>` : "") + shown.map((e, gi) => { const key = e.path || e.id, gh = G ? G.heads[gi] : "";
-          return gh + `<button draggable="true" class="fx-item ${sel.has(key) ? "sel" : ""} ${NX.fsClip && NX.fsClip.move && NX.fsClip.paths.includes(e.path) ? "cutting" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name + (e.inDir ? " (in " + e.inDir + ")" : ""))}">${(e.kind === "image" || e.kind === "video") && view === "grid" && !isTrash() ? `<span class="fx-thumb${e.kind === "video" ? " vid" : ""}" data-thumb="${NX.esc(e.path)}">${NX.icon(iconOf(e), 56)}</span>` : NX.icon(iconOf(e), view === "grid" ? 56 : 20)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}${e.inDir ? `<small class="fx-in">in ${NX.esc(e.inDir)}</small>` : ""}${!e.dir && /\.(crdownload|part)$/i.test(e.name) ? `<small class="fx-in fx-dling">Downloading...</small>` : ""}</span>${view === "list" ? `<span class="fx-d">${NX.esc(isTrash() ? (e.deleted || "").replace("T", " ") : when(e.mtime))}</span><span class="fx-d">${e.dir ? "Folder" : (e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1)))}</span><span class="fx-d">${e.dir ? "" : size(e.size)}</span>` : ""}</button>`; }).join("");
+          return gh + `<button draggable="true" class="fx-item ${sel.has(key) ? "sel" : ""} ${NX.fsClip && NX.fsClip.move && NX.fsClip.paths.includes(e.path) ? "cutting" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name + (e.inDir ? " (in " + e.inDir + ")" : ""))}">${checks ? `<span class="fx-chk" role="checkbox" aria-checked="${sel.has(key)}" aria-label="Select ${NX.esc(e.name)}"></span>` : ""}${(e.kind === "image" || e.kind === "video") && view === "grid" && !isTrash() ? `<span class="fx-thumb${e.kind === "video" ? " vid" : ""}" data-thumb="${NX.esc(e.path)}">${NX.icon(iconOf(e), 56)}</span>` : NX.icon(iconOf(e), view === "grid" ? 56 : 20)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}${e.inDir ? `<small class="fx-in">in ${NX.esc(e.inDir)}</small>` : ""}${!e.dir && /\.(crdownload|part)$/i.test(e.name) ? `<small class="fx-in fx-dling">Downloading...</small>` : ""}</span>${view === "list" ? `<span class="fx-d">${NX.esc(isTrash() ? (e.deleted || "").replace("T", " ") : when(e.mtime))}</span><span class="fx-d">${e.dir ? "Folder" : (e.kind === "file" ? (e.name.includes(".") ? e.name.split(".").pop().toUpperCase() + " file" : "File") : (e.kind === "pdf" ? "PDF" : e.kind[0].toUpperCase() + e.kind.slice(1)))}</span><span class="fx-d">${e.dir ? "" : size(e.size)}</span>` : ""}</button>`; }).join("");
         // small pictures of photos and videos, only for what is on the screen (app-photos.js)
         if (smallIO) smallIO.disconnect(); const byPath = new Map(shown.map((e) => [e.path, e])); smallIO = NX.showSmall(listEl, listEl.querySelectorAll("[data-thumb]"), (t) => byPath.get(t.dataset.thumb), 320, (t, u) => { const im = new Image(); im.alt = ""; im.draggable = false; im.onload = () => { if (t.isConnected) { t.textContent = ""; t.appendChild(im); t.classList.add("in"); } }; im.src = u; });
         homeDrives();
@@ -637,7 +644,7 @@
       }
       // Columns (like the Mac's Finder): each folder on the way here is a column, and this folder's files are the last one
       function renderCols(shown) {
-        listEl.className = "fx-list cols"; tools(); status();
+        listEl.className = "fx-list cols"; looks(); tools(); status();
         const home = (places && places.home) || "", chain = []; let p = cur;
         for (let i = 0; i < 6 && p && NX.fs.parent(p) && p !== home; i++) { const par = NX.fs.parent(p); chain.unshift([par, p]); if (par === home) break; p = par; }
         const item = (e) => { const key = e.path || e.id; return `<button draggable="true" class="fx-item ${sel.has(key) ? "sel" : ""}" data-k="${NX.esc(key)}" title="${NX.esc(e.name)}">${NX.icon(iconOf(e), 18)}<span class="fx-n">${tagDot(e)}${NX.esc(e.name)}</span>${e.dir ? `<i class="fx-cgo">${NX.icon("chevron", 10)}</i>` : ""}</button>`; };
@@ -653,7 +660,7 @@
         listEl.scrollLeft = listEl.scrollWidth;
       }
       // selecting only moves the highlight (redrawing the list would break double-clicks)
-      function marks() { listEl.querySelectorAll(".fx-item").forEach((b) => b.classList.toggle("sel", sel.has(b.dataset.k))); tools(); status(); }
+      function marks() { listEl.querySelectorAll(".fx-item").forEach((b) => { const on = sel.has(b.dataset.k); b.classList.toggle("sel", on); const c = b.querySelector(".fx-chk"); if (c) c.setAttribute("aria-checked", on); }); tools(); status(); }
       async function load() {
         loading++; status();
         try {
@@ -806,13 +813,14 @@
         const sb = ev.target.closest("[data-sort]"); if (sb) { setSort(sb.dataset.sort); return; }
         const b = ev.target.closest(".fx-item"); if (!b) { if (ev.target === listEl || ev.target.closest(".fx-empty")) { sel.clear(); marks(); } return; }
         const k = b.dataset.k, e = all().find((x) => (x.path || x.id) === k);
+        if (ev.target.closest(".fx-chk")) { sel.has(k) ? sel.delete(k) : sel.add(k); lastClick = k; marks(); return; }
         if (ev.ctrlKey || ev.metaKey) { sel.has(k) ? sel.delete(k) : sel.add(k); }
         else if (ev.shiftKey && lastClick) { const keys = [...listEl.querySelectorAll(".fx-item")].map((x) => x.dataset.k), a = keys.indexOf(lastClick), z = keys.indexOf(k); sel = a < 0 ? new Set([k]) : new Set(keys.slice(Math.min(a, z), Math.max(a, z) + 1)); }
         else { if (sel.size === 1 && sel.has(k) && ev.detail === 1 && ev.pointerType === "touch") { openItem(e); return; } sel = new Set([k]); }
         lastClick = k; marks(); if (ev.pointerType === "touch" && !ev.ctrlKey) openItem(e);
       });
       listEl.addEventListener("auxclick", (ev) => { if (ev.button !== 1) return; const b = ev.target.closest(".fx-item"); if (!b) return; const e = all().find((x) => (x.path || x.id) === b.dataset.k); if (e && e.dir && !isTrash()) { ev.preventDefault(); tabNew(e.path); } });
-      listEl.addEventListener("dblclick", (ev) => { const b = ev.target.closest(".fx-item"); if (!b) return; const e = all().find((x) => (x.path || x.id) === b.dataset.k); if (e) openItem(e); });
+      listEl.addEventListener("dblclick", (ev) => { const b = ev.target.closest(".fx-item"); if (!b || ev.target.closest(".fx-chk")) return; const e = all().find((x) => (x.path || x.id) === b.dataset.k); if (e) openItem(e); });
       // Copy to folder, Move to folder (4.9.2): pick where, without opening it first; Undo works for a move
       async function sendTo(s, move) {
         const paths = s.map((e) => e.path), what = s.length === 1 ? s[0].name : s.length + " items", to = await NX.pick(body, { title: (move ? "Move " : "Copy ") + what, folder: true, ok: move ? "Move here" : "Copy here" }); if (!to) return;
