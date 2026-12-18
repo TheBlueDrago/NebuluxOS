@@ -915,6 +915,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./family.js")({ api, FAKE });
   require("./vpn.js")({ api, FAKE });
   require("./events.js")({ api, FAKE, HOME });
+  require("./power.js")({ api, run, FAKE });
   require("./rdp.js")({ api, FAKE, HOME, event: event || (() => {}) });
   require("./tasks.js")({ api, run, FAKE });
   require("./printers.js")({ api, run, FAKE, HOME });

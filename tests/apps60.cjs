@@ -209,6 +209,31 @@ async function part(b, name, fn) {
     ok(/FAT32, exFAT or NTFS/.test(bad2 || ""), "only the three file systems", bad2);
     await p.evaluate((q) => fetch("/api/fake/reset-files", { method: "POST", headers: q }), H);
   });
+  await part(b, "Power mode", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const api = (m, u, body) => p.evaluate(async ([m, u, body, q]) => (await fetch("/api" + u, { method: m, headers: q, body: body ? JSON.stringify(body) : undefined })).json(), [m, u, body, H]);
+    await api("POST", "/fake/power", { mode: "balanced", modes: ["power-saver", "balanced", "performance"] });
+    await p.evaluate(() => NX.open("settings", { page: "system" }));
+    ok(await until(() => document.querySelectorAll("#s-pmode-box [data-pm]").length === 3, 6000), "Settings > System shows Power mode with three choices");
+    ok(await p.evaluate(() => document.querySelector("#s-pmode-box .on").dataset.pm === "balanced" && /Balanced/.test(document.querySelector("#s-pmode-box .on").textContent)), "it starts on Balanced");
+    await p.evaluate(() => document.querySelector("#s-pmode-box").scrollIntoView({ block: "center" })); await wait(200);
+    await p.click('#s-pmode-box [data-pm="performance"]');
+    ok(await until(() => document.querySelector("#s-pmode-box .on") && document.querySelector("#s-pmode-box .on").dataset.pm === "performance"), "Best performance can be picked");
+    ok((await api("GET", "/power/mode")).mode === "performance", "and the computer switches to it");
+    await p.screenshot({ path: __dirname + "/shots/apps60-power-" + w + ".png" });
+    // a computer with no performance mode
+    await api("POST", "/fake/power", { mode: "balanced", modes: ["power-saver", "balanced"] });
+    await p.evaluate(() => NX.powerFill(document.querySelector("#s-pmode-box")));
+    ok(await until(() => { const b = document.querySelector('#s-pmode-box [data-pm="performance"]'); return b && b.disabled; }), "a mode the computer doesn't have is greyed out");
+    // Battery saver switches to Best power efficiency, and back afterwards
+    await p.evaluate(() => document.documentElement.classList.add("saver")); 
+    ok(await until(async () => true, 300) && await (async () => { const t = Date.now(); while (Date.now() - t < 4000) { if ((await api("GET", "/power/mode")).mode === "power-saver") return true; await wait(150); } return false; })(), "Battery saver switches to Best power efficiency");
+    await p.evaluate(() => document.documentElement.classList.remove("saver"));
+    ok(await (async () => { const t = Date.now(); while (Date.now() - t < 4000) { if ((await api("GET", "/power/mode")).mode === "balanced") return true; await wait(150); } return false; })(), "and back to Balanced when it's off");
+    await api("POST", "/fake/power", { mode: "balanced", modes: ["power-saver", "balanced", "performance"] });
+    const s = await p.evaluate(() => NX.settingsFind ? 1 : 0);
+    await p.evaluate(() => { const w = document.querySelector(".win[data-app=settings] .win-x, .win[data-app=settings] [data-act=close]"); if (w) w.click(); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

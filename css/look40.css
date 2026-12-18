@@ -2975,3 +2975,9 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .fmt-card.busy .primary{opacity:.8}
 .fmt-card .fmt-h{justify-content:flex-start;flex-wrap:nowrap;margin-top:0}
 .fmt-card .fmt-h>div{display:flex;flex-direction:column;align-items:flex-start;flex-wrap:nowrap;gap:2px;margin:0}
+
+/* Power mode (4.10.0) */
+#s-pmode-box{display:flex;flex-direction:column;align-items:flex-end;gap:6px;max-width:100%}
+.s-pmode button[disabled]{opacity:.45;cursor:not-allowed}
+.s-pmnote{color:var(--sub);font-size:12px;text-align:right;max-width:420px}
+@container (max-width:640px){#s-pmode-box{align-items:stretch}.s-pmode{flex-wrap:wrap}.s-pmnote{text-align:left}}

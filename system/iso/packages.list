@@ -145,3 +145,4 @@ sane-utils sane-airscan
 network-manager-openvpn
 # Remote Desktop Connection: use a Windows PC from here (4.10.0)
 freerdp2-x11
+power-profiles-daemon

@@ -327,6 +327,7 @@ const api = {
         fs.appendFile("/dev/ttyS0", "NEBULUX-HW printing: " + (P.available && /is running/.test(ls.out) ? "ok, " + P.printers.length + " found" : "no (" + (ls.out + ls.err).trim().slice(0, 120) + ")") + "\nNEBULUX-HW zram: " + (/zram/.test(z) ? "ok" : "no") + "\nNEBULUX-HW earlyoom and avahi: " + e.out.trim().replace(/\s+/g, " ") + "\n", () => {}); } catch (er) { fs.appendFile("/dev/ttyS0", "NEBULUX-HW printing: error " + er.message + "\n", () => {}); }
       // 4.9.8: Nebulux Security: the firewall is on and the virus scanner finds its made-up sample
       if (api["POST /drives/format-selftest"]) setTimeout(() => api["POST /drives/format-selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW drive-format: " + s + "\n", () => {})).catch((e) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW drive-format: error " + e.message + "\n", () => {})), 4000);
+      if (api["POST /power/selftest"]) api["POST /power/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW power-mode: " + s + "\n", () => {})).catch(() => {});
       if (api["POST /eventlog/selftest"]) api["POST /eventlog/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW event-log: " + s + "\n", () => {})).catch(() => {});
       if (api["POST /rdp/selftest"]) api["POST /rdp/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW remote-desktop: " + s + "\n", () => {})).catch(() => {});
       if (api["POST /vpn/selftest"]) api["POST /vpn/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW vpn: " + s + "\n", () => {})).catch(() => {});
