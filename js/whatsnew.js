@@ -1,8 +1,21 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "5.0.1";
+  NX.version = "5.0.2";
   NX.whatsNew = [
+    ["App history", "Task Manager has an App history tab: how long each app kept the processor busy over the last week, and how much of that was on battery. Delete usage history clears it."],
+    ["Battery usage by app", "Settings > System > Power & battery shows which apps used the battery in the last 24 hours or 7 days."],
+    ["Linux apps from the internet", "An AppImage you download opens with a double-click, after the same safety question as a Windows program. A .deb, .rpm, .snap or .flatpakref file offers the same app from the Nebulux Store."],
+    ["Share Wi-Fi", "Settings > Network & internet > Known networks has Share: after your own password it shows the Wi-Fi password and a QR code a phone joins with."],
+    ["Resize pictures", "Right-click pictures in File Explorer and pick Resize: Small, Medium, Large, Phone or your own size, as copies or on the pictures themselves."],
+    ["Group by", "File Explorer's View menu groups files by Date changed or Type. Downloads is grouped by date: Today, Yesterday, Earlier this week."],
+    ["Folder size", "Properties for a folder shows how big it is and how many files and folders are inside."],
+    ["Ask me to sign in again", "Settings > Accounts can skip the sign-in screen when the computer wakes up from sleep."],
+    ["Low battery warnings", "A message comes at 10% and again at 5% battery, with a button to Power & battery."],
+    ["File Explorer check boxes", "File Explorer can put a check box on each item (View > Show > Item check boxes), has a Compact view, and right-clicking a tab can duplicate it or close the others."],
+    ["Keyboard repeat", "Settings > Bluetooth & devices > Keyboard sets how long you hold a key before it repeats, and how fast it repeats, with a box to try it."],
+    ["Cleanup recommendations", "Settings > System > Storage > Cleanup recommendations lists temporary files, the Recycle Bin, your largest files and downloads you have not opened in a month, and cleans the ones you tick. Files go to the Recycle Bin first."],
+    ["Startup apps", "Task Manager's Startup tab and Settings > Apps > Startup list the apps you added from the Store too."],
     ["Media controls", "Songs and videos playing in Google, YouTube, Spotify and other apps show in Quick Settings and on the lock screen with their picture, and Play/Pause, Next and Previous. The keyboard's media keys work over every app and show a small media box."],
     ["Sound in Quick Settings", "The arrow next to the volume in Quick Settings picks the speakers, headphones or TV, and sets each app's own volume or mutes it."],
     ["Pause updates", "Settings > Nebulux Update can pause updates for 1 to 5 weeks. Active hours keep an update from installing by itself while you usually use the computer."],
@@ -521,6 +534,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Notifications from websites"); // what came before 5.0.1 (5.0.0 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Media controls"); // what came before 5.0.2 (5.0.1 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
