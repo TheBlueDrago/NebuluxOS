@@ -7,7 +7,7 @@
     ["Scan documents", "Camera's Document mode finds the page, straightens it and makes it clean and easy to read. Move the corners if you need to, pick Clean, Black and white or Photo, and save it in Documents. Then make it a PDF with one click."],
     ["Read QR codes in Photos", "Right-click a picture in Photos, or open its More menu, and pick Read QR code to see what a code in a saved picture says."],
     ["Take things out of a picture in Paint", "Select a speck, a wire or a sign, then pick Image, Fill the selection from around it. Paint fills that part in from the colors around it."],
-    ["Background in Photos", "Edit a picture in Photos and pick Blur, Take out or White under Background. Photos finds the person or thing in the picture by itself, on the computer."],
+    ["Background and Spot fix in Photos", "Edit a picture in Photos and pick Blur, Take out or White under Background, or brush over a speck with Spot fix to take it away. It all happens on the computer."],
     ["QR codes in screenshots", "Snipping Tool notices a QR code in a screenshot by itself and shows a QR code button that says what it is."],
     ["Better Take out the background", "In Paint, Image > Take out the background now also takes away skies that fade, soft shadows and grainy walls, keeps what touches the edge of the picture, and leaves a soft edge."],
     ["Make a PDF in Photos", "Pick some pictures in Photos and press Make a PDF to put them in one PDF, one on each page."],

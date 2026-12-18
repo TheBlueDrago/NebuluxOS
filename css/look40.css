@@ -3287,3 +3287,9 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .ph-bgseg button:hover{color:var(--txt)}
 .ph-bgseg button.on{background:var(--accent);color:#fff}
 .ph-ed.ph-busy .ph-bgseg{opacity:.55;pointer-events:none}
+.ph-spotting{cursor:crosshair}
+.ph-spotcv{position:absolute;pointer-events:none;z-index:3}
+.ph-spotrow{display:flex;align-items:flex-end;gap:10px}
+.ph-spotrow[hidden]{display:none}
+.ph-spotrow label{flex:1;display:flex;flex-direction:column;gap:4px}
+.ph-edacts .btn.on{background:var(--accent);color:#fff;border-color:transparent}

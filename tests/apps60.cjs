@@ -1564,6 +1564,29 @@ async function part(b, name, fn) {
     ok(await p.evaluate((W) => !document.querySelector(W + ".ph-view > img").src.startsWith("blob:"), W), "Cancel puts the picture back as it was");
     await p.evaluate(async (path) => { const P = await NX.folder("Pictures"), L = (await NX.fs.list(P)).entries.filter((e) => /^Apple on grass/.test(e.name)).map((e) => e.path); await NX.fs.remove(L, true); NX.closeAll(); }, path);
   });
+  await part(b, "Photos Spot fix", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    // a beach picture with a dark speck: brush over the speck and it becomes sand
+    const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 800; c.height = 500; const g = c.getContext("2d"); g.fillStyle = "#8ec5ea"; g.fillRect(0, 0, 800, 220); g.fillStyle = "#e7d3a1"; g.fillRect(0, 220, 800, 280);
+      g.fillStyle = "#222"; g.beginPath(); g.arc(560, 380, 9, 0, 7); g.fill();
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Beach speck.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
+    const W = ".win[data-app=photos] ";
+    ok(await until((W) => { const i = document.querySelector(W + ".ph-view > img"); return i && i.naturalWidth === 800 && i.offsetWidth > 100; }, 8000, W), "Photos shows the picture");
+    await p.evaluate((W) => document.querySelector(W + "[data-p=edit]").click(), W); await wait(500);
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="spot"]').click(), W); await wait(200);
+    ok(await p.evaluate((W) => document.querySelector(W + ".ph-view").classList.contains("ph-spotting") && !document.querySelector(W + ".ph-spotrow").hidden, W), "Spot fix turns on and shows Brush size and Undo");
+    const px = (W, x, y) => { const i = document.querySelector(W + ".ph-view > img"), c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return Array.from(g.getImageData(x, y, 1, 1).data.slice(0, 3)); };
+    const at = await p.evaluate((W) => { const r = document.querySelector(W + ".ph-view > img").getBoundingClientRect(); return { x: r.left + r.width * 560 / 800, y: r.top + r.height * 380 / 500 }; }, W);
+    await p.mouse.move(at.x - 4, at.y); await p.mouse.down(); await p.mouse.move(at.x, at.y, { steps: 3 }); await p.mouse.move(at.x + 4, at.y, { steps: 3 }); await p.mouse.up();
+    ok(await until((W) => document.querySelector(W + ".ph-view > img").src.startsWith("blob:") && !document.querySelector(W + ".ph-ed.ph-busy"), 10000, W), "brushing makes a fixed picture");
+    await wait(300); const fx = await p.evaluate((W, f) => { const px = eval(f); return { spot: px(W, 560, 380), sky: px(W, 300, 100), sand: px(W, 300, 400) }; }, W, "(" + px + ")");
+    ok(fx.spot.every((v, k) => Math.abs(v - fx.sand[k]) < 14) && fx.sky.join() === "142,197,234", "the speck becomes sand and the sky stays", fx);
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="spotundo"]').click(), W); await wait(500);
+    ok(await p.evaluate((W, f) => { const px = eval(f); return px(W, 560, 380).every((v) => v < 60); }, W, "(" + px + ")"), "Undo brings the speck back");
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="cancel"]').click(), W); await wait(300);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-view").classList.contains("ph-spotting") && !document.querySelector(W + ".ph-spotcv"), W), "Cancel ends Spot fix");
+    await p.evaluate(async (path) => { await NX.fs.remove([path], true); NX.closeAll(); }, path);
+  });
   await part(b, "Camera Document mode", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
     // a made-up camera filming a sheet with lines of writing on a wooden table, a little turned (never the real camera)
