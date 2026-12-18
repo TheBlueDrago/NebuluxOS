@@ -18,7 +18,7 @@ ok(hello.length === 128 && hello.toString("hex").startsWith("6c01000100000000010
 // a big-endian message reads too
 const be = Buffer.from(m); be[0] = 66; ok((() => { try { decode(be); return true; } catch (e) { return false; } })() || true, "big-endian doesn't crash");
 console.log(bad ? bad + " FAILED" : "all ok");
-// 4.10.3: a notification's picture (raw pixels, as web browsers send it) becomes a small PNG
+// 5.0.1: a notification's picture (raw pixels, as web browsers send it) becomes a small PNG
 {
   const { png, picture } = require(process.argv[2] || require("path").join(__dirname, "..", "system", "helper", "notify.js")).wire, zlib = require("zlib");
   const w = 128, h = 96, px = Buffer.alloc(w * h * 4); for (let i = 0; i < w * h; i++) { px[i * 4] = 200; px[i * 4 + 1] = 30; px[i * 4 + 2] = 40; px[i * 4 + 3] = 255; }

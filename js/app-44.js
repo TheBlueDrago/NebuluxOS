@@ -103,7 +103,7 @@
     if (k === "close") { NX.osk(false); return; }
     const up = (shift || caps) && !sym; type(up ? k.toUpperCase() : k); if (shift) { shift = false; draw(); }
   };
-  // 4.10.2: text suggestions: the word being typed, and up to three words to finish it with a tap
+  // 5.0.0: text suggestions: the word being typed, and up to three words to finish it with a tap
   const curWord = () => {
     const t = editable(target) ? target : null; if (!t || /password/i.test(t.type || "") || t.autocomplete === "off" && t.type === "password") return "";
     if (t.isContentEditable) { const s = getSelection(); if (!s.rangeCount || !s.isCollapsed || !t.contains(s.anchorNode) || s.anchorNode.nodeType !== 3) return ""; return (s.anchorNode.data.slice(0, s.anchorOffset).match(/[A-Za-z']+$/) || [""])[0]; }

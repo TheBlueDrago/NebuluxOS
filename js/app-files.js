@@ -500,7 +500,7 @@
         { const pb = $(".fx-tools [data-t=preview]"); if (pb) pb.classList.toggle("on", NX.data("fx-pv", false)); }
         $(".fx-tools").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => act(b.dataset.t)));
         const sb = $(".fx-tools [data-t=sort]"); if (sb) sb.onclick = () => { const r = sb.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, [["name", "Name"], ["date", "Date changed"], ["type", "Type"], ["size", "Size"]].map(([k, t2]) => [t2, () => setSort(k), sort.k === k ? "check" : "blank"]).concat([["", null], ["Ascending", () => { if (sort.d < 0) setSort(sort.k); }, sort.d > 0 ? "check" : "blank"], ["Descending", () => { if (sort.d > 0) setSort(sort.k); }, sort.d < 0 ? "check" : "blank"]])); };
-        // 4.10.2: See more: Select all, Select none, Invert selection
+        // 5.0.0: See more: Select all, Select none, Invert selection
         const mb = $(".fx-tools [data-t=more]"); if (mb) mb.onclick = () => { const r = mb.getBoundingClientRect(), vis = () => (q ? all().filter((x) => x.name.toLowerCase().includes(q)) : items).map((x) => x.path || x.id); NX.menu(r.right - 200, r.bottom + 4, [["Select all", () => { sel = new Set(vis()); marks(); }, "check"], ["Select none", () => { sel = new Set(); marks(); }], ["Invert selection", () => { const was = sel; sel = new Set(vis().filter((p) => !was.has(p))); marks(); }]]); };
         const vb = $(".fx-tools [data-t=view]"); if (vb) vb.onclick = () => { const r = vb.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, viewItems()); };
         const nb = $(".fx-tools [data-t=new]"); if (nb) nb.onclick = () => { const r = nb.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, [["Folder", () => act("newfolder"), "folder"], ["", null], ["Text document", () => act("newtext"), "file"], ...(NX.apps.write ? [["Document", () => act("newdoc"), "write"], ["Spreadsheet", () => act("newsheet"), "sheets"], ["Presentation", () => act("newslides"), "slides"]] : [])]); };
@@ -769,7 +769,7 @@
           M.push(["", null]);
           if (!isTrash() && !isTag() && !isRecent() && !isGal() && cur) M.push(["Properties", () => props({ name: NX.fs.base(cur) || cur, path: cur, dir: true, kind: "folder" })]);
           if (NX.apps.terminal && !isTag() && !isRecent() && !isGal()) M.push(["Open in Terminal", () => NX.open("terminal", { path: cur })]);
-          // Select all, Select none and Invert selection (4.10.2), like the See more menu
+          // Select all, Select none and Invert selection (5.0.0), like the See more menu
           if (items.length) { const vis = () => (q ? all().filter((x) => x.name.toLowerCase().includes(q)) : items).map((x) => x.path || x.id); M.push(["Select all", () => { sel = new Set(vis()); marks(); }, "check"]); if (sel.size) M.push(["Select none", () => { sel = new Set(); marks(); }]); M.push(["Invert selection", () => { const was = sel; sel = new Set(vis().filter((p) => !was.has(p))); marks(); }]); }
         }
         if (M.length) NX.menu(ev.clientX, ev.clientY, M);

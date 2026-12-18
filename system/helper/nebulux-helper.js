@@ -226,7 +226,7 @@ const api = {
     if (p.ok) { await run("pactl", ["set-sink-mute", "@DEFAULT_SINK@", v ? "0" : "1"], 4000); return { ok: true }; }
     await run("amixer", ["-q", "-M", "sset", "Master", v + "%", v ? "unmute" : "mute"]); return { ok: true };
   },
-  // the microphone: mute or unmute it (the laptop's microphone key). 4.10.2: mic.js replaces this with one that
+  // the microphone: mute or unmute it (the laptop's microphone key). 5.0.0: mic.js replaces this with one that
   // also picks the microphone and its volume (and still takes { mute })
   async "POST /mic"(b) {
     const mute = !!b.mute; if (FAKE) { fake.micMuted = mute; return { ok: true, muted: mute }; }

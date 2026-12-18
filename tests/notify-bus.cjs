@@ -1,4 +1,4 @@
-// Nebulux OS 4.10.2: the notification server against a stand-in session bus (the real bus is checked by the boot test).
+// Nebulux OS 5.0.0: the notification server against a stand-in session bus (the real bus is checked by the boot test).
 // The stand-in answers the sign-in, Hello and RequestName like dbus-daemon, then sends a Notify the way a web browser does.
 "use strict";
 const net = require("net"), path = require("path"), { encode, decode } = require(path.join(__dirname, "..", "system", "helper", "notify.js")).wire;

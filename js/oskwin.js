@@ -21,7 +21,7 @@
   el.addEventListener("pointerdown", (e) => { e.preventDefault(); const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k; b.classList.add("down"); setTimeout(() => b.classList.remove("down"), 120); press(k); stop(); if (/^(bs|left|right)$/.test(k)) rep = setTimeout(() => { rep = setInterval(() => press(k), 90); }, 450); });
   for (const n of ["pointerup", "pointercancel", "pointerleave"]) addEventListener(n, stop);
   for (const n of ["contextmenu", "dragstart", "keydown"]) addEventListener(n, (e) => e.preventDefault(), true);
-  // 4.10.2: text suggestions for the word being typed (Nebulux OS works them out and types the one you tap)
+  // 5.0.0: text suggestions for the word being typed (Nebulux OS works them out and types the one you tap)
   let sug = []; const strip = () => { const b = el.querySelector(".ok-sug"); if (!b) return; el.classList.toggle("has-sug", sug.length > 0); b.innerHTML = sug.map((w) => `<button type="button" data-sug="${esc(w)}" aria-label="Type ${esc(w)}">${esc(w)}</button>`).join(""); };
   el.addEventListener("pointerdown", (e) => { const s = e.target.closest("[data-sug]"); if (s) { e.preventDefault(); e.stopImmediatePropagation(); ch.postMessage({ pick: s.dataset.sug }); } }, true);
   ch.onmessage = (e) => { if (e.data && Array.isArray(e.data.sug)) { sug = e.data.sug.slice(0, 3).map(String); strip(); return; } const k = e.data && e.data.look; if (k) { const r = document.documentElement; r.dataset.theme = k.theme || "dark"; r.className = k.cls || ""; r.style.cssText = k.css || ""; shift = caps = sym = false; draw(); } };

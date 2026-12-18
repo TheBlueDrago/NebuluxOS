@@ -11,10 +11,10 @@
     const w = Math.ceil((el.offsetWidth || r.width) * k), h = Math.ceil((el.offsetHeight || r.height) * k), key = kind + w + "x" + h; if (on !== key) { on = key; api("/pop", { on: true, kind, w, h }); } clearTimeout(off); off = setTimeout(hide, ms);
   }
   const toast = NX.toast; NX.toast = (text, act, pic) => { toast(text, act, pic); if (!NX.me || NX.prefs().dnd || !NX.xfront || NX.autoQuiet()) return; const go = typeof act === "function" ? act : null, el = document.querySelector("#toasts .toast:last-child"), ms = Math.max(3.2, +NX.prefs().toastSecs || 3.2) * 1000;
-    // over a full-screen video or game it waits in the notification center instead (4.10.3)
+    // over a full-screen video or game it waits in the notification center instead (5.0.1)
     if (NX.prefs().dndFull === false) { show(el, "msg", ms, go); return; } NX.api("GET", "/windows/fullfront").catch(() => ({})).then((r) => { if (!r.full && el && el.isConnected) show(el, "msg", ms, go); }); };
   NX.popEl = (el, ms, act) => show(el, "msg", ms, act);
-  // 4.10.2: notifications from websites (Gmail, chats...) and Linux apps come in through the helper; clicking one opens
+  // 5.0.0: notifications from websites (Gmail, chats...) and Linux apps come in through the helper; clicking one opens
   // what it was about (the app that sent it is told)
   NX.extNotify = async (n) => { if (!n || !NX.me) return; const p = NX.prefs(), seen = (p.notifySeen || []).filter((x) => x !== n.app);
     if ((p.notifySeen || [])[0] !== n.app) NX.setPref("notifySeen", [n.app, ...seen].slice(0, 24)); // listed in Settings > Accessibility > Notifications from apps and websites

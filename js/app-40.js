@@ -393,7 +393,7 @@
     const frame = (t) => { if (!star) return; next();
       if (t - last < (star.sh ? 0 : 70)) return; last = t; // 4.8.6: about 12 frames a second is plenty for slow twinkling (a shooting star gets full speed)
       // a window that covers (almost) the whole screen hides it anyway, so it rests (4.8.6: not only maximized ones)
-      // 4.10.2: it also rests while the screen is locked and after 3 minutes with no mouse or keys (saves battery)
+      // 5.0.0: it also rests while the screen is locked and after 3 minutes with no mouse or keys (saves battery)
       star.rest = true; if (Date.now() - starIn > 180000 || !(document.getElementById("lock") || {}).hidden) return;
       const cover = NX.topWin && NX.topWin(); if (cover && (cover.max || (cover.el && !cover.min && cover.el.offsetWidth * cover.el.offsetHeight > innerWidth * innerHeight * 0.8))) return; star.rest = false;
       g.clearRect(0, 0, cv.width, cv.height);
@@ -1032,7 +1032,7 @@ NX.holidayGreeting = () => {
     const limit = (now || Date.now()) - 30 * 86400000;
     const old = ((await NX.fs.trash().catch(() => ({ entries: [] }))).entries || []).filter((e) => { const t = Date.parse(e.deleted); return isFinite(t) && t < limit; }).map((e) => e.id);
     if (old.length) { await NX.trashPurge(old); if (NX.binCheck) NX.binCheck(); }
-    // 4.10.2: and, if picked, moves files in Downloads that haven't changed for that many days to the Recycle Bin
+    // 5.0.0: and, if picked, moves files in Downloads that haven't changed for that many days to the Recycle Bin
     let moved = 0; const days = +NX.prefs().dlClean || 0;
     if (days > 0 && NX.folder && NX.fs.remove) try {
       const D = await NX.folder("Downloads"), cut = (now || Date.now()) - days * 86400000;

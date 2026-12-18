@@ -64,7 +64,7 @@ module.exports = ({ api, run, FAKE, event }) => {
     const g = Math.round(+b.group); if (!(g >= 0 && g < layouts.length)) throw new Error("That keyboard isn't added.");
     if (FAKE) { group = g; event({ kb: { group, layouts } }); return { ok: true, group }; }
     if (!w) watch(); if (!w) throw new Error("The keyboard couldn't be changed.");
-    // 4.10.2: wait for the watcher to start (it can take a few seconds on a slow computer), then for the change
+    // 5.0.0: wait for the watcher to start (it can take a few seconds on a slow computer), then for the change
     for (let i = 0; i < 40 && w && !heard; i++) await sleep(150);
     if (!w || !heard) throw new Error("The keyboard couldn't be changed." + (why ? " (" + why.trim().split("\n").pop().slice(0, 120) + ")" : ""));
     w.stdin.write(g + "\n");
