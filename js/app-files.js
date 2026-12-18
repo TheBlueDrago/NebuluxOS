@@ -426,8 +426,15 @@
           (NX.native ? `<h4>USB drives</h4>` + (drives.length ? drives.map((d) => d.mount ? row(d.mount, "fusb", d.label, `<i class="fx-eject" role="button" tabindex="0" data-eject="${NX.esc(d.dev)}" title="Eject ${NX.esc(d.label)}" aria-label="Eject ${NX.esc(d.label)}">${NX.icon("eject", 14)}</i>`) : `<button class="fx-place" data-mount="${NX.esc(d.dev)}">${NX.icon("fusb", 18)}<span>${NX.esc(d.label)}</span></button>`).join("") : `<p class="fx-none">Plug in a USB drive and it shows up here.</p>`) : "");
         $(".fx-side").querySelectorAll("[data-go]").forEach((b) => (b.onclick = (e) => { if (e.target.closest("[data-eject]")) return; go(b.dataset.go); }));
         $(".fx-side").querySelectorAll("[data-go]").forEach((b) => { const pin = pins.find((x) => x.path === b.dataset.go); if (pin && b.querySelector("svg") && b.previousElementSibling && b.closest(".fx-side")) b.oncontextmenu = (e) => { if (!NX.data("fx-pins", []).some((x) => x.path === b.dataset.go)) return; e.preventDefault(); e.stopPropagation(); NX.menu(e.clientX, e.clientY, [["Open", () => go(pin.path)], ["Open in new tab", () => tabNew(pin.path)], ["Unpin from Quick access", () => pinFolder(pin, false)]]); }; });
+        $(".fx-side").querySelectorAll("[data-go], [data-mount]").forEach((b) => { const d = drives.find((x) => (b.dataset.mount ? x.dev === b.dataset.mount : x.mount && x.mount === b.dataset.go)); if (d) b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); NX.menu(e.clientX, e.clientY, [["Open", () => (d.mount ? go(d.mount) : b.click())], ...(d.mount ? [["Eject " + d.label, () => { const x = b.querySelector("[data-eject]"); if (x) x.click(); }, "eject"]] : []), ["", null], ["Format...", () => formatIt(d), "fusb"]]); }; });
         $(".fx-side").querySelectorAll("[data-mount]").forEach((b) => (b.onclick = async () => { try { const r = await NX.fs.mount(b.dataset.mount); await side(); go(r.mount); } catch (e) { err(e); } }));
         $(".fx-side").querySelectorAll("[data-eject]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); const d = drives.find((x) => x.dev === b.dataset.eject); try { await NX.fs.eject(b.dataset.eject); NX.toast("It's safe to take out " + (d ? d.label : "the drive") + " now."); if (d && cur && cur.startsWith(d.mount)) go(HOME, true); else side(); } catch (er) { err(er); } }));
+      }
+      // 4.10.0: Format a USB drive (right-click it). Afterwards File Explorer opens it again under its new name.
+      async function formatIt(d) {
+        const inIt = d.mount && cur && cur.startsWith(d.mount);
+        const r = await NX.formatDrive(body, d); if (!r) return;
+        await side(); if (r.mount && (inIt || cur === HOME)) go(r.mount, true); else if (inIt) go(HOME, true);
       }
       function crumbs() {
         const c = $(".fx-crumbs");
@@ -529,7 +536,7 @@
         if (rec) rec.insertAdjacentHTML("beforebegin", html); else listEl.insertAdjacentHTML("beforeend", html);
         listEl.querySelectorAll("[data-dgo]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); go(b.dataset.dgo); }));
         // right-click a USB drive: Open or Eject
-        listEl.querySelectorAll("[data-ddev]").forEach((b) => (b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const d = drives.find((x) => x.dev === b.dataset.ddev); if (!d) return; NX.menu(e.clientX, e.clientY, [["Open", () => go(d.mount)], ["Open in new tab", () => tabNew(d.mount)], ["Eject " + d.label, async () => { try { await NX.fs.eject(d.dev); NX.toast("It's safe to take out " + d.label + " now."); side(); } catch (er) { err(er); } }, "eject"]]); }));
+        listEl.querySelectorAll("[data-ddev]").forEach((b) => (b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const d = drives.find((x) => x.dev === b.dataset.ddev); if (!d) return; NX.menu(e.clientX, e.clientY, [["Open", () => go(d.mount)], ["Open in new tab", () => tabNew(d.mount)], ["Eject " + d.label, async () => { try { await NX.fs.eject(d.dev); NX.toast("It's safe to take out " + d.label + " now."); side(); } catch (er) { err(er); } }, "eject"], ["", null], ["Format...", () => formatIt(d), "fusb"]]); }));
         listEl.querySelectorAll("[data-dmount]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); try { const r = await NX.fs.mount(b.dataset.dmount); await side(); go(r.mount); } catch (er) { err(er); } }));
       }
       function render() {

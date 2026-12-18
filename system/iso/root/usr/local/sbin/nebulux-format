@@ -1,0 +1,48 @@
+#!/bin/sh
+# Nebulux OS: formats a USB drive or memory card (File Explorer > Format). It formats one volume, the way Windows does,
+# and only on a removable drive: never the drive Nebulux OS started from, never one the system is using.
+#   nebulux-format /dev/sdb1 fat32|exfat|ntfs LABEL
+set -u
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+DEV="${1:-}"; FS="${2:-}"; LABEL="${3:-}"
+no() { echo "$2" >&2; exit "$1"; }
+case "$DEV" in
+  /dev/sd[a-z]|/dev/sd[a-z][0-9]|/dev/sd[a-z][0-9][0-9]|/dev/mmcblk[0-9]|/dev/mmcblk[0-9]p[0-9]|/dev/mmcblk[0-9]p[0-9][0-9]) ;;
+  *) no 2 "That isn't a drive." ;;
+esac
+[ -b "$DEV" ] || no 2 "That drive isn't plugged in any more."
+case "$FS" in fat32|exfat|ntfs) ;; *) no 2 "Pick FAT32, exFAT or NTFS." ;; esac
+case "$LABEL" in *[!A-Za-z0-9\ _-]*) no 2 "Use letters, numbers, spaces, - and _ in the name." ;; esac
+TYPE=$(lsblk -dno TYPE "$DEV" 2>/dev/null)
+if [ "$TYPE" = part ]; then
+  DISK="/dev/$(lsblk -dno PKNAME "$DEV" 2>/dev/null)"
+elif [ "$TYPE" = disk ]; then
+  DISK="$DEV"
+  [ "$(lsblk -nro NAME "$DEV" | wc -l)" -le 1 ] || no 2 "Pick one of the drive's parts, not the whole drive."
+else
+  no 2 "That isn't a drive."
+fi
+[ -b "$DISK" ] || no 2 "That isn't a drive."
+B=$(basename "$DISK")
+RM=$(cat "/sys/block/$B/removable" 2>/dev/null); TRAN=$(lsblk -dno TRAN "$DISK" 2>/dev/null | tr -d ' '); HP=$(lsblk -dno HOTPLUG "$DISK" 2>/dev/null | tr -d ' ')
+[ "$RM" = 1 ] || [ "$TRAN" = usb ] || [ "$HP" = 1 ] || no 3 "Only USB drives and memory cards can be formatted here."
+# never the drive Nebulux OS started from
+LIVE=$(findmnt -no SOURCE /run/live/medium 2>/dev/null)
+if [ -n "$LIVE" ]; then
+  LDISK="/dev/$(lsblk -dno PKNAME "$LIVE" 2>/dev/null)"
+  if [ "$LDISK" = "$DISK" ] || [ "$LIVE" = "$DISK" ]; then no 4 "That's the drive Nebulux OS is running from, so it can't be formatted."; fi
+fi
+# never a drive the system is using
+if lsblk -nro MOUNTPOINT "$DISK" 2>/dev/null | grep -Eq '^(/|/boot.*|/home.*|/usr.*|/var.*|/run/live.*|\[SWAP\])$'; then no 4 "The system is using that drive, so it can't be formatted."; fi
+# let go of it, then format
+if findmnt -rno TARGET --source "$DEV" >/dev/null 2>&1; then umount "$DEV" 2>/dev/null || no 5 "A file on the drive is still open. Close it and try again."; fi
+SIZE=$(lsblk -bdno SIZE "$DEV" 2>/dev/null | tr -d ' ')
+wipefs -aq "$DEV" >/dev/null 2>&1 || true
+case "$FS" in
+  fat32) L=$(printf '%s' "${LABEL:-USB DRIVE}" | tr '[:lower:]' '[:upper:]' | cut -c1-11)
+         if [ "${SIZE:-0}" -ge 268435456 ]; then mkfs.vfat -F 32 -n "$L" "$DEV" >/dev/null 2>&1; else mkfs.vfat -n "$L" "$DEV" >/dev/null 2>&1; fi ;;
+  exfat) mkfs.exfat -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-15)" "$DEV" >/dev/null 2>&1 ;;
+  ntfs)  mkfs.ntfs -f -Q -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-32)" "$DEV" >/dev/null 2>&1 ;;
+esac || no 6 "The drive couldn't be formatted. It may be locked, or broken."
+udevadm settle -t 10 >/dev/null 2>&1 || true
+echo ok

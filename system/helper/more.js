@@ -349,6 +349,34 @@ module.exports = function more({ api, run, FAKE, event }) {
     return { ok: true };
   };
 
+  // 4.10.0: Format a USB drive or memory card (File Explorer > Format). The root script checks again that it is a
+  // removable drive, not the one Nebulux OS started from and not one the system is using.
+  api["POST /drives/format"] = async (b) => {
+    const fsys = ["fat32", "exfat", "ntfs"].includes(b.fs) ? b.fs : null; if (!fsys) throw new Error("Pick FAT32, exFAT or NTFS.");
+    const name = String(b.name || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trim().slice(0, fsys === "fat32" ? 11 : fsys === "exfat" ? 15 : 32) || "USB Drive";
+    if (copyJob) throw new Error("Wait for the copy to finish before you format a drive.");
+    const d = await findDrive(b.dev);
+    if (FAKE) {
+      if (fakeDrive.mounted) for (const f of fs.readdirSync(fakeDrive.mounted)) fs.rmSync(path.join(fakeDrive.mounted, f), { recursive: true, force: true });
+      const dir = path.join(MEDIA, name); if (fakeDrive.mounted && fakeDrive.mounted !== dir) { try { fs.renameSync(fakeDrive.mounted, dir); } catch (e) { fs.mkdirSync(dir, { recursive: true }); } }
+      Object.assign(fakeDrive, { label: fsys === "fat32" ? name.toUpperCase() : name, fs: fsys === "fat32" ? "vfat" : fsys, mounted: dir }); driveRoots.add(dir);
+      return { ok: true, label: fakeDrive.label, mount: dir };
+    }
+    if (d.mount) await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000);
+    const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", d.dev, fsys, name], 15 * 60000);
+    if (!r.ok) throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be formatted.");
+    let mount = null; try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* formatted, just not opened */ }
+    const now = (await drives()).find((x) => x.dev === d.dev) || {};
+    return { ok: true, label: now.label || name, mount };
+  };
+  // the boot test plugs in a second stick named FORMATME: format it as exFAT, then check the new name and that it opens
+  api["POST /drives/format-selftest"] = async () => {
+    const d = (await drives()).find((x) => x.label === "FORMATME"); if (!d) return "no test stick";
+    const r = await api["POST /drives/format"]({ dev: d.dev, fs: "exfat", name: "Nebulux Test" });
+    const now = (await drives()).find((x) => x.dev === d.dev) || {};
+    return r.ok && now.fs === "exfat" && now.label === "Nebulux Test" && r.mount ? "exfat-ok" : "wrong: " + JSON.stringify(now);
+  };
+
   // ---------- does this USB keep changes (a persistent partition made by Rufus)? ----------
   api["GET /system"] = async () => {
     if (FAKE) return { persistent: process.env.NX_FAKE_PERSIST !== "0" };

@@ -36,6 +36,7 @@ chmod 755 /usr/local/sbin/nebulux-secure
 chmod 440 /etc/sudoers.d/nebulux-secure
 visudo -cf /etc/sudoers.d/nebulux-secure
 chown root:root /usr/local/sbin/nebulux-family /etc/sudoers.d/nebulux-family; chmod 755 /usr/local/sbin/nebulux-family; chmod 440 /etc/sudoers.d/nebulux-family; visudo -cf /etc/sudoers.d/nebulux-family
+chown root:root /usr/local/sbin/nebulux-format /etc/sudoers.d/nebulux-format; chmod 755 /usr/local/sbin/nebulux-format; chmod 440 /etc/sudoers.d/nebulux-format; visudo -cf /etc/sudoers.d/nebulux-format
 # the firewall is on from the start: nothing from outside gets in, except Phone Share and printer finding
 ufw default deny incoming >/dev/null 2>&1 || true
 ufw default allow outgoing >/dev/null 2>&1 || true

@@ -1,0 +1,2 @@
+# Nebulux OS: File Explorer can format a USB drive or memory card (the script refuses the start-up drive and system drives)
+nebulux ALL=(root) NOPASSWD: /usr/local/sbin/nebulux-format

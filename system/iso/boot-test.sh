@@ -35,10 +35,12 @@ printf 'hello from the usb\n' > /tmp/nxhello.txt; mcopy -i /tmp/nxusb.img /tmp/n
 mcopy -i /tmp/nxusb.img "$(dirname "$0")/splash.png" ::clip.avi # the video player opens it (it reads what a file is, not its name)
 boot() { # BIOS or UEFI
   MODE="$1"; rm -f /tmp/qmon /tmp/qmp
+  rm -f /tmp/nxfmt.img; truncate -s 64M /tmp/nxfmt.img; mkfs.vfat -n FORMATME /tmp/nxfmt.img >/dev/null # a second stick, for Format (made new for each start)
   local fw=""; [ "$MODE" = uefi ] && fw="-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd"
   qemu-system-x86_64 $ACCEL -m 4096 -smp 2 $fw -cdrom "$ISO" -boot d -vga std -display none \
     -device qemu-xhci -device usb-tablet -nic user,model=virtio-net-pci \
     -drive if=none,id=stick,format=raw,file=/tmp/nxusb.img -device usb-storage,drive=stick,removable=on \
+    -drive if=none,id=stick2,format=raw,file=/tmp/nxfmt.img -device usb-storage,drive=stick2,removable=on \
     -monitor unix:/tmp/qmon,server,nowait -qmp unix:/tmp/qmp,server,nowait -serial file:"$SHOTS/$MODE-serial.log" &
   QPID=$!; T0=$(date +%s)
   sleep 8; shot 1-bootmenu
@@ -73,7 +75,7 @@ boot() { # BIOS or UEFI
   if grep -aq "NEBULUX-HW heic: ok" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): iPhone photos (.heic) can be shown"; else echo "FAIL ($MODE): the .heic converter is missing"; FAILS=$((FAILS + 1)); fi
   if grep -aq "NEBULUX-HW player: ok" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): the video player is installed"; else echo "FAIL ($MODE): the video player is missing ($(grep -a "NEBULUX-HW player" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
   for _ in $(seq 1 20); do grep -aq "NEBULUX-HW printing" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
-  for P in "printing: ok|printing is ready" "zram: ok|part of the memory is compressed" "earlyoom and avahi: active active|the memory guard and the printer finder run" "firewall: on phoneshare finder|the firewall is on and lets Phone Share and printer finding through" "virus-scan: found|the virus scanner finds a test sample" "scanner: ok|the scanner programs are there" "family-filter: on-off|the family web filter turns on and off" "vpn: ok openvpn|VPN files (WireGuard and OpenVPN) can be added" "remote-desktop: ok|Remote Desktop (FreeRDP) is there" "event-log: ok|Event Viewer can read the system log"; do
+  for P in "printing: ok|printing is ready" "zram: ok|part of the memory is compressed" "earlyoom and avahi: active active|the memory guard and the printer finder run" "firewall: on phoneshare finder|the firewall is on and lets Phone Share and printer finding through" "virus-scan: found|the virus scanner finds a test sample" "scanner: ok|the scanner programs are there" "family-filter: on-off|the family web filter turns on and off" "vpn: ok openvpn|VPN files (WireGuard and OpenVPN) can be added" "remote-desktop: ok|Remote Desktop (FreeRDP) is there" "event-log: ok|Event Viewer can read the system log" "drive-format: exfat-ok|File Explorer formats a USB stick (exFAT, with a new name)"; do
     if grep -aqF "NEBULUX-HW ${P%%|*}" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): ${P##*|}"; else echo "FAIL ($MODE): ${P##*|} ($(grep -a "NEBULUX-HW ${P%%:*}" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
   done
   # the mouse: one click on the Settings icon on the desktop opens Settings
