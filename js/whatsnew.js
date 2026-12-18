@@ -1,8 +1,14 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "5.0.2";
+  NX.version = "5.0.3";
   NX.whatsNew = [
+    ["Restore points", "Settings > System > Recovery keeps copies of your settings, made before updates, before Reset settings and once a day. Go back to one if something changed that you did not want. Your files stay as they are."],
+    ["Snap groups", "Windows you snap side by side stay together: point at one of them on the taskbar and pick Snap group to bring them all back where they were."],
+    ["Recently added apps", "Apps you add from the Store show first in Start under Recommended until you open them. Settings > Personalization can turn it off."],
+    ["More in Quick Settings", "Quick Settings has Mobile hotspot, Project and, with two or more keyboards, a Keyboard layout button."],
+    ["Edit in Paint", "Right-click a picture in Photos, or open its More menu, and pick Edit in Paint to draw or write on it."],
+    ["Copy progress on the taskbar", "While File Explorer copies or moves files, or the Store installs an app, a green bar under its taskbar icon shows how far along it is."],
     ["App history", "Task Manager has an App history tab: how long each app kept the processor busy over the last week, and how much of that was on battery. Delete usage history clears it."],
     ["Battery usage by app", "Settings > System > Power & battery shows which apps used the battery in the last 24 hours or 7 days."],
     ["Linux apps from the internet", "An AppImage you download opens with a double-click, after the same safety question as a Windows program. A .deb, .rpm, .snap or .flatpakref file offers the same app from the Nebulux Store."],
@@ -534,6 +540,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Media controls"); // what came before 5.0.2 (5.0.1 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "App history"); // what came before 5.0.3 (5.0.2 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
