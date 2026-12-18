@@ -99,7 +99,7 @@
         body.querySelectorAll("[data-app-open]").forEach((b) => (b.onclick = () => { view = "app:" + b.dataset.appOpen; draw(); }));
         const si = body.querySelector(".st-search input"); si.oninput = () => { q = si.value.trim().toLowerCase(); if (view.startsWith("app:") || view === "library") view = "all"; const pos = si.selectionStart; draw(); const n = body.querySelector(".st-search input"); n.focus(); n.setSelectionRange(pos, pos); };
       }
-      win.onopts = (o) => { if (o.app) { view = "app:" + o.app; draw(); } };
+      win.onopts = (o) => { if (o.app) { view = "app:" + o.app; draw(); } else if (o.q) { q = String(o.q).trim().toLowerCase().slice(0, 60); view = "all"; draw(); } };
       const onPref = (e) => { if (e.detail === "installed") draw(); };
       document.addEventListener("nx:prefs", onPref); win.onclose = () => document.removeEventListener("nx:prefs", onPref);
       draw();
