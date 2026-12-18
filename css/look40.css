@@ -475,7 +475,7 @@ body:has(#lock:not([hidden]):not(.out)) #toasts{display:none}
 /* ---------- Weather: the animated sky ---------- */
 .wa-now{position:relative;overflow:hidden;isolation:isolate}
 .wa-now>*:not(.wx-sky){position:relative;z-index:1}
-.wx-sky{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden}
+.wx-sky{position:absolute;inset:0;z-index:0;pointer-events:none;overflow:hidden;container-type:size}
 .wa-now[data-sky]{border-color:#ffffff22;color:#fff}
 .wa-now[data-sky] small,.wa-now[data-sky] dt{color:#ffffffc0}
 .wa-now[data-sky=clear][data-day="1"]{background:linear-gradient(160deg,#2f7be6,#5aa8f5 55%,#8cc8ff)}
@@ -489,10 +489,11 @@ body:has(#lock:not([hidden]):not(.out)) #toasts{display:none}
 @keyframes wxSun{to{transform:scale(1.1)}}
 .wx-star{position:absolute;width:2px;height:2px;border-radius:50%;background:#fff;transform:scale(var(--z));animation:wxTw 4s ease-in-out infinite}
 @keyframes wxTw{50%{opacity:.25}}
-.wx-cloud{position:absolute;left:-40%;width:260px;height:80px;border-radius:50px;background:#ffffff2e;filter:blur(6px);transform:scale(var(--z));animation:wxCloud linear infinite}
+/* 5.0.3: clouds drift with translate (the graphics chip moves them; left made the page restyle every frame) */
+.wx-cloud{position:absolute;left:0;translate:-40cqw 0;width:260px;height:80px;border-radius:50px;background:#ffffff2e;filter:blur(6px);transform:scale(var(--z));animation:wxCloud linear infinite}
 .wx-cloud::before,.wx-cloud::after{content:"";position:absolute;border-radius:50%;background:inherit}
 .wx-cloud::before{width:120px;height:120px;left:40px;top:-55px}.wx-cloud::after{width:90px;height:90px;left:130px;top:-35px}
-@keyframes wxCloud{to{left:120%}}
+@keyframes wxCloud{to{translate:120cqw 0}}
 .wx-drop{position:absolute;top:-20px;width:1.5px;height:18px;background:linear-gradient(#ffffff00,#cfe3ffaa);animation:wxDrop linear infinite}
 @keyframes wxDrop{to{transform:translate(-30px,340px)}}
 .wx-flake{position:absolute;top:-10px;width:6px;height:6px;border-radius:50%;background:#fff;opacity:.85;transform:scale(var(--z));animation:wxSnow linear infinite}
@@ -596,7 +597,7 @@ body:has(#lock:not([hidden]):not(.out)) #toasts{display:none}
 
 /* ---------- first-time setup and Add an account: livelier ---------- */
 .ob-card{border-radius:22px;box-shadow:0 40px 100px #000b,0 0 0 1px #ffffff1c,inset 0 1px 0 #ffffff1f;animation:updIn .5s var(--ease-spring,cubic-bezier(.2,1.3,.4,1))}
-.ob-art{background:linear-gradient(160deg,#5b2bd1,#7c5cff,#22a5c9,#c026d3,#5b2bd1);background-size:300% 300%;animation:obSky 14s ease-in-out infinite}
+.ob-art{background:linear-gradient(160deg,#5b2bd1,#7c5cff,#22a5c9,#c026d3,#5b2bd1);background-size:300% 300%;background-position:0% 30%}
 @keyframes obSky{0%{background-position:0% 30%}50%{background-position:100% 70%}100%{background-position:0% 30%}}
 .ob-art::before,.ob-art::after{content:"";position:absolute;border-radius:50%;filter:blur(30px);opacity:.55;pointer-events:none;animation:updOrb 9s ease-in-out infinite alternate}
 .ob-art::before{width:220px;height:220px;left:-60px;top:-50px;background:#f0abfc}.ob-art::after{width:240px;height:240px;right:-70px;bottom:-60px;background:#22d3ee;animation-delay:-4s}
