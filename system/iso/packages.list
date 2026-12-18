@@ -130,3 +130,9 @@ earlyoom
 # links between apps (4.8.8): a sign-in page goes back to the app that asked for it
 xdg-utils
 desktop-file-utils
+
+# Terminal (4.9.6): a text editor and a page viewer for full-window programs, Recycle Bin for del, Tab to finish names
+nano
+less
+libglib2.0-bin
+bash-completion
