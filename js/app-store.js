@@ -62,14 +62,16 @@
       };
       const install = async (id) => {
         if (busy[id] != null || isIn(id)) return;
+        // 5.0.3: a real app on its way shows how far along it is under the Store icon on the taskbar (the slowest one when there are several)
+        const tbp = () => { if (!NX.tbProgress) return; const L = Object.values(busy).filter((x) => typeof x === "number"); NX.tbProgress("store", L.length ? Math.min(...L) : null); };
         const a = NX.apps[id];
         if (NX.family && NX.family.storeAsk && !(await NX.family.storeAsk(id))) return;
         if (NX.native && a.native && NX.nativeOK) { // the real app, from Flathub
           if (!NX.online()) { NX.toast("Connect to the internet to get apps."); NX.shell.openWifi(); return; }
-          busy[id] = 3; draw(); if (NX.persistent === false) NX.toast("This USB doesn't save changes, so " + a.name + " will be gone after you turn the computer off.");
-          NX.installNative(id, (j) => { busy[id] = j.pct ? Math.max(3, j.pct) : Math.min(90, (busy[id] || 3) + 2); const bar = body.querySelector(`[data-app="${id}"] .st-prog i, .st-detail .st-prog i`); if (bar) bar.style.width = busy[id] + "%"; })
-            .then(() => { delete busy[id]; NX.install(id); NX.toast(a.name + " is installed. Find it in Start."); if (NX.wins.has("store")) draw(); })
-            .catch((e) => { delete busy[id]; NX.toast(e.message); if (NX.wins.has("store")) draw(); });
+          busy[id] = 3; draw(); tbp(); if (NX.persistent === false) NX.toast("This USB doesn't save changes, so " + a.name + " will be gone after you turn the computer off.");
+          NX.installNative(id, (j) => { busy[id] = j.pct ? Math.max(3, j.pct) : Math.min(90, (busy[id] || 3) + 2); const bar = body.querySelector(`[data-app="${id}"] .st-prog i, .st-detail .st-prog i`); if (bar) bar.style.width = busy[id] + "%"; tbp(); })
+            .then(() => { delete busy[id]; tbp(); NX.install(id); NX.toast(a.name + " is installed. Find it in Start."); if (NX.wins.has("store")) draw(); })
+            .catch((e) => { delete busy[id]; tbp(); NX.toast(e.message); if (NX.wins.has("store")) draw(); });
           return;
         }
         if (!a.url && a.native) { NX.toast(a.name + " installs on the real Nebulux OS (started from the USB)."); return; }
