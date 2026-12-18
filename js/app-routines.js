@@ -56,10 +56,11 @@
     finally { going.delete(r.id); const L = list(), x = L.find((q) => q.id === r.id); if (x && NX.me && NX.me.id === me) { x.ran = Date.now(); save(L); } }
   }
   const fire = (k, f) => { if (!NX.me || NX.me.guest) return; for (const r of list()) if (r.on && r.when && r.when.k === k && (!f || f(r.when))) run(r); };
-  let lastMin = "", power = null, low = new Set(), drives = null;
+  let lastMin = ""; const firedAt = new Map(); let power = null, low = new Set(), drives = null;
   const tick = (now) => {
     if (!NX.me) { power = null; return; } const d = now || new Date(), hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"), min = d.toDateString() + hm;
-    if (min !== lastMin) { lastMin = min; fire("time", (w) => w.at === hm && (!w.days || !w.days.length || w.days.includes(d.getDay()))); }
+    // each routine remembers the minute it last ran for, so it never runs twice for the same time
+    if (min !== lastMin) { lastMin = min; if (NX.me.guest) return; for (const r of list()) { const w = r.when; if (r.on && w && w.k === "time" && w.at === hm && (!w.days || !w.days.length || w.days.includes(d.getDay())) && firedAt.get(r.id) !== min) { firedAt.set(r.id, min); run(r); } } }
   };
   setInterval(() => tick(), 5000);
   document.addEventListener("nx:signin", (e) => { if (e.detail && e.detail.back) return; drives = null; power = null; low.clear(); setTimeout(() => fire("signin"), 2500); });
