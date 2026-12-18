@@ -393,6 +393,14 @@ const api = {
     for (const id of ids) { await run("xinput", ["set-prop", id, "libinput Accel Speed", accel], 3000); await run("xinput", ["set-prop", id, "libinput Left Handed Enabled", left ? "1" : "0"], 3000); } // devices without them just say no
     return { ok: true };
   },
+  // 5.0.2: how long a held key waits before it repeats, and how fast it repeats (Settings > Bluetooth & devices > Keyboard)
+  async "POST /keyrepeat"(b) {
+    const d = Math.round(+b.delay), r = Math.round(+b.rate); if (!(d >= 0 && d <= 3 && r >= 0 && r <= 10)) throw new Error("Pick a delay and a speed.");
+    const ms = 1000 - d * 250, hz = Math.round(2 + r * 2.8);
+    if (FAKE) { fake.keyrep = { ms, hz }; return { ok: true, ms, hz }; }
+    const x = await run("xset", ["r", "rate", String(ms), String(hz)], 4000); if (!x.ok) throw new Error("The keyboard couldn't be changed."); return { ok: true, ms, hz };
+  },
+  async "GET /fake/keyrepeat"() { if (!FAKE) throw new Error("Not found"); return fake.keyrep || {}; },
   async "GET /fake/mouse"() { if (!FAKE) throw new Error("Not found"); return { speed: fake.mouse, left: !!fake.mouseLeft }; },
   // the touchpad: tap to click, and which way two-finger scrolling moves the page
   async "POST /touchpad"(b) {

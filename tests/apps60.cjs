@@ -1281,6 +1281,19 @@ async function part(b, name, fn) {
     ok(await until(() => !!document.querySelector(".win[data-app=files] .fx-grp") || !!document.querySelector(".win[data-app=files] .fx-empty")), "Downloads is grouped by date to start with, like Windows");
     await p.evaluate(async (t) => { NX.closeAll(); NX.setData("fx-group", null); await NX.fs.remove([t], true).catch(() => {}); }, T);
   });
+  await part(b, "Keyboard repeat", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const fk = () => p.evaluate(async (h) => (await fetch("/api/fake/keyrepeat", { headers: h })).json(), H);
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("kbDelay", null); NX.setPref("kbRate", null); NX.open("settings", { page: "devices" }); });
+    ok(await until(() => !!document.querySelector('[data-pref="kbDelay"]') && !!document.querySelector('[data-pref="kbRate"]') && !!document.querySelector(".s-reptry")), "Bluetooth & devices has Repeat delay, Repeat rate and a box to try them");
+    ok(await p.evaluate(() => document.querySelector('[data-pref="kbDelay"]').value === "2" && document.querySelector('[data-pref="kbRate"]').value === "8"), "they start near the usual speed");
+    await p.evaluate(() => { const d = document.querySelector('[data-pref="kbDelay"]'); d.value = "3"; d.dispatchEvent(new Event("input", { bubbles: true })); const r = document.querySelector('[data-pref="kbRate"]'); r.value = "10"; r.dispatchEvent(new Event("input", { bubbles: true })); });
+    ok(await until(async () => { const r = await fetch("/api/fake/keyrepeat", { headers: { "x-nx": window.NX_NATIVE.token } }).then((x) => x.json()); return r.ms === 250 && r.hz === 30; }), "Short and Fast reach the computer (250 ms, 30 a second)", await fk());
+    ok(await p.evaluate(() => NX.prefs().kbDelay === 3 && NX.prefs().kbRate === 10), "and are kept");
+    const bad = await p.evaluate(async (h) => (await fetch("/api/keyrepeat", { method: "POST", headers: h, body: JSON.stringify({ delay: 9, rate: -1 }) })).json(), H);
+    ok(!!bad.error, "out-of-range numbers are refused", bad);
+    await p.evaluate(() => { NX.setPref("kbDelay", null); NX.setPref("kbRate", null); NX.closeAll(); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

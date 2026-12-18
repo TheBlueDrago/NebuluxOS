@@ -197,6 +197,7 @@
     if (!NX.me || syncing) return; const k = e.detail, p = NX.prefs();
     if (k === "mouse" || k === "mouseLeft") soon("mouse", () => NX.api("POST", "/mouse", { speed: p.mouse, left: !!p.mouseLeft }).catch(() => {}));
     if (k === "tzAuto" && p.tzAuto !== false) NX.api("POST", "/timezone", { detect: true }).then((r) => NX.toast("Time zone: " + String(r.zone).replace(/_/g, " ") + ".")).catch((e) => NX.toast(e.message));
+    if (k === "kbDelay" || k === "kbRate") soon("keyrep", () => NX.api("POST", "/keyrepeat", { delay: p.kbDelay != null ? p.kbDelay : 2, rate: p.kbRate != null ? p.kbRate : 8 }).catch(() => {}));
     if (k === "tpTap" || k === "tpNatural") soon("touchpad", () => NX.api("POST", "/touchpad", { tap: p.tpTap !== false, natural: p.tpNatural !== false }).catch(() => {}));
     if (k === "volume") soon(k, () => NX.api("POST", "/volume", { volume: p.volume }).catch(() => {}));
     if (k === "brightness" && NX.hw.brightness) soon(k, () => NX.api("POST", "/brightness", { brightness: p.brightness }).catch(() => {}));
@@ -235,6 +236,7 @@
     if (NX.prefs().tzAuto !== false && !tzDone) { tzDone = true; setTimeout(() => NX.api("POST", "/timezone", { detect: true }).catch(() => { tzDone = false; }), 3000); }
     NX.api("POST", "/mouse", { speed: NX.prefs().mouse, left: !!NX.prefs().mouseLeft }).catch(() => {});
     NX.api("POST", "/touchpad", { tap: NX.prefs().tpTap !== false, natural: NX.prefs().tpNatural !== false }).catch(() => {});
+    if (NX.prefs().kbDelay != null || NX.prefs().kbRate != null) NX.api("POST", "/keyrepeat", { delay: NX.prefs().kbDelay != null ? NX.prefs().kbDelay : 2, rate: NX.prefs().kbRate != null ? NX.prefs().kbRate : 8 }).catch(() => {}); // 5.0.2: only once someone changed it
     NX.api("POST", "/mousekeys", { on: !!NX.prefs().mouseKeys }).catch(() => {}); // 4.10.1: each account has its own
     { const q = NX.prefs(); if (q.filterKeys || NX.get("fk-was", false)) NX.api("POST", "/filterkeys", { on: !!q.filterKeys, hold: q.filterHold != null ? +q.filterHold : 500, bounce: q.filterBounce !== false }).then(() => NX.set("fk-was", !!q.filterKeys)).catch(() => {}); } // (and Filter keys)
     try {
