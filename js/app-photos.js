@@ -238,26 +238,48 @@
         let bx = v.querySelector(".ph-cbox"); const img = v.querySelector("img"), k = ed && ed.crop; if (!k || !img) { if (bx) bx.remove(); return; } if (!bx) { bx = document.createElement("div"); bx.className = "ph-cbox"; v.appendChild(bx); }
         const r = img.getBoundingClientRect(), vr = v.getBoundingClientRect(); Object.assign(bx.style, { left: r.left - vr.left + v.scrollLeft + k.x * r.width + "px", top: r.top - vr.top + v.scrollTop + k.y * r.height + "px", width: k.w * r.width + "px", height: k.h * r.height + "px" });
       }
-      function editClose() { const p = $(".ph-ed"); if (p) p.remove(); if (!ed) return; ed = null; cropBox(); v.classList.remove("ph-cropping"); body.classList.remove("ph-editing"); const img = v.querySelector("img"); if (img) { img.style.filter = ""; img.style.clipPath = ""; } }
+      function editClose() { const p = $(".ph-ed"); if (p) p.remove(); if (!ed) return; ed = null; cropBox(); v.classList.remove("ph-cropping"); body.classList.remove("ph-editing"); const img = v.querySelector("img"); if (img) { img.style.filter = ""; img.style.clipPath = ""; if (img.dataset.orig) { if (img.src !== img.dataset.orig) img.src = img.dataset.orig; delete img.dataset.orig; } } }
       function editOpen() {
-        const img = v.querySelector("img"); if (!img || !list[i]) return; editClose(); zoom = 1; pan = [0, 0]; tf(); const fresh = () => ({ b: 100, c: 100, s: 100, t: 0, f: false, look: "none", crop: null }); ed = fresh(); body.classList.add("ph-editing"); film.hidden = true;
+        const img = v.querySelector("img"); if (!img || !list[i]) return; editClose(); zoom = 1; pan = [0, 0]; tf(); const fresh = () => ({ b: 100, c: 100, s: 100, t: 0, f: false, look: "none", crop: null, bg: "none" }); ed = fresh(); body.classList.add("ph-editing"); film.hidden = true;
         const pane = document.createElement("div"); pane.className = "ph-ed"; const sl = (k, label, a, b, at) => `<label><span>${label}<output>0</output></span><input type="range" min="${a}" max="${b}" value="${at}" data-ed="${k}" aria-label="${label}"></label>`;
-        pane.innerHTML = `<button class="btn ph-auto" data-ed2="auto">${NX.icon("brush", 14)}Make it better</button>${sl("b", "Brightness", 40, 160, 100)}${sl("c", "Contrast", 40, 160, 100)}${sl("s", "Color", 0, 200, 100)}${sl("t", "Straighten", -15, 15, 0)}<div class="ph-looks">${Object.entries(LOOKS).map(([k, [n, f]]) => `<button class="${k === "none" ? "on" : ""}" data-look="${k}"><i style="filter:${f || "none"}"></i>${n}</button>`).join("")}</div><div class="ph-edacts"><button class="btn sm" data-ed2="rot">${NX.icon("rotate", 14)}Rotate</button><button class="btn sm" data-ed2="flip">Flip</button><button class="btn sm" data-ed2="crop">${NX.icon("cut", 14)}Crop</button><button class="btn sm" data-ed2="reset">Reset</button></div><div class="ph-edacts ph-edend"><button class="btn" data-ed2="cancel">Cancel</button><button class="btn primary" data-ed2="save">Save a copy</button></div>`;
+        pane.innerHTML = `<button class="btn ph-auto" data-ed2="auto">${NX.icon("brush", 14)}Make it better</button>${sl("b", "Brightness", 40, 160, 100)}${sl("c", "Contrast", 40, 160, 100)}${sl("s", "Color", 0, 200, 100)}${sl("t", "Straighten", -15, 15, 0)}<div class="ph-looks">${Object.entries(LOOKS).map(([k, [n, f]]) => `<button class="${k === "none" ? "on" : ""}" data-look="${k}"><i style="filter:${f || "none"}"></i>${n}</button>`).join("")}</div>${NX.bgCut ? `<div class="ph-bgfx"><span>Background</span><div class="ph-bgseg" role="radiogroup" aria-label="Background">${[["none", "As it is"], ["blur", "Blur"], ["out", "Take out"], ["white", "White"]].map(([k, n]) => `<button data-bg="${k}" role="radio" aria-checked="${k === "none"}" class="${k === "none" ? "on" : ""}">${n}</button>`).join("")}</div></div>` : ""}<div class="ph-edacts"><button class="btn sm" data-ed2="rot">${NX.icon("rotate", 14)}Rotate</button><button class="btn sm" data-ed2="flip">Flip</button><button class="btn sm" data-ed2="crop">${NX.icon("cut", 14)}Crop</button><button class="btn sm" data-ed2="reset">Reset</button></div><div class="ph-edacts ph-edend"><button class="btn" data-ed2="cancel">Cancel</button><button class="btn primary" data-ed2="save">Save a copy</button></div>`;
         $(".ph-mid").appendChild(pane); NX.smallPic(list[i], 320).then((u) => pane.querySelectorAll(".ph-looks i").forEach((x) => (x.style.backgroundImage = `url("${u}")`))).catch(() => {});
-        const apply = () => { img.style.filter = edFilter(); edTf(); pane.querySelectorAll("[data-ed]").forEach((x) => { const k = x.dataset.ed, n = ed[k] - (k === "t" ? 0 : 100); x.value = ed[k]; x.previousElementSibling.querySelector("output").textContent = (n > 0 ? "+" : "") + n + (k === "t" && n ? " degrees" : ""); }); pane.querySelectorAll("[data-look]").forEach((x) => x.classList.toggle("on", x.dataset.look === ed.look)); };
+        const apply = () => { img.style.filter = edFilter(); edTf(); pane.querySelectorAll("[data-ed]").forEach((x) => { const k = x.dataset.ed, n = ed[k] - (k === "t" ? 0 : 100); x.value = ed[k]; x.previousElementSibling.querySelector("output").textContent = (n > 0 ? "+" : "") + n + (k === "t" && n ? " degrees" : ""); }); pane.querySelectorAll("[data-look]").forEach((x) => x.classList.toggle("on", x.dataset.look === ed.look)); pane.querySelectorAll("[data-bg]").forEach((x) => { x.classList.toggle("on", x.dataset.bg === ed.bg); x.setAttribute("aria-checked", x.dataset.bg === ed.bg); }); };
+        // Background: the thing in the picture is found (js/bgcut.js) and the rest is blurred, taken out or made white.
+        // The picture on screen becomes the new one, so light, looks, straighten and crop still go on top, and Save keeps it.
+        let bgMask = null, bgBusy = false;
+        const bgSet = async (k) => {
+          const im = v.querySelector("img"); if (!im || bgBusy || !ed) return; if (!im.dataset.orig) im.dataset.orig = im.src;
+          if (k === "none") { ed.bg = "none"; if (im.src !== im.dataset.orig) { im.src = im.dataset.orig; await im.decode().catch(() => {}); } apply(); return; }
+          bgBusy = true; pane.classList.add("ph-busy"); const was = ed.bg; ed.bg = k; apply();
+          try {
+            const bm = await createImageBitmap(await (await fetch(im.dataset.orig)).blob()), W = bm.width, H = bm.height, cv = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+            const s = cv(W, H), sg = s.getContext("2d", { willReadFrequently: true }); sg.drawImage(bm, 0, 0); const id = sg.getImageData(0, 0, W, H);
+            if (!bgMask) { await new Promise((ok) => setTimeout(ok, 30)); bgMask = NX.bgCut(id) || false; }
+            if (!bgMask) { NX.toast("Photos couldn't tell the background from the rest of this picture."); ed.bg = was; return; }
+            for (let q = 0; q < bgMask.length; q++) id.data[q * 4 + 3] = id.data[q * 4 + 3] * bgMask[q] / 255; sg.putImageData(id, 0, 0);
+            const o = cv(W, H), og = o.getContext("2d");
+            if (k === "blur") { const r = Math.max(4, Math.round(Math.max(W, H) / 90)); og.filter = "blur(" + r + "px)"; og.drawImage(bm, -r * 2, -r * 2, W + r * 4, H + r * 4); og.filter = "none"; }
+            else if (k === "white") { og.fillStyle = "#fff"; og.fillRect(0, 0, W, H); }
+            og.drawImage(s, 0, 0);
+            const blob = await new Promise((ok) => o.toBlob(ok, "image/png")); if (!ed || ed.bg !== k) return; im.src = URL.createObjectURL(blob); await im.decode().catch(() => {});
+          } catch (er) { NX.toast("That didn't work on this picture."); ed.bg = was; }
+          finally { bgBusy = false; pane.classList.remove("ph-busy"); if (ed) apply(); }
+        };
+        win.photoBg = bgSet;
         pane.oninput = (e) => { const r = e.target.closest("[data-ed]"); if (!r) return; ed[r.dataset.ed] = +r.value; if (r.dataset.ed === "t") { ed.crop = null; cropBox(); } apply(); };
         pane.ondblclick = (e) => { const r = e.target.closest("[data-ed]"); if (r) { ed[r.dataset.ed] = r.dataset.ed === "t" ? 0 : 100; apply(); } };
         pane.onclick = async (e) => {
-          const lk = e.target.closest("[data-look]"); if (lk) { ed.look = lk.dataset.look; apply(); return; } const a = e.target.closest("[data-ed2]"); if (!a) return; const k = a.dataset.ed2;
+          const lk = e.target.closest("[data-look]"); if (lk) { ed.look = lk.dataset.look; apply(); return; } const bb = e.target.closest("[data-bg]"); if (bb) { bgSet(bb.dataset.bg); return; } const a = e.target.closest("[data-ed2]"); if (!a) return; const k = a.dataset.ed2;
           if (k === "auto") { Object.assign(ed, better(img)); apply(); return; }
           if (k === "rot") { turn = (turn + 90) % 360; ed.crop = null; cropBox(); apply(); } if (k === "flip") { ed.f = !ed.f; ed.crop = null; cropBox(); apply(); }
           if (k === "crop") { const on = !v.classList.contains("ph-cropping"); v.classList.toggle("ph-cropping", on); a.classList.toggle("on", on); if (on) NX.toast("Drag over the part you want to keep."); return; }
-          if (k === "reset") { cropBox(); ed = fresh(); cropBox(); turn = 0; apply(); } if (k === "cancel") { turn = 0; editClose(); tf(); filmDraw(); }
+          if (k === "reset") { cropBox(); ed = fresh(); cropBox(); turn = 0; bgSet("none"); apply(); } if (k === "cancel") { turn = 0; editClose(); tf(); filmDraw(); }
           if (k === "save") {
             const it = list[i], W0 = img.naturalWidth, H0 = img.naturalHeight, flat = turn % 180 !== 0, c = document.createElement("canvas"); c.width = flat ? H0 : W0; c.height = flat ? W0 : H0; const g = c.getContext("2d"), z = ed.t ? grow(W0, H0, ed.t) : 1;
             g.filter = edFilter() || "none"; g.translate(c.width / 2, c.height / 2); g.scale(z, z); g.rotate((turn + ed.t) * Math.PI / 180); if (ed.f) g.scale(-1, 1); g.drawImage(img, -W0 / 2, -H0 / 2);
             let o = c; if (ed.crop) { const q2 = ed.crop, cc = document.createElement("canvas"); cc.width = Math.max(1, Math.round(q2.w * c.width)); cc.height = Math.max(1, Math.round(q2.h * c.height)); cc.getContext("2d").drawImage(c, Math.round(q2.x * c.width), Math.round(q2.y * c.height), cc.width, cc.height, 0, 0, cc.width, cc.height); o = cc; }
-            const png = /\.png$/i.test(it.name), blob = await new Promise((ok) => o.toBlob(ok, png ? "image/png" : "image/jpeg", .92));
+            const png = /\.png$/i.test(it.name) || ed.bg === "out", blob = await new Promise((ok) => o.toBlob(ok, png ? "image/png" : "image/jpeg", .92));
             try { const out = await NX.fs.upload(NX.fs.parent(it.path), it.name.replace(/( \(edited\))?\.[^.]+$/, "") + " (edited)." + (png ? "png" : "jpg"), blob); NX.filesChanged(); NX.toast("Saved as " + out.name + "."); list.splice(i + 1, 0, { name: out.name, path: out.path, kind: "image", size: blob.size, mtime: Date.now() }); i++; show(); } catch (er) { NX.toast(er.message || "The picture couldn't be saved."); }
           }
         };

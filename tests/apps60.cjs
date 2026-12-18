@@ -1527,6 +1527,35 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => NX.wins.get("paint").paintTest.alpha(3, 3) === 255), "Ctrl + Z brings the background back");
     await p.evaluate(async (path) => { const w = NX.wins.get("paint"); w.mayClose = async () => true; NX.close("paint", true); await NX.fs.remove([path], true); }, path);
   });
+  await part(b, "Photos background: blur, take out, white", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 600; c.height = 400; const g = c.getContext("2d"), s = g.createLinearGradient(0, 0, 0, 400); s.addColorStop(0, "#5f8f4f"); s.addColorStop(1, "#a9c98f"); g.fillStyle = s; g.fillRect(0, 0, 600, 400);
+      g.fillStyle = "#c0392b"; g.beginPath(); g.arc(300, 210, 110, 0, 7); g.fill();
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Apple on grass.jpg", await new Promise((ok) => c.toBlob(ok, "image/jpeg", .95))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
+    const W = ".win[data-app=photos] ";
+    ok(await until((W) => { const i = document.querySelector(W + ".ph-view > img"); return i && i.naturalWidth === 600; }, 8000, W), "Photos shows the picture");
+    await p.evaluate((W) => document.querySelector(W + "[data-p=edit]").click(), W); await wait(500);
+    ok(await p.evaluate((W) => document.querySelectorAll(W + ".ph-bgseg [data-bg]").length === 4, W), "Edit has a Background row: As it is, Blur, Take out, White");
+    const px = (W, x, y) => { const i = document.querySelector(W + ".ph-view > img"), c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return Array.from(g.getImageData(x, y, 1, 1).data); };
+    await p.evaluate((W) => document.querySelector(W + '.ph-bgseg [data-bg="out"]').click(), W);
+    ok(await until((W) => document.querySelector(W + ".ph-view > img").src.startsWith("blob:") && !document.querySelector(W + ".ph-ed.ph-busy"), 10000, W), "Take out makes a new picture");
+    const o = await p.evaluate((W, f) => { const px = eval(f); return { c: px(W, 300, 210), k: px(W, 10, 10), k2: px(W, 590, 390) }; }, W, "(" + px + ")");
+    ok(o.c[3] === 255 && o.c[0] > 150 && o.k[3] < 20 && o.k2[3] < 20, "the apple stays and the grass is gone", o);
+    await p.evaluate((W) => document.querySelector(W + '.ph-bgseg [data-bg="white"]').click(), W);
+    await until((W) => !document.querySelector(W + ".ph-ed.ph-busy") && document.querySelector(W + '.ph-bgseg [data-bg="white"]').classList.contains("on"), 10000, W); await wait(400);
+    const w = await p.evaluate((W, f) => { const px = eval(f); return px(W, 10, 10); }, W, "(" + px + ")");
+    ok(w[0] > 245 && w[1] > 245 && w[2] > 245 && w[3] === 255, "White puts it on white", w);
+    await p.evaluate((W) => document.querySelector(W + '.ph-bgseg [data-bg="out"]').click(), W);
+    await until((W) => !document.querySelector(W + ".ph-ed.ph-busy") && document.querySelector(W + '.ph-bgseg [data-bg="out"]').classList.contains("on"), 10000, W); await wait(400);
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="save"]').click(), W);
+    ok(await until(async () => (await NX.fs.list(await NX.folder("Pictures"))).entries.some((e) => e.name === "Apple on grass (edited).png"), 8000), "with the background taken out, the copy is a .png (so it stays see-through)");
+    await p.evaluate((W) => document.querySelector(W + "[data-p=edit]") && document.querySelector(W + "[data-p=edit]").click(), W); await wait(400);
+    await p.evaluate((W) => { const b = document.querySelector(W + '.ph-bgseg [data-bg="blur"]'); if (b) b.click(); }, W);
+    await until((W) => !document.querySelector(W + ".ph-ed.ph-busy") && !!document.querySelector(W + '.ph-bgseg [data-bg="blur"].on'), 10000, W); await wait(300);
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="cancel"]').click(), W); await wait(400);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-view > img").src.startsWith("blob:"), W), "Cancel puts the picture back as it was");
+    await p.evaluate(async (path) => { const P = await NX.folder("Pictures"), L = (await NX.fs.list(P)).entries.filter((e) => /^Apple on grass/.test(e.name)).map((e) => e.path); await NX.fs.remove(L, true); NX.closeAll(); }, path);
+  });
   await part(b, "Camera Document mode", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
     // a made-up camera filming a sheet with lines of writing on a wooden table, a little turned (never the real camera)
