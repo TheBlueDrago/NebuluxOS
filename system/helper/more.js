@@ -768,7 +768,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (drm) { fs.mkdirSync(CHROMEDIR, { recursive: true }); p = spawn("flatpak", ["run", "com.google.Chrome", "--user-data-dir=" + path.join(CHROMEDIR, b.id), ...common], { detached: true, stdio: "ignore" }); }
     else {
       // the app-window add-on keeps the app's own links inside its window (no browser windows with an address bar)
-      const appExt = path.resolve(__dirname, "..", "app-ext"), ext = !b.bar && fs.existsSync(path.join(appExt, "manifest.json")) ? ["--load-extension=" + appExt] : [];
+      const appExt = path.resolve(__dirname, "..", "app-ext"), fam = api.familyExt ? api.familyExt() : null, exts = [...(!b.bar && fs.existsSync(path.join(appExt, "manifest.json")) ? [appExt] : []), ...(fam ? [fam] : [])], ext = exts.length ? ["--load-extension=" + exts.join(",")] : [];
       fs.mkdirSync(APPDIR, { recursive: true }); p = spawn("chromium", ["--user-data-dir=" + path.join(APPDIR, b.id), "--password-store=basic", "--disable-component-update", ...ext, ...common], { detached: true, stdio: "ignore" });
     }
     p.on("error", () => {}); p.unref();
@@ -793,7 +793,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     const flags = (process.env.NX_BROWSER_FLAGS || "").split(" ").filter(Boolean);
     const sc = readScale(); if (sc !== "1") flags.push("--force-device-scale-factor=" + sc); // the same display scale as Nebulux OS
     await clearStaleLock(WEBDIR); await useGoogle(WEBDIR);
-    const p = spawn("chromium", ["--user-data-dir=" + WEBDIR, "--class=NebuluxWeb", "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--password-store=basic", ...flags, b.app ? "--app=" + url : url], { detached: true, stdio: "ignore" });
+    const p = spawn("chromium", ["--user-data-dir=" + WEBDIR, "--class=NebuluxWeb", "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--password-store=basic", ...flags, ...(api.familyExt && api.familyExt() ? ["--load-extension=" + api.familyExt()] : []), b.app ? "--app=" + url : url], { detached: true, stdio: "ignore" });
     p.unref(); if (!(web && web.exitCode == null)) { web = p; p.on("exit", () => { if (web === p) web = null; }); }
     for (let k = 0; k < 15; k++) { await new Promise((ok) => setTimeout(ok, 300)); const w = await webWins(); if (w.length) { await run("xdotool", ["windowactivate", w[w.length - 1]], 4000); break; } }
     return { ok: true };
@@ -884,6 +884,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./mail.js")({ api, FAKE, HOME, safe, event: event || (() => {}) });
   require("./security.js")({ api, FAKE, HOME, ROOTS, safe, event: event || (() => {}) });
   require("./scan.js")({ api, FAKE, HOME, event: event || (() => {}) });
+  require("./family.js")({ api, FAKE });
   require("./tasks.js")({ api, run, FAKE });
   require("./printers.js")({ api, run, FAKE, HOME });
   const wins = require("./wins.js")({ api, run, FAKE, event: event || (() => {}), windows, mineOf, shellIds, secondIds, shellFocus: () => shellFocus(), activeId, loosen, screens });

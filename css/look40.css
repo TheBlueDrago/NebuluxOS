@@ -2691,3 +2691,101 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .scnr.one .scnr-pages{grid-template-columns:repeat(auto-fill,minmax(140px,1fr));padding:12px;gap:12px}
 .scnr.one .scnr-pa .scnr-ib{width:36px;height:36px}
 .scnr.one .scnr-go,.scnr.one .scnr-b,.scnr.one .scnr-f select{min-height:42px}
+
+/* Family (4.9.9): a grown-up's OK, the time's-up sign-in panel, and the Family app */
+.fam-ask{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:rgba(8,5,20,.55);padding:16px;color:var(--txt)}
+.fam-ask-card{width:min(400px,100%);max-height:calc(100vh - 32px);overflow:auto;background:var(--bg2,#1d1733);border:1px solid var(--line);border-radius:10px;box-shadow:0 24px 60px rgba(0,0,0,.45);padding:20px;display:flex;flex-direction:column;gap:12px;text-align:left}
+.fam-ask-card>b{font-size:16px;font-weight:600}
+.fam-ask-card>p{margin:0;color:var(--sub);font-size:13.5px;line-height:1.45}
+.fam-who{display:flex;flex-wrap:wrap;gap:8px}
+.fam-gu{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 12px 4px 4px;border-radius:999px;border:1px solid var(--line);background:var(--card);cursor:pointer}
+.fam-gu input{position:absolute;opacity:0;pointer-events:none}
+.fam-gu .av{width:30px;height:30px;font-size:13px}
+.fam-gu:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.fam-gu:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:2px}
+.fam-ask-card>input,.fam-for select{height:38px;background:var(--card2,var(--card));border:1px solid var(--line);border-bottom:2px solid var(--accent);border-radius:6px;padding:0 10px;color:var(--txt);font-size:14px;outline:0;font-family:inherit}
+.fam-for{display:flex;flex-direction:column;gap:5px;font-size:12.5px;color:var(--sub)}
+.fam-err{margin:0;min-height:18px;color:#f87171;font-size:13px}
+.fam-ab{display:flex;justify-content:flex-end;gap:8px}
+.fam-ab .btn{min-height:36px}
+.fam-up{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;max-width:340px}
+.fam-up b{font-size:17px;font-weight:600}
+.fam-up p{margin:0 0 6px;color:rgba(255,255,255,.82);font-size:14px;line-height:1.45}
+.s-kid{margin-left:auto;margin-right:8px;font-size:12px;color:var(--sub)}
+
+.famy{display:flex;height:100%;min-height:0;font-size:13.5px}
+.famy-side{width:250px;flex:none;display:flex;flex-direction:column;gap:4px;padding:16px 10px;border-right:1px solid var(--line);overflow:auto}
+.famy-side h2{margin:2px 8px 10px;font-size:20px;font-weight:600}
+.famy-kid,.famy-add{display:flex;align-items:center;gap:10px;min-height:52px;padding:6px 10px;border-radius:8px;text-align:left;color:var(--txt);position:relative}
+.famy-kid:hover,.famy-add:hover{background:var(--hover)}
+.famy-kid.on,.famy-add.on{background:var(--hover)}
+.famy-kid.on::before,.famy-add.on::before{content:"";position:absolute;left:0;top:30%;bottom:30%;width:3px;border-radius:2px;background:var(--accent)}
+.famy-kid .av{width:36px;height:36px;flex:none}
+.famy-kid span{display:flex;flex-direction:column;min-width:0}
+.famy-kid b{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.famy-kid small{color:var(--sub);font-size:12px}
+.famy-add{color:var(--accent);font-weight:600}
+.famy-add svg{width:36px;height:20px}
+.famy-main{flex:1;min-width:0;overflow:auto;padding:22px 28px 28px;outline:0}
+.famy-head,.famy-hero{display:flex;align-items:center;gap:14px;margin-bottom:14px}
+.famy-head h1,.famy-hero h1{margin:0;font-size:22px;font-weight:600}
+.famy-head p,.famy-hero p{margin:2px 0 0;color:var(--sub)}
+.famy-head .av.big,.famy-hero .av.big{width:56px;height:56px;font-size:22px;flex:none}
+.famy-ph{width:56px;height:56px;border-radius:50%;display:grid;place-items:center;background:color-mix(in srgb,var(--accent) 18%,transparent);color:var(--accent);flex:none}
+.famy-tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:0 0 16px;overflow-x:auto}
+.famy-tabs button{display:flex;align-items:center;gap:7px;min-height:40px;padding:0 12px;color:var(--sub);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
+.famy-tabs button:hover{color:var(--txt)}
+.famy-tabs button[aria-selected=true]{color:var(--txt);border-bottom-color:var(--accent);font-weight:600}
+.famy-box{display:flex;flex-direction:column;gap:10px;padding:16px 18px;margin-bottom:12px;border-radius:8px;background:var(--card);border:1px solid var(--line)}
+.famy-box h2{display:flex;align-items:center;gap:8px;margin:0;font-size:15px;font-weight:600}
+.famy-sub{margin:0;color:var(--sub);line-height:1.45}
+.famy-line{display:flex;align-items:center;gap:16px;justify-content:space-between}
+.famy-line+.famy-line{padding-top:12px;border-top:1px solid var(--line)}
+.famy-line>div{display:flex;flex-direction:column;gap:3px;min-width:0}
+.famy-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.famy-row input,.famy-f input,.famy-box select,.famy-find{height:36px;border-radius:6px;border:1px solid var(--line);background:var(--card2,var(--card));color:var(--txt);padding:0 10px;font:inherit;min-width:0}
+.famy-row input{flex:1 1 160px}
+.famy-f{display:flex;flex-direction:column;gap:5px;color:var(--sub);font-size:12.5px}
+.famy-new .famy-f input{max-width:360px}
+.famy-msg{margin:0;min-height:18px;color:var(--sub)}
+.famy-tog,.fam-tog{flex:none;width:44px;height:24px;border-radius:12px;border:1px solid var(--sub);background:transparent;position:relative;padding:0}
+.famy-tog i,.fam-tog i{position:absolute;top:4px;left:4px;width:14px;height:14px;border-radius:50%;background:var(--sub);transition:left .15s}
+.fam-tog[aria-checked=true]{background:var(--accent);border-color:var(--accent)}
+.fam-tog[aria-checked=true] i{left:24px;background:#fff}
+.famy-days{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px}
+.famy-days label{display:flex;flex-direction:column;gap:4px;color:var(--sub);font-size:12.5px}
+.famy-chart{display:flex;align-items:flex-end;gap:10px;height:170px;padding-top:6px}
+.famy-col{flex:1;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px;min-width:0;color:var(--sub);font-size:12px}
+.famy-col i{width:min(36px,100%);border-radius:5px 5px 2px 2px;background:var(--accent);min-height:2px}
+.famy-col:last-child i{background:linear-gradient(180deg,#a78bfa,var(--accent))}
+.famy-v{font-size:11px;white-space:nowrap}
+.famy-app{display:flex;align-items:center;gap:10px;min-height:40px}
+.famy-app b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.famy-app>span:last-child{margin-left:auto;color:var(--sub)}
+.famy-sp{flex:1}
+.famy-apps{display:flex;flex-direction:column;max-height:420px;overflow:auto;margin:0 -6px;padding:0 6px}
+.famy-apps .famy-app+.famy-app{border-top:1px solid var(--line)}
+.famy-site{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:40px;border-top:1px solid var(--line)}
+.famy-site b{font-weight:500;word-break:break-all}
+.famy-big{font-size:30px;font-weight:600;letter-spacing:-.01em}
+.famy-bar{height:8px;border-radius:4px;background:var(--line);overflow:hidden}
+.famy-bar i{display:block;height:100%;background:var(--accent);border-radius:4px}
+.famy-box .btn.danger{color:#f87171}
+.famy-empty{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;padding:70px 20px;color:var(--sub)}
+.famy-empty h2{margin:6px 0 0;color:var(--txt);font-size:18px}
+.famy.kid .famy-main{max-width:720px;margin:0 auto}
+.famy.one{flex-direction:column;overflow:auto}
+.famy.one .famy-side{width:auto;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:10px;flex:none}
+.famy.one .famy-side h2{display:none}
+.famy.one .famy-kid,.famy.one .famy-add{flex:none;min-height:48px}
+.famy.one .famy-kid small{display:none}
+.famy.one .famy-main{overflow:visible;padding:16px 14px 20px;flex:none}
+.famy.one .famy-tabs button span{display:none}
+.famy.one .famy-tabs button{min-width:48px;justify-content:center}
+.famy.one .famy-line{flex-wrap:wrap}
+.famy.one .famy-row input,.famy.one .famy-box select,.famy.one .btn{min-height:42px}
+.famy.one .famy-chart{height:130px;gap:6px}
+.famy.one .famy-v{display:none}
+.famy-tabs{overflow-y:hidden;scrollbar-width:none}
+.famy-tabs::-webkit-scrollbar{display:none}
+.famy .av,.fam-gu .av{display:grid;place-items:center;line-height:1;padding:0}

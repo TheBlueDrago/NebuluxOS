@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>This website is blocked</title>
+<style>
+  :root { color-scheme: light dark; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; font: 15px/1.5 "Segoe UI Variable Text", "Segoe UI", "Inter", "Noto Sans", system-ui, sans-serif; background: #f6f5fb; color: #1f1b2e; }
+  @media (prefers-color-scheme: dark) { body { background: #17132a; color: #f4f1ff; } .card { background: #221c3a; border-color: #352d55; } p { color: #b9b2d6; } }
+  .card { max-width: 440px; margin: 24px; padding: 32px 30px; border-radius: 12px; background: #fff; border: 1px solid #e4e0f0; text-align: center; box-shadow: 0 10px 40px rgba(20, 10, 60, .12); }
+  .ic { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 16px; display: grid; place-items: center; background: linear-gradient(135deg, #a78bfa, #7c5cff); color: #fff; }
+  h1 { margin: 0 0 8px; font-size: 21px; font-weight: 600; }
+  p { margin: 0 0 6px; color: #5d5675; }
+  b { word-break: break-all; }
+</style>
+</head>
+<body>
+  <div class="card" role="main">
+    <div class="ic"><svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.2"/><circle cx="17" cy="9.5" r="2.4"/><path d="M3.5 19c.7-3.4 3-5.2 5.5-5.2s4.8 1.8 5.5 5.2"/><path d="M14.5 14.6c.8-.5 1.6-.7 2.5-.7 2 0 3.6 1.4 4.1 4.1"/></svg></div>
+    <h1>This website is blocked</h1>
+    <p>A grown-up in your family set up this account so that <b id="site">this website</b> doesn't open.</p>
+    <p>If you need it for school or something else, ask a grown-up. They can allow it in Family.</p>
+  </div>
+<script>
+  // the blocked address, when the browser says it (a page sent here keeps it in the referrer)
+  try { const r = document.referrer && new URL(document.referrer); if (r && r.hostname && r.hostname !== location.hostname) document.getElementById("site").textContent = r.hostname.replace(/^www\./, ""); } catch (e) { /* stays "this website" */ }
+</script>
+</body>
+</html>

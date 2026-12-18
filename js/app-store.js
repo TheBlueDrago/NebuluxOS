@@ -59,9 +59,10 @@
           <section class="st-main"><label class="st-search">${NX.icon("search", 16)}<input placeholder="Search apps and games" value="${NX.esc(q)}" aria-label="Search apps and games"></label>${main}</section>`;
         wire();
       };
-      const install = (id) => {
+      const install = async (id) => {
         if (busy[id] != null || isIn(id)) return;
         const a = NX.apps[id];
+        if (NX.family && NX.family.storeAsk && !(await NX.family.storeAsk(id))) return;
         if (NX.native && a.native && NX.nativeOK) { // the real app, from Flathub
           if (!NX.online()) { NX.toast("Connect to the internet to get apps."); NX.shell.openWifi(); return; }
           busy[id] = 3; draw(); if (NX.persistent === false) NX.toast("This USB doesn't save changes, so " + a.name + " will be gone after you turn the computer off.");

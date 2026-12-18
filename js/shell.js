@@ -136,9 +136,10 @@
       };
     } else {
       const u = chosen;
-      if (u.guest) {
+      if (!u.guest && NX.family && NX.family.gate(u, box, signinDraw)) { /* the family screen is showing: time's up, or not computer time */ }
+      else if (u.guest) {
         box.innerHTML = `${NX.avatar(u, "lk-av", "div")}<h2>${NX.esc(u.name)}</h2><button class="btn primary wide lk-guest">Sign in</button>`;
-        $(".lk-guest", box).onclick = async () => enter(await NX.checkPassword(u.id, ""));
+        $(".lk-guest", box).onclick = async () => { if (NX.family && NX.family.kids().length && !(await NX.family.approve($("#lock"), { title: "Sign in as Guest?", text: "There are children's accounts on this computer, so a grown-up says yes to Guest.", ok: "Sign in" }))) return; enter(await NX.checkPassword(u.id, "")); };
         setTimeout(() => { const g = $(".lk-guest", box); if (g) g.focus(); }, 60);
       } else {
       const pin = NX.hasPin && NX.hasPin(u.id) && !usePw;
@@ -156,8 +157,9 @@
     }
     $("#lk-users").innerHTML = users.length ? users.map((x) => `<button class="lk-user ${chosen && x.id === chosen.id && mode !== "setup" ? "on" : ""}" data-u="${x.id}">${NX.avatar(x, "av")}<span>${NX.esc(x.name)}</span></button>`).join("") + (users.length < 8 ? `<button class="lk-user ${mode === "setup" ? "on" : ""}" data-a="add"><span class="av plus">+</span><span>Add account</span></button>` : "") : "";
     document.querySelectorAll("#lock [data-u]").forEach((b) => (b.onclick = () => { chosen = NX.users().find((x) => x.id === b.dataset.u); mode = "signin"; signinDraw(); reveal(); setTimeout(() => { const i = $("#lock input"); i && i.focus(); }, 30); }));
-    document.querySelectorAll("#lock [data-a]").forEach((b) => (b.onclick = () => {
+    document.querySelectorAll("#lock [data-a]").forEach((b) => (b.onclick = async () => {
       const a = b.dataset.a;
+      if (a === "add" && NX.family && NX.family.kids().length && !(await NX.family.approve($("#lock"), { title: "Add an account?", text: "There are children's accounts on this computer, so a grown-up says yes to new accounts.", ok: "Go on" }))) return;
       if (a === "add") {
         if (NX.oobe) { const L = $("#lock"); L.hidden = true; clearInterval(lockT); NX.oobe((u) => { L.hidden = false; enter(u); }, { cancel: () => { L.hidden = false; lock(); } }); return; }
         mode = "setup"; signinDraw(); reveal(); setTimeout(() => { const i = $("#lock input"); i && i.focus(); }, 30);

@@ -1,0 +1,2 @@
+# Nebulux OS Family: the family-safe web filter while a child is signed in
+nebulux ALL=(root) NOPASSWD: /usr/local/sbin/nebulux-family
