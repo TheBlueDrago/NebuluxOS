@@ -1381,6 +1381,24 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => NX.restorePoints()[0].why === "Before Reset settings" && NX.restorePoints()[0].prefs.theme === "light"), "Reset settings makes one first");
     await p.evaluate(() => { NX.set("rpoints:" + NX.me.id, []); NX.closeAll(); });
   });
+  await part(b, "Snap groups", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); NX.open("calculator"); NX.open("clock"); });
+    ok(await until(() => NX.wins.has("notepad") && NX.wins.has("calculator") && NX.wins.has("clock")), "three apps open");
+    await p.evaluate(() => { NX.snap("notepad", "left"); NX.snap("calculator", "right"); }); await wait(300);
+    ok(await p.evaluate(() => { const g = NX.snapGroupOf("notepad"); return !!g && g.ids.length === 2 && g.ids.includes("calculator") && !g.ids.includes("clock"); }), "two windows snapped side by side make a group; the loose one isn't in it");
+    await p.evaluate(() => { NX.minimize("notepad"); NX.minimize("calculator"); NX.focus("clock"); }); await wait(300);
+    ok(await p.evaluate(() => !!NX.snapGroupOf("calculator")), "minimizing them keeps the group");
+    await p.evaluate(() => { const bt = document.querySelector('#taskbar [data-app="notepad"], .tb-app[data-app="notepad"], [data-app="notepad"].tb-btn') || [...document.querySelectorAll("[data-app=notepad]")].find((x) => !x.closest(".win")); NX.peek.show(bt); });
+    ok(await until(() => !!document.querySelector("#tb-peek:not([hidden]) .pk-grp")), "the taskbar preview shows Snap group");
+    await p.evaluate(() => document.querySelector("#tb-peek .pk-grp").click());
+    ok(await until(() => !NX.wins.get("notepad").min && !NX.wins.get("calculator").min), "one click brings both back");
+    ok(await p.evaluate(() => { const a = NX.wins.get("notepad"), c = NX.wins.get("calculator"); return a.snap === "left" && c.snap === "right" && a.x === 0 && c.x > 0; }), "each in its own half, as before");
+    ok(await p.evaluate(() => document.querySelector(".win.active") === NX.wins.get("notepad").el), "the one you pointed at is in front");
+    await p.evaluate(() => NX.toggleMax("calculator")); await wait(200);
+    ok(await p.evaluate(() => !NX.snapGroupOf("notepad")), "maximizing one ends the group");
+    await p.evaluate(() => NX.closeAll());
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

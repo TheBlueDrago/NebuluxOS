@@ -78,6 +78,20 @@
     if (!w.snap) { w.rw = w.w; w.rh = w.h; }
     w.snap = "zone"; w.x = Math.round(A.w * fx); w.y = Math.round(A.h * fy); w.w = Math.round(A.w * fw); w.h = Math.round(A.h * fh); place(w); NX.focus(id); w.onresize && w.onresize();
   };
+  // Snap groups (5.0.3): windows snapped side by side are remembered together. Hovering one of them on the taskbar
+  // shows the group, and one click brings all of them back where they were, even after they were minimized.
+  // A group ends when one of its windows is closed, moved, maximized or unsnapped.
+  let groups = [], groupT = 0;
+  const spot = (w) => w.snap + ":" + w.x + "," + w.y + "," + w.w + "," + w.h;
+  const noteGroup = () => { clearTimeout(groupT); groupT = setTimeout(() => {
+    const L = [...wins.values()].filter((w) => !w.min && w.snap && !w.max && !w.el.classList.contains("offdesk"));
+    if (L.length < 2) return; const ids = L.map((w) => w.id); if (new Set(L.map((w) => w.x + "," + w.y)).size < L.length) return; // two in one spot: not a layout
+    groups = [{ ids, spots: Object.fromEntries(L.map((w) => [w.id, spot(w)])) }, ...groups.filter((g) => !g.ids.some((i) => ids.includes(i)))].slice(0, 6);
+  }, 60); };
+  document.addEventListener("nx:snapped", noteGroup);
+  const rectWas = NX.snapRect; NX.snapRect = (...a) => { rectWas(...a); noteGroup(); };
+  NX.snapGroupOf = (id) => { groups = groups.filter((g) => g.ids.every((i) => { const w = wins.get(i); return w && !w.max && w.snap && spot(w) === g.spots[i]; })); return groups.find((g) => g.ids.includes(id)) || null; };
+  NX.restoreGroup = (id) => { const g = NX.snapGroupOf(id); if (!g) return false; [...g.ids.filter((i) => i !== id), id].forEach((i) => NX.focus(i)); return true; };
   // Nebulux + D: everything out of the way, and back again
   let hidden = null;
   NX.showDesktop = () => {

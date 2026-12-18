@@ -343,6 +343,9 @@
     const shot = P.querySelector(".pk-shot");
     if (w.el.querySelector("iframe") || w.min || !r.width) shot.innerHTML = `<div class="pk-ico">${NX.icon(w.app.icon || id, 44)}</div>`;
     else { const c = w.el.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("data-app"); c.removeAttribute("role"); c.classList.add("pk-clone"); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.classList.remove("opening", "closing", "minimized", "offdesk"); Object.assign(c.style, { position: "absolute", left: "0", top: "0", width: r.width + "px", height: r.height + "px", transform: "translateX(" + Math.round((W - r.width * k) / 2) + "px) scale(" + k + ")", transformOrigin: "0 0", pointerEvents: "none", zIndex: 0, margin: 0 }); c.setAttribute("aria-hidden", "true"); c.inert = true; shot.appendChild(c); }
+    const grp = NX.snapGroupOf && NX.snapGroupOf(id);
+    if (grp) { const names = grp.ids.map((i) => NX.wins.get(i)).filter(Boolean); P.insertAdjacentHTML("beforeend", `<button class="pk-grp" aria-label="Bring back the snap group: ${NX.esc(names.map((x) => x.app.name).join(", "))}"><span class="pk-gi">${names.map((x) => NX.icon(x.app.icon || x.id, 16)).join("")}</span><span>Snap group</span></button>`);
+      P.querySelector(".pk-grp").onclick = (e) => { e.stopPropagation(); peekHide(); if (NX.browserHide) NX.browserHide(); NX.restoreGroup(id); }; }
     P.querySelector(".pk-x").onclick = (e) => { e.stopPropagation(); peekHide(); NX.close(id); };
     P.onclick = () => { peekHide(); if (NX.browserHide) NX.browserHide(); NX.focus(id); };
     const br = b.getBoundingClientRect(); P.hidden = false; const pw = P.offsetWidth;
