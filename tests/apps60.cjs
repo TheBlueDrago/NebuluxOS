@@ -590,6 +590,22 @@ async function part(b, name, fn) {
     ok(!(await p.evaluate(() => NX.data("voice-access-on", false))), "and it stays off at the next sign-in");
     await p.evaluate(() => { NX.closeAll(); NX.setPref("volume", 40); });
   });
+  await part(b, "Update history", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "update" }); });
+    ok(await until(() => document.querySelectorAll("#s-updhist .s-hist").length === 6), "Settings > Nebulux Update shows the last six versions");
+    const first = await p.evaluate(() => { const d = document.querySelector("#s-updhist .s-hist"); return [d.open, d.querySelector(".s-hv").textContent, d.querySelector("small").textContent, d.querySelectorAll("li").length]; });
+    ok(first[0] && first[1] === "Nebulux OS " + (await p.evaluate(() => NX.version)) && /This version/.test(first[2]) && /On this computer since/.test(first[2]) && first[3] > 2, "this version first, open, with what's new in it", first);
+    const second = await p.evaluate(() => { const d = document.querySelectorAll("#s-updhist .s-hist")[1]; return [d.open, d.querySelector(".s-hv").textContent, d.querySelector("small").textContent, d.querySelectorAll("li").length]; });
+    ok(!second[0] && /^Nebulux OS 4\./.test(second[1]) && /Came out [A-Z][a-z]{2} \d+, 20\d\d/.test(second[2]) && second[3] > 0, "the one before, closed, with when it came out", second);
+    await p.evaluate(() => document.querySelector("#s-histall").click());
+    ok(await until(() => document.querySelectorAll("#s-updhist .s-hist").length > 15 && !document.querySelector("#s-histall")), "Show all lists every version");
+    await p.evaluate(() => document.querySelectorAll("#s-updhist .s-hist summary")[1].click());
+    ok(await until(() => document.querySelectorAll("#s-updhist .s-hist")[1].open), "a version opens to show what it brought");
+    await p.evaluate(() => document.querySelector("#s-updhist").scrollIntoView());
+    await p.screenshot({ path: __dirname + "/shots/apps60-updhist-" + w + ".png" });
+    await p.evaluate(() => NX.closeAll());
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

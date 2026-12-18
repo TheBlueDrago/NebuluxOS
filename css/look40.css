@@ -3079,3 +3079,14 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .va-num{position:fixed;z-index:2147481150;min-width:20px;height:20px;padding:0 5px;border-radius:5px;background:#2563eb;color:#fff;font:700 12px/20px system-ui,sans-serif;text-align:center;box-shadow:0 1px 4px rgba(0,0,0,.4);pointer-events:none;transform:translate(-4px,-4px)}
 @media (max-width:600px){#va-bar{min-width:0;width:calc(100vw - 24px)}#va-help{top:58px}}
 @media (prefers-reduced-motion:reduce){#va-bar[data-state=on] .va-mic{animation:none}}
+/* 4.10.1: Settings > Nebulux Update > Update history */
+.s-hists{display:flex;flex-direction:column;gap:6px;padding:8px}
+.s-hist{border-radius:8px;background:var(--card2,rgba(127,127,127,.08));padding:0 12px}
+.s-hist summary{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;padding:10px 0;cursor:pointer;list-style:none}
+.s-hist summary::-webkit-details-marker{display:none}
+.s-hist summary::before{content:"";width:7px;height:7px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(-45deg);margin-right:2px;opacity:.7;transition:transform .15s;align-self:center}
+.s-hist[open] summary::before{transform:rotate(45deg)}
+.s-hist .s-hv{font-weight:600}
+.s-hist small{color:var(--sub)}
+.s-hist ul{margin:0 0 10px;padding-left:34px;font-size:13px;line-height:1.6}
+.s-hists > .btn{align-self:flex-start;margin:4px 2px}

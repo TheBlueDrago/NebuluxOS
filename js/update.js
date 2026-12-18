@@ -162,7 +162,20 @@
       const go = q$("#s-updgo"); if (go) go.onclick = async () => { go.disabled = true; go.textContent = "Updating..."; try { await install((t) => { if (q$("#s-updnow")) now.textContent = t; }); } catch (e) { go.disabled = false; go.textContent = "Try again"; } };
     };
     check().then(draw);
-    back(q$);
+    back(q$); history(q$);
+  }
+
+  // 4.10.1: Update history. Every version so far with what it brought, newest first, and which ones this computer has had.
+  const cmp = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+  const seen = () => NX.get("ver-seen", {});
+  try { const s = seen(); if (NX.version && !s[NX.version]) { s[NX.version] = Date.now(); NX.set("ver-seen", s); } } catch (e) { /* storage is full */ }
+  function history(q$, all) {
+    const box = q$("#s-updhist"); if (!box) return;
+    const day = (d) => new Date(d).toLocaleDateString([], { month: "short", day: "numeric", year: "numeric" }), s = seen();
+    const L = [[NX.version, null, (NX.whatsNew || []).map((w) => w[0])], ...(NX.versions || []).filter((v) => cmp(v[0], NX.version) < 0)];
+    const rows = (all ? L : L.slice(0, 6)).map(([v, d, t], i) => `<details class="s-hist"${i === 0 ? " open" : ""}><summary><span class="s-hv">Nebulux OS ${NX.esc(v)}</span><small>${i === 0 ? "This version" : d ? "Came out " + day(d + "T12:00:00") : ""}${s[v] ? (i === 0 && !d ? " · " : " · ") + "On this computer since " + day(s[v]) : ""}</small></summary><ul>${t.map((x) => `<li>${NX.esc(x)}</li>`).join("")}</ul></details>`).join("");
+    box.innerHTML = `<div class="s-card s-hists">${rows}${!all && L.length > 6 ? `<button class="btn" id="s-histall">Show all ${L.length} versions</button>` : ""}</div>`;
+    const more = q$("#s-histall"); if (more) more.onclick = () => history(q$, true);
   }
 
   // 4.10.1: Go back. The version before the last update is kept, and the computer can start from it again.
