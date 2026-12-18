@@ -1213,6 +1213,36 @@ async function part(b, name, fn) {
     ok(await p.evaluate(async () => { const r = await fetch("/api/wifi/secret", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "Home Wi-Fi" }) }).then((x) => x.json()).catch(() => ({})); return !r.password; }), "a page without the shell's key can't read it");
     await p.evaluate(() => NX.closeAll());
   });
+  await part(b, "Resize pictures", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const P = await p.evaluate(async () => NX.folder("Pictures"));
+    // two made-up photos: a wide one and a small one
+    await p.evaluate(async (d) => { NX.closeAll(); NX.setData("resize-last", null);
+      const mk = async (n, w, h, type) => { const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d"); g.fillStyle = "#3b82f6"; g.fillRect(0, 0, w, h); g.fillStyle = "#f97316"; g.fillRect(0, 0, w / 2, h / 2); const bl = await new Promise((ok) => c.toBlob(ok, type, 0.9)); await NX.fs.upload(d, n, bl); };
+      for (const n of ["Beach.jpg", "Beach (Small).jpg", "Icon.png", "Icon (Small).png"]) await NX.fs.remove([NX.fs.join(d, n)], true).catch(() => {});
+      await mk("Beach.jpg", 2400, 1600, "image/jpeg"); await mk("Icon.png", 300, 200, "image/png"); }, P);
+    const dims = (n) => p.evaluate(async (a) => { try { const bl = await (await fetch(await NX.fs.url(NX.fs.join(a[0], a[1])))).blob(); const bm = await createImageBitmap(bl); return bm.width + "x" + bm.height; } catch (e) { return ""; } }, [P, n]);
+    await p.evaluate((d) => NX.open("files", { path: d }), P);
+    ok(await until(() => [...document.querySelectorAll(".win[data-app=files] .fx-item")].some((x) => /Beach\.jpg/.test(x.textContent))), "the photos are in Pictures");
+    await p.evaluate(() => { const L = [...document.querySelectorAll(".win[data-app=files] .fx-item")]; const a = L.find((x) => /^\s*Beach\.jpg/.test(x.textContent) || x.title === "Beach.jpg" || /Beach\.jpg/.test(x.textContent)); a.click(); const c = L.find((x) => /Icon\.png/.test(x.textContent)); c.dispatchEvent(new MouseEvent("click", { bubbles: true, ctrlKey: true })); });
+    { const at = await p.evaluate(() => { const r = [...document.querySelectorAll(".win[data-app=files] .fx-item")].find((x) => /Icon\.png/.test(x.textContent)).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }); await p.mouse.click(at.x, at.y, { button: "right" }); await wait(300); }
+    ok(await p.evaluate(() => [...document.querySelectorAll("#ctx button")].some((b) => /Resize 2 pictures/.test(b.textContent))), "right-clicking two pictures offers Resize 2 pictures");
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /Resize 2 pictures/.test(b.textContent)).click());
+    ok(await until(() => { const f = document.querySelector(".fx-rsz form"); return !!f && f.querySelectorAll("[name=sz]").length === 5 && f.querySelector("[value=medium]").checked; }), "it offers Small, Medium, Large, Phone and Custom (Medium first)");
+    await p.evaluate(() => { document.querySelector(".fx-rsz [value=small]").click(); document.querySelector(".fx-rsz [type=submit]").click(); });
+    ok(await until(() => !document.querySelector(".fx-rsz"), 15000), "Resize finishes");
+    ok(await dims("Beach (Small).jpg") === "720x480", "the big photo gets a smaller copy that fits 854 x 480, the same shape");
+    ok(await dims("Beach.jpg") === "2400x1600", "and the original stays as it was");
+    ok(await dims("Icon (Small).png") === "", "a picture that already fits isn't made bigger (no copy)");
+    ok(await until(() => [...document.querySelectorAll(".win[data-app=files] .fx-item")].some((x) => /Beach \(Small\)\.jpg/.test(x.textContent))), "the copy shows up in File Explorer");
+    // Custom size, changing the picture itself
+    await p.evaluate((d) => { NX.resizePics([NX.fs.join(d, "Icon.png")], document.querySelector(".win[data-app=files]")); }, P);
+    await until(() => !!document.querySelector(".fx-rsz form"));
+    await p.evaluate(() => { const f = document.querySelector(".fx-rsz form"); f.querySelector("[value=custom]").click(); f.querySelector("[name=w]").value = "150"; f.querySelector("[name=h]").value = "150"; f.querySelector("[name=replace]").checked = true; f.querySelector("[type=submit]").click(); });
+    ok(await until(() => !document.querySelector(".fx-rsz"), 15000) && await dims("Icon.png") === "150x100", "Custom with Change the pictures themselves makes the picture itself smaller");
+    ok(await p.evaluate(() => { const l = NX.data("resize-last", {}); return l.size === "custom" && l.w === 150 && l.replace === true; }), "the last choice is kept for next time");
+    await p.evaluate(async (d) => { NX.closeAll(); NX.setData("resize-last", null); await NX.fs.remove(["Beach.jpg", "Beach (Small).jpg", "Icon.png"].map((n) => NX.fs.join(d, n)), true).catch(() => {}); }, P);
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
