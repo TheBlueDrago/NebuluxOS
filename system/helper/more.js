@@ -61,6 +61,20 @@ module.exports = function more({ api, run, FAKE, event }) {
     const parent = dir === root || path.dirname(dir) === real(MEDIA) ? null : path.dirname(dir); // a drive's top folder has nothing above it
     return { path: dir, name: path.basename(dir), parent, entries };
   };
+  // 5.0.2: how much a folder holds (Properties): everything inside, links not followed, hidden files counted like
+  // Windows does. It stops after 300,000 items or 20 seconds and says it's partial, so a whole drive can't hang it.
+  api["POST /files/size"] = async (b) => {
+    const top = safe(b.path); if (!fs.statSync(top).isDirectory()) throw new Error("That's a file, not a folder.");
+    let bytes = 0, files = 0, folders = 0, seen = 0, partial = false; const until = Date.now() + 20000, todo = [top];
+    while (todo.length) {
+      if (seen > 300000 || Date.now() > until) { partial = true; break; }
+      const d = todo.pop(); let names; try { names = await fs.promises.readdir(d, { withFileTypes: true }); } catch (e) { continue; }
+      for (let i = 0; i < names.length; i += 64) await Promise.all(names.slice(i, i + 64).map(async (n) => { seen++; const p = path.join(d, n.name);
+        if (n.isDirectory()) { folders++; todo.push(p); return; } if (!n.isFile()) return;
+        try { const s = await fs.promises.lstat(p); bytes += s.size; files++; } catch (e) { /* gone */ } }));
+    }
+    return { bytes, files, folders, partial };
+  };
   // 4.8.3: a video or song the web engine can't play opens in the system video player (mpv), which plays nearly every kind
   const mpvOK = () => FAKE || (fs.existsSync("/usr/bin/mpv") && !!process.env.DISPLAY);
   let fakePlayed = null;

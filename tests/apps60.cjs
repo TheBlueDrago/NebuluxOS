@@ -1243,6 +1243,17 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => { const l = NX.data("resize-last", {}); return l.size === "custom" && l.w === 150 && l.replace === true; }), "the last choice is kept for next time");
     await p.evaluate(async (d) => { NX.closeAll(); NX.setData("resize-last", null); await NX.fs.remove(["Beach.jpg", "Beach (Small).jpg", "Icon.png"].map((n) => NX.fs.join(d, n)), true).catch(() => {}); }, P);
   });
+  await part(b, "Folder size in Properties", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const Dc = await p.evaluate(async () => NX.folder("Documents"));
+    await p.evaluate(async (d) => { NX.closeAll(); await NX.fs.remove([NX.fs.join(d, "Size test")], true).catch(() => {}); await NX.fs.create(d, "Size test", true); const t = NX.fs.join(d, "Size test"); await NX.fs.create(t, "Inner", true);
+      await NX.fs.write(NX.fs.join(t, "a.txt"), "x".repeat(1500)); await NX.fs.write(NX.fs.join(t, "b.txt"), "y".repeat(500)); await NX.fs.write(NX.fs.join(t, "Inner", "c.txt"), "z".repeat(2096)); }, Dc);
+    const r = await p.evaluate(async (a) => (await fetch("/api/files/size", { method: "POST", headers: a[1], body: JSON.stringify({ path: a[0] + "/Size test" }) })).json(), [Dc, H]);
+    ok(r.bytes === 4096 && r.files === 3 && r.folders === 1 && !r.partial, "a folder's size counts everything inside, all the way down", r);
+    await p.evaluate((d) => NX.fxProps({ name: "Size test", path: NX.fs.join(d, "Size test"), dir: true }), Dc);
+    ok(await until(() => { const t = (document.querySelector(".fx-props") || {}).textContent || ""; return /Size4\.0 KB \(4,096 bytes\)/.test(t) && /Contains3 files, 1 folder/.test(t); }), "Properties shows the folder's size and what it contains");
+    await p.evaluate(async (d) => { document.querySelectorAll(".fx-props").forEach((x) => x.remove()); await NX.fs.remove([NX.fs.join(d, "Size test")], true).catch(() => {}); }, Dc);
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

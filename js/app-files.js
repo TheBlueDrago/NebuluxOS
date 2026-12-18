@@ -398,7 +398,17 @@
     const rows = [["Type", typ], ...(e.dir ? [] : [["Size", size(e.size) + (e.size > 1023 ? " (" + Number(e.size).toLocaleString() + " bytes)" : "")]]), ["Location", NX.fs.parent(e.path) || ""], ["Changed", e.mtime ? new Date(e.mtime).toLocaleString() : ""], ["Tag", t && TAGS[t.c] ? TAGS[t.c][0] : "None"]];
     d.innerHTML = `<div class="nx-pcard"><div class="nx-ph">${NX.icon(iconOf(e), 40)}<div><b>${NX.esc(e.name)}</b><small>${NX.esc(typ)}</small></div></div><dl class="fx-pl">${rows.filter((r) => r[1]).map(([k, v]) => `<dt>${k}</dt><dd>${NX.esc(v)}</dd>`).join("")}</dl><div class="nx-pbtns"><button class="btn primary" data-pok>OK</button></div></div>`;
     document.body.appendChild(d); const ok = d.querySelector("[data-pok]"); ok.onclick = () => d.remove(); ok.focus(); d.onkeydown = (ev) => { if (ev.key === "Escape") d.remove(); };
-    if (e.dir) NX.fs.list(e.path).then((r) => { const dd = document.createElement("dd"), dt = document.createElement("dt"); dt.textContent = "Inside"; const n = r.entries.length; dd.textContent = n === 1 ? "1 item" : n + " items"; d.querySelector(".fx-pl").append(dt, dd); }).catch(() => {});
+    if (e.dir) {
+      // 5.0.2: the folder's size and what's in it, counted all the way down (on the real Nebulux OS)
+      const add = (k, v) => { const dd = document.createElement("dd"), dt = document.createElement("dt"); dt.textContent = k; dd.textContent = v; d.querySelector(".fx-pl").append(dt, dd); return dd; };
+      if (NX.native) {
+        const sz = add("Size", "Counting..."), inn = add("Contains", "Counting...");
+        NX.api("POST", "/files/size", { path: e.path }).then((r) => { const n = (x, one, many) => x.toLocaleString() + " " + (x === 1 ? one : many);
+          sz.textContent = (r.partial ? "More than " : "") + size(r.bytes) + (r.bytes > 1023 ? " (" + r.bytes.toLocaleString() + " bytes)" : "");
+          inn.textContent = n(r.files, "file", "files") + ", " + n(r.folders, "folder", "folders") + (r.partial ? " (still more; it's too big to count)" : ""); })
+          .catch(() => { sz.textContent = "Unknown"; inn.textContent = "Unknown"; });
+      } else NX.fs.list(e.path).then((r) => { const n = r.entries.length; add("Inside", n === 1 ? "1 item" : n + " items"); }).catch(() => {});
+    }
   };
 
   // ---------- File Explorer ----------
