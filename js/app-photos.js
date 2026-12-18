@@ -152,7 +152,7 @@
       function selEnd(quiet) { picking = false; sel.clear(); selBar.hidden = true; pickMark(false); if (!quiet) v.querySelectorAll(".ph-tile.sel").forEach((t) => t.classList.remove("sel")); }
       function selDraw() {
         const n = sel.size, on = picking || n > 0; pickMark(on); v.querySelectorAll(".ph-tile").forEach((t) => t.classList.toggle("sel", sel.has((shown[+t.dataset.i] || {}).path))); selBar.hidden = !on; if (!on) return;
-        selBar.innerHTML = `<b>${n ? n + " selected" : "Pick some pictures"}</b><button class="btn sm" data-s="every">${n === shown.length && n ? "Select none" : "Select all"}</button><span class="fx-sp"></span>${n ? `<button class="btn sm" data-s="fav">${HEART}<span>Favorite</span></button><button class="btn sm" data-s="alb">${NX.icon("library", 14)}<span>Add to album</span></button><button class="btn sm" data-s="copy">${NX.icon("copy", 14)}<span>Copy to...</span></button>${NX.sendToPhone ? `<button class="btn sm" data-s="phone">${NX.icon("phoneshare", 14)}<span>Send to my phone</span></button>` : ""}<button class="btn sm" data-s="del">${NX.icon("trash", 14)}<span>Delete</span></button>` : ""}<button class="btn sm" data-s="end">Done</button>`;
+        selBar.innerHTML = `<b>${n ? n + " selected" : "Pick some pictures"}</b><button class="btn sm" data-s="every">${n === shown.length && n ? "Select none" : "Select all"}</button><span class="fx-sp"></span>${n ? `<button class="btn sm" data-s="fav">${HEART}<span>Favorite</span></button><button class="btn sm" data-s="alb">${NX.icon("library", 14)}<span>Add to album</span></button><button class="btn sm" data-s="copy">${NX.icon("copy", 14)}<span>Copy to...</span></button>${NX.native && NX.pdfKit && picked().some((x) => /\.(jpe?g|png|webp|gif|bmp)$/i.test(x.path)) ? `<button class="btn sm" data-s="pdf" title="Put the pictures in a PDF, one on each page">${NX.icon("file", 14)}<span>Make a PDF</span></button>` : ""}${NX.sendToPhone ? `<button class="btn sm" data-s="phone">${NX.icon("phoneshare", 14)}<span>Send to my phone</span></button>` : ""}<button class="btn sm" data-s="del">${NX.icon("trash", 14)}<span>Delete</span></button>` : ""}<button class="btn sm" data-s="end">Done</button>`;
       }
       async function trash(L) {
         if (L.length > 1 && !(await NX.ask(body, { title: "Delete " + L.length + " pictures?", text: "They go to the Recycle Bin.", ok: "Delete", danger: true }))) return false;
@@ -167,20 +167,17 @@
       async function wallpaper(it) { try { const blob = await (await fetch(await NX.fs.url(it.path))).blob(), ext = (it.name.split(".").pop() || "").toLowerCase(); await NX.setWallpaperFile(new File([blob], it.name, { type: blob.type && blob.type.startsWith("image/") ? blob.type : "image/" + (ext === "jpg" ? "jpeg" : ext || "jpeg") })); } catch (er) { NX.toast(er.message || "That picture couldn't be used."); } }
       // a QR code in a picture: read it and offer what to do with it
       async function readQr(it) {
-        let r = null;
-        try { const bm = await createImageBitmap(await (await fetch(await NX.fs.url(it.path))).blob()), s = Math.min(1, 1400 / Math.max(bm.width, bm.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bm.width * s)); c.height = Math.max(1, Math.round(bm.height * s));
-          const g = c.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height); r = NX.qrScan(g.getImageData(0, 0, c.width, c.height)); } catch (e) { /* not a picture that can be read */ }
+        const r = await NX.qrFromPicture(await NX.fs.url(it.path));
         if (!r) return NX.toast("There's no QR code in this picture that can be read.");
-        const { m, title, what } = NX.qrCard(r.text), main = NX.qrMain(m);
-        const a = await NX.ask(body, { title, text: what.length > 300 ? what.slice(0, 300) + "..." : what, ok: main ? main[1] : "Copy", alt: main ? "Copy" : null, cancel: "Close" });
-        if (!a) return; const k = a === "alt" || !main ? "copy" : main[0];
-        try { const msg = await NX.qrAct(m, r.text, k); if (msg) NX.toast(msg); } catch (e) { NX.toast(e.message || "That didn't work."); }
+        await NX.qrShowCard(body, r.text);
       }
       async function copyPic(it) { try { const bm = await createImageBitmap(await (await fetch(await NX.fs.url(it.path))).blob()), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; c.getContext("2d").drawImage(bm, 0, 0); const b = await new Promise((ok) => c.toBlob(ok, "image/png")); await navigator.clipboard.write([new ClipboardItem({ "image/png": b })]); NX.toast("Copied. Paste it anywhere."); } catch (e) { NX.toast("That picture couldn't be copied."); } }
       selBar.onclick = async (e) => {
         const b = e.target.closest("[data-s]"); if (!b) return; const k = b.dataset.s, L = picked(), r = b.getBoundingClientRect();
         if (k === "end") return selEnd(); if (k === "every") { const on = sel.size !== shown.length; sel.clear(); if (on) shown.forEach((x) => sel.add(x.path)); picking = true; return selDraw(); }
-        if (k === "fav") { favSet(L); selEnd(true); return gallery(true); } if (k === "alb") return albumPick(L, r.left, r.top - 8); if (k === "phone") return NX.sendToPhone(L.map((x) => x.path)); if (k === "del") { if (await trash(L)) { selEnd(true); gallery(true); } return; }
+        if (k === "fav") { favSet(L); selEnd(true); return gallery(true); } if (k === "alb") return albumPick(L, r.left, r.top - 8); if (k === "phone") return NX.sendToPhone(L.map((x) => x.path));
+        // the pictures, in the order they show, one on each page; PDF Viewer asks where to save it
+        if (k === "pdf") { const P = L.filter((x) => /\.(jpe?g|png|webp|gif|bmp)$/i.test(x.path)).map((x) => x.path); if (!P.length) return; if (P.length > 60) return NX.toast("Pick 60 pictures or fewer for one PDF."); selEnd(); NX.open("pdf", { pics: P }); return; } if (k === "del") { if (await trash(L)) { selEnd(true); gallery(true); } return; }
         if (k === "copy") { const to = await NX.pick(body, { title: "Copy to", folder: true, ok: "Copy here" }); if (to) try { await NX.fs.copy(L.map((x) => x.path), to); NX.filesChanged(); NX.toast("Copied " + L.length + (L.length === 1 ? " picture." : " pictures.")); selEnd(); } catch (er) { NX.toast(er.message); } }
       };
 

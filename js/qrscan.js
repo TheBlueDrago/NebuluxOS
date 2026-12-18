@@ -251,6 +251,18 @@
     return "";
   }
   const mainKey = (m) => m.kind === "url" ? ["open", "Open"] : m.kind === "wifi" && typeof NX !== "undefined" && NX.native ? ["join", "Join"] : m.kind === "email" ? ["mail", "Write an email"] : null;
-  if (typeof NX !== "undefined") Object.assign(NX, { qrCard: card, qrAct: act, qrMain: mainKey });
+  // a QR code in a saved picture (Photos, Snipping Tool): null when there isn't one that can be read
+  async function fromPicture(url, most) {
+    try { const bm = await createImageBitmap(await (await fetch(url)).blob()), s = Math.min(1, (most || 1400) / Math.max(bm.width, bm.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bm.width * s)); c.height = Math.max(1, Math.round(bm.height * s));
+      const g = c.getContext("2d", { willReadFrequently: true }); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(bm, 0, 0, c.width, c.height); return scan(g.getImageData(0, 0, c.width, c.height)); } catch (e) { return null; }
+  }
+  // what the code says, with its main button (Open, Join, Write an email) and Copy
+  async function showCard(host, text) {
+    const { m, title, what } = card(text), main = mainKey(m);
+    const a = await NX.ask(host, { title, text: what.length > 300 ? what.slice(0, 300) + "..." : what, ok: main ? main[1] : "Copy", alt: main ? "Copy" : null, cancel: "Close" });
+    if (!a) return; const k = a === "alt" || !main ? "copy" : main[0];
+    try { const msg = await act(m, text, k); if (msg) NX.toast(msg); } catch (e) { NX.toast(e.message || "That didn't work."); }
+  }
+  if (typeof NX !== "undefined") Object.assign(NX, { qrCard: card, qrAct: act, qrMain: mainKey, qrFromPicture: fromPicture, qrShowCard: showCard });
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof window !== "undefined" ? window : null);
