@@ -47,7 +47,7 @@ const clean = (t) => t.replace(BAD, (w) => w.charAt(0) + "*".repeat(Math.max(2, 
 module.exports = function ({ api, run, FAKE, event }) {
   const has = () => FAKE || (fs.existsSync(LIB) && fs.existsSync(MODEL));
   const pyFile = () => { const f = path.join(os.tmpdir(), "nebulux-voicetype.py"); fs.writeFileSync(f, PY); return f; };
-  const S = { vt: null, cap: null }; let typing = Promise.resolve();
+  const S = { vt: null, cap: null, va: null }; const NAME = { vt: "Voice typing", cap: "Live captions", va: "Voice access" }; let typing = Promise.resolve();
   const stop = (k) => { const c = S[k]; if (!c) return; S[k] = null; for (const p of [c.mic, c.py]) try { p.kill("SIGTERM"); } catch (e) { /* gone */ } clearTimeout(c.quiet); clearTimeout(c.fakeT); event({ [k]: { on: false } }); };
   // turns the engine's lower-case words into a sentence: a capital at the start, and "period", "comma"... as marks
   const shape = (t, first, words, tidy) => {
@@ -60,8 +60,9 @@ module.exports = function ({ api, run, FAKE, event }) {
   };
   // one listening session: k is "vt" (voice typing, the microphone) or "cap" (Live captions, what the computer plays)
   function start(k, tidy) {
-    if (!has()) throw new Error((k === "vt" ? "Voice typing" : "Live captions") + " comes with the Nebulux OS 4.10.0 USB. Make a new USB to use it.");
+    if (!has()) throw new Error(NAME[k] + " comes with the Nebulux OS 4.10.0 USB. Make a new USB to use it.");
     if (S[k]) return { on: true };
+    if (FAKE && k === "va") { S[k] = { mic: { kill() {} }, py: { kill() {} } }; setTimeout(() => S[k] && event({ va: { on: true } }), 50); return { on: true }; } // (the tests say the words with /fake/va)
     if (FAKE) {
       // a pretend voice for the tests: sentences arrive word by word
       const said0 = k === "vt" ? "hello from voice typing period this is a test comma it works" : "welcome back to the show | today we talk about the moon | what the shit is that | it is made of rock and dust";
@@ -80,17 +81,37 @@ module.exports = function ({ api, run, FAKE, event }) {
     const quiet = () => { if (k !== "vt") return; clearTimeout(c.quiet); c.quiet = setTimeout(() => { if (S[k] === c) stop(k); }, 10000); }; quiet();
     py.stdout.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); let o; try { o = JSON.parse(line); } catch (e) { continue; } if (S[k] !== c) return;
       if (o.ready) event({ [k]: { on: true } });
-      else if (o.error) { event({ [k]: { error: (k === "vt" ? "Voice typing" : "Live captions") + " couldn't start its speech model." } }); stop(k); }
+      else if (o.error) { event({ [k]: { error: NAME[k] + " couldn't start its speech model." } }); stop(k); }
+      else if (k === "va") { if (o.partial != null) event({ va: { partial: o.partial } }); else if (o.text) event({ va: { text: o.text } }); }
       else if (o.partial) { quiet(); event({ [k]: { partial: k === "vt" ? o.partial : shape(o.partial, true, false, tidy) } }); }
       else if (o.text) { quiet(); event({ [k]: { text: shape(o.text, k === "vt" ? c.first : true, k === "vt", tidy), first: c.first } }); c.first = false; } } });
     py.on("exit", () => { if (S[k] === c) stop(k); });
     return { on: true };
   }
-  api["GET /voicetype"] = async () => ({ has: has(), on: !!S.vt, captions: !!S.cap });
+  api["GET /voicetype"] = async () => ({ has: has(), on: !!S.vt, captions: !!S.cap, access: !!S.va });
   api["POST /voicetype/start"] = async (b) => start("vt", !(b && b.clean === false));
   api["POST /voicetype/stop"] = async () => { stop("vt"); return { on: false }; };
   api["POST /captions/start"] = async (b) => start("cap", !(b && b.clean === false));
   api["POST /captions/stop"] = async () => { stop("cap"); return { on: false }; };
+  // Voice access (4.10.1): the computer is used by voice. The page understands the words; keys and the mouse for the app in
+  // front (Nebulux OS's own apps too, as real keys) go through xdotool. Only key names (and + between them) are taken.
+  let vaSeq = Promise.resolve(); const vaLog = []; const vaRun = (args) => { if (FAKE) { vaLog.push(args.join(" ")); return Promise.resolve({ ok: true }); } const r = vaSeq.then(() => run("xdotool", args, 6000)); vaSeq = r.catch(() => {}); return r; };
+  api["POST /voiceaccess/start"] = async () => start("va");
+  api["POST /voiceaccess/stop"] = async () => { stop("va"); return { on: false }; };
+  api["POST /voiceaccess/keys"] = async (b) => {
+    const keys = (Array.isArray(b.keys) ? b.keys : [b.keys]).map(String).filter((x) => /^[A-Za-z0-9_]+(\+[A-Za-z0-9_]+)*$/.test(x)).slice(0, 20); if (!keys.length) throw new Error("That key isn't known.");
+    const times = Math.max(1, Math.min(20, Math.round(+b.times) || 1)); const L = []; for (let i = 0; i < times; i++) L.push(...keys);
+    return { ok: (await vaRun(["key", "--delay", "40", ...L])).ok };
+  };
+  api["POST /voiceaccess/mouse"] = async (b) => {
+    const a = String(b.act || ""), n = (v) => Math.max(-2000, Math.min(2000, Math.round(+v) || 0));
+    if (a === "move") return { ok: (await vaRun(["mousemove_relative", "--", String(n(b.dx)), String(n(b.dy))])).ok };
+    if (a === "click" || a === "double" || a === "right" || a === "middle") return { ok: (await vaRun(["click", ...(a === "double" ? ["--repeat", "2"] : []), a === "right" ? "3" : a === "middle" ? "2" : "1"])).ok };
+    if (a === "min") return { ok: (await vaRun(["getactivewindow", "windowminimize"])).ok }; // (a program in front: Nebulux OS's own windows are minimized by the page)
+    if (a === "up" || a === "down") return { ok: (await vaRun(["click", "--repeat", String(Math.max(1, Math.min(30, Math.round(+b.times) || 5))), a === "up" ? "4" : "5"])).ok };
+    throw new Error("That mouse action isn't known.");
+  };
+  if (FAKE) { api["POST /fake/va"] = async (b) => { if (b.partial != null) event({ va: { partial: String(b.partial) } }); if (b.text != null) event({ va: { text: String(b.text) } }); return { ok: !!S.va }; }; api["GET /fake/va-log"] = async () => ({ log: vaLog.splice(0) }); }
   // the words go to the app in front (a web app or a Windows program); the OS's own apps get them in the page
   api["POST /voicetype/type"] = async (b) => {
     const text = String(b.text || "").slice(0, 2000); if (!text) return { ok: true };
