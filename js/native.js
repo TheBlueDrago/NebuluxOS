@@ -235,6 +235,7 @@
     NX.api("POST", "/mouse", { speed: NX.prefs().mouse, left: !!NX.prefs().mouseLeft }).catch(() => {});
     NX.api("POST", "/touchpad", { tap: NX.prefs().tpTap !== false, natural: NX.prefs().tpNatural !== false }).catch(() => {});
     NX.api("POST", "/mousekeys", { on: !!NX.prefs().mouseKeys }).catch(() => {}); // 4.10.1: each account has its own
+    { const q = NX.prefs(); if (q.filterKeys || NX.get("fk-was", false)) NX.api("POST", "/filterkeys", { on: !!q.filterKeys, hold: q.filterHold != null ? +q.filterHold : 500, bounce: q.filterBounce !== false }).then(() => NX.set("fk-was", !!q.filterKeys)).catch(() => {}); } // (and Filter keys)
     try {
       const [w, b] = await Promise.all([NX.api("GET", "/wifi").catch(() => null), NX.api("GET", "/bt").catch(() => null)]);
       syncing = true;

@@ -606,6 +606,26 @@ async function part(b, name, fn) {
     await p.screenshot({ path: __dirname + "/shots/apps60-updhist-" + w + ".png" });
     await p.evaluate(() => NX.closeAll());
   });
+  await part(b, "Filter keys", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const st = () => p.evaluate(async (q) => (await fetch("/api/filterkeys", { headers: q })).json(), H);
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("filterKeys", false); NX.setPref("filterHold", 500); NX.setPref("filterBounce", true); NX.open("settings", { page: "access" }); });
+    ok(await until(() => !!document.querySelector("[data-pref=filterKeys]")), "Settings > Accessibility has Filter keys");
+    ok(await p.evaluate(() => !document.querySelector("[data-fkhold]")), "with nothing more while it is off");
+    await p.evaluate(() => document.querySelector("[data-pref=filterKeys]").click());
+    ok(await until(() => !!document.querySelector("[data-fkhold]")), "turning it on shows how long to hold a key");
+    let s = await st(); ok(s.on && s.hold === 500 && s.bounce, "and turns it on for every app", s);
+    await p.evaluate(() => { const x = document.querySelector("[data-fkhold]"); x.value = "1000"; x.dispatchEvent(new Event("change")); });
+    await wait(300); s = await st(); ok(s.hold === 1000, "the hold time changes", s);
+    await p.evaluate(() => document.querySelector("[data-pref=filterBounce]").click());
+    await wait(300); s = await st(); ok(s.on && !s.bounce, "pressed twice quickly can be turned off", s);
+    await p.evaluate(() => document.querySelector("#s-fkeys").scrollIntoView({ block: "center" }));
+    await p.screenshot({ path: __dirname + "/shots/apps60-filterkeys-" + w + ".png" });
+    await p.evaluate(() => document.querySelector("[data-pref=filterKeys]").click());
+    ok(await until(() => !document.querySelector("[data-fkhold]")), "and off again");
+    await wait(300); s = await st(); ok(!s.on, "which turns it off", s);
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("filterBounce", true); NX.setPref("filterHold", 500); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

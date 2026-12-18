@@ -18,4 +18,24 @@ module.exports = ({ api, run, FAKE }) => {
     if (!r.ok) throw new Error("Mouse keys couldn't be changed.");
     return { ok: true, on: !!b.on };
   };
+  // Filter keys (4.10.1): a key counts only when held for a moment (slow keys), and a key pressed again right away is
+  // ignored (bounce keys), for hands that shake or tap keys by mistake. Also AccessX, in every app.
+  let fakeF = { on: false, hold: 500, bounce: true };
+  api["GET /filterkeys"] = async () => {
+    if (FAKE) return { available: true, ...fakeF };
+    const r = await run("xkbset", ["q"], 4000); if (!r.ok) return { available: false, on: false };
+    return { available: true, on: /Slow-Keys = On/i.test(r.out) || /Bounce-Keys = On/i.test(r.out) };
+  };
+  api["POST /filterkeys"] = async (b) => {
+    const on = !!b.on, hold = [0, 300, 500, 1000, 1500].includes(+b.hold) ? +b.hold : 500, bounce = b.bounce !== false;
+    if (FAKE) { fakeF = { on, hold, bounce }; return { ok: true, ...fakeF }; }
+    const has = await run("xkbset", ["q"], 4000);
+    if (!has.ok) throw new Error("Filter keys come with the Nebulux OS 4.10.1 USB. Write the new Nebulux OS to your USB to get them.");
+    let ok = true;
+    if (on && hold) ok = (await run("xkbset", ["sl", String(hold)], 4000)).ok && ok; else ok = (await run("xkbset", ["-sl"], 4000)).ok && ok;
+    if (on && bounce) ok = (await run("xkbset", ["bo", "500"], 4000)).ok && ok; else ok = (await run("xkbset", ["-bo"], 4000)).ok && ok;
+    if (on) await run("xkbset", ["exp", "-sl", "-bo"], 4000); // (they would turn themselves off after a while)
+    if (!ok) throw new Error("Filter keys couldn't be changed.");
+    return { ok: true, on, hold, bounce };
+  };
 };
