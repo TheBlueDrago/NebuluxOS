@@ -3300,3 +3300,27 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .nx-caretbar{position:fixed;z-index:2147483000;pointer-events:none;border-radius:1px;animation:nx-cblink 1.06s step-end infinite}
 @keyframes nx-cblink{50%{opacity:0}}
 .s-ccols button i{display:block;width:18px;height:18px;border-radius:50%;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.nx-ask-card.fx-ren{width:min(580px,100%);max-height:min(620px,calc(100% - 20px));display:flex;flex-direction:column;gap:12px}
+.fx-ren-modes{display:flex;gap:4px;padding:3px;border-radius:9px;background:var(--card);border:1px solid var(--line)}
+.fx-ren-modes button{flex:1;border:0;background:none;padding:7px 4px;border-radius:6px;color:var(--sub);font-size:12.5px;white-space:nowrap}
+.fx-ren-modes button:hover{color:var(--txt)}
+.fx-ren-modes button.on{background:var(--accent);color:#fff}
+.fx-ren-opts{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.fx-ren-opts>label:not(.fx-ren-ck){display:flex;flex-direction:column;gap:4px;flex:1 1 140px;font-size:12px;color:var(--sub)}
+.fx-ren-opts input:not([type=checkbox]),.fx-ren-opts select{padding:7px 9px;border-radius:7px;border:1px solid var(--line);background:var(--bg);color:var(--txt);font:inherit;font-size:13px}
+.fx-ren-ck{display:flex;align-items:center;gap:6px;font-size:12.5px;flex-basis:100%}
+.fx-ren-seg{display:flex;gap:6px}
+.fx-ren-seg button{padding:7px 12px;border-radius:7px;border:1px solid var(--line);background:var(--card);color:var(--txt)}
+.fx-ren-seg button.on{border-color:var(--accent);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 35%,transparent)}
+.fx-ren-list{flex:1;min-height:120px;max-height:300px;overflow:auto;border:1px solid var(--line);border-radius:8px;background:var(--bg);padding:4px 0}
+.fx-ren-row{display:grid;grid-template-columns:minmax(0,1fr) 16px minmax(0,1fr);gap:8px;align-items:center;padding:4px 10px;font-size:12.5px}
+.fx-ren-row span,.fx-ren-row b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fx-ren-row span{color:var(--sub)}
+.fx-ren-row b{font-weight:600}
+.fx-ren-row.same b{font-weight:400;color:var(--sub)}
+.fx-ren-row.bad b{color:#e5484d}
+.fx-ren-row i{color:var(--sub);display:grid;place-items:center}
+.fx-ren-more{padding:4px 10px;color:var(--sub);font-size:12px}
+.fx-ren-msg{margin:0;min-height:1.2em;font-size:12.5px;color:var(--sub)}
+.fx-ren-msg.bad{color:#e5484d}
+.fx-ren-btns{display:flex;justify-content:flex-end;gap:8px}
