@@ -111,7 +111,7 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   // the first day of the week in every calendar (Settings > Time & language)
   NX.weekStart = () => (NX.me && NX.prefs().weekMon ? 1 : 0);
   NX.weekDays = (L) => L.slice(NX.weekStart()).concat(L.slice(0, NX.weekStart()));
-  NX.removeUser = (id) => { saveUsers(NX.users().filter((u) => u.id !== id)); NX.del("prefs:" + id); NX.del("data:" + id); };
+  NX.removeUser = (id) => { saveUsers(NX.users().filter((u) => u.id !== id)); NX.del("prefs:" + id); NX.del("data:" + id); NX.del("rpoints:" + id); };
 
   // ---- per-user preferences and app data ----
   const DEF = { theme: "dark", accent: "#7c5cff", wallpaper: 17, align: "center", clock24: false, brightness: 100, volume: 60, night: false,
@@ -119,9 +119,27 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   NX.prefs = () => Object.assign({}, DEF, NX.me ? NX.get("prefs:" + NX.me.id, {}) : {});
   NX.setPref = (k, v) => { if (!NX.me) return; const p = NX.get("prefs:" + NX.me.id, {}); p[k] = v; NX.set("prefs:" + NX.me.id, p); document.dispatchEvent(new CustomEvent("nx:prefs", { detail: k })); };
   // Settings > System > Recovery: every setting goes back to how it came; apps, pins, the desktop and sign-ins stay
-  NX.resetPrefs = () => { if (!NX.me) return; const old = NX.get("prefs:" + NX.me.id, {}), keep = {};
+  NX.resetPrefs = () => { if (!NX.me) return; NX.makeRestorePoint("Before Reset settings"); const old = NX.get("prefs:" + NX.me.id, {}), keep = {};
     ["installed", "pinned", "desktop", "recent", "googleSignedIn", "startOrder", "startup", "stacks", "startFolders", "deskWidgets"].forEach((k) => { if (k in old) keep[k] = old[k]; });
     NX.set("prefs:" + NX.me.id, keep); Object.keys(old).filter((k) => !(k in keep)).forEach((k) => document.dispatchEvent(new CustomEvent("nx:prefs", { detail: k }))); };
+  // Restore points: copies of this account's settings (Settings > System > Recovery). One is made by itself before
+  // Reset settings, before an update installs, before going back to another one, and once a day at sign-in when
+  // something changed; up to 8 are kept, newest first. Going back puts every setting back; files are never touched.
+  const rpKey = () => "rpoints:" + NX.me.id;
+  NX.restorePoints = () => (NX.me ? NX.get(rpKey(), []) : []);
+  NX.makeRestorePoint = (why) => { if (!NX.me) return null; const p = NX.get("prefs:" + NX.me.id, {}), L = NX.restorePoints(), s = JSON.stringify(p);
+    if (L[0] && JSON.stringify(L[0].prefs) === s) return L[0]; // nothing changed since the last one
+    const rp = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), at: Date.now(), why: String(why || "Made by you").slice(0, 80), prefs: JSON.parse(s) };
+    NX.set(rpKey(), [rp, ...L].slice(0, 8)); return rp; };
+  NX.dropRestorePoint = (id) => { if (NX.me) NX.set(rpKey(), NX.restorePoints().filter((x) => x.id !== id)); };
+  NX.goToRestorePoint = (id) => { if (!NX.me) return false; const rp = NX.restorePoints().find((x) => x.id === id); if (!rp) return false;
+    NX.makeRestorePoint("Before going back to " + new Date(rp.at).toLocaleString([], { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }));
+    const old = NX.get("prefs:" + NX.me.id, {}), now = JSON.parse(JSON.stringify(rp.prefs));
+    now.googleSignedIn = old.googleSignedIn; if (now.googleSignedIn === undefined) now.googleSignedIn = false; // sign-ins stay as they are now
+    NX.set("prefs:" + NX.me.id, now);
+    new Set([...Object.keys(old), ...Object.keys(now)]).forEach((k) => { if (JSON.stringify(old[k]) !== JSON.stringify(now[k])) document.dispatchEvent(new CustomEvent("nx:prefs", { detail: k })); });
+    return true; };
+  document.addEventListener("nx:signin", () => { const L = NX.restorePoints(); if (!L[0] || Date.now() - L[0].at > 20 * 3600e3) NX.makeRestorePoint("Made by itself"); });
   NX.data = (k, d) => { const all = NX.me ? NX.get("data:" + NX.me.id, {}) : {}; return k in all ? all[k] : d; };
   NX.setData = (k, v) => { if (!NX.me) return; const all = NX.get("data:" + NX.me.id, {}); all[k] = v; NX.set("data:" + NX.me.id, all); };
   NX.me = null;

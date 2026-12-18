@@ -27,6 +27,7 @@
   async function install(onMsg) {
     const v = info && info.latest;
     const say = (t) => onMsg && onMsg(t);
+    if (NX.makeRestorePoint) NX.makeRestorePoint("Before updating to " + (v || "a new version"));
     say("Downloading the update...");
     try { await NX.api("POST", "/update/install"); } catch (e) { say(e.message); throw e; }
     for (let i = 0; i < 600; i++) { // up to 10 minutes

@@ -1358,6 +1358,29 @@ async function part(b, name, fn) {
     try { fs.unlinkSync(fresh); } catch (e) { /* gone */ }
     await p.evaluate(async () => { await NX.fs.emptyTrash().catch(() => {}); NX.closeAll(); });
   });
+  await part(b, "Restore points", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.set("rpoints:" + NX.me.id, []); NX.setPref("theme", "dark"); NX.setPref("accent", "#7c5cff"); });
+    const one = await p.evaluate(() => { const a = NX.makeRestorePoint("Test one"), b2 = NX.makeRestorePoint("Test two"); return { same: a && b2 && a.id === b2.id, n: NX.restorePoints().length }; });
+    ok(one.same && one.n === 1, "a restore point isn't made twice when nothing changed", one);
+    await p.evaluate(() => { NX.setPref("theme", "light"); NX.setPref("accent", "#e0447c"); NX.open("settings", { page: "system" }); });
+    ok(await until(() => !!document.querySelector("#s-rplist .s-rp")), "Settings > System > Recovery lists it");
+    await p.evaluate(() => document.querySelector("#s-rpnew").click());
+    ok(await until(() => document.querySelectorAll("#s-rplist .s-rp").length === 2), "Create now makes another, because settings changed");
+    await p.evaluate(() => document.querySelector("#s-rpnew").click()); await wait(200);
+    ok(await p.evaluate(() => document.querySelectorAll("#s-rplist .s-rp").length === 2), "pressing it again with nothing changed adds nothing");
+    await p.evaluate(() => { const L = document.querySelectorAll("#s-rplist [data-rpgo]"); L[L.length - 1].click(); });
+    ok(await until(() => !!document.querySelector(".nx-ask")), "Go back asks first");
+    await p.evaluate(() => document.querySelector(".nx-ask [type=submit]").click());
+    ok(await until(() => NX.prefs().theme === "dark" && NX.prefs().accent === "#7c5cff"), "going back puts the old theme and color back", await p.evaluate(() => [NX.prefs().theme, NX.prefs().accent]));
+    ok(await p.evaluate(() => NX.restorePoints()[0].why.startsWith("Before going back")), "and first saves how things were, to come back to");
+    ok(await until(() => document.querySelectorAll("#s-rplist .s-rp").length === 3), "the list shows all three");
+    await p.evaluate(() => document.querySelector("#s-rplist [data-rpx]").click());
+    ok(await until(() => NX.restorePoints().length === 2 && document.querySelectorAll("#s-rplist .s-rp").length === 2), "one can be removed");
+    await p.evaluate(() => { NX.setPref("theme", "light"); NX.resetPrefs(); });
+    ok(await p.evaluate(() => NX.restorePoints()[0].why === "Before Reset settings" && NX.restorePoints()[0].prefs.theme === "light"), "Reset settings makes one first");
+    await p.evaluate(() => { NX.set("rpoints:" + NX.me.id, []); NX.closeAll(); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
