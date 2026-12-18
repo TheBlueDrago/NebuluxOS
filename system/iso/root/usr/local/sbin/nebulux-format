@@ -38,11 +38,11 @@ if lsblk -nro MOUNTPOINT "$DISK" 2>/dev/null | grep -Eq '^(/|/boot.*|/home.*|/us
 # Rename: the same name rules, nothing is erased
 if [ "$MODE" = label ]; then
   [ -n "$LABEL" ] || no 2 "Type a name."
-  T=$(lsblk -dno FSTYPE "$DEV" 2>/dev/null | tr -d ' ')
+  T=$(lsblk -dno FSTYPE "$DEV" 2>/dev/null | tr -d ' '); [ -n "$T" ] || T=$(blkid -p -o value -s TYPE "$DEV" 2>/dev/null)
   if findmnt -rno TARGET --source "$DEV" >/dev/null 2>&1; then umount "$DEV" 2>/dev/null || no 5 "A file on the drive is still open. Close it and try again."; fi
   case "$T" in
     vfat) fatlabel "$DEV" "$(printf '%s' "$LABEL" | tr '[:lower:]' '[:upper:]' | cut -c1-11)" >/dev/null 2>&1 ;;
-    exfat) exfatlabel "$DEV" "$(printf '%s' "$LABEL" | cut -c1-15)" >/dev/null 2>&1 ;;
+    exfat) exfatlabel "$DEV" "$(printf '%s' "$LABEL" | cut -c1-11)" >/dev/null 2>&1 ;;
     ntfs|ntfs3) ntfslabel "$DEV" "$(printf '%s' "$LABEL" | cut -c1-32)" >/dev/null 2>&1 ;;
     ext2|ext3|ext4) e2label "$DEV" "$(printf '%s' "$LABEL" | cut -c1-16)" >/dev/null 2>&1 ;;
     *) no 2 "This kind of drive can't be renamed here." ;;
@@ -61,13 +61,13 @@ mk() {
   case "$FS" in
     fat32) L=$(printf '%s' "${LABEL:-USB DRIVE}" | tr '[:lower:]' '[:upper:]' | cut -c1-11)
            if [ "${SIZE:-0}" -ge 268435456 ]; then mkfs.vfat -F 32 -n "$L" "$DEV" >/dev/null 2>"$ERR"; else mkfs.vfat -n "$L" "$DEV" >/dev/null 2>"$ERR"; fi ;;
-    exfat) mkfs.exfat -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-15)" "$DEV" >"$ERR" 2>&1 ;;
+    exfat) mkfs.exfat -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-11)" "$DEV" >"$ERR" 2>&1 ;;
     ntfs)  mkfs.ntfs -f -Q -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-32)" "$DEV" >/dev/null 2>"$ERR" ;;
   esac
 }
 if ! mk; then
   udevadm settle -t 10 >/dev/null 2>&1 || true; sleep 2; letgo || true
-  mk || no 6 "The drive couldn't be formatted. It may be locked, or broken. ($(grep -v '^\s*$' "$ERR" | tail -1 | cut -c1-80))"
+  mk || no 6 "The drive couldn't be formatted. It may be locked, or broken. ($(grep -v -e '^\s*$' -e 'format fail' -e '^exfatprogs version' -e '^mkfs\.fat [0-9]' "$ERR" | tail -2 | tr '\n' ' ' | cut -c1-120))"
 fi
 udevadm settle -t 10 >/dev/null 2>&1 || true
 echo ok

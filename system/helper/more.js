@@ -353,7 +353,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   // removable drive, not the one Nebulux OS started from and not one the system is using.
   api["POST /drives/format"] = async (b) => {
     const fsys = ["fat32", "exfat", "ntfs"].includes(b.fs) ? b.fs : null; if (!fsys) throw new Error("Pick FAT32, exFAT or NTFS.");
-    const name = String(b.name || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trim().slice(0, fsys === "fat32" ? 11 : fsys === "exfat" ? 15 : 32) || "USB Drive";
+    const name = String(b.name || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trim().slice(0, fsys === "fat32" ? 11 : fsys === "exfat" ? 11 : 32) || "USB Drive";
     if (copyJob) throw new Error("Wait for the copy to finish before you format a drive.");
     const d = await findDrive(b.dev);
     if (FAKE) {
@@ -372,9 +372,9 @@ module.exports = function more({ api, run, FAKE, event }) {
   // the boot test plugs in a second stick named FORMATME: format it as exFAT, then check the new name and that it opens
   api["POST /drives/format-selftest"] = async () => {
     const d = (await drives()).find((x) => x.label === "FORMATME"); if (!d) return "no test stick";
-    const r = await api["POST /drives/format"]({ dev: d.dev, fs: "exfat", name: "Nebulux Test" });
+    const r = await api["POST /drives/format"]({ dev: d.dev, fs: "exfat", name: "Nebulux USB" });
     const now = (await drives()).find((x) => x.dev === d.dev) || {};
-    if (!(r.ok && now.fs === "exfat" && now.label === "Nebulux Test" && r.mount)) return "wrong: " + JSON.stringify(now);
+    if (!(r.ok && now.fs === "exfat" && now.label === "Nebulux USB" && r.mount)) return "wrong: " + JSON.stringify(now);
     const n = await api["POST /drives/rename"]({ dev: d.dev, name: "Renamed 2" }); const after = (await drives()).find((x) => x.dev === d.dev) || {};
     const disk = ((await api["GET /disks"]()).disks || []).find((k) => k.parts.some((p) => p.dev === d.dev));
     return after.label === "Renamed 2" && n.mount ? "exfat-ok renamed" + (disk && disk.kind === "usb" ? " listed" : " not-listed") : "rename-wrong: " + JSON.stringify(after);
@@ -383,7 +383,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   // 4.10.0: Rename a USB drive (File Explorer and Disk Management). Nothing on it is erased.
   api["POST /drives/rename"] = async (b) => {
     const d = await findDrive(b.dev);
-    const max = d.fs === "vfat" ? 11 : d.fs === "exfat" ? 15 : /^ext/.test(d.fs) ? 16 : 32;
+    const max = d.fs === "vfat" ? 11 : d.fs === "exfat" ? 11 : /^ext/.test(d.fs) ? 16 : 32;
     const name = String(b.name || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trim().slice(0, max); if (!name) throw new Error("Type a name, with letters and numbers.");
     if (copyJob) throw new Error("Wait for the copy to finish before you rename a drive.");
     if (FAKE) {

@@ -7,7 +7,7 @@
     ["fat32", "FAT32", "Works on almost anything, even old TVs, car radios and game consoles, but no file can be bigger than 4 GB."],
     ["ntfs", "NTFS", "The Windows file system. Good for a drive that only goes in Windows PCs."]];
   const fsName = (f) => ({ vfat: "FAT32", exfat: "exFAT", ntfs: "NTFS", ntfs3: "NTFS", ext4: "ext4" }[f] || (f || "").toUpperCase());
-  const clean = (s, fsys) => String(s || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trimStart().slice(0, fsys === "fat32" ? 11 : fsys === "exfat" ? 15 : 32);
+  const clean = (s, fsys) => String(s || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trimStart().slice(0, fsys === "fat32" ? 11 : fsys === "exfat" ? 11 : 32);
 
   // d: { dev, label, size, fs, mount }; host: the window body the dialog sits on. Resolves { label, mount } once formatted, or null.
   NX.formatDrive = (host, d) => new Promise((done) => {
@@ -24,7 +24,7 @@
     host.appendChild(box);
     const f = box.querySelector("form"), nm = f.querySelector("[name=label]"), hint = f.querySelector(".fmt-hint"), msg = f.querySelector(".s-msg"), go = f.querySelector("[type=submit]");
     const cur = () => f.querySelector("[name=fs]:checked").value;
-    const lim = () => { const k = cur(), m = k === "fat32" ? 11 : k === "exfat" ? 15 : 32; nm.maxLength = m; if (nm.value.length > m) nm.value = nm.value.slice(0, m); hint.textContent = "Up to " + m + " letters and numbers" + (k === "fat32" ? ", in capitals." : "."); };
+    const lim = () => { const k = cur(), m = k === "fat32" ? 11 : k === "exfat" ? 11 : 32; nm.maxLength = m; if (nm.value.length > m) nm.value = nm.value.slice(0, m); hint.textContent = "Up to " + m + " letters and numbers" + (k === "fat32" ? ", in capitals." : "."); };
     lim(); f.querySelectorAll("[name=fs]").forEach((r) => (r.onchange = lim));
     nm.oninput = () => { const c = clean(nm.value, cur()); if (c !== nm.value) { const p = nm.selectionStart - (nm.value.length - c.length); nm.value = c; try { nm.setSelectionRange(p, p); } catch (e) { /* fine */ } } };
     let busy = false;

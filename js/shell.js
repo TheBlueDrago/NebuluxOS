@@ -583,6 +583,10 @@
       const rm = /^remind me /i.test(q) && NX.parseReminder ? NX.parseReminder(q) : null; if (rm) acts.push([NX.icon("reminders", 28), "Remind me: " + rm.text, rm.when ? rm.when.toLocaleString([], { weekday: "short", hour: "numeric", minute: "2-digit" }) : "Reminders", () => { NX.addReminder(rm.text, rm.when); NX.toast("Reminder added" + (rm.when ? " for " + NX.fmtTime(rm.when) + "." : ".")); }]);
       if (acts.length) { box.insertAdjacentHTML("afterbegin", `<h4 class="sm-sub">Do it now</h4>` + acts.map(([ic, t, sub], i) => `<button class="sm-res sm-act" data-sact="${i}">${ic}<span><b>${NX.esc(t)}</b><small>${NX.esc(sub)}</small></span></button>`).join(""));
         box.querySelectorAll("[data-sact]").forEach((b) => (b.onclick = () => { closeFlyouts(); acts[+b.dataset.sact][3](); })); } }
+    // 4.10.1: a question ("my wifi doesn't work", "no sound") shows Get Help's answers
+    if (NX.help && /\s/.test(ql) && ql.length > 4) { const hs = NX.help.find(ql).slice(0, 2), web = box.querySelector("[data-web]");
+      if (hs.length && web) { web.insertAdjacentHTML("beforebegin", `<h4 class="sm-sub">Get Help</h4>` + hs.map((h) => `<button class="sm-res" data-shelp="${h.id}">${NX.icon("help", 28)}<span><b>${NX.esc(h.title)}</b><small>Steps to fix it</small></span></button>`).join(""));
+        box.querySelectorAll("[data-shelp]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.open("help", { id: b.dataset.shelp }); })); } }
     // people in Contacts and notes in Nebulux Notes that match what you typed (4.8)
     if (ql.length >= 2) {
       const ppl = (NX.data("contacts", []) || []).filter((c) => [c.first, c.last, c.company, c.email, c.phone].some((x) => (x || "").toLowerCase().includes(ql))).slice(0, 3);

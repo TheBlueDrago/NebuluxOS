@@ -655,6 +655,47 @@ async function part(b, name, fn) {
     ok(await until(() => !document.querySelector("[data-kbdel]") && document.querySelector("#tb-kb").hidden), "removing the other one leaves one keyboard and no button");
     await p.evaluate(() => { NX.closeAll(); NX.setPref("keyboard", "us"); NX.setPref("keyboards", []); NX.kbLang.apply(); });
   });
+  await part(b, "Get Help", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.open("help"); });
+    ok(await until(() => document.querySelectorAll(".win[data-app=help] .gh-topic").length >= 10), "Get Help opens with its topics");
+    const typeQ = (s) => p.evaluate((s) => { const q = document.querySelector(".win[data-app=help] .gh-q"); q.value = s; q.dispatchEvent(new Event("input")); }, s);
+    for (const [q, id] of [["my wifi doesn't work", "wifi"], ["no sound", "sound"], ["how do i print", "printer"], ["forgot my password", "password"], ["computer is so slow", "slow"], ["app is frozen", "frozen"], ["take a screenshot", "shot"], ["bluetooth headphones", "bluetooth"]]) {
+      await typeQ(q);
+      ok(await until((id) => { const f = document.querySelector(".win[data-app=help] .gh-item"); return f && f.dataset.id === id; }, 3000, id), "\"" + q + "\" answers with " + id);
+    }
+    await typeQ("zzqx flurble");
+    ok(await until(() => /Nothing found/.test(document.querySelector(".win[data-app=help] .gh-main").textContent)), "nonsense says nothing was found, and shows the topics");
+    await typeQ("my wifi doesn't work");
+    await until(() => !!document.querySelector(".win[data-app=help] .gh-item[data-id=wifi]"));
+    await p.evaluate(() => document.querySelector(".win[data-app=help] .gh-item[data-id=wifi]").click());
+    ok(await until(() => document.querySelectorAll(".win[data-app=help] .gh-art li").length >= 3), "the answer has steps");
+    ok(await p.evaluate(() => !!document.querySelector(".win[data-app=help] [data-act='settings:network']")), "and a button for Network settings");
+    await p.evaluate(() => document.querySelector(".win[data-app=help] [data-act='settings:network']").click());
+    ok(await until(() => NX.wins.has("settings") && /Network/.test(document.querySelector(".win[data-app=settings]").textContent)), "which opens Settings > Network & internet");
+    await p.evaluate(() => { NX.close("settings"); NX.focus("help"); document.querySelector(".win[data-app=help] [data-yes]").click(); });
+    ok(await until(() => /Glad it helped/.test(document.querySelector(".win[data-app=help] .gh-ok").textContent)), "Did this help? Yes thanks you");
+    await p.evaluate(() => document.querySelector(".win[data-app=help] .gh-back").click());
+    ok(await until(() => !!document.querySelector(".win[data-app=help] .gh-item[data-id=wifi]")), "Back returns to the answers");
+    await typeQ(""); await until(() => document.querySelectorAll(".win[data-app=help] .gh-topic").length >= 10);
+    await p.evaluate(() => [...document.querySelectorAll(".win[data-app=help] .gh-topic")].find((x) => /Sound/.test(x.textContent)).click());
+    ok(await until(() => { const L = [...document.querySelectorAll(".win[data-app=help] .gh-item")].map((x) => x.dataset.id); return L.includes("sound") && L.includes("mic"); }), "the Sound topic lists sound and the microphone");
+    ok(await p.evaluate(() => NX.help.articles().every((id) => { const a = NX.help.find(id); return Array.isArray(a); })), "every answer can be looked up");
+    // Start search: a question shows Get Help's answer
+    await p.evaluate(() => { NX.closeAll(); NX.shell.toggleStart(true); });
+    await wait(300); await p.type("#start .sm-search input", "no sound"); await wait(400);
+    ok(await until(() => /Get Help/.test(document.querySelector("#start").textContent) && !!document.querySelector("#start [data-shelp=sound]")), "Start search: \"no sound\" shows Get Help's answer");
+    await p.evaluate(() => { NX.shell.toggleStart(false); NX.closeAll(); });
+    await p.keyboard.press("F1");
+    ok(await until(() => NX.wins.has("help")), "F1 opens Get Help");
+    await p.evaluate(() => { const q = document.querySelector(".win[data-app=help] .gh-q"); q.value = "my wifi doesn't work"; q.dispatchEvent(new Event("input")); });
+    await until(() => !!document.querySelector(".win[data-app=help] .gh-item[data-id=wifi]"));
+    await p.evaluate(() => document.querySelector(".win[data-app=help] .gh-item[data-id=wifi]").click());
+    await wait(300);
+    const w = await p.evaluate(() => innerWidth);
+    await p.screenshot({ path: __dirname + "/shots/apps60-help-" + w + ".png" });
+    await p.evaluate(() => NX.closeAll());
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

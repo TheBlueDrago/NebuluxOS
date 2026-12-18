@@ -350,6 +350,12 @@
     const w = active(); if (!w || !w.sysMenu) return; e.preventDefault(); e.stopPropagation();
     const r = w.el.getBoundingClientRect(); w.sysMenu(r.left + 8, r.top + 34);
   }, true);
+  // ---------- 4.10.1: F1 opens Get Help (an app with its own help, like a web page, keeps F1) ----------
+  addEventListener("keydown", (e) => {
+    if (!NX.me || e.key !== "F1" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !NX.apps.help) return;
+    const a = document.activeElement; if (a && a.closest && a.closest("iframe,webview,.term")) return;
+    e.preventDefault(); NX.open("help");
+  });
   // ---------- the Menu key or Shift + F10 opens the right-click menu for what the keyboard is on, like Windows ----------
   addEventListener("keydown", (e) => {
     if (!NX.me || !(e.key === "ContextMenu" || (e.shiftKey && e.key === "F10"))) return;
