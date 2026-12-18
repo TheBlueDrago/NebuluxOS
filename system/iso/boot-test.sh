@@ -96,6 +96,10 @@ boot() { # BIOS or UEFI
   case "$DM" in [1-9]*) echo "ok   ($MODE): Display resolution reads the screen's sizes ($DM)" ;; *) echo "note ($MODE): Display resolution didn't read the screen (${DM:-no answer})" ;; esac
   MK=$(grep -ao "NEBULUX-DIAG mousekeys=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   if [ "$MK" = ok ]; then echo "ok   ($MODE): Mouse keys turn on and off"; else echo "note ($MODE): Mouse keys didn't switch (${MK:-no answer})"; fi
+  KL=$(grep -ao "NEBULUX-DIAG kblang=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
+  if [ "$KL" = ok ]; then echo "ok   ($MODE): Two keyboards, and the next one is chosen"; else echo "note ($MODE): Keyboard languages didn't switch (${KL:-no answer})"; fi
+  FK=$(grep -ao "NEBULUX-DIAG filterkeys=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
+  if [ "$FK" = ok ]; then echo "ok   ($MODE): Filter keys turn on and off"; else echo "note ($MODE): Filter keys didn't switch (${FK:-no answer})"; fi
   # Screen and sleep reads how long the keyboard and mouse were idle (xprintidle)
   IDL=$(grep -ao "NEBULUX-DIAG idle=[a-z]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2)
   if [ "$IDL" = ok ]; then echo "ok   ($MODE): Screen and sleep can read the idle time"; else echo "FAIL ($MODE): Screen and sleep can't read the idle time (${IDL:-no answer})"; FAILS=$((FAILS + 1)); fi
