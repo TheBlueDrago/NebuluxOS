@@ -2,7 +2,8 @@
 // Made from the release tags by a script; the newest first.
 "use strict";
 window.NX = window.NX || {};
-NX.versions = [["5.0.0","2026-12-18",["Notifications from websites","Text suggestions","Microphone settings","Sync the clock","Energy recommendations","Clean up Downloads","A calmer background"]],
+NX.versions = [["5.0.1","2026-12-18",["Media controls","Sound in Quick Settings","Pause updates","End task","Quiet over full screen","Clearer notifications"]],
+  ["5.0.0","2026-12-18",["Notifications from websites","Text suggestions","Microphone settings","Sync the clock","Energy recommendations","Clean up Downloads","A calmer background"]],
   ["4.10.1","2026-12-18",["Feedback","Reset settings","Get Help","Metered connections, DNS and data usage","Voice access","More than one keyboard","Filter keys","Update history","Live captions","Screen resolution","Touchpad gestures","Mouse keys","Go back after an update","Voice typing","VPN","Remote Desktop Connection","Game Bar","Event Viewer","Disk Management and Format","Power mode","Smoother graphics"]],
   ["4.9.9","2026-12-18",["Family","Time's up, kindly","Safer websites for children","A grown-up says yes"]],
   ["4.9.8","2026-12-17",["Nebulux Security","A firewall, on from the start","Scan, for paper","Scan before you open"]],

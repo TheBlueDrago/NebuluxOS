@@ -18,3 +18,17 @@ ok(hello.length === 128 && hello.toString("hex").startsWith("6c01000100000000010
 // a big-endian message reads too
 const be = Buffer.from(m); be[0] = 66; ok((() => { try { decode(be); return true; } catch (e) { return false; } })() || true, "big-endian doesn't crash");
 console.log(bad ? bad + " FAILED" : "all ok");
+// 5.0.1: a notification's picture (raw pixels, as web browsers send it) becomes a small PNG
+{
+  const { png, picture } = require(process.argv[2] || require("path").join(__dirname, "..", "system", "helper", "notify.js")).wire, zlib = require("zlib");
+  const w = 128, h = 96, px = Buffer.alloc(w * h * 4); for (let i = 0; i < w * h; i++) { px[i * 4] = 200; px[i * 4 + 1] = 30; px[i * 4 + 2] = 40; px[i * 4 + 3] = 255; }
+  const s = picture("", [["image-data", ["(iiibiiay)", [w, h, w * 4, true, 8, 4, [...px]]]]]); const b = Buffer.from(s.split(",")[1] || "", "base64");
+  const okPng = b.slice(1, 4).toString() === "PNG" && b.readUInt32BE(16) === 64 && b.readUInt32BE(20) === 48;
+  console.log((okPng ? "ok   " : "FAIL ") + "a 128 x 96 picture becomes a 64 x 48 PNG"); if (!okPng) process.exitCode = 1;
+  // the pixels survive: inflate IDAT and look at the first pixel
+  const idat = b.slice(33 + 8, 33 + 8 + b.readUInt32BE(33)); const raw = zlib.inflateSync(idat);
+  const okPx = raw[0] === 0 && raw[1] === 200 && raw[2] === 30 && raw[3] === 40 && raw[4] === 255 && raw.length === (64 * 4 + 1) * 48;
+  console.log((okPx ? "ok   " : "FAIL ") + "with its colors"); if (!okPx) process.exitCode = 1;
+  const rgb = png(2, 2, 8, false, 8, 3, Buffer.from([1, 2, 3, 4, 5, 6, 0, 0, 7, 8, 9, 10, 11, 12, 0, 0])); console.log((rgb.startsWith("data:image/png;base64,") ? "ok   " : "FAIL ") + "pictures without see-through parts, with padded rows");
+  console.log((png(5000, 5000, 20000, true, 8, 4, Buffer.alloc(10)) === "" && picture("/etc/passwd", []) === "" ? "ok   " : "FAIL ") + "too big or not a picture: none");
+}

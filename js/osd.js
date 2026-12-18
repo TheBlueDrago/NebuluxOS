@@ -26,5 +26,5 @@
   document.addEventListener("nx:key", (e) => key(e.detail || ""));
   // in a browser tab: Nebulux + 1 to 9
   addEventListener("keydown", (e) => { if (NX.me && e.metaKey && !e.ctrlKey && !e.altKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); key("app-" + e.key); } });
-  NX.osd = osd; NX.hwKey = key; NX.micMuted = () => micMuted;
+  NX.osd = osd; NX.osdText = osdText; NX.hwKey = key; NX.micMuted = () => micMuted;
 })();

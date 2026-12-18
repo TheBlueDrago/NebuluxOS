@@ -6,12 +6,17 @@
   const visibleApps = () => { const p = NX.prefs(); return Object.keys(NX.apps).filter((id) => NX.apps[id].builtIn || p.installed.includes(id)); };
   NX.fmtTime = (d, sec) => d.toLocaleTimeString([], { hour: NX.prefs().clock24 ? "2-digit" : "numeric", minute: "2-digit", second: sec ? "2-digit" : undefined, hour12: !NX.prefs().clock24 });
   NX.notes = [];
-  NX.toast = (text, act) => { // act: optional, what clicking the message does (4.8.3), here or later in the notification center (5.0.0)
-    NX.notes.unshift({ text: String(text), at: Date.now(), act: typeof act === "function" ? act : null }); NX.notes.length = Math.min(NX.notes.length, 30); NX.unread = (NX.unread || 0) + 1;
+  // Do not disturb comes on by itself while a video, game or app is full screen (Settings > Accessibility, 5.0.1);
+  // (an outside window in front that is full screen: js/pops.js asks the helper before showing anything over it)
+  NX.autoQuiet = () => !!NX.me && NX.prefs().dndFull !== false && !!document.fullscreenElement;
+  // rich (5.0.1): { head, title, body } shows like a Windows notification: who sent it small on top, the title in bold, then the message
+  NX.richHtml = (R) => `<span class="nt-rich">${R.head ? `<small class="nt-head">${NX.esc(R.head)}</small>` : ""}<b class="nt-title">${NX.esc(R.title)}</b>${R.body ? `<span class="nt-body">${NX.esc(R.body)}</span>` : ""}</span>`;
+  NX.toast = (text, act, pic, rich) => { pic = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic || "") ? pic : ""; rich = rich && typeof rich === "object" && rich.title ? { head: String(rich.head || "").slice(0, 60), title: String(rich.title).slice(0, 200), body: String(rich.body || "").slice(0, 400) } : null; // pic: a website's or app's own picture (5.0.1) // act: optional, what clicking the message does (4.8.3), here or later in the notification center (5.0.0)
+    NX.notes.unshift({ text: String(text), at: Date.now(), act: typeof act === "function" ? act : null, pic, rich }); NX.notes.length = Math.min(NX.notes.length, 30); NX.unread = (NX.unread || 0) + 1;
     if (NX.me) { const c = document.getElementById("tb-badge"); if (c) { c.textContent = NX.unread > 9 ? "9+" : NX.unread; c.hidden = false; } }
-    if (NX.me && NX.prefs().dnd) return; // Do not disturb: kept in the notification center, not shown
+    if (NX.me && (NX.prefs().dnd || NX.autoQuiet())) return; // Do not disturb (or something full screen): kept in the notification center, not shown
     if (NX.onToast) NX.onToast(text);
-    const box = $("#toasts"), t = document.createElement("div"); t.className = "toast"; t.innerHTML = `${NX.icon(NX.noteIcon ? NX.noteIcon(text) : "logo", 18)}<span>${NX.esc(text)}</span>`;
+    const box = $("#toasts"), t = document.createElement("div"); t.className = "toast"; t.innerHTML = `${pic ? `<img class="nt-pic" src="${pic}" alt="">` : NX.icon(NX.noteIcon ? NX.noteIcon(text) : "logo", 18)}<span>${rich ? NX.richHtml(rich) : NX.esc(text)}</span>`; if (rich) t.classList.add("rich");
     box.appendChild(t); while (box.children.length > 3) box.firstChild.remove();
     t.title = typeof act === "function" ? "Click to open" : "Click to close"; t.onclick = () => { if (typeof act === "function") { try { act(); } catch (e) { /* fine */ } } t.classList.add("out"); setTimeout(() => t.remove(), 350); };
     // how long it stays: Settings > Accessibility > Show messages for (and never while the pointer is on it)
@@ -61,7 +66,7 @@
     $("#desktop").classList.toggle("tb-left", p.align === "left");
   }
   let resizeT = 0; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { applyLook(); if (NX.me) icons(); }, 150); });
-  document.addEventListener("nx:prefs", (e) => { applyLook(); const k = e.detail; if (["battPct", "volume", "airplane", "wifi"].includes(k)) tray(); if (k === "clockSec") clock(); if (["installed", "pinned", "desktop", "align"].includes(k)) { icons(); taskbar(); } if (["wifi", "bt", "airplane", "volume", "brightness", "night", "theme", "net", "battery", "dnd", "saver", "saverAuto"].includes(k)) { tray(); if (!$("#qs").hidden) qsDraw(); } if (k === "clock24") clock(); });
+  document.addEventListener("nx:prefs", (e) => { applyLook(); const k = e.detail; if (["battPct", "volume", "airplane", "wifi"].includes(k)) tray(); if (k === "clockSec") clock(); if (["installed", "pinned", "desktop", "align"].includes(k)) { icons(); taskbar(); } if (["wifi", "bt", "airplane", "volume", "brightness", "night", "theme", "net", "battery", "dnd", "saver", "saverAuto"].includes(k)) { tray(); if (qsMain()) qsDraw(); } if (k === "clock24") clock(); });
 
   // 4.8.3: see-through (blur) effects are what makes slow computers lag. They start off when the computer draws without a
   // graphics chip (software rendering), and the lag guard below turns them off by itself if frames drop while a panel opens.
@@ -305,7 +310,7 @@
       b.oncontextmenu = (e) => { e.preventDefault(); peekHide(); const id = b.dataset.app, w = NX.wins.get(id); const JK = { notepad: ["text"], photos: ["image"], media: ["video", "audio"], files: null }, FIC = { image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf" };
       const EXT = { write: /\.(docx?|docm|dotx|html?)$/i, sheets: /\.(xlsx|xlsm|csv|tsv)$/i, slides: /\.(pptx|ppsx|potx|slides)$/i }; // the office apps list their own recent files
       const jl = (id in JK || id in EXT) && NX.prefs().showrecent !== false ? NX.data("recent-files", []).filter((f) => (EXT[id] ? EXT[id].test(f.name || "") : !JK[id] || JK[id].includes(f.kind))).slice(0, 5) : [];
-      menu(e.clientX, e.clientY - 10, [...(jl.length ? [["Recent", null], ...jl.map((f) => [f.name, () => NX.openFile(f), FIC[f.kind] || "file"]), ["", null]] : []), [NX.apps[id].name, () => NX.open(id)], ...(NX.apps[id].transient ? [] : [[NX.prefs().pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)]]), ...(w ? [["Close window", () => NX.close(id)], ["End task", () => { NX.close(id); NX.toast((NX.apps[id] && NX.apps[id].name || id) + " was closed."); }, "taskmgr"]] : NX.nativeRunning && NX.nativeRunning.has(id) && NX.nativeClose ? [...(NX.webOpened && NX.webOpened.has(id) && NX.webAppReload ? [["Reload", () => NX.webAppReload(id), "reload"], ...(id !== "google" && (NX.apps[id].url || NX.apps[id].browser) ? [["Open in Google", () => NX.open("google", { url: NX.apps[id].url || NX.apps[id].browser })]] : [])] : []), ["Close window", () => NX.nativeClose(id)]] : [])]); };
+      menu(e.clientX, e.clientY - 10, [...(jl.length ? [["Recent", null], ...jl.map((f) => [f.name, () => NX.openFile(f), FIC[f.kind] || "file"]), ["", null]] : []), [NX.apps[id].name, () => NX.open(id)], ...(NX.apps[id].transient ? [] : [[NX.prefs().pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)]]), ...(w ? [["Close window", () => NX.close(id)], ["End task", () => { NX.close(id); NX.toast((NX.apps[id] && NX.apps[id].name || id) + " was closed."); }, "taskmgr"]] : NX.nativeRunning && NX.nativeRunning.has(id) && NX.nativeClose ? [...(NX.webOpened && NX.webOpened.has(id) && NX.webAppReload ? [["Reload", () => NX.webAppReload(id), "reload"], ...(id !== "google" && (NX.apps[id].url || NX.apps[id].browser) ? [["Open in Google", () => NX.open("google", { url: NX.apps[id].url || NX.apps[id].browser })]] : [])] : []), ["Close window", () => NX.nativeClose(id)], ...(NX.nativeEnd ? [["End task", () => NX.nativeEnd(id), "taskmgr"]] : [])] : [])]); };
       // drag a pinned app sideways to put it somewhere else on the taskbar
       b.onpointerdown = (e) => {
         if (e.button !== 0 || !NX.prefs().pinned.includes(b.dataset.app)) return;
@@ -611,15 +616,19 @@
   }
   function toggleStart(focus) { if (NX.browserHide) NX.browserHide(); if (NX.nativeHideActive) NX.nativeHideActive(); const S = $("#start"); if (!S.hidden) { closeFlyouts(); return; } closeFlyouts("start"); smPage = 0; startDraw(""); S.hidden = false; if (focus) setTimeout(() => $(".sm-search input").focus(), 30); }
   var qsEdit = false; // Edit mode: tap tiles to show or hide them
+  // what is playing changed (a web window paused, the next song): Quick Settings shows it at once (5.0.1)
+  document.addEventListener("nx:media", () => { if (qsMain() && !qsEdit) qsDraw(); });
+  // Quick Settings is open on its main page (not the Wi-Fi, Bluetooth, sound or accessibility list, which stay put when a setting changes)
+  function qsMain() { const q = document.getElementById("qs"); return !!q && !q.hidden && !q.querySelector(".qs-sub"); }
   function qsDraw() {
     const p = NX.prefs(), t = (k, icon, label, on, more) => more ? `<div class="qs-t qs-split ${on ? "on" : ""}"><button class="qs-main" data-k="${k}" aria-label="${label}">${NX.icon(icon, 18)}</button><button class="qs-more" data-more="${k}" aria-label="${label} list">${NX.icon("chevron", 12)}</button><span>${label}</span></div>` : `<button class="qs-t ${on ? "on" : ""}" data-k="${k}">${NX.icon(icon, 18)}<span>${label}</span></button>`;
     const hide = p.qsHide || [], tiles = [["wifi", t("wifi", "wifi", "Wi-Fi", p.wifi && !p.airplane, true)], ["bt", t("bt", "bt", "Bluetooth", p.bt && !p.airplane, true)], ["airplane", t("airplane", "plane", "Airplane mode", p.airplane)], ["night", t("night", "moon", "Night light", p.night)], ["theme", t("theme", "contrast", p.theme === "dark" ? "Dark mode" : "Light mode", p.theme === "dark")], ["dnd", t("dnd", "bell", "Do not disturb", !!p.dnd)], ...(batt() ? [["saver", t("saver", "leaf", "Battery saver", NX.saverOn())]] : []), ["cast", t("cast", "cast", "Cast", false)], ["snip", t("snip", "shot", "Screenshot", false)], ["bigcursor", t("bigcursor", "mouse", "Large pointer", !!p.bigcursor)], ...(NX.native && NX.liveCaptions ? [["captions", t("captions", "cc", "Live captions", NX.liveCaptions.isOn())]] : []), ["access", t("access", "access", "Accessibility", !!(p.narrator || p.stickyKeys || p.bigfocus || (p.colorFilter && p.colorFilter !== "none")), true)], ...(NX.native && NX.vpnHas ? [["vpn", t("vpn", "shield", "VPN", !!NX.vpnOn)]] : [])];
     $("#qs").innerHTML = `<div class="qs-grid ${qsEdit ? "qs-editing" : ""}">${tiles.filter(([k]) => qsEdit || !hide.includes(k)).map(([k, h]) => qsEdit ? h.replace(/class="qs-t/, `class="qs-t ${hide.includes(k) ? "qs-hid" : "qs-shown"}`) : h).join("")}</div>
-      <label class="qs-sl">${NX.icon("sun", 18)}<input type="range" min="30" max="100" value="${p.brightness}" data-s="brightness" aria-label="Brightness"></label><label class="qs-sl">${NX.icon("volume", 18)}<input type="range" min="0" max="100" value="${p.volume}" data-s="volume" aria-label="Volume"></label>
-      ${NX.nowPlaying && NX.nowPlaying() ? (() => { const n = NX.nowPlaying(); return `<div class="qs-np"><span class="qs-npi">${NX.icon(n.icon || (n.video ? "fvideo" : "faudio"), 26)}</span><span class="qs-npt"><b>${NX.esc(n.name)}</b><small>${NX.esc(n.app || "Media Player")}</small></span><button data-np="play" aria-label="${n.playing ? "Pause" : "Play"}">${n.playing ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/></svg>' : '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>'}</button><button data-np="next" aria-label="Next">${NX.icon("fwd", 16)}</button></div>`; })() : ""}
+      <label class="qs-sl">${NX.icon("sun", 18)}<input type="range" min="30" max="100" value="${p.brightness}" data-s="brightness" aria-label="Brightness"></label><label class="qs-sl">${NX.icon("volume", 18)}<input type="range" min="0" max="100" value="${p.volume}" data-s="volume" aria-label="Volume"><button class="qs-slm" data-qsnd="1" aria-label="Sound output and volume mixer" title="Sound output and volume mixer">${NX.icon("chevron", 14)}</button></label>
+      ${NX.mediaCard ? NX.mediaCard() : ""}
       <div class="qs-foot"><button class="qs-batt" aria-label="Power and battery settings" ${batt() ? "" : "hidden"}>${batt() ? `${NX.battIcon(20)} ${batt().percent}%${batt().charging ? " (charging)" : ""}${NX.battLeft() ? `<small class="qs-left">${NX.battLeft()}</small>` : ""}` : ""}</button>${qsEdit ? `<button class="btn primary qs-done">Done</button>` : `<button class="qs-editb" aria-label="Edit quick settings" title="Edit quick settings">${NX.icon("rename", 18)}</button>`}<button class="qs-set" aria-label="All settings">${NX.icon("settings", 18)}</button></div>`;
     const Q = $("#qs");
-    Q.querySelectorAll("[data-np]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); const n = NX.nowPlaying && NX.nowPlaying(); if (!n) return; if (b.dataset.np === "play") n.toggle(); else n.next(); setTimeout(qsDraw, 150); }));
+    if (NX.mediaWire) NX.mediaWire(Q, qsDraw);
     Q.querySelectorAll("[data-k]").forEach((b) => (b.onclick = (ev) => {
       const k = b.dataset.k, P = NX.prefs();
       if (qsEdit) { ev.stopPropagation(); const h = (P.qsHide || []).slice(), at = h.indexOf(k); if (at >= 0) h.splice(at, 1); else h.push(k); NX.setPref("qsHide", h); qsDraw(); return; }
@@ -644,7 +653,38 @@
     const qd = $(".qs-done", Q); if (qd) qd.onclick = (e) => { e.stopPropagation(); qsEdit = false; qsDraw(); };
     $(".qs-batt", Q).onclick = () => { closeFlyouts(); NX.open("settings", { page: "system" }); };
     Q.querySelectorAll("[data-more]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); if (qsEdit) { b.parentElement.querySelector("[data-k]").click(); return; } qsMore(b.dataset.more); }));
+    const qn = $("[data-qsnd]", Q); if (qn) qn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); if (!qsEdit) qsSound(); };
   }
+  // Quick Settings > the arrow by the volume (5.0.1, like Windows 11): which speaker or headphones play the sound, and
+  // each app's own volume (the volume mixer), without opening Settings
+  function qsSound() {
+    const Q = $("#qs"), back = (e) => { e.stopPropagation(); qsDraw(); };
+    Q.innerHTML = `<div class="qs-sub qs-snd"><div class="qs-subh"><button class="qs-back" aria-label="Back">${NX.icon("back", 16)}</button><b>Sound output</b></div><div class="qs-list qs-outs"><p class="qs-note">Looking...</p></div>
+      <b class="qs-subt">Volume mixer</b><div class="qs-list qs-mix"></div><button class="qs-link" data-go="system">More volume settings</button></div>`;
+    $(".qs-back", Q).onclick = back;
+    $(".qs-link", Q).onclick = () => { closeFlyouts(); NX.open("settings", { page: "system" }); };
+    const outs = $(".qs-outs", Q), mix = $(".qs-mix", Q);
+    if (!NX.native) { outs.innerHTML = `<p class="qs-note">The speakers and headphones this computer plays through are picked on the real Nebulux OS (from the USB).</p>`; mix.innerHTML = `<p class="qs-note">On the USB, each app playing sound gets its own volume here.</p>`; return; }
+    const drawOuts = (o) => {
+      if (!Q.contains(outs)) return; const L = (o && o.outputs) || [];
+      outs.innerHTML = L.length ? L.map((x, i) => `<div class="qs-item ${x.active ? "on" : ""}"><button class="qs-row" data-out="${i}" aria-pressed="${!!x.active}">${NX.icon(/hdmi|tv|monitor/i.test(x.id + x.label) ? "cast" : /head|blue|bt/i.test(x.id + x.label) ? "bt" : "volume", 18)}<span><b>${NX.esc(x.label)}</b>${x.active ? "<small>Playing here</small>" : ""}</span></button></div>`).join("") : `<p class="qs-note">No speakers or headphones found.</p>`;
+      outs.querySelectorAll("[data-out]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); const x = L[+b.dataset.out]; if (x.active) return; b.disabled = true; try { drawOuts(await NX.api("POST", "/audio", { id: x.id })); NX.toast("Sound plays through " + x.label + " now."); } catch (er) { b.disabled = false; NX.toast(er.message); } }));
+    };
+    const drawMix = (r) => {
+      if (!Q.contains(mix)) return; const L = (r && r.apps) || [], sys = NX.prefs().volume;
+      mix.innerHTML = `<div class="qs-mixa"><span class="qs-mixn"><span class="qs-mixm" aria-hidden="true">${NX.icon("volume", 16)}</span><b>System</b></span><input type="range" min="0" max="100" value="${sys}" data-mxs aria-label="System volume"><small>${sys}</small></div>` +
+        L.map((a) => `<div class="qs-mixa"><span class="qs-mixn"><button class="qs-mixm" data-mxm="${a.id}" aria-pressed="${!!a.muted}" aria-label="${a.muted ? "Unmute" : "Mute"} ${NX.esc(a.name)}" title="${a.muted ? "Unmute" : "Mute"}">${NX.icon(a.muted ? "mute" : "volume", 16)}</button><b>${NX.esc(a.name)}</b></span><input type="range" min="0" max="100" value="${Math.min(100, a.vol)}" data-mxv="${a.id}" aria-label="Volume for ${NX.esc(a.name)}"><small>${Math.min(100, a.vol)}</small></div>`).join("") +
+        (L.length ? "" : `<p class="qs-note">Apps show here while they play sound.</p>`);
+      const fill = (s) => s.style.setProperty("--fill", s.value + "%");
+      mix.querySelectorAll("input[type=range]").forEach((s) => { fill(s); s.onclick = (e) => e.stopPropagation(); });
+      const ss = $("[data-mxs]", mix); ss.oninput = () => { fill(ss); ss.nextElementSibling.textContent = ss.value; NX.setPref("volume", +ss.value); };
+      mix.querySelectorAll("[data-mxv]").forEach((s) => (s.oninput = () => { fill(s); s.nextElementSibling.textContent = s.value; clearTimeout(s.t); s.t = setTimeout(() => NX.api("POST", "/audio/app-volume", { id: +s.dataset.mxv, vol: +s.value }).catch((er) => NX.toast(er.message)), 120); }));
+      mix.querySelectorAll("[data-mxm]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); const m = b.getAttribute("aria-pressed") !== "true", s = $(`[data-mxv="${b.dataset.mxm}"]`, mix); try { await NX.api("POST", "/audio/app-volume", { id: +b.dataset.mxm, vol: s ? +s.value : 100, muted: m }); drawMix(await NX.api("GET", "/audio/apps")); } catch (er) { NX.toast(er.message); } }));
+    };
+    NX.api("GET", "/audio").then(drawOuts).catch(() => drawOuts(null));
+    NX.api("GET", "/audio/apps").then(drawMix).catch(() => drawMix(null));
+  }
+  NX.qsSound = () => qsSound();
   // ---------- the lists inside quick settings: Wi-Fi networks, Bluetooth devices, Cast ----------
   // Quick Settings > Accessibility (like Windows): the helpers you might need right now, one click each
   function qsAccess() {
@@ -732,7 +772,7 @@
     const selD = new Date(calSel + "T12:00");
     const notes = NX.notes.slice(0, 8);
     NX.unread = 0; const bd = document.getElementById("tb-badge"); if (bd) bd.hidden = true;
-    $("#cal").innerHTML = `<div class="nc"><div class="nc-h"><b>Notifications</b>${notes.length ? `<button class="nc-clear">Clear all</button>` : ""}</div>${notes.length ? notes.map((n, ni) => `<div class="nc-item${n.act ? " nc-go" : ""}" data-nci="${ni}"${n.act ? " title=\"Click to open\" role=\"button\" tabindex=\"0\"" : ""}><span class="nc-ic">${NX.icon(NX.noteIcon ? NX.noteIcon(n.text) : "logo", 18)}</span><span>${NX.esc(n.text)}<small>${new Date(n.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small></span><button class="nc-x" data-ncx="${ni}" aria-label="Dismiss" title="Dismiss">${NX.icon("close", 12)}</button></div>`).join("") : `<p class="nc-none">No new notifications</p>`}${NX.prefs().dnd ? `<p class="nc-dnd">Do not disturb is on. Notifications wait here.</p>` : ""}</div><div class="cal-card ${NX.data("cal-fold", false) ? "folded" : ""}"><div class="cal-top"><b>${now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</b><button class="cal-fold" aria-label="${NX.data("cal-fold", false) ? "Show the month" : "Hide the month"}" aria-expanded="${!NX.data("cal-fold", false)}" title="${NX.data("cal-fold", false) ? "Show the month" : "Hide the month"}">${NX.icon("up", 14)}</button></div><div class="cal-h"><span>${m.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span><button data-m="-1" aria-label="Previous month">${NX.icon("up", 14)}</button><button data-m="1" aria-label="Next month" class="dn">${NX.icon("up", 14)}</button></div>
+    $("#cal").innerHTML = `<div class="nc"><div class="nc-h"><b>Notifications</b>${notes.length ? `<button class="nc-clear">Clear all</button>` : ""}</div>${notes.length ? notes.map((n, ni) => `<div class="nc-item${n.act ? " nc-go" : ""}" data-nci="${ni}"${n.act ? " title=\"Click to open\" role=\"button\" tabindex=\"0\"" : ""}><span class="nc-ic">${n.pic ? `<img class="nt-pic" src="${n.pic}" alt="">` : NX.icon(NX.noteIcon ? NX.noteIcon(n.text) : "logo", 18)}</span><span>${n.rich ? NX.richHtml(n.rich) : NX.esc(n.text)}<small>${new Date(n.at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}</small></span><button class="nc-x" data-ncx="${ni}" aria-label="Dismiss" title="Dismiss">${NX.icon("close", 12)}</button></div>`).join("") : `<p class="nc-none">No new notifications</p>`}${NX.prefs().dnd ? `<p class="nc-dnd">Do not disturb is on. Notifications wait here.</p>` : ""}</div><div class="cal-card ${NX.data("cal-fold", false) ? "folded" : ""}"><div class="cal-top"><b>${now.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</b><button class="cal-fold" aria-label="${NX.data("cal-fold", false) ? "Show the month" : "Hide the month"}" aria-expanded="${!NX.data("cal-fold", false)}" title="${NX.data("cal-fold", false) ? "Show the month" : "Hide the month"}">${NX.icon("up", 14)}</button></div><div class="cal-h"><span>${m.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span><button data-m="-1" aria-label="Previous month">${NX.icon("up", 14)}</button><button data-m="1" aria-label="Next month" class="dn">${NX.icon("up", 14)}</button></div>
       <div class="cal-g">${NX.weekDays(["S", "M", "T", "W", "T", "F", "S"]).map((x) => `<i>${x}</i>`).join("")}${cells}</div>
       <div class="cal-ev"><b>${calSel === todayKey ? "Today" : selD.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" })}</b>
         ${dayEv.length ? dayEv.map((e) => `<div class="cal-e"><span class="cal-et">${e.time ? NX.esc(NX.fmtTime(new Date(e.date + "T" + e.time))) : "All day"}</span><span class="cal-en">${NX.esc(e.title)}</span>${e.holiday ? "" : `<button data-evdel="${e.id}" aria-label="Delete event">${NX.icon("close", 12)}</button>`}</div>`).join("") : `<p class="cal-none">No events</p>`}
@@ -834,7 +874,8 @@
     addEventListener("blur", () => { if (sw && !sw.key && document.activeElement && document.activeElement.tagName !== "IFRAME") swEnd(); });
     addEventListener("keyup", (e) => { if ((e.key === "Meta" || e.key === "OS") && winAlone && NX.me) { e.preventDefault(); toggleStart(true); } if (e.key === "Meta" || e.key === "OS") winAlone = false; });
     // shortcuts from the window manager on the real computer
-    document.addEventListener("nx:key", (e) => { if (!NX.me) return; const k = e.detail; if (k === "start") toggleStart(true); else { if (k !== "shot" && k !== "clip" && k !== "alttab" && k !== "altback") closeFlyouts(); winKeys(k); } });
+    // the laptop keys for sound, light and music leave Quick Settings open, like Windows
+    document.addEventListener("nx:key", (e) => { if (!NX.me) return; const k = e.detail; if (k === "start") toggleStart(true); else { if (k !== "shot" && k !== "clip" && k !== "alttab" && k !== "altback" && !/^(media-|vol-|mute$|bright-|mic-mute$)/.test(k || "")) closeFlyouts(); winKeys(k); } });
     // the same keys pressed while a website in a window has the keyboard
     addEventListener("message", (e) => { const d = e.data; if (!d || d.nx !== "key" || !NX.me || ![...document.querySelectorAll("iframe")].some((f) => f.contentWindow === e.source)) return;
       if (d.key === "start") toggleStart(true); else if (typeof d.key === "string") winKeys(d.key); });
@@ -887,6 +928,6 @@
     closeFlyouts(); NX.open("settings", { page: "network" });
     let n = 0; const t = setInterval(() => { const b = document.querySelector(".win[data-app=settings] #s-diag"); if (b) { clearInterval(t); b.scrollIntoView({ block: "center" }); b.click(); } else if (++n > 40) clearInterval(t); }, 100);
   }
-  NX.shell = { qsRedraw: () => { if (!$("#qs").hidden) qsDraw(); }, sleep, troubleshoot, nightTick, nightHours: inHours, openWifi, closeFlyouts, toggleStart, icons, lockKeep, taskbar, refresh: () => { icons(); taskbar(); if (!$("#start").hidden) startDraw($(".sm-search input") ? $(".sm-search input").value : ""); }, recent: (id) => { if (!NX.me) return; NX.setPref("recent", [id, ...NX.prefs().recent.filter((x) => x !== id)].slice(0, 6)); }, signOut, power, lock };
+  NX.shell = { qsRedraw: () => { if (qsMain()) qsDraw(); }, sleep, troubleshoot, nightTick, nightHours: inHours, openWifi, closeFlyouts, toggleStart, icons, lockKeep, taskbar, refresh: () => { icons(); taskbar(); if (!$("#start").hidden) startDraw($(".sm-search input") ? $(".sm-search input").value : ""); }, recent: (id) => { if (!NX.me) return; NX.setPref("recent", [id, ...NX.prefs().recent.filter((x) => x !== id)].slice(0, 6)); }, signOut, power, lock };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

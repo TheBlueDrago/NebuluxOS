@@ -767,19 +767,27 @@ NX.wxSky = (el, code, day) => {
 // ---------- the lock screen shows what's playing, with play, pause and next ----------
 (function () {
   const PLAY = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M8 5l11 7-11 7z" fill="currentColor"/></svg>', PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 5h3v14H7zM14 5h3v14h-3z" fill="currentColor"/></svg>';
+  // 5.0.1: also songs and videos in web windows and Linux apps (YouTube, Spotify), with their picture and Previous
+  const PREV = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M18 5.5L9 12l9 6.5zM5.5 5.5H8v13H5.5z" fill="currentColor"/></svg>', NEXT = '<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 5.5l9 6.5-9 6.5zM16 5.5h2.5v13H16z" fill="currentColor"/></svg>';
+  const now = () => (NX.mediaNow ? NX.mediaNow() : null);
   function tick() {
     const L = document.getElementById("lock"), d = document.getElementById("lk-date"); if (!L || !d) return;
-    const n = !L.hidden && NX.nowPlaying ? NX.nowPlaying() : null; let el = document.getElementById("lk-np");
+    const n = !L.hidden ? now() : null; let el = document.getElementById("lk-np");
     if (!n) { if (el) el.remove(); return; }
     if (!el) {
       el = document.createElement("div"); el.id = "lk-np";
-      el.innerHTML = `<span class="lknp-i">${NX.icon(n.video ? "fvideo" : "faudio", 26)}</span><span class="lknp-t"><b></b><small>Media Player</small></span><button data-lknp="play" aria-label="Play or pause"></button><button data-lknp="next" aria-label="Next">${NX.icon("fwd", 16)}</button>`;
+      el.innerHTML = `<span class="lknp-i"></span><span class="lknp-t"><b></b><small></small></span><button data-lknp="prev" aria-label="Previous">${PREV}</button><button data-lknp="play" aria-label="Play or pause"></button><button data-lknp="next" aria-label="Next">${NEXT}</button>`;
       (document.getElementById("lk-wx") || d).after(el);
-      el.addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("[data-lknp]"), m = NX.nowPlaying && NX.nowPlaying(); if (!b || !m) return; if (b.dataset.lknp === "play") m.toggle(); else m.next(); setTimeout(tick, 150); });
+      el.addEventListener("click", (e) => { e.stopPropagation(); const b = e.target.closest("[data-lknp]"), m = now(); if (!b || !m) return; NX.mediaAct(m, b.dataset.lknp === "play" ? "toggle" : b.dataset.lknp); setTimeout(tick, 160); });
       ["pointerdown", "keydown", "touchstart"].forEach((t) => el.addEventListener(t, (e) => e.stopPropagation()));
     }
-    el.querySelector("b").textContent = n.name; const pb = el.querySelector("[data-lknp=play]"); const want = n.playing ? PAUSE : PLAY; if (pb.innerHTML !== want) pb.innerHTML = want;
+    const pic = el.querySelector(".lknp-i"), key = n.art || "i:" + n.icon;
+    if (pic.dataset.k !== key) { pic.dataset.k = key; pic.innerHTML = n.art ? `<img src="${NX.esc(n.art)}" alt="" referrerpolicy="no-referrer">` : NX.icon(n.icon, 26); }
+    el.querySelector("b").textContent = n.title; el.querySelector("small").textContent = n.sub === n.title ? n.app : n.sub;
+    el.querySelector("[data-lknp=prev]").hidden = !n.canPrev; el.querySelector("[data-lknp=next]").hidden = !(n.canNext || n.own);
+    const pb = el.querySelector("[data-lknp=play]"); const want = n.playing ? PAUSE : PLAY; if (pb.innerHTML !== want) { pb.innerHTML = want; pb.setAttribute("aria-label", n.playing ? "Pause" : "Play"); }
   }
+  document.addEventListener("nx:media", () => tick());
   setInterval(tick, 1000);
   NX.lockNowPlaying = tick;
 })();

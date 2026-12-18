@@ -154,6 +154,8 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     const L = all.map((x, i) => ({ id: parseInt(x.id, 16), title: String(x.title || "").slice(0, 160), app: /nebuluxweb/.test(x.cls + " " + x.rest) ? "google" : app.get(x.id) || keyOf(x.cls), hidden: P[i].hidden, dialog: P[i].dialog })).filter((x) => !x.dialog); const at = (x) => { const i = order.indexOf(x.id); return (x.hidden ? 1e6 : 0) + (i < 0 ? 1e5 : i); };
     return { windows: L.sort((x, y) => at(x) - at(y)), active: act };
   };
+  // is the app in front full screen (a video, a game)? Then notifications wait quietly, like Windows (5.0.1)
+  api["GET /windows/fullfront"] = async () => { if (FAKE) return { full: !!(fakeW[0] && fakeW[0].full) }; const id = await front(); if (!id) return { full: false }; return { full: /_NET_WM_STATE_FULLSCREEN/.test((await run("xprop", ["-id", hex(id), "_NET_WM_STATE"], 2000)).out || "") }; };
   const need = async (id) => { if (!okId(id)) throw new Error("That window isn't open."); if (FAKE) return +id; const x = (await windows()).find((w) => parseInt(w.id, 16) === +id); if (!x || !mine(x)) throw new Error("That window isn't open."); return +id; };
   api["POST /windows/focus"] = async (b) => { const id = await need(b.id); if (FAKE) { fakeLog.push("focus " + id); return { ok: true }; } T("focus", id); return next(async () => { await down(); await run("wmctrl", ["-i", "-a", hex(id)], 4000); return { ok: true }; }); };
   api["POST /windows/close"] = async (b) => { const id = await need(b.id); if (FAKE) { fakeW = fakeW.filter((x) => x.id !== id); fakeLog.push("close " + id); return { ok: true }; } await run("wmctrl", ["-i", "-c", hex(id)], 4000); return { ok: true }; };

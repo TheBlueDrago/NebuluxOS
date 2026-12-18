@@ -597,7 +597,7 @@ async function part(b, name, fn) {
     const first = await p.evaluate(() => { const d = document.querySelector("#s-updhist .s-hist"); return [d.open, d.querySelector(".s-hv").textContent, d.querySelector("small").textContent, d.querySelectorAll("li").length]; });
     ok(first[0] && first[1] === "Nebulux OS " + (await p.evaluate(() => NX.version)) && /This version/.test(first[2]) && /On this computer since/.test(first[2]) && first[3] > 2, "this version first, open, with what's new in it", first);
     const second = await p.evaluate(() => { const d = document.querySelectorAll("#s-updhist .s-hist")[1]; return [d.open, d.querySelector(".s-hv").textContent, d.querySelector("small").textContent, d.querySelectorAll("li").length]; });
-    ok(!second[0] && /^Nebulux OS 4\./.test(second[1]) && /Came out [A-Z][a-z]{2} \d+, 20\d\d/.test(second[2]) && second[3] > 0, "the one before, closed, with when it came out", second);
+    ok(!second[0] && /^Nebulux OS \d+\.\d+\.\d+$/.test(second[1]) && second[1] !== first[1] && /Came out [A-Z][a-z]{2} \d+, 20\d\d/.test(second[2]) && second[3] > 0, "the one before, closed, with when it came out", second);
     await p.evaluate(() => document.querySelector("#s-histall").click());
     ok(await until(() => document.querySelectorAll("#s-updhist .s-hist").length > 15 && !document.querySelector("#s-histall")), "Show all lists every version");
     await p.evaluate(() => document.querySelectorAll("#s-updhist .s-hist summary")[1].click());
@@ -899,12 +899,14 @@ async function part(b, name, fn) {
     const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
     await call("GET", "/fake/notify"); await p.evaluate(() => { NX.closeAll(); NX.setPref("dnd", false); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); });
     const { id } = await call("POST", "/fake/notify", { app: "Chromium", title: "New email from Sam", body: "mail.example.com\n\n<b>Lunch</b> plans" });
-    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes("mail.example.com: New email from Sam - Lunch plans"))), "a website's notification shows as a message");
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast.rich")].some((t) => t.querySelector(".nt-head").textContent === "mail.example.com" && t.querySelector(".nt-title").textContent === "New email from Sam" && t.querySelector(".nt-body").textContent === "Lunch plans")), "a website's notification shows as a message: the website, the title in bold, the message");
     ok(await p.evaluate(() => NX.notes.some((n) => /New email from Sam/.test(n.text))), "and is kept in the notification center");
     await p.evaluate(() => [...document.querySelectorAll("#toasts .toast")].find((t) => t.textContent.includes("New email from Sam")).click());
     ok(await (async () => { for (let k = 0; k < 30; k++) { const s = (await call("GET", "/fake/notify")).signals; if (s.includes("ActionInvoked " + id + " default")) return true; await wait(100); } return false; })(), "clicking it tells the website, so it opens the email");
+    await call("POST", "/fake/notify", { app: "Chromium", title: "Picture test", body: "pic.example.com\n\nhello", image: [4, 4, 16, true, 8, 4, Array(64).fill(0).map((x, i) => (i % 4 === 3 ? 255 : 120))] });
+    ok(await until(() => { const t = [...document.querySelectorAll("#toasts .toast")].find((t) => t.textContent.includes("Picture test")); const i = t && t.querySelector("img.nt-pic"); return !!i && i.complete && i.naturalWidth === 4; }), "a website notification shows the website's own picture");
     await call("POST", "/fake/notify", { app: "Backup Tool", title: "Backup done", body: "", actions: [] });
-    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes("Backup Tool: Backup done"))), "a Linux app's notification shows its name");
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.querySelector(".nt-head") && t.querySelector(".nt-head").textContent === "Backup Tool" && t.querySelector(".nt-title").textContent === "Backup done")), "a Linux app's notification shows its name");
     await p.evaluate(() => NX.setPref("dnd", true));
     await call("POST", "/fake/notify", { app: "Chromium", title: "Quiet please", body: "" });
     await wait(600);
@@ -928,6 +930,161 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => !NX.notes.some((n) => n.text.includes("Sale today"))), "and its notifications don't show at all");
     ok((await call("GET", "/fake/notify")).signals.some((s) => /^NotificationClosed \d+ 2$/.test(s)), "(the website is told it was closed)");
     await p.evaluate(() => { NX.setPref("notifyOff", []); NX.setPref("notifySeen", []); NX.closeAll(); });
+  });
+  await part(b, "Quiet while full screen", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    const shows = (s) => p.evaluate((s) => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes(s)), s), kept = (s) => p.evaluate((s) => NX.notes.some((n) => n.text.includes(s)), s);
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("dnd", false); NX.setPref("dndFull", undefined); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); });
+    // a full-screen video in a web window in front
+    await call("POST", "/fake/windows", { windows: [{ id: 301, title: "Movie", app: "google", full: true }], event: { windows: 1, active: 301 } });
+    ok(await until(() => NX.xfront === 301), "a full-screen window is in front");
+    await call("POST", "/fake/notify", { app: "Chromium", title: "Ping one", body: "chat.example.com\n\nhi" }); await wait(900);
+    ok(!(await shows("Ping one")) && (await kept("Ping one")), "its notification waits quietly in the notification center");
+    await call("POST", "/fake/windows", { windows: [], event: { windows: 1, active: 0 } }); await until(() => !NX.xfront);
+    // a video or game full screen inside the OS
+    await p.evaluate(() => { const b = document.createElement("button"); b.id = "fs-t"; b.textContent = "full"; b.style.cssText = "position:fixed;left:5px;top:5px;z-index:99999"; b.onclick = () => document.documentElement.requestFullscreen().catch(() => {}); document.body.appendChild(b); });
+    await p.click("#fs-t"); await until(() => !!document.fullscreenElement, 3000);
+    if (await p.evaluate(() => !!document.fullscreenElement)) { await p.evaluate(() => NX.toast("Own note while full")); await wait(300); ok(!(await shows("Own note while full")) && (await kept("Own note while full")), "full screen inside the OS: messages wait too"); await p.evaluate(() => document.exitFullscreen()); await wait(400); }
+    else console.log("note: this browser can't go full screen here");
+    await p.evaluate(() => document.getElementById("fs-t").remove());
+    await call("POST", "/fake/windows", { windows: [{ id: 301, title: "Movie", app: "google", full: true }], event: { windows: 1, active: 301 } }); await until(() => NX.xfront === 301);
+    // not full screen any more
+    await call("POST", "/fake/windows", { windows: [{ id: 301, title: "Movie", app: "google", full: false }], event: { windows: 1, active: 301 } }); await wait(400);
+    await call("POST", "/fake/notify", { app: "Chromium", title: "Ping two", body: "chat.example.com\n\nhi" });
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes("Ping two"))), "out of full screen, notifications show again");
+    // turned off in Settings
+    await p.evaluate(() => NX.open("settings", { page: "access" })); await wait(700);
+    ok(await until(() => !!document.querySelector("[data-pref=dndFull]") && document.querySelector("[data-pref=dndFull]").checked), "Settings has it, on by default");
+    await p.evaluate(() => document.querySelector("[data-pref=dndFull]").click()); await wait(300);
+    await call("POST", "/fake/windows", { windows: [{ id: 301, title: "Movie", app: "google", full: true }], event: { windows: 1, active: 301 } }); await wait(400);
+    await call("POST", "/fake/notify", { app: "Chromium", title: "Ping three", body: "chat.example.com\n\nhi" });
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => t.textContent.includes("Ping three"))), "turned off, they show even over full screen");
+    await p.evaluate(() => { NX.setPref("dndFull", undefined); NX.setPref("notifySeen", []); NX.closeAll(); NX.xFull = 0; });
+    await call("POST", "/fake/windows", { windows: [], event: { windows: 1, active: 0 } });
+  });
+  await part(b, "Media controls", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    const openQs = async () => { await p.evaluate(() => { NX.closeAll(); NX.shell.closeFlyouts(); document.querySelector("#tb-qs").click(); }); await wait(400); };
+    const card = () => p.evaluate(() => { const c = document.querySelector("#qs .qs-np"); return c ? { t: c.querySelector(".qs-npt b").textContent, s: c.querySelector(".qs-npt small").textContent, img: (c.querySelector("img.qs-npa") || {}).src || "", btn: [...c.querySelectorAll("[data-np]")].map((x) => x.dataset.np + ":" + x.getAttribute("aria-label")).join(",") } : null; });
+    const key = (k) => p.evaluate((k) => document.dispatchEvent(new CustomEvent("nx:key", { detail: k })), k);
+    await call("POST", "/fake/media", { reset: true }); await call("GET", "/fake/media");
+    await openQs(); ok(!(await card()), "nothing playing: no media card in Quick Settings");
+    await key("media-play"); ok(await until(() => /Nothing is playing/.test((document.getElementById("osd") || {}).textContent || "")), "the Play key says nothing is playing");
+    // a YouTube video plays in a web window
+    const pic = "data:image/png;base64," + "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAFklEQVR4nGP8z8Dwn4GBgYGJAQoAAB0EAQK1rLkoAAAAAElFTkSuQmCC";
+    await call("POST", "/fake/media", { players: [{ id: "org.mpris.MediaPlayer2.chromium.instance9", name: "Chromium", app: "google", title: "Ocean waves for sleep", artist: "Calm Channel", art: "https://i.example.com/v.jpg", status: "Playing" }] });
+    ok(await until(() => NX.outPlayers.length === 1 && NX.outPlayers[0].title === "Ocean waves for sleep"), "the screen hears what a web window plays");
+    ok(await until(() => !!document.querySelector("#qs .qs-np")), "Quick Settings, already open, shows it at once");
+    let c = await card();
+    ok(c && c.t === "Ocean waves for sleep" && /Calm Channel/.test(c.s) && /Google/.test(c.s) && c.img === "https://i.example.com/v.jpg", "with the title, channel, where it plays and its picture", c);
+    ok(c && c.btn === "prev:Previous,play:Pause,next:Next", "and Previous, Pause and Next", c && c.btn);
+    await p.click("#qs [data-np=play]"); await wait(400);
+    let log = (await call("GET", "/fake/media")).log; ok(log.join() === "PlayPause org.mpris.MediaPlayer2.chromium.instance9", "Pause goes to the web window", log);
+    ok(await until(() => { const b = document.querySelector("#qs [data-np=play]"); return b && b.getAttribute("aria-label") === "Play"; }), "and the button turns into Play");
+    await p.click("#qs [data-np=next]"); await wait(300); await p.click("#qs [data-np=prev]"); await wait(300);
+    log = (await call("GET", "/fake/media")).log; ok(log.join() === "Next org.mpris.MediaPlayer2.chromium.instance9,Previous org.mpris.MediaPlayer2.chromium.instance9", "Next and Previous too", log);
+    // the keyboard's media keys, with Quick Settings closed
+    await p.evaluate(() => NX.shell.closeFlyouts()); await key("media-play"); await wait(300);
+    ok(((await call("GET", "/fake/media")).log).join() === "PlayPause org.mpris.MediaPlayer2.chromium.instance9", "the Play/Pause key works with nothing open");
+    ok(await until(() => { const m = document.getElementById("mfly"); return !!m && !m.hidden && /Playing - Google/.test(m.textContent) && /Ocean waves for sleep/.test(m.textContent) && !!m.querySelector("[data-mf=toggle][aria-label=Pause]"); }), "and a media box says what it plays, with buttons");
+    await p.click("#mfly [data-mf=toggle]"); await wait(300); ok(((await call("GET", "/fake/media")).log).join() === "PlayPause org.mpris.MediaPlayer2.chromium.instance9", "its Pause button works too");
+    ok(await until(() => /Paused/.test(document.querySelector("#mfly .mf-t small").textContent)), "and it says Paused");
+    await key("media-next"); await wait(300); ok(((await call("GET", "/fake/media")).log).join() === "Next org.mpris.MediaPlayer2.chromium.instance9", "the Next key works");
+    // the lock screen shows it too, with the same buttons
+    await call("POST", "/fake/media", { players: [{ id: "org.mpris.MediaPlayer2.chromium.instance9", name: "Chromium", app: "google", title: "Ocean waves for sleep", artist: "Calm Channel", art: "https://i.example.com/v.jpg", status: "Playing" }] }); await call("GET", "/fake/media");
+    await p.evaluate(() => NX.shell.lockKeep());
+    ok(await until(() => { const n = document.querySelector("#lk-np"); return !!n && /Ocean waves for sleep/.test(n.textContent) && /Calm Channel/.test(n.textContent) && !!n.querySelector(".lknp-i img") && !n.querySelector("[data-lknp=prev]").hidden; }, 5000), "the lock screen shows the web window's song with its picture");
+    await p.evaluate(() => document.querySelector("#lk-np [data-lknp=play]").click()); await wait(300);
+    ok(((await call("GET", "/fake/media")).log).join() === "PlayPause org.mpris.MediaPlayer2.chromium.instance9", "and Pause on the lock screen pauses it");
+    await p.keyboard.press("Enter"); await wait(600); { const pw = await p.$("#lock input[type=password]"); if (pw) { await pw.type("nebula1"); await p.keyboard.press("Enter"); } } await until(() => document.querySelector("#lock").hidden && !!NX.me, 6000);
+    ok(await p.evaluate(() => !!NX.me), "(signed in again)");
+    // two players: the one playing wins
+    await call("POST", "/fake/media", { players: [{ id: "org.mpris.MediaPlayer2.chromium.instance9", name: "Chromium", app: "google", title: "Ocean waves for sleep", artist: "Calm Channel", status: "Paused" }, { id: "org.mpris.MediaPlayer2.vlc", name: "VLC media player", title: "Song two", artist: "Band", status: "Playing", art: pic }] });
+    await openQs(); c = await card(); ok(c && c.t === "Song two" && c.img.startsWith("data:image/png"), "with two players, the one playing is shown", c);
+    await call("POST", "/fake/media", { players: [{ id: "org.mpris.MediaPlayer2.vlc", gone: true }, { id: "org.mpris.MediaPlayer2.chromium.instance9", gone: true }] });
+    ok(await until(() => !document.querySelector("#qs .qs-np")), "when the windows close, the card goes away");
+    // something that isn't a player on the bus can't be controlled
+    const r = await call("POST", "/media", { id: "org.example.Nope", act: "toggle" }); ok(r && r.error, "a player that isn't there is refused", r);
+    const r2 = await call("POST", "/media", { id: "x", act: "quit" }); ok(r2 && /Pick/.test(r2.error || ""), "and so is anything but play, pause, next and previous", r2);
+    await p.evaluate(() => { NX.shell.closeFlyouts(); NX.closeAll(); });
+  });
+  await part(b, "Sound in Quick Settings", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    await call("POST", "/fake/tv", { on: true }); await call("POST", "/audio", { id: "sink:speakers" });
+    await p.evaluate(() => { NX.closeAll(); NX.shell.closeFlyouts(); NX.setPref("qsHide", []); document.querySelector("#tb-qs").click(); }); await wait(400);
+    ok(await p.evaluate(() => !!document.querySelector("#qs [data-qsnd]")), "the volume slider has an arrow for sound output and the mixer");
+    await p.click("#qs [data-qsnd]");
+    ok(await until(() => document.querySelectorAll("#qs .qs-outs [data-out]").length === 2), "it lists the speakers and the TV");
+    ok(await p.evaluate(() => !document.getElementById("qs").hidden && /Playing here/.test(document.querySelector("#qs .qs-outs .qs-item.on").textContent) && /Speakers/.test(document.querySelector("#qs .qs-outs .qs-item.on").textContent)), "Quick Settings stays open, and the speakers are marked as playing");
+    ok(await until(() => document.querySelectorAll("#qs .qs-mix [data-mxv]").length === 2), "the volume mixer shows each app playing sound");
+    ok(await p.evaluate(() => [...document.querySelectorAll("#qs .qs-mixa b")].map((x) => x.textContent).join() === "System,YouTube,Media Player"), "System first, then the apps");
+    // switch to the TV
+    await p.evaluate(() => [...document.querySelectorAll("#qs .qs-outs [data-out]")].find((x) => /TV/.test(x.textContent)).click());
+    ok(await until(() => /TV/.test((document.querySelector("#qs .qs-outs .qs-item.on") || {}).textContent || "")), "picking the TV plays the sound there");
+    ok((await call("GET", "/audio")).outputs.find((o) => o.active).id === "sink:hdmi", "(the helper switched it)");
+    // one app's volume and mute
+    await p.evaluate(() => { const s = document.querySelector('#qs [data-mxv="7"]'); s.value = 30; s.dispatchEvent(new Event("input")); }); await wait(500);
+    ok((await call("GET", "/audio/apps")).apps.find((a) => a.id === 7).vol === 30, "an app's slider sets that app's volume");
+    await p.click('#qs [data-mxm="7"]'); await until(() => (document.querySelector('#qs [data-mxm="7"]') || {}).getAttribute && document.querySelector('#qs [data-mxm="7"]').getAttribute("aria-pressed") === "true");
+    ok((await call("GET", "/audio/apps")).apps.find((a) => a.id === 7).muted === true, "and its button mutes only that app");
+    ok(!(await call("GET", "/audio/apps")).apps.find((a) => a.id === 9).muted, "(the other app still plays)");
+    await p.click('#qs [data-mxm="7"]'); await wait(400);
+    // the system slider moves the main volume
+    await p.evaluate(() => { const s = document.querySelector("#qs [data-mxs]"); s.value = 64; s.dispatchEvent(new Event("input")); }); await wait(200);
+    ok(await p.evaluate(() => NX.prefs().volume === 64), "the System slider is the main volume");
+    await p.click("#qs .qs-back"); await wait(300);
+    ok(await p.evaluate(() => !!document.querySelector('#qs [data-s="volume"]') && document.querySelector('#qs [data-s="volume"]').value === "64"), "Back shows Quick Settings with the same volume");
+    await call("POST", "/audio/app-volume", { id: 7, vol: 80, muted: false }); await call("POST", "/audio", { id: "sink:speakers" }); await call("POST", "/fake/tv", { on: false });
+    await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setPref("volume", 60); });
+  });
+  await part(b, "Pause updates", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.set("upd-pause", null); NX.set("upd-active", null); NX.set("upd-skip", null); NX.set("upd-remind", null); document.querySelectorAll(".upd-pop").forEach((x) => x.remove()); NX.open("settings", { page: "update" }); }); await wait(900);
+    ok(await until(() => !!document.querySelector("#s-updpause")), "Settings > Nebulux Update has Pause updates");
+    ok(await p.evaluate(() => [...document.querySelectorAll("#s-updpause option")].map((o) => o.textContent).slice(1).join() === "1 week,2 weeks,3 weeks,4 weeks,5 weeks"), "for 1 to 5 weeks");
+    await p.select("#s-updpause", "2"); await wait(300);
+    const until2 = await p.evaluate(() => NX.get("upd-pause", 0) - Date.now());
+    ok(until2 > 13.9 * 86400000 && until2 < 14.1 * 86400000, "2 weeks pauses them for 14 days", until2);
+    ok(await until(() => /Paused until/.test(document.getElementById("s-updpz").textContent) && !!document.getElementById("s-updres")), "it says until when, with Resume updates");
+    // an update is there, but nothing asks or installs by itself
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    await call("POST", "/fake/update-reset"); ok((await call("GET", "/update")).available === true, "(an update is waiting)");
+    await p.evaluate(() => NX.update.consider()); await wait(4500);
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "update" }); });
+    ok(await until(() => /paused, so it waits/.test((document.getElementById("s-updnow") || {}).textContent || "") && !!document.getElementById("s-updres")), "Settings says the waiting update waits");
+    ok(await p.evaluate(() => !document.querySelector(".upd-pop")), "while paused, the update doesn't ask");
+    ok(await p.evaluate(() => NX.update.paused() > Date.now() && [0, 2, 3, 12].every((h) => NX.update.nightOK(h) === (h === 2 || h === 3))), "(overnight it would only install from 2 to 4 AM, and not while paused)");
+    await p.click("#s-updres"); await wait(300);
+    ok(await p.evaluate(() => !NX.get("upd-pause", 0) && !!document.getElementById("s-updpause")), "Resume updates turns them back on");
+    // active hours
+    await p.select("#s-ahfrom", "9"); await wait(300);
+    ok(await until(() => !!document.getElementById("s-ahto")), "Active hours: picking a start shows the end");
+    await p.select("#s-ahto", "17"); await wait(300);
+    ok(await p.evaluate(() => { const a = NX.get("upd-active", null); return a && a.from === 9 && a.to === 17; }), "9 AM to 5 PM is kept");
+    ok(await p.evaluate(() => [9, 12, 16].every((h) => !NX.update.nightOK(h)) && [17, 23, 3, 8].every((h) => NX.update.nightOK(h))), "updates install by themselves only outside active hours");
+    ok(await p.evaluate(() => /9 AM to 5 PM/.test(document.getElementById("s-updopts").textContent)), "and Settings says so");
+    await p.evaluate(() => NX.set("upd-active", { from: 22, to: 6 })); ok(await p.evaluate(() => [23, 2, 5].every((h) => !NX.update.nightOK(h)) && [6, 12, 21].every((h) => NX.update.nightOK(h))), "active hours that cross midnight work too");
+    await p.select("#s-ahfrom", ""); await wait(300); ok(await p.evaluate(() => NX.get("upd-active", null) === null), "Not set clears them");
+    await call("POST", "/update/install"); await wait(1600); ok((await call("GET", "/update")).available === false, "(the test update is put back)");
+    await p.evaluate(() => { NX.set("upd-pause", null); NX.set("upd-active", null); document.querySelectorAll(".upd-pop").forEach((x) => x.remove()); NX.closeAll(); });
+  });
+  await part(b, "End task on the taskbar", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    await call("POST", "/fake/webapps-on", { on: true }); await p.evaluate(() => fetch("/api/webapp", { headers: { "x-nx": window.NX_NATIVE.token } }).then((r) => r.json()).then((r) => { NX.webAppOK = r.available; NX.drmReady = r.drm; }));
+    await call("GET", "/fake/ended"); await p.evaluate(() => { NX.closeAll(); NX.open("poki"); });
+    ok(await until(() => !!document.querySelector("#tb-apps [data-app=poki].run"), 8000), "a web app is open on the taskbar");
+    const menu = () => p.evaluate(() => { const b = document.querySelector("#tb-apps [data-app=poki]"), r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x + 5, clientY: r.y + 5 })); });
+    await menu(); ok(await p.evaluate(() => [...document.querySelectorAll("#ctx button")].some((b) => /End task/.test(b.textContent))), "its right-click menu has End task");
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /End task/.test(b.textContent)).click());
+    ok(await until(async () => true) && (await call("GET", "/fake/ended")).ended.join() === "nebuluxapp-poki", "End task ends only that app");
+    ok(await until(() => !document.querySelector("#tb-apps [data-app=poki].run")), "and it leaves the taskbar");
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => /Poki was ended/.test(t.textContent))), "a message says it was ended");
+    const bad = await call("POST", "/native/end", { wm: "x; rm -rf /" }); ok(!!bad.error, "a strange app name is refused", bad);
+    await call("POST", "/fake/webapps-on", { on: false }); await p.evaluate(() => NX.closeAll());
   });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);

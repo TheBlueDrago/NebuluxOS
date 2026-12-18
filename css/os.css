@@ -546,6 +546,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus
 .qs-act{display:flex;flex-wrap:wrap;gap:8px;padding:0 10px 10px 40px}.qs-act input{flex:1;min-width:120px;background:var(--card2);border:1px solid var(--line);border-bottom:2px solid var(--accent);border-radius:6px;padding:6px 8px;color:var(--txt);outline:0}
 .qs-err{flex-basis:100%;margin:0;color:#ff8a9b;font-size:12px}
 .qs-note{color:var(--sub);font-size:12.5px;margin:4px 2px;line-height:1.45}
+/* 5.0.1: Quick Settings > Sound output and the volume mixer */
+.qs-slm{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:var(--fg);margin-right:-6px}.qs-slm:hover{background:var(--hover)}
+.qs-subt{display:block;font-size:13px;margin:14px 2px 6px}.qs-snd .qs-list{max-height:none}.qs-snd .qs-mix{display:flex;flex-direction:column;gap:6px}
+.qs-mixa{display:grid;grid-template-columns:minmax(0,9.5em) 1fr 2.2em;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;background:var(--card)}.qs-mixa small{text-align:right;color:var(--sub);font-variant-numeric:tabular-nums}
+.qs-mixn{display:flex;align-items:center;gap:6px;min-width:0}.qs-mixn b{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qs-mixm{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:var(--fg)}.qs-mixm:hover{background:var(--hover)}.qs-mixm[aria-pressed=true]{color:var(--sub)}
+.qs-mixa input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--fill,50%),var(--hover) var(--fill,50%))}.qs-mixa input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0007;cursor:pointer}
 .qs-link{align-self:flex-start;color:var(--accent);font-size:12.5px;margin-top:auto}
 .qs-castbtns{display:flex;gap:8px}
 .qs-split .ico{width:auto;height:auto;padding:0;background:none;border:0;border-radius:0}.qs-split .qs-more .ico{width:12px;height:12px}
@@ -1158,7 +1164,14 @@ kbd{display:inline-block;min-width:24px;padding:3px 8px;border-radius:6px;backgr
 
 /* quick settings: Now playing */
 .qs-np{display:flex;align-items:center;gap:10px;margin:12px 0 4px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line)}
-.qs-npi{flex:none}.qs-npt{flex:1;min-width:0;display:flex;flex-direction:column}.qs-npt b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qs-npt small{color:var(--sub);font-size:11.5px}
+.qs-npa{width:44px;height:44px;border-radius:8px;object-fit:cover;flex:none;background:var(--card2)}.qs-npapp{font-style:normal}.qs-np [data-np=prev],.qs-np [data-np=next]{color:var(--fg)}
+.qs-npi{flex:none}
+.s-ah{display:flex;align-items:center;gap:8px;flex:none}.s-ah span{color:var(--sub);font-size:13px}
+/* 5.0.1: the media box for the media keys */
+#mfly{position:fixed;left:50%;bottom:calc(var(--tb) + 18px);transform:translateX(-50%);z-index:4951;display:flex;align-items:center;gap:10px;padding:10px 12px 10px 10px;border-radius:14px;background:var(--glass);backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);box-shadow:var(--shadow);transition:opacity .25s;width:min(360px,calc(100vw - 24px));animation:osdin .28s var(--ease-spring,ease)}#mfly.out{opacity:0}
+#mfly .mf-pic{width:48px;height:48px;border-radius:10px;object-fit:cover;flex:none;display:grid;place-items:center;background:var(--card2)}
+#mfly .mf-t{flex:1;min-width:0;display:flex;flex-direction:column}#mfly .mf-t small{font-size:11.5px;color:var(--sub)}#mfly .mf-t b{font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#mfly .mf-t i{font-style:normal;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#mfly button{width:36px;height:36px;border-radius:50%;display:grid;place-items:center;flex:none;color:var(--fg)}#mfly button:hover{background:var(--hover)}#mfly [data-mf=toggle]{background:var(--accent);color:#fff}.qs-npt{flex:1;min-width:0;display:flex;flex-direction:column}.qs-npt b{font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qs-npt small{color:var(--sub);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .qs-np button{width:34px;height:34px;border-radius:50%;display:grid;place-items:center}.qs-np button:hover{background:var(--hover)}.qs-np [data-np=play]{background:var(--accent);color:#fff}
 .ag-app:focus-visible{outline:2px solid #fff;outline-offset:2px;background:#ffffff1f}
 /* What's new for a whole new version */
