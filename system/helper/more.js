@@ -1216,6 +1216,27 @@ module.exports = function more({ api, run, FAKE, event }) {
     let cache = 0; for (const d of await cacheDirs()) cache += await du(d);
     return { persistent: persist, total: n[0] || 0, used: n[1] || 0, free: n[2] || 0, folders, apps: await du(path.join(HOME, ".local", "share", "flatpak")), trash: await du(TRASH), cache };
   };
+  // 5.0.2, like Windows' Cleanup recommendations: the biggest files in your folders, and downloads nobody has changed
+  // for 30 days. Hidden (dot) folders are left out; it stops after 100,000 items or 12 seconds and says so.
+  api["GET /storage/suggest"] = async () => {
+    const BIG = FAKE ? 1e6 : 5e7, OLD = Date.now() - 30 * 864e5, big = [], old = [], t0 = Date.now(); let seen = 0, partial = false;
+    for (const top of FOLDERS) {
+      const stack = [path.join(HOME, top)];
+      while (stack.length) {
+        if (seen > 100000 || Date.now() - t0 > 12000) { partial = true; break; }
+        const dir = stack.pop(); let ents; try { ents = await fs.promises.readdir(dir, { withFileTypes: true }); } catch (e) { continue; }
+        for (const d of ents) {
+          seen++; if (d.name.startsWith(".")) continue; const p = path.join(dir, d.name);
+          if (d.isDirectory()) { stack.push(p); continue; } if (!d.isFile()) continue;
+          let s; try { s = await fs.promises.stat(p); } catch (e) { continue; }
+          const it = { path: p, name: d.name, folder: path.relative(HOME, dir) || top, size: s.size, mtime: s.mtimeMs };
+          if (s.size >= BIG) big.push(it); else if (top === "Downloads" && s.mtimeMs < OLD && !PARTIAL.test(d.name)) old.push(it);
+        }
+      }
+    }
+    big.sort((a, b) => b.size - a.size); old.sort((a, b) => b.size - a.size);
+    return { big: big.slice(0, 20), old: old.slice(0, 30), bigOver: BIG, partial };
+  };
   // Clean up: the caches websites and apps keep (they fill up the USB over time and come back by themselves), and app
   // parts no app uses any more. Your files, sign-ins and settings stay. Apps that are open keep their cache.
   let fakeCache = 3.2e8;

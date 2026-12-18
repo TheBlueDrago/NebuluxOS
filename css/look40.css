@@ -3223,3 +3223,12 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .fx-item.sel .fx-chk{background:var(--acc,#7c5cff);border-color:var(--acc,#7c5cff)}
 .fx-item.sel .fx-chk::after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
 @media (pointer:coarse){.fx-chk{opacity:1}}
+
+/* 5.0.2: Cleanup recommendations */
+.s-crec .nx-ask-card{width:min(520px,100%);max-height:min(640px,calc(100vh - 40px));display:flex;flex-direction:column}
+.s-crl{overflow-y:auto;min-height:0;margin:4px -6px 0;padding:0 6px}
+.s-crl h4{margin:12px 0 4px;font-size:13px;font-weight:600}.s-crl .s-note{margin:0 0 6px}
+.s-cri{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:8px;cursor:pointer}.s-cri:hover{background:var(--card2)}
+.s-cri input{flex:none;width:16px;height:16px;accent-color:var(--acc)}
+.s-cri span{flex:1;min-width:0;display:flex;flex-direction:column}.s-cri b{font-weight:500;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.s-cri small{font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.s-cri em{flex:none;font-style:normal;font-size:12.5px;color:var(--sub);font-variant-numeric:tabular-nums}

@@ -1332,6 +1332,32 @@ async function part(b, name, fn) {
     ok(JSON.stringify(await tabs()) === JSON.stringify(["Home"]), "Close other tabs keeps only that one", await tabs());
     await p.evaluate(async (d) => { NX.setData("fx-checks", null); NX.setData("fx-compact", null); NX.closeAll(); await NX.fs.remove([NX.fs.join(d, "Tick test")], true).catch(() => {}); }, Dc);
   });
+  await part(b, "Cleanup recommendations", async (p, H) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const home = path.join(os.tmpdir(), "nx-fake-home"), big = path.join(home, "Videos", "Holiday film.mp4"), oldf = path.join(home, "Downloads", "setup-old.zip"), fresh = path.join(home, "Downloads", "fresh.txt");
+    fs.mkdirSync(path.dirname(big), { recursive: true }); fs.writeFileSync(big, Buffer.alloc(1.5e6, 1)); fs.writeFileSync(oldf, "old"); fs.writeFileSync(fresh, "new");
+    const long = new Date(Date.now() - 45 * 864e5); fs.utimesSync(oldf, long, long);
+    const r = await p.evaluate(async (h) => (await fetch("/api/storage/suggest", { headers: h })).json(), H);
+    ok(r.big.some((f) => f.name === "Holiday film.mp4" && f.folder === "Videos") && !r.big.some((f) => f.name === "fresh.txt"), "big files are found, with their folder", r.big);
+    ok(r.old.some((f) => f.name === "setup-old.zip") && !r.old.some((f) => f.name === "fresh.txt"), "a download untouched for 45 days is old; a new one isn't", r.old);
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "system" }); });
+    ok(await until(() => !!document.querySelector("#s-strec")), "Storage has Cleanup recommendations");
+    await p.evaluate(() => document.querySelector("#s-strec").click());
+    ok(await until(() => document.querySelectorAll(".s-crec .s-cri").length >= 3), "it lists what can go");
+    const L = await p.evaluate(() => [...document.querySelectorAll(".s-crec .s-cri")].map((x) => [x.querySelector("b").textContent, x.querySelector("input").checked]));
+    ok(L.some(([n, c]) => n === "Temporary files" && c) && L.some(([n, c]) => n === "Holiday film.mp4" && !c) && L.some(([n, c]) => n === "setup-old.zip" && !c), "temporary files are ticked; your own files aren't", L);
+    await p.evaluate(() => { document.querySelectorAll(".s-crec .s-cri input").forEach((c) => { if (c.checked) c.click(); }); }); await wait(100);
+    ok(await p.evaluate(() => document.querySelector(".s-crec [type=submit]").disabled), "with nothing ticked, Clean up can't be pressed");
+    await p.evaluate(() => { const c = [...document.querySelectorAll(".s-crec .s-cri")].filter((x) => ["Holiday film.mp4", "setup-old.zip"].includes(x.querySelector("b").textContent)); c.forEach((x) => x.querySelector("input").click()); }); await wait(100);
+    ok(await p.evaluate(() => /^Clean up \d/.test(document.querySelector(".s-crec [type=submit]").textContent)), "the button says how much it frees", await p.evaluate(() => document.querySelector(".s-crec [type=submit]").textContent));
+    await p.evaluate(() => document.querySelector(".s-crec [type=submit]").click());
+    ok(await until(() => !document.querySelector(".s-crec")), "it closes when done");
+    ok(!fs.existsSync(big) && !fs.existsSync(oldf) && fs.existsSync(fresh), "the two picked files are gone from their folders; the rest stay");
+    const tr = await p.evaluate(async () => (await NX.fs.trash()).items || (await NX.fs.trash()).entries || await NX.fs.trash());
+    ok(JSON.stringify(tr).includes("Holiday film.mp4") && JSON.stringify(tr).includes("setup-old.zip"), "and they're in the Recycle Bin", tr);
+    try { fs.unlinkSync(fresh); } catch (e) { /* gone */ }
+    await p.evaluate(async () => { await NX.fs.emptyTrash().catch(() => {}); NX.closeAll(); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
