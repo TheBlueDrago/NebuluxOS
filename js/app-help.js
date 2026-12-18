@@ -111,5 +111,7 @@
       setTimeout(() => q.focus(), 60);
     },
   };
-  NX.help = { find: (q) => find(q).map((a) => ({ id: a[0], title: a[2], topic: a[1] })), articles: () => A.map((a) => a[0]) };
+  // a question or a problem ("my wifi doesn't work", "how do i print"), not the name of a setting ("dark mode")
+  const QUESTION = /\b(how|why|what|where|can'?t|cannot|won'?t|doesn'?t|isn'?t|aren'?t|didn'?t|not|no|stopped|stuck|frozen|freezes?|broken|slow|forgot|lost|help|fix|problem|error|wrong|missing|keeps?)\b/;
+  NX.help = { isQuestion: (q) => QUESTION.test(String(q).toLowerCase().replace(/[\u2019]/g, "'")), find: (q) => find(q).map((a) => ({ id: a[0], title: a[2], topic: a[1] })), articles: () => A.map((a) => a[0]) };
 })();

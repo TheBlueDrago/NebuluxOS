@@ -76,7 +76,7 @@ module.exports = ({ api, run, FAKE, HOME }) => {
         if (!L.length) throw new Error("Type a DNS server, like 1.1.1.1.");
         for (const x of L) { if (ip4.test(x)) v4.push(x); else if (ip6.test(x) && x.includes(":")) v6.push(x); else throw new Error(x + " isn't a DNS server address. It looks like 1.1.1.1."); }
       } else throw new Error("Pick a DNS server.");
-      if (FAKE) fake.dns = v4.concat(v6);
+      if (FAKE) fake.dns = v4.slice();
       const on = v4.length || v6.length;
       args.push("ipv4.dns", v4.join(" "), "ipv4.ignore-auto-dns", v4.length ? "yes" : "no", "ipv6.dns", v6.join(" "), "ipv6.ignore-auto-dns", on && v6.length ? "yes" : "no");
     }
@@ -97,6 +97,6 @@ module.exports = ({ api, run, FAKE, HOME }) => {
     return { metered: (r.out || "").trim() === "yes" };
   };
   // tests: pretend some data went through
-  if (FAKE) api["POST /fake/netuse"] = async (b) => { add(b.name || fake.name, +b.bytes || 0); return { ok: true }; };
+  if (FAKE) api["POST /fake/netuse"] = async (b) => { if (b.reset) use = {}; else add(b.name || fake.name, +b.bytes || 0); return { ok: true }; };
 };
 module.exports.DNS = DNS;

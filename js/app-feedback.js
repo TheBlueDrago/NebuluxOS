@@ -12,7 +12,7 @@
     "Processor threads " + (navigator.hardwareConcurrency || "unknown") + ", memory " + (navigator.deviceMemory ? navigator.deviceMemory + " GB or more" : "unknown"),
     "Language " + (navigator.language || "unknown"),
   ];
-  const report = (f) => [f.what === "idea" ? "An idea" : "A problem", "Area: " + f.elements.area, "", f.elements.text.trim(), ...(f.elements.dev ? ["", "Device:", ...device().map((x) => "- " + x)] : [])].join("\n");
+  const report = (r) => [r.what === "idea" ? "An idea" : "A problem", "Area: " + r.area, "", r.text.trim(), ...(r.dev ? ["", "Device:", ...device().map((x) => "- " + x)] : [])].join("\n");
   const stamp = (t) => { const d = new Date(t); return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + " " + String(d.getHours()).padStart(2, "0") + "." + String(d.getMinutes()).padStart(2, "0"); };
   NX.feedbackReport = report;
 
@@ -29,7 +29,7 @@
           <form class="fb-form">
             <div class="seg fb-what" role="radiogroup" aria-label="What is it?"><button type="button" data-what="problem" class="on" role="radio" aria-checked="true">${NX.icon("info", 16)}A problem</button><button type="button" data-what="idea" role="radio" aria-checked="false">${NX.icon("star", 16)}An idea</button></div>
             <label>Where?<select name="area">${AREAS.map((a) => `<option>${NX.esc(a)}</option>`).join("")}</select></label>
-            <label>Short title<input name="title" maxlength="90" placeholder="Like: The sound stops after sleep" required></label>
+            <label>Short title<input name="title" maxlength="90" placeholder="Like: The sound stops after sleep"></label>
             <label>Tell us more<textarea name="text" rows="6" maxlength="4000" placeholder="What happened, and what did you expect? If it's a problem, what were you doing just before?"></textarea></label>
             <label class="fb-chk"><input type="checkbox" name="dev" checked> Add device details (version, screen size and memory: no names, files or accounts)</label>
             <details class="fb-prev"><summary>See exactly what is added</summary><pre>${NX.esc(device().join("\n"))}</pre></details>
@@ -41,6 +41,7 @@
         const f = body.querySelector(".fb-form"); let what = "problem";
         f.querySelectorAll("[data-what]").forEach((b) => b.onclick = () => { what = b.dataset.what; f.querySelectorAll("[data-what]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); f.elements.title.placeholder = what === "idea" ? "Like: A dark mode for Calendar" : "Like: The sound stops after sleep"; });
         if (opts && opts.area && AREAS.includes(opts.area)) f.elements.area.value = opts.area;
+        f.elements.title.oninput = () => { const m = f.querySelector(".fb-msg"); if (/short title/.test(m.textContent)) m.textContent = ""; };
         if (!msg && opts && opts.title) { f.elements.title.value = String(opts.title).slice(0, 90); f.elements.text.value = String(opts.text || "").slice(0, 4000); }
         const read = () => { const title = f.elements.title.value.trim(); if (!title) { f.querySelector(".fb-msg").textContent = "Give it a short title first."; f.elements.title.focus(); return null; } return { what, area: f.elements.area.value, title, text: f.elements.text.value, dev: f.elements.dev.checked }; };
         const keep = (x, how) => { const L2 = mine(); L2.push({ title: x.title, what: x.what, area: x.area, t: Date.now(), how }); NX.setData("feedback", L2.slice(-30)); };
@@ -52,8 +53,8 @@
         };
         f.querySelector("[data-save]").onclick = async () => {
           const x = read(); if (!x) return;
-          const name = "/Documents/Feedback " + stamp(Date.now()) + ".txt";
-          try { await NX.fs.write(name, x.title + "\n\n" + report(x) + "\n"); keep(x, "file"); draw("Saved in Documents as " + name.slice(11) + "."); }
+          const name = "Feedback " + stamp(Date.now()) + ".txt";
+          try { await NX.fs.write(NX.fs.join(await NX.folder("Documents"), name), x.title + "\n\n" + report(x) + "\n"); keep(x, "file"); draw("Saved in Documents as " + name + "."); }
           catch (er) { f.querySelector(".fb-msg").textContent = "It couldn't be saved: " + (er && er.message || er); }
         };
         if (!msg) setTimeout(() => f.elements.title.focus(), 60);

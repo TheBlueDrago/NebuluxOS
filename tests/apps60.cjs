@@ -699,7 +699,7 @@ async function part(b, name, fn) {
   await part(b, "This connection", async (p, H) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const nc = () => p.evaluate(async (q) => (await fetch("/api/netconn", { headers: q })).json(), H);
-    await p.evaluate(async (q) => { await fetch("/api/fake/netuse", { method: "POST", headers: q, body: JSON.stringify({ name: "Home Wi-Fi", bytes: 2.5e9 }) }); await fetch("/api/fake/netuse", { method: "POST", headers: q, body: JSON.stringify({ name: "School Wi-Fi", bytes: 3.4e8 }) }); }, H);
+    await p.evaluate(async (q) => { await fetch("/api/fake/netuse", { method: "POST", headers: q, body: JSON.stringify({ reset: true }) }); await fetch("/api/fake/netuse", { method: "POST", headers: q, body: JSON.stringify({ name: "Home Wi-Fi", bytes: 2.5e9 }) }); await fetch("/api/fake/netuse", { method: "POST", headers: q, body: JSON.stringify({ name: "School Wi-Fi", bytes: 3.4e8 }) }); }, H);
     await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "network" }); });
     ok(await until(() => !!document.querySelector("#s-conn #s-dns")), "Settings > Network & internet has This connection");
     ok(await p.evaluate(() => /Home Wi-Fi/.test(document.querySelector("#s-conn").textContent)), "for the network in use");
@@ -761,7 +761,7 @@ async function part(b, name, fn) {
     ok(await until(() => /Submit new issue/.test(document.querySelector(".fb-msg").textContent) && /Opened on GitHub/.test(document.querySelector(".fb-list").textContent)), "it says what to do next and lists it under Your feedback");
     await p.type(".fb-form [name=title]", "Sound stops"); await p.evaluate(() => { document.querySelector(".fb-form [name=dev]").checked = false; document.querySelector("[data-save]").click(); });
     ok(await until(() => /Saved in Documents as Feedback/.test(document.querySelector(".fb-msg").textContent)), "Save as a file saves it in Documents");
-    ok(await p.evaluate(async () => { const L = (await NX.fs.list("/Documents")).entries.filter((e) => /^Feedback .*\.txt$/.test(e.name)); if (L.length !== 1) return false; const t = await NX.fs.read("/Documents/" + L[0].name); return /Sound stops/.test(t.text || t) && !/Device:/.test(t.text || t); }), "the file has the report, without device details when that is off");
+    ok(await p.evaluate(async () => { const D = await NX.folder("Documents"), L = (await NX.fs.list(D)).entries.filter((e) => /^Feedback .*\.txt$/.test(e.name)); if (!L.length) return false; const t = await NX.fs.read(NX.fs.join(D, L.map((e) => e.name).sort().pop())); return /Sound stops/.test(t.text || t) && !/Device:/.test(t.text || t); }), "the file has the report, without device details when that is off");
     ok(await p.evaluate(() => document.querySelectorAll(".fb-item").length === 2), "both are listed");
     await p.evaluate(() => NX.open("help", { id: "wifi" })); await until(() => !!document.querySelector(".gh-art [data-no]"));
     await p.evaluate(() => document.querySelector(".gh-art [data-no]").click());

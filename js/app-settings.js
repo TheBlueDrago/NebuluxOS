@@ -214,6 +214,7 @@
       // Mobile hotspot: share this computer's internet over Wi-Fi (its name and password are kept for next time)
       // 4.10.1: this connection: Metered, DNS servers and data usage
       const mb = (n) => n >= 1e9 ? (n / 1e9).toFixed(n >= 1e10 ? 0 : 1) + " GB" : n >= 1e6 ? Math.round(n / 1e6) + " MB" : n > 0 ? Math.max(1, Math.round(n / 1e3)) + " KB" : "0 MB";
+      let dnsOpen = false; // "My own..." is open and not saved yet: a refresh keeps it open
       async function fillConn() {
         const box = q$("#s-conn"); if (!box) return; let c;
         try { c = await NX.api("GET", "/netconn"); } catch (e) { box.innerHTML = "<p class=\"s-note\">" + NX.esc(e.message) + "</p>"; return; }
@@ -223,15 +224,15 @@
         const others = (c.usage.networks || []).filter((n) => n.name !== c.name);
         box.innerHTML = `<div class="s-bth"><span class="s-hwt">${NX.icon(c.kind === "wifi" ? "wifi" : "globe", 20)}<b>${NX.esc(c.name)}</b></span><span class="s-tag">${c.kind === "wifi" ? "Wi-Fi" : "Network cable"}</span></div>
           ${row("download", "Metered connection", "For phone hotspots and plans with a data limit: updates wait while you're on this network", toggle("_metered", c.metered))}
-          ${row("globe", "DNS server", "Looks up website names. Family safe blocks adult and harmful sites on this network", `<select id="s-dns" aria-label="DNS server">${opts.map(([v, l]) => `<option value="${v}" ${c.dns === v ? "selected" : ""}>${NX.esc(l)}</option>`).join("")}</select>`)}
-          <form class="s-dnsf" id="s-dnsf" ${c.dns === "custom" ? "" : "hidden"}><input name="a" placeholder="Like 1.1.1.1" aria-label="First DNS server" value="${NX.esc(c.servers[0] || "")}" autocomplete="off" spellcheck="false"><input name="b" placeholder="Second (can be empty)" aria-label="Second DNS server" value="${NX.esc(c.servers[1] || "")}" autocomplete="off" spellcheck="false"><button class="btn primary">Save</button></form>
+          ${row("globe", "DNS server", "Looks up website names. Family safe blocks adult and harmful sites on this network", `<select id="s-dns" aria-label="DNS server">${opts.map(([v, l]) => `<option value="${v}" ${(dnsOpen ? "custom" : c.dns) === v ? "selected" : ""}>${NX.esc(l)}</option>`).join("")}</select>`)}
+          <form class="s-dnsf" id="s-dnsf" ${c.dns === "custom" || dnsOpen ? "" : "hidden"}><input name="a" placeholder="Like 1.1.1.1" aria-label="First DNS server" value="${NX.esc(c.servers[0] || "")}" autocomplete="off" spellcheck="false"><input name="b" placeholder="Second (can be empty)" aria-label="Second DNS server" value="${NX.esc(c.servers[1] || "")}" autocomplete="off" spellcheck="false"><button class="btn primary">Save</button></form>
           ${row("taskmgr", "Data usage", "Last 30 days on this network (" + mb(c.usage.today) + " today)", `<b class="s-use">${mb(c.usage.month)}</b>`)}
           ${others.length ? `<div class="s-useo">${others.map((n) => `<div><span>${NX.esc(n.name)}</span><b>${mb(n.month)}</b></div>`).join("")}</div>` : ""}`;
-        const set = async (body, ok) => { try { await NX.api("POST", "/netconn", body); if (ok) NX.toast(ok); } catch (e) { NX.toast(e.message); } fillConn(); };
+        const set = async (body, ok) => { try { await NX.api("POST", "/netconn", body); if (ok) NX.toast(ok); } catch (e) { NX.toast(e.message); if (Array.isArray(body.dns)) dnsOpen = true; } fillConn(); };
         const mt = box.querySelector("[data-pref=_metered]"); if (mt) mt.onchange = (e) => { e.stopPropagation(); set({ metered: mt.checked }, mt.checked ? "Metered: updates wait while you're on " + c.name + "." : "Not metered any more."); };
         const sel = box.querySelector("#s-dns"), f = box.querySelector("#s-dnsf");
-        sel.onchange = () => { if (sel.value === "custom") { f.hidden = false; f.a.focus(); return; } f.hidden = true; set({ dns: sel.value }, sel.value === "auto" ? "DNS is automatic again." : sel.value === "family" ? "Family safe DNS is on for " + c.name + "." : "DNS changed."); };
-        f.onsubmit = (e) => { e.preventDefault(); set({ dns: [f.a.value, f.b.value] }, "DNS changed."); };
+        sel.onchange = () => { if (sel.value === "custom") { dnsOpen = true; f.hidden = false; f.a.focus(); return; } dnsOpen = false; f.hidden = true; set({ dns: sel.value }, sel.value === "auto" ? "DNS is automatic again." : sel.value === "family" ? "Family safe DNS is on for " + c.name + "." : "DNS changed."); };
+        f.onsubmit = (e) => { e.preventDefault(); dnsOpen = false; set({ dns: [f.a.value, f.b.value] }, "DNS changed."); };
       }
       async function fillHot() {
         const box = q$("#s-hot"); if (!box) return; let h;
