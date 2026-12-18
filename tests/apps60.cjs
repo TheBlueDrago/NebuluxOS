@@ -1478,6 +1478,13 @@ async function part(b, name, fn) {
     ok(await p.evaluate((C) => { const x = document.querySelector(C + ".cam-qr"); return /Website/.test(x.textContent) && /example\.com\/menu/.test(x.textContent) && !!x.querySelector('[data-qr="open"]'); }, C), "a link shows Website with Open");
     await p.click(C + '.cam-modes [data-mode="photo"]');
     ok(await p.evaluate((C) => document.querySelector(C + ".cam-qr").hidden && getComputedStyle(document.querySelector(C + ".cam-shoot")).visibility === "visible", C), "back in Photo mode the card goes and the shutter comes back");
+    await p.evaluate(() => NX.open("camera", { mode: "doc" })); await wait(300);
+    ok(await p.evaluate((C) => document.querySelector(C + '.cam-modes [data-mode="doc"]').classList.contains("on"), C), "other apps can open Camera straight in Document mode");
+    await p.evaluate(() => { NX.closeAll(); NX.open("help", { q: "qr code" }); }); await wait(800);
+    ok(await p.evaluate(() => [...document.querySelectorAll(".win[data-app=help] .gh-item")].some((x) => /Read a QR code/.test(x.textContent))), "Get Help finds Read a QR code");
+    await p.evaluate(() => [...document.querySelectorAll(".win[data-app=help] .gh-item")].find((x) => /Read a QR code/.test(x.textContent)).click()); await wait(400);
+    await p.evaluate(() => { const b = [...document.querySelectorAll(".win[data-app=help] [data-act]")].find((x) => x.dataset.act === "cam:qr"); if (b) b.click(); }); await wait(800);
+    ok(await p.evaluate((C) => { const b = document.querySelector(C + '.cam-modes [data-mode="qr"]'); return !!b && b.classList.contains("on"); }, C), "Get Help's Read a QR code opens Camera in QR code mode");
     await p.evaluate(() => NX.closeAll());
     // Photos: Read QR code on a saved picture of a code
     const up = await p.evaluate(async () => {
@@ -1492,7 +1499,33 @@ async function part(b, name, fn) {
     await item.evaluate((b) => b.click());
     ok(await until(() => { const a = document.querySelector(".win[data-app=photos] .nx-ask-card"); return a && /Website/.test(a.textContent) && /example\.com\/menu/.test(a.textContent) && /Open/.test(a.querySelector("[type=submit]").textContent); }, 6000), "it reads the code: a website, with Open");
     await p.evaluate(() => document.querySelector(".win[data-app=photos] .nx-ask [data-x]").click());
+    // Snipping Tool: a screenshot with a QR code gets a QR code button by itself; one without gets none
+    await p.evaluate((path) => { NX.closeAll(); NX.open("snip", { path }); }, up);
+    ok(await until(() => !!document.querySelector('.win[data-app=snip] .sn-acts [data-o="qr"]'), 8000), "Snipping Tool notices the QR code in a screenshot and shows a QR code button");
+    await p.evaluate(() => document.querySelector('.win[data-app=snip] .sn-acts [data-o="qr"]').click());
+    ok(await until(() => { const a = document.querySelector(".win[data-app=snip] .nx-ask-card"); return a && /Website/.test(a.textContent) && /example\.com\/menu/.test(a.textContent); }, 6000), "its QR code button says what the code is");
+    await p.evaluate(() => document.querySelector(".win[data-app=snip] .nx-ask [data-x]").click());
+    const plain = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.fillStyle = "#3a6"; g.fillRect(0, 0, 400, 300); g.fillStyle = "#fff"; g.font = "30px sans-serif"; g.fillText("No code here", 60, 160);
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Plain shot.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("snip", { path: r.path }); return r.path; });
+    await until(() => !!document.querySelector(".win[data-app=snip] .sn-acts [data-o=crop]"), 6000); await wait(1200);
+    ok(await p.evaluate(() => !document.querySelector('.win[data-app=snip] .sn-acts [data-o="qr"]')), "a screenshot with no QR code has no QR code button");
+    await p.evaluate(async (path) => { await NX.fs.remove([path], true); NX.closeAll(); }, plain);
     await p.evaluate(async (path) => { await NX.fs.remove([path], true); NX.closeAll(); }, up);
+  });
+  await part(b, "Paint takes out the background", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    // a yellow ball in front of a sky that fades, with a little grain: the old way (filling from the corners) left most of the sky
+    const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 480; c.height = 320; const g = c.getContext("2d"), s = g.createLinearGradient(0, 0, 0, 320); s.addColorStop(0, "#7fb2ef"); s.addColorStop(1, "#f2f6fb"); g.fillStyle = s; g.fillRect(0, 0, 480, 320);
+      const im = g.getImageData(0, 0, 480, 320); let k = 3; for (let i = 0; i < im.data.length; i += 4) { k = (k * 1103515245 + 12345) & 0x7fffffff; const n = (k % 13) - 6; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
+      g.fillStyle = "#e8b020"; g.beginPath(); g.arc(240, 170, 90, 0, 7); g.fill();
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Ball in the sky.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("paint", { path: r.path }); return r.path; });
+    ok(await until(() => { const w = NX.wins.get("paint"); return w && w.paintTest && w.paintTest.size()[0] === 480; }), "Paint opens the picture");
+    await p.evaluate(() => NX.wins.get("paint").paintTest.cutBg()); await wait(300);
+    const r = await p.evaluate(() => { const t = NX.wins.get("paint").paintTest; return { mid: t.alpha(240, 170), corners: [t.alpha(3, 3), t.alpha(476, 3), t.alpha(3, 316), t.alpha(476, 316), t.alpha(100, 160), t.alpha(400, 60)], edge: t.alpha(240, 80) }; });
+    ok(r.mid === 255, "the ball stays", r.mid); ok(r.corners.every((a) => a < 20), "the whole fading, grainy sky goes", r.corners);
+    await p.evaluate(() => NX.wins.get("paint").paintTest.undo()); await wait(200);
+    ok(await p.evaluate(() => NX.wins.get("paint").paintTest.alpha(3, 3) === 255), "Ctrl + Z brings the background back");
+    await p.evaluate(async (path) => { const w = NX.wins.get("paint"); w.mayClose = async () => true; NX.close("paint", true); await NX.fs.remove([path], true); }, path);
   });
   await part(b, "Camera Document mode", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };

@@ -88,7 +88,13 @@
         while (Q.length) { let i = Q.pop(); if (!ok(i)) continue; const r0 = Math.floor(i / W) * W; let a = i, e = i; while (a > r0 && ok(a - 1)) a--; while (e < r0 + W - 1 && ok(e + 1)) e++; for (let k = a; k <= e; k++) { seen[k] = 1; } for (let k = a; k <= e; k++) { if (k >= W && ok(k - W) && (k === a || !ok(k - W - 1))) Q.push(k - W); if (k < W * (H - 1) && ok(k + W) && (k === a || !ok(k + W - 1))) Q.push(k + W); } }
         for (let i = 0; i < seen.length; i++) if (seen[i]) D[i] = to; g().putImageData(im, 0, 0); L[cur].kept = null;
       }
-      function backdrop() { drop(); snap(); for (const [x, y] of [[1, 1], [W - 2, 1], [1, H - 2], [W - 2, H - 2]]) if (g().getImageData(x, y, 1, 1).data[3]) fillAt(x, y, true); NX.toast("The background is see-through. Save as .png to keep it that way."); }
+      // 5.0.4: the background is found from the picture's edges (js/bgcut.js), so fades, shadows and grainy walls go too, and the edge is soft
+      function backdrop() {
+        drop(); const im = g().getImageData(0, 0, W, H), m = NX.bgCut ? NX.bgCut(im) : null;
+        if (!m) { NX.toast("Paint couldn't tell the background from the rest of the picture."); return; }
+        snap(); const d = im.data; for (let i = 0; i < m.length; i++) d[i * 4 + 3] = d[i * 4 + 3] * m[i] / 255;
+        g().putImageData(im, 0, 0); L[cur].kept = null; NX.toast("The background is see-through. Save as .png to keep it that way. Ctrl + Z brings it back.");
+      }
       const tint = (f, say) => { drop(); snap(); const c = copyOf(L[cur].cv), q = g(); q.clearRect(0, 0, W, H); q.filter = f; q.drawImage(c, 0, 0); q.filter = "none"; if (say) NX.toast(say); };
 
       // ---- text ----
@@ -157,7 +163,7 @@
       const onPaste = async (e) => { if (!win.el.classList.contains("active") || (e.target.closest && e.target.closest("input,textarea"))) return; const f = [...((e.clipboardData && e.clipboardData.files) || [])].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); paste(await bitmap(f)); } else if (clip) { e.preventDefault(); paste(clip); } }; document.addEventListener("paste", onPaste);
       body.addEventListener("dragover", (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes("Files")) e.preventDefault(); }); body.addEventListener("drop", async (e) => { const f = e.dataTransfer && [...e.dataTransfer.files].find((x) => x.type.startsWith("image/")); if (f) { e.preventDefault(); e.stopPropagation(); paste(await bitmap(f)); } });
       win.onclose = () => document.removeEventListener("paste", onPaste); win.save = save; win.onopts = (o) => { if (o && o.path) load(o.path); };
-      win.paintTest = { fillAt: (x, y) => { snap(); fillAt(x, y); }, pixel: (x, y) => Array.from(g().getImageData(x, y, 1, 1).data.slice(0, 3)), setTool, setCol: (c) => setCol(c), layers: () => L.map((l) => ({ name: l.name, show: l.show, op: l.op })), cur: () => cur, alpha: (x, y) => g().getImageData(x, y, 1, 1).data[3], size: () => [W, H], zoom: (n) => (n ? zoom(n) : z), sel: () => sel && [sel.x, sel.y, sel.w, sel.h], pickAll, crop, turn, flip, copy, paste: () => paste(clip), undo: () => back(undo, redo), dirty: () => dirty, brush: (k) => { brush = k; setTool("brush"); }, setSize, backdrop, opt: (a, f) => { line = a; filled = f; } };
+      win.paintTest = { cutBg: () => backdrop(), fillAt: (x, y) => { snap(); fillAt(x, y); }, pixel: (x, y) => Array.from(g().getImageData(x, y, 1, 1).data.slice(0, 3)), setTool, setCol: (c) => setCol(c), layers: () => L.map((l) => ({ name: l.name, show: l.show, op: l.op })), cur: () => cur, alpha: (x, y) => g().getImageData(x, y, 1, 1).data[3], size: () => [W, H], zoom: (n) => (n ? zoom(n) : z), sel: () => sel && [sel.x, sel.y, sel.w, sel.h], pickAll, crop, turn, flip, copy, paste: () => paste(clip), undo: () => back(undo, redo), dirty: () => dirty, brush: (k) => { brush = k; setTool("brush"); }, setSize, backdrop, opt: (a, f) => { line = a; filled = f; } };
       fresh(); setSize(size); tools(); if (opts && opts.path) load(opts.path); setTimeout(() => { if (!dirty && !file && !undo.length) fresh(); }, 60);
     } };
 })();
