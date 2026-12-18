@@ -59,7 +59,8 @@
     if (/\.lnk$/i.test(name)) { const id = "wp-" + slug(name.slice(0, -4)); await NX.wineRefresh(); if (NX.apps[id]) return NX.openWinprog(id); } // a shortcut to a program that's installed
     const okd = NX.data("exe-ok", []);
     if (!okd.includes(p)) {
-      const y = await NX.ask(host(), { title: "Open this Windows program?", text: `${name} didn't come from the Nebulux Store, so nobody has checked it. It can read and change your Documents, Downloads, Desktop, Pictures, Music and Videos. Only open programs you trust.`, ok: "Open", cancel: "Don't open" });
+      const y = await NX.ask(host(), { title: "Open this Windows program?", text: `${name} didn't come from the Nebulux Store, so nobody has checked it. It can read and change your Documents, Downloads, Desktop, Pictures, Music and Videos. Only open programs you trust.`, ok: "Open", cancel: "Don't open", alt: NX.apps.security ? "Scan it first" : undefined });
+      if (y === "alt") { NX.secScan([p]); return; }
       if (!y) return;
     }
     if (!(await NX.wineRefresh()).ready && !(await NX.wineSetup(true))) return;

@@ -1,8 +1,12 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.9.7";
+  NX.version = "4.9.8";
   NX.whatsNew = [
+    ["Nebulux Security", "Keeps your computer safe in one place. Scan for viruses (a quick scan, a full scan, or a file or folder you pick), put threats in quarantine or delete them, and see how safe your computer's start-up is. Everything it did is in the protection history."],
+    ["A firewall, on from the start", "Other computers can't reach yours, while your apps still use the internet. Phone Share and printer finding still get through, and you can change that in Nebulux Security."],
+    ["Scan, for paper", "Scan pages with your scanner or all-in-one printer, on the same Wi-Fi or plugged in by USB. No scanner? Use the camera. Turn pages, put them in order, and save them as pictures or as one PDF."],
+    ["Scan before you open", "Right-click a file or folder in File Explorer and pick Scan for viruses. A Windows program from outside the Store offers Scan it first before it opens."],
     ["Mail", "Your email in its own app. Add Gmail, Yahoo, iCloud, AOL or any email with IMAP, then read and write emails, keep drafts, open and save attachments, and sort mail into folders. Pictures from the web stay hidden until you say so, so senders can't tell when you read their email."],
     ["Mail everywhere", "Right-click files in File Explorer and pick Send by email. The Email button in Contacts starts a new email. A note pops up when new mail comes in, and clicking it opens the email."],
     ["Terminal, made new", "A real command line in tabs, in color. Programs that fill the whole window work, like text editors and live lists. Scroll back through what came before, find words, pick and copy, and Ctrl + click a web address to open it. Common commands like dir, cls and ipconfig work too."],
@@ -479,6 +483,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Terminal, made new"); // what came before 4.9.7 (4.9.6 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Mail"); // what came before 4.9.8 (4.9.7 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();

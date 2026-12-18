@@ -1,0 +1,2 @@
+# Nebulux Security may run its firewall and virus-definition jobs (and only them) without a password.
+nebulux ALL=(root) NOPASSWD: /usr/local/sbin/nebulux-secure
