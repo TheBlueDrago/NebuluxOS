@@ -1264,7 +1264,7 @@ async function part(b, name, fn) {
     await p.evaluate((t) => NX.open("files", { path: t }), T);
     ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 5), "the folder opens");
     ok(await p.evaluate(() => !document.querySelector(".win[data-app=files] .fx-grp")), "an ordinary folder isn't grouped to start with");
-    const pick = async (label) => { await p.evaluate(() => { const b = [...document.querySelectorAll(".win[data-app=files] .fx-tools button")].find((x) => /View/.test(x.textContent) || /View/.test(x.title || "") || /view/i.test(x.getAttribute("aria-label") || "")); b.click(); }); await wait(250);
+    const pick = async (label) => { await p.evaluate(() => { document.querySelector(".win[data-app=files] .fx-tools [data-t=view]").click(); }); await wait(250);
       await p.evaluate(() => { const g = [...document.querySelectorAll("#ctx button")].find((x) => /Group by/.test(x.textContent)); g.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true })); g.click(); }); await wait(250);
       await p.evaluate((l) => { const L = [...document.querySelectorAll("#ctx button, .ctx-sub button")].filter((x) => x.textContent.trim() === l); L[L.length - 1].click(); }, label); await wait(300); };
     await pick("Date changed");
