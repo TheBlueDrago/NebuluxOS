@@ -70,7 +70,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (!mpvOK()) throw new Error("The system video player isn't on this copy of Nebulux OS.");
     if (FAKE) { fakePlayed = p; return { ok: true }; }
     const before = new Set((await windows()).map((w) => w.id));
-    const pl = spawn("mpv", ["--force-window=immediate", "--keep-open=no", "--image-display-duration=inf", "--osc=yes", "--autofit-larger=90%x90%", "--title=" + path.basename(p) + " - Video player", "--", p], { detached: true, stdio: "ignore" });
+    const pl = spawn("mpv", ["--hwdec=auto-safe", "--force-window=immediate", "--keep-open=no", "--image-display-duration=inf", "--osc=yes", "--autofit-larger=90%x90%", "--title=" + path.basename(p) + " - Video player", "--", p], { detached: true, stdio: "ignore" });
     pl.on("error", () => {}); pl.unref();
     // bring the player's window to the front once it shows (like the web app windows)
     (async () => { for (let k = 0; k < 40; k++) { await new Promise((ok) => setTimeout(ok, 150)); const w = (await windows()).filter((x) => !before.has(x.id) && /mpv/.test(x.cls)); if (w.length) { await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); return; } } })().catch(() => {});
@@ -347,6 +347,86 @@ module.exports = function more({ api, run, FAKE, event }) {
     const pk = await run("lsblk", ["-n", "-o", "PKNAME", d.dev], 4000); const disk = pk.out.trim() ? "/dev/" + pk.out.trim().split("\n")[0] : d.dev;
     await run("udisksctl", ["power-off", "-b", disk, "--no-user-interaction"], 15000);
     return { ok: true };
+  };
+
+  // 4.10.0: Format a USB drive or memory card (File Explorer > Format). The root script checks again that it is a
+  // removable drive, not the one Nebulux OS started from and not one the system is using.
+  api["POST /drives/format"] = async (b) => {
+    const fsys = ["fat32", "exfat", "ntfs"].includes(b.fs) ? b.fs : null; if (!fsys) throw new Error("Pick FAT32, exFAT or NTFS.");
+    const name = String(b.name || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trim().slice(0, fsys === "fat32" ? 11 : fsys === "exfat" ? 15 : 32) || "USB Drive";
+    if (copyJob) throw new Error("Wait for the copy to finish before you format a drive.");
+    const d = await findDrive(b.dev);
+    if (FAKE) {
+      if (fakeDrive.mounted) for (const f of fs.readdirSync(fakeDrive.mounted)) fs.rmSync(path.join(fakeDrive.mounted, f), { recursive: true, force: true });
+      const dir = path.join(MEDIA, name); if (fakeDrive.mounted && fakeDrive.mounted !== dir) { try { fs.renameSync(fakeDrive.mounted, dir); } catch (e) { fs.mkdirSync(dir, { recursive: true }); } }
+      Object.assign(fakeDrive, { label: fsys === "fat32" ? name.toUpperCase() : name, fs: fsys === "fat32" ? "vfat" : fsys, mounted: dir }); driveRoots.add(dir);
+      return { ok: true, label: fakeDrive.label, mount: dir };
+    }
+    if (d.mount) await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000);
+    const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", d.dev, fsys, name], 15 * 60000);
+    if (!r.ok) throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be formatted.");
+    let mount = null; try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* formatted, just not opened */ }
+    const now = (await drives()).find((x) => x.dev === d.dev) || {};
+    return { ok: true, label: now.label || name, mount };
+  };
+  // the boot test plugs in a second stick named FORMATME: format it as exFAT, then check the new name and that it opens
+  api["POST /drives/format-selftest"] = async () => {
+    const d = (await drives()).find((x) => x.label === "FORMATME"); if (!d) return "no test stick";
+    const r = await api["POST /drives/format"]({ dev: d.dev, fs: "exfat", name: "Nebulux Test" });
+    const now = (await drives()).find((x) => x.dev === d.dev) || {};
+    if (!(r.ok && now.fs === "exfat" && now.label === "Nebulux Test" && r.mount)) return "wrong: " + JSON.stringify(now);
+    const n = await api["POST /drives/rename"]({ dev: d.dev, name: "Renamed 2" }); const after = (await drives()).find((x) => x.dev === d.dev) || {};
+    const disk = ((await api["GET /disks"]()).disks || []).find((k) => k.parts.some((p) => p.dev === d.dev));
+    return after.label === "Renamed 2" && n.mount ? "exfat-ok renamed" + (disk && disk.kind === "usb" ? " listed" : " not-listed") : "rename-wrong: " + JSON.stringify(after);
+  };
+
+  // 4.10.0: Rename a USB drive (File Explorer and Disk Management). Nothing on it is erased.
+  api["POST /drives/rename"] = async (b) => {
+    const d = await findDrive(b.dev);
+    const max = d.fs === "vfat" ? 11 : d.fs === "exfat" ? 15 : /^ext/.test(d.fs) ? 16 : 32;
+    const name = String(b.name || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trim().slice(0, max); if (!name) throw new Error("Type a name, with letters and numbers.");
+    if (copyJob) throw new Error("Wait for the copy to finish before you rename a drive.");
+    if (FAKE) {
+      const label = d.fs === "vfat" ? name.toUpperCase() : name, dir = path.join(MEDIA, label);
+      if (fakeDrive.mounted && fakeDrive.mounted !== dir) { fs.renameSync(fakeDrive.mounted, dir); fakeDrive.mounted = dir; driveRoots.add(dir); }
+      fakeDrive.label = label; return { ok: true, label, mount: fakeDrive.mounted };
+    }
+    const was = d.mount; if (was) await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000);
+    const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", "--label", d.dev, name], 60000);
+    if (!r.ok) { if (was) await api["POST /drives/mount"]({ dev: d.dev }).catch(() => {}); throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be renamed."); }
+    let mount = null; if (was) try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* renamed, just not opened */ }
+    const now = (await drives()).find((x) => x.dev === d.dev) || {};
+    return { ok: true, label: now.label || name, mount };
+  };
+
+  // 4.10.0: Disk Management. Every disk and its parts; only USB drives can be changed (the computer's own disk is look-only).
+  const fakeDisks = () => [
+    { dev: "/dev/nvme0n1", model: "NVMe SSD 512GB", size: 512e9, kind: "internal", parts: [
+      { dev: "/dev/nvme0n1p1", size: 260e6, fs: "vfat", label: "SYSTEM", type: "EFI System" },
+      { dev: "/dev/nvme0n1p2", size: 16e6, fs: "", label: "", type: "Microsoft reserved" },
+      { dev: "/dev/nvme0n1p3", size: 509.6e9, fs: "ntfs", label: "Windows", type: "Microsoft basic data", used: 212e9 },
+      { dev: "/dev/nvme0n1p4", size: 1.1e9, fs: "ntfs", label: "WinRE", type: "Windows recovery environment" }] },
+    { dev: "/dev/sda", model: "SanDisk Ultra", size: 32e9, kind: "startup", parts: [
+      { dev: "/dev/sda1", size: 2.9e9, fs: "iso9660", label: "NEBULUX", type: "" },
+      { dev: "/dev/sda2", size: 4e6, fs: "vfat", label: "", type: "EFI System" }] },
+    ...(fakeDrive.plugged ? [{ dev: "/dev/sdb", model: "USB Flash Drive", size: fakeDrive.size, kind: "usb", parts: [{ dev: fakeDrive.dev, size: fakeDrive.size, fs: fakeDrive.fs, label: fakeDrive.label, type: "", mount: fakeDrive.mounted, used: fakeDrive.mounted ? 4.5e9 : null }] }] : []),
+  ];
+  api["GET /disks"] = async () => {
+    if (FAKE) return { disks: fakeDisks() };
+    const r = await run("lsblk", ["-J", "-b", "-o", "NAME,PATH,TYPE,SIZE,FSTYPE,LABEL,MOUNTPOINT,RM,HOTPLUG,TRAN,MODEL,PARTTYPENAME,FSUSED,PKNAME"], 8000);
+    let j; try { j = JSON.parse(r.out); } catch (e) { return { disks: [] }; }
+    const live = (await run("findmnt", ["-n", "-o", "SOURCE", "/run/live/medium"], 4000)).out.trim();
+    const usb = new Set((await drives()).map((x) => x.dev));
+    const disks = [];
+    for (const d of j.blockdevices || []) {
+      if (d.type !== "disk" || /^(loop|zram|sr|ram)/.test(d.name) || !(+d.size > 0)) continue;
+      const parts = (d.children || []).filter((c) => c.type === "part" || c.type === "crypt" || c.type === "lvm");
+      const isLive = live && (d.path === live || parts.some((c) => c.path === live));
+      const removable = d.rm === true || d.rm === "1" || d.hotplug === true || d.hotplug === "1" || d.tran === "usb";
+      const P = (parts.length ? parts : [Object.assign({}, d, { whole: true })]).map((c) => ({ dev: c.path, size: +c.size || 0, fs: c.fstype || "", label: c.label || "", type: c.parttypename || "", mount: c.mountpoint || null, used: c.fsused != null ? +c.fsused : null, usb: usb.has(c.path) }));
+      disks.push({ dev: d.path, model: (d.model || "").trim(), size: +d.size, kind: isLive ? "startup" : removable ? "usb" : "internal", parts: P });
+    }
+    return { disks };
   };
 
   // ---------- does this USB keep changes (a persistent partition made by Rufus)? ----------
@@ -737,6 +817,34 @@ module.exports = function more({ api, run, FAKE, event }) {
   const GPU_BAD = path.join(HOME, ".config", "nebulux", "app-gpu-off");
   const appGpuBlocked = () => fs.existsSync(GPU_BAD) || fs.existsSync("/etc/nebulux/no-gpu");
   const appGpuAuto = () => { try { return fs.readdirSync("/sys/class/drm").filter((d) => /^card\d+$/.test(d)).some((d) => { try { return /^(i915|xe|amdgpu|radeon)$/.test(path.basename(fs.readlinkSync("/sys/class/drm/" + d + "/device/driver"))); } catch (e) { return false; } }); } catch (e) { return false; } };
+  // 4.10.0: the graphics chip for Nebulux OS itself (Settings > System > Display). Off at first, because some chips
+  // showed a white screen with it. Turning it on is a try: the screen starts again and asks "Keep it?". With no yes
+  // within a minute (say the screen stayed white), the session goes back to safe graphics by itself.
+  const SHELLGPU = path.join(HOME, ".config", "nebulux-gpu");
+  const shellGpu = () => { try { const v = fs.readFileSync(SHELLGPU, "utf8").trim(); return ["on", "trial", "trying", "failed", "off"].includes(v) ? v : "off"; } catch (e) { return "off"; } };
+  const setShellGpu = (v) => { fs.mkdirSync(path.dirname(SHELLGPU), { recursive: true }); fs.writeFileSync(SHELLGPU, v); };
+  // an older USB that updated itself has the old start-up script, which never tries the chip: the setting stays hidden there
+  const shellGpuWorks = () => { try { return fs.readFileSync("/usr/local/bin/nebulux-session", "utf8").includes(".config/nebulux-gpu"); } catch (e) { return false; } };
+  api["GET /shellgpu"] = async () => ({ state: shellGpu(), chip: FAKE ? true : appGpuAuto(), forced: !FAKE && fs.existsSync("/etc/nebulux/use-gpu"), works: FAKE || shellGpuWorks() });
+  api["POST /shellgpu"] = async (b) => {
+    const was = shellGpu(), on = !!b.on;
+    if (on && was === "on") return { state: "on", restart: false };
+    if (!on && (was === "off" || was === "failed")) { setShellGpu("off"); return { state: "off", restart: false }; }
+    setShellGpu(on ? "trial" : "off");
+    if (!FAKE) setTimeout(() => run("pkill", ["-f", "class=NebuluxShell"]), 900); // the session starts the screen again
+    return { state: on ? "trial" : "off", restart: !FAKE };
+  };
+  // the "Keep it?" answer: yes keeps it; no (or Go back) starts the screen again with safe graphics
+  api["POST /shellgpu/keep"] = async (b) => {
+    if (shellGpu() !== "trying") return { state: shellGpu() };
+    if (b.keep) { setShellGpu("on"); return { state: "on" }; }
+    setShellGpu("off"); if (!FAKE) setTimeout(() => run("pkill", ["-f", "class=NebuluxShell"]), 500);
+    return { state: "off", restart: !FAKE };
+  };
+  // the note after an automatic go-back has been seen
+  api["POST /shellgpu/seen"] = async () => { if (shellGpu() === "failed") setShellGpu("off"); return { state: shellGpu() }; };
+  if (FAKE) api["POST /fake/shellgpu"] = async (b) => { setShellGpu(b.state); return { state: shellGpu() }; };
+
   api["GET /webapp/gpu"] = async () => ({ chip: FAKE ? true : appGpuAuto(), on: FAKE ? !fs.existsSync(GPU_BAD) : appGpuAuto() && !appGpuBlocked() });
   api["POST /webapp/gpu"] = async (b) => { if (b.on) { try { fs.unlinkSync(GPU_BAD); } catch (e) {} } else { fs.mkdirSync(path.dirname(GPU_BAD), { recursive: true }); fs.writeFileSync(GPU_BAD, "turned off in Settings\n"); } return { on: !!b.on }; };
   api["POST /webapp/open"] = async (b) => {
@@ -885,6 +993,11 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./security.js")({ api, FAKE, HOME, ROOTS, safe, event: event || (() => {}) });
   require("./scan.js")({ api, FAKE, HOME, event: event || (() => {}) });
   require("./family.js")({ api, FAKE });
+  require("./vpn.js")({ api, FAKE });
+  require("./events.js")({ api, FAKE, HOME });
+  require("./power.js")({ api, run, FAKE });
+  require("./voicetype.js")({ api, run, FAKE, event: event || (() => {}) });
+  require("./rdp.js")({ api, FAKE, HOME, event: event || (() => {}) });
   require("./tasks.js")({ api, run, FAKE });
   require("./printers.js")({ api, run, FAKE, HOME });
   const wins = require("./wins.js")({ api, run, FAKE, event: event || (() => {}), windows, mineOf, shellIds, secondIds, shellFocus: () => shellFocus(), activeId, loosen, screens });

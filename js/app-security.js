@@ -30,7 +30,7 @@
   // other apps (File Explorer, Windows programs) start a scan of what you picked
   NX.secScan = (paths) => NX.open("security", { scan: paths });
 
-  NX.apps.security = { name: "Nebulux Security", icon: "security", builtIn: true, category: "Utilities & tools", rating: "4.8", size: "1 MB", w: 1040, h: 700, minW: 360, minH: 440,
+  NX.apps.security = { name: "Nebulux Security", icon: "security", builtIn: true, category: "Utilities", rating: "4.8", size: "1 MB", w: 1040, h: 700, minW: 360, minH: 440,
     desc: "Virus scans, the firewall and how safe your computer is, in one place. Threats go in quarantine until you decide.",
     open(body, win, o) {
       body.innerHTML = `<div class="secu"><nav class="secu-nav" aria-label="Security">${PAGES.map(([id, n, i]) => `<button data-p="${id}">${ic(i)}<span>${n}</span></button>`).join("")}</nav><main class="secu-main" tabindex="-1"></main></div>`;

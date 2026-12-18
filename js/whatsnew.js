@@ -1,8 +1,16 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.9.9";
+  NX.version = "4.10.0";
   NX.whatsNew = [
+    ["Voice typing", "Press Nebulux + H in any text box and speak: your words are typed where the cursor is, in every app. Say period, comma, question mark or new line for those. It all happens on this computer, with no internet."],
+    ["VPN", "Add a VPN from your VPN service (a WireGuard or OpenVPN file) in Settings > Network & internet, and connect it from Quick Settings with one click."],
+    ["Remote Desktop Connection", "Use a Windows PC from here: type its name, your user name and password, and its screen opens in a window. Full screen, copy and paste, sound and your files can go along."],
+    ["Game Bar", "Press Nebulux + G over a game for a capture button, the volume, and how hard the computer is working (CPU, graphics, memory and frames per second). Pin the numbers to the corner while you play. App Grid moved to Nebulux + Shift + G."],
+    ["Event Viewer", "See what the computer did: errors, warnings and everything else from this start-up or earlier ones, for the system, your apps, security and hardware. Search them, and save them to send to someone who helps you."],
+    ["Disk Management and Format", "See every disk and its parts. Rename, format or eject USB drives, from Disk Management or by right-clicking a USB drive in File Explorer. The computer's own disk is look-only, so it stays safe."],
+    ["Power mode", "Pick Best power efficiency, Balanced or Best performance in Settings > System. Battery saver switches to Best power efficiency by itself. You can also pick what closing a laptop lid does."],
+    ["Smoother graphics", "Settings > System > Display can now use the graphics chip for Nebulux OS itself, for smoother windows and menus. The screen asks if everything looks right, and goes back by itself if it doesn't. Videos in the video player play on the graphics chip too."],
     ["Family", "Make an account for a child and look after it in the new Family app. Set a daily limit for each day of the week and the hours the computer can be used, turn off apps, and see how long they used the computer and each app this week."],
     ["Time's up, kindly", "Notes come 10, 5 and 1 minute before a child's time ends, then the computer locks. On the sign-in screen a grown-up can type their password to give 15 minutes, an hour, or the rest of the day."],
     ["Safer websites for children", "While a child is signed in, searches on Google, Bing and DuckDuckGo stay safe, YouTube uses Restricted Mode, grown-up websites don't open, and so do the websites you block. The whole computer uses a family-safe filter too."],
@@ -487,6 +495,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Nebulux Security"); // what came before 4.9.9 (4.9.8 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Family"); // what came before 4.10.0 (4.9.9 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();

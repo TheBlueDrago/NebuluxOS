@@ -28,6 +28,7 @@ pick_root
 GPU="--disable-gpu --disable-gpu-compositing"
 [ -f /etc/nebulux/use-gpu ] && GPU="--ignore-gpu-blocklist"
 export NX_BROWSER_FLAGS="$GPU"
+GPU0="$GPU"
 
 # the window manager: Nebulux OS underneath, real web browser windows above it (above the taskbar)
 pkill -u "$(id -u)" -x openbox 2>/dev/null
@@ -58,6 +59,14 @@ while true; do
   [ -n "$W" ] || { W=1280; H=800; }
   # never show "restore pages?" after the power was cut
   sed -i 's/"exited_cleanly":false/"exited_cleanly":true/; s/"exit_type":"[^"]*"/"exit_type":"Normal"/' "$P/Default/Preferences" 2>/dev/null
+  # 4.10.0: the graphics chip for Nebulux OS itself, when it was turned on in Settings > System > Display. The first
+  # start with it asks "Keep it?"; with no yes within a minute (a white screen, say) it goes back to safe graphics.
+  GPU="$GPU0"; GTRY=""
+  case "$(cat "$HOME/.config/nebulux-gpu" 2>/dev/null)" in
+    on) GPU="--ignore-gpu-blocklist --enable-gpu-rasterization" ;;
+    trial) echo trying >"$HOME/.config/nebulux-gpu"; GPU="--ignore-gpu-blocklist --enable-gpu-rasterization"; GTRY=1 ;;
+    trying) echo failed >"$HOME/.config/nebulux-gpu"; echo "$(date) graphics chip: the last try never got a yes; safe graphics again" >>"$HOME/.nebulux-browser.log" ;;
+  esac
   mark browser-engine-starting
   START=$(date +%s)
   # display scale (Settings > System > Display): 100 to 200 percent, kept in ~/.config/nebulux-scale
@@ -71,6 +80,9 @@ while true; do
     --autoplay-policy=no-user-gesture-required --enable-speech-dispatcher \
     --app="http://127.0.0.1:7777/" >"$HOME/.nebulux-browser.log" 2>&1 &
   CPID=$!
+  if [ -n "$GTRY" ]; then ( sleep 60
+    if [ "$(cat "$HOME/.config/nebulux-gpu" 2>/dev/null)" = trying ]; then echo failed >"$HOME/.config/nebulux-gpu"
+      echo "$(date) graphics chip: no yes within a minute; safe graphics again" >>"$HOME/.nebulux-browser.log"; kill "$CPID" 2>/dev/null; fi ) & fi
   # the watchdog: the OS page talks to the helper all the time; if it hasn't within 45 seconds, start over
   ( sleep 45
     A=$(stat -c %Y "$HOME/.nebulux-alive" 2>/dev/null || echo 0)

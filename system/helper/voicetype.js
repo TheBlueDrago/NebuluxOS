@@ -1,0 +1,99 @@
+// Nebulux OS 4.10.0: Voice typing (Nebulux + H). Speech becomes text on this computer, with no internet: a small open
+// speech engine (Vosk, Apache 2.0) and its English model come with the USB in /opt/nebulux-voice. The microphone is read
+// with parec, a short Python program (plain ctypes, nothing else to install) turns it into words, and the page types them.
+"use strict";
+const fs = require("fs"), os = require("os"), path = require("path"), { spawn } = require("child_process");
+const DIR = "/opt/nebulux-voice", LIB = DIR + "/libvosk.so", MODEL = DIR + "/model";
+const PY = String.raw`
+import ctypes, json, sys, wave, audioop
+lib = ctypes.CDLL(sys.argv[1])
+lib.vosk_set_log_level(-1)
+lib.vosk_model_new.restype = ctypes.c_void_p; lib.vosk_model_new.argtypes = [ctypes.c_char_p]
+lib.vosk_recognizer_new.restype = ctypes.c_void_p; lib.vosk_recognizer_new.argtypes = [ctypes.c_void_p, ctypes.c_float]
+lib.vosk_recognizer_accept_waveform.restype = ctypes.c_int; lib.vosk_recognizer_accept_waveform.argtypes = [ctypes.c_void_p, ctypes.c_char_p, ctypes.c_int]
+for f in ("vosk_recognizer_result", "vosk_recognizer_partial_result", "vosk_recognizer_final_result"):
+    getattr(lib, f).restype = ctypes.c_char_p; getattr(lib, f).argtypes = [ctypes.c_void_p]
+model = lib.vosk_model_new(sys.argv[2].encode())
+if not model:
+    print(json.dumps({"error": "model"}), flush=True); sys.exit(2)
+rec = lib.vosk_recognizer_new(model, 16000.0)
+def say(raw, key):
+    t = json.loads(raw.decode("utf-8", "replace")).get(key, "")
+    print(json.dumps({key: t}), flush=True)
+print(json.dumps({"ready": True}), flush=True)
+if len(sys.argv) > 3:
+    w = wave.open(sys.argv[3], "rb"); data = w.readframes(w.getnframes())
+    if w.getsampwidth() != 2: data = audioop.lin2lin(data, w.getsampwidth(), 2)
+    if w.getnchannels() == 2: data = audioop.tomono(data, 2, .5, .5)
+    if w.getframerate() != 16000: data = audioop.ratecv(data, 2, 1, w.getframerate(), 16000, None)[0]
+    src = [data[i:i + 8000] for i in range(0, len(data), 8000)]
+else:
+    src = iter(lambda: sys.stdin.buffer.read(3200), b"")
+last = ""
+for chunk in src:
+    if lib.vosk_recognizer_accept_waveform(rec, chunk, len(chunk)):
+        say(lib.vosk_recognizer_result(rec), "text"); last = ""
+    else:
+        p = json.loads(lib.vosk_recognizer_partial_result(rec).decode("utf-8", "replace")).get("partial", "")
+        if p != last: last = p; print(json.dumps({"partial": p}), flush=True)
+say(lib.vosk_recognizer_final_result(rec), "text")
+`;
+
+module.exports = function ({ api, run, FAKE, event }) {
+  const has = () => FAKE || (fs.existsSync(LIB) && fs.existsSync(MODEL));
+  const pyFile = () => { const f = path.join(os.tmpdir(), "nebulux-voicetype.py"); fs.writeFileSync(f, PY); return f; };
+  let cur = null, typing = Promise.resolve();
+  const stop = () => { if (!cur) return; const c = cur; cur = null; for (const p of [c.mic, c.py]) try { p.kill("SIGTERM"); } catch (e) { /* gone */ } clearTimeout(c.quiet); event({ vt: { on: false } }); };
+  // turns the engine's lower-case words into a sentence: a capital at the start, and "period", "comma"... as marks
+  const shape = (t, first) => {
+    t = String(t || "").trim(); if (!t) return "";
+    t = t.replace(/\b(full stop|period)\b/g, ".").replace(/\bcomma\b/g, ",").replace(/\bquestion mark\b/g, "?").replace(/\bexclamation (mark|point)\b/g, "!").replace(/\b(new line|next line)\b/g, "\n").replace(/\b(new paragraph)\b/g, "\n\n")
+      .replace(/\s+([.,?!])/g, "$1").replace(/\bi\b/g, "I").replace(/\bi'(m|ll|ve|d)\b/g, "I'$1");
+    t = t.replace(/([.?!]\s+|\n\s*)([a-z])/g, (m, a, b) => a + b.toUpperCase());
+    if (first) t = t.charAt(0).toUpperCase() + t.slice(1);
+    return t;
+  };
+  api["GET /voicetype"] = async () => ({ has: has(), on: !!cur });
+  api["POST /voicetype/start"] = async () => {
+    if (!has()) throw new Error("Voice typing comes with the Nebulux OS 4.10.0 USB. Make a new USB to use it.");
+    if (cur) return { on: true };
+    if (FAKE) {
+      // a pretend voice for the tests: two sentences arrive word by word
+      const words = "hello from voice typing period this is a test comma it works".split(" "); let i = 0, said = "";
+      const c = cur = { fake: true, mic: { kill() {} }, py: { kill() {} } }; let first = true;
+      const step = () => { if (cur !== c) return; if (i < words.length) { said += (said ? " " : "") + words[i++]; event({ vt: { partial: said } }); if (/period|comma$/.test(words[i - 1]) || i === words.length) { event({ vt: { text: shape(said, first), first } }); first = false; said = ""; } c.quiet = setTimeout(step, 120); } };
+      setTimeout(() => { event({ vt: { on: true } }); step(); }, 100);
+      return { on: true };
+    }
+    const mic = spawn("parec", ["--format=s16le", "--rate=16000", "--channels=1", "--raw", "--latency-msec=100"], { stdio: ["ignore", "pipe", "ignore"] });
+    const py = spawn("python3", [pyFile(), LIB, MODEL], { stdio: ["pipe", "pipe", "ignore"] });
+    mic.stdout.pipe(py.stdin); py.stdin.on("error", () => {}); mic.on("error", () => stop()); py.on("error", () => stop());
+    const c = cur = { mic, py, first: true }; let buf = "";
+    // ten quiet seconds with nothing said turn it off, like the voice typing bar on other computers
+    const quiet = () => { clearTimeout(c.quiet); c.quiet = setTimeout(() => { if (cur === c) stop(); }, 10000); }; quiet();
+    py.stdout.on("data", (d) => { buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const line = buf.slice(0, i); buf = buf.slice(i + 1); let o; try { o = JSON.parse(line); } catch (e) { continue; } if (cur !== c) return;
+      if (o.ready) event({ vt: { on: true } });
+      else if (o.error) { event({ vt: { error: "Voice typing couldn't start its speech model." } }); stop(); }
+      else if (o.partial) { quiet(); event({ vt: { partial: o.partial } }); }
+      else if (o.text) { quiet(); event({ vt: { text: shape(o.text, c.first), first: c.first } }); c.first = false; } } });
+    py.on("exit", () => { if (cur === c) stop(); });
+    return { on: true };
+  };
+  api["POST /voicetype/stop"] = async () => { stop(); return { on: false }; };
+  // the words go to the app in front (a web app or a Windows program); the OS's own apps get them in the page
+  api["POST /voicetype/type"] = async (b) => {
+    const text = String(b.text || "").slice(0, 2000); if (!text) return { ok: true };
+    if (FAKE) return { ok: true, typed: text };
+    const r = typing.then(() => run("env", ["LC_ALL=C.UTF-8", "xdotool", "type", "--delay", "6", "--", text], 15000)); typing = r.catch(() => {}); return { ok: (await r).ok };
+  };
+  // the boot test: the computer's own voice says a sentence into a file, and voice typing has to hear it
+  api["POST /voicetype/selftest"] = async () => {
+    if (!has()) return { result: "missing" };
+    const wav = path.join(os.tmpdir(), "nebulux-vt-test.wav");
+    const s = await run("espeak-ng", ["-v", "en-us", "-s", "130", "-w", wav, "hello world this is a voice typing test"], 20000); if (!s.ok) return { result: "no-voice" };
+    const r = await run("python3", [pyFile(), LIB, MODEL, wav], 90000); let text = "";
+    for (const l of (r.out || "").split("\n")) { try { const o = JSON.parse(l); if (o.text) text += " " + o.text; } catch (e) { /* not a line */ } }
+    const heard = ["hello", "world", "this", "voice", "typing", "test"].filter((w) => new RegExp("\\b" + w + "\\b").test(text)).length;
+    return { result: heard >= 3 ? "ok" : "heard-" + heard + " " + text.trim().slice(0, 60).replace(/\s+/g, "_"), text: text.trim() };
+  };
+};

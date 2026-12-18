@@ -26,6 +26,8 @@ await tap(big?"[data-a=new]":".kd-fab");await p.keyboard.type("Piano lesson tomo
 // the card
 await E((D)=>NX.wins.get("calendar").calTest.go(D[0],"day"),D);await wait(400);await tap(".kd-ev[data-e]");const cardT=await E((C)=>(document.querySelector(C+".kd-c")||{}).textContent,C);ok(/Soccer|Walk|Homework/.test(cardT||""),"the card",cardT);await p.keyboard.press("Escape");await wait(200);
 await E((D)=>NX.wins.get("calendar").calTest.go(D[0],"week"),D);await wait(500);
+// (at night the week opens at the hour it is now, so the 4 PM events are scrolled into view first)
+await E((D)=>{const e=document.querySelector(`.kd-col[data-day="${D[0]}"] .kd-ev[style*="#0ea5e9"]`);if(e)e.scrollIntoView({block:"center"})},D);await wait(300);
 {const a=await box(`.kd-col[data-day="${D[0]}"] .kd-ev[style*="#0ea5e9"]`),f=await box(`.kd-col[data-day="${D[0]}"] .kd-ev[style*="#22c55e"]`);ok(a&&f&&(a.x>=f.x+f.w-2||f.x>=a.x+a.w-2),"side by side",[a,f]);
  // drag it an hour later
  await p.mouse.move(a.cx,a.y+8);await p.mouse.down();await p.mouse.move(a.cx,a.y+30,{steps:3});await p.mouse.move(a.cx,a.y+8+48,{steps:4});await p.mouse.up();await wait(400);L=await ev();const b=L.find(e=>e.id==="b");ok(b.time==="17:00"&&b.end==="18:00","drag moves it an hour later",b);
