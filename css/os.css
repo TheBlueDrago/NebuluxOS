@@ -546,6 +546,12 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,[tabindex]:focus
 .qs-act{display:flex;flex-wrap:wrap;gap:8px;padding:0 10px 10px 40px}.qs-act input{flex:1;min-width:120px;background:var(--card2);border:1px solid var(--line);border-bottom:2px solid var(--accent);border-radius:6px;padding:6px 8px;color:var(--txt);outline:0}
 .qs-err{flex-basis:100%;margin:0;color:#ff8a9b;font-size:12px}
 .qs-note{color:var(--sub);font-size:12.5px;margin:4px 2px;line-height:1.45}
+/* 5.0.1: Quick Settings > Sound output and the volume mixer */
+.qs-slm{flex:none;width:32px;height:32px;display:grid;place-items:center;border-radius:8px;color:var(--fg);margin-right:-6px}.qs-slm:hover{background:var(--hover)}
+.qs-subt{display:block;font-size:13px;margin:14px 2px 6px}.qs-snd .qs-list{max-height:none}.qs-snd .qs-mix{display:flex;flex-direction:column;gap:6px}
+.qs-mixa{display:grid;grid-template-columns:minmax(0,9.5em) 1fr 2.2em;align-items:center;gap:10px;padding:6px 8px;border-radius:8px;background:var(--card)}.qs-mixa small{text-align:right;color:var(--sub);font-variant-numeric:tabular-nums}
+.qs-mixn{display:flex;align-items:center;gap:6px;min-width:0}.qs-mixn b{font-size:12.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qs-mixm{flex:none;width:28px;height:28px;display:grid;place-items:center;border-radius:6px;color:var(--fg)}.qs-mixm:hover{background:var(--hover)}.qs-mixm[aria-pressed=true]{color:var(--sub)}
+.qs-mixa input[type=range]{width:100%;-webkit-appearance:none;appearance:none;height:5px;border-radius:3px;background:linear-gradient(90deg,var(--accent) var(--fill,50%),var(--hover) var(--fill,50%))}.qs-mixa input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 2px 6px #0007;cursor:pointer}
 .qs-link{align-self:flex-start;color:var(--accent);font-size:12.5px;margin-top:auto}
 .qs-castbtns{display:flex;gap:8px}
 .qs-split .ico{width:auto;height:auto;padding:0;background:none;border:0;border-radius:0}.qs-split .qs-more .ico{width:12px;height:12px}

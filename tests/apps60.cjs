@@ -1000,6 +1000,36 @@ async function part(b, name, fn) {
     const r2 = await call("POST", "/media", { id: "x", act: "quit" }); ok(r2 && /Pick/.test(r2.error || ""), "and so is anything but play, pause, next and previous", r2);
     await p.evaluate(() => { NX.shell.closeFlyouts(); NX.closeAll(); });
   });
+  await part(b, "Sound in Quick Settings", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const call = (m, u, o) => p.evaluate(async (a) => (await fetch("/api" + a[1], { method: a[0], headers: a[2], body: a[0] === "POST" ? JSON.stringify(a[3] || {}) : undefined })).json(), [m, u, H, o]);
+    await call("POST", "/fake/tv", { on: true }); await call("POST", "/audio", { id: "sink:speakers" });
+    await p.evaluate(() => { NX.closeAll(); NX.shell.closeFlyouts(); NX.setPref("qsHide", []); document.querySelector("#tb-qs").click(); }); await wait(400);
+    ok(await p.evaluate(() => !!document.querySelector("#qs [data-qsnd]")), "the volume slider has an arrow for sound output and the mixer");
+    await p.click("#qs [data-qsnd]");
+    ok(await until(() => document.querySelectorAll("#qs .qs-outs [data-out]").length === 2), "it lists the speakers and the TV");
+    ok(await p.evaluate(() => !document.getElementById("qs").hidden && /Playing here/.test(document.querySelector("#qs .qs-outs .qs-item.on").textContent) && /Speakers/.test(document.querySelector("#qs .qs-outs .qs-item.on").textContent)), "Quick Settings stays open, and the speakers are marked as playing");
+    ok(await until(() => document.querySelectorAll("#qs .qs-mix [data-mxv]").length === 2), "the volume mixer shows each app playing sound");
+    ok(await p.evaluate(() => [...document.querySelectorAll("#qs .qs-mixa b")].map((x) => x.textContent).join() === "System,YouTube,Media Player"), "System first, then the apps");
+    // switch to the TV
+    await p.evaluate(() => [...document.querySelectorAll("#qs .qs-outs [data-out]")].find((x) => /TV/.test(x.textContent)).click());
+    ok(await until(() => /TV/.test((document.querySelector("#qs .qs-outs .qs-item.on") || {}).textContent || "")), "picking the TV plays the sound there");
+    ok((await call("GET", "/audio")).outputs.find((o) => o.active).id === "sink:hdmi", "(the helper switched it)");
+    // one app's volume and mute
+    await p.evaluate(() => { const s = document.querySelector('#qs [data-mxv="7"]'); s.value = 30; s.dispatchEvent(new Event("input")); }); await wait(500);
+    ok((await call("GET", "/audio/apps")).apps.find((a) => a.id === 7).vol === 30, "an app's slider sets that app's volume");
+    await p.click('#qs [data-mxm="7"]'); await until(() => (document.querySelector('#qs [data-mxm="7"]') || {}).getAttribute && document.querySelector('#qs [data-mxm="7"]').getAttribute("aria-pressed") === "true");
+    ok((await call("GET", "/audio/apps")).apps.find((a) => a.id === 7).muted === true, "and its button mutes only that app");
+    ok(!(await call("GET", "/audio/apps")).apps.find((a) => a.id === 9).muted, "(the other app still plays)");
+    await p.click('#qs [data-mxm="7"]'); await wait(400);
+    // the system slider moves the main volume
+    await p.evaluate(() => { const s = document.querySelector("#qs [data-mxs]"); s.value = 64; s.dispatchEvent(new Event("input")); }); await wait(200);
+    ok(await p.evaluate(() => NX.prefs().volume === 64), "the System slider is the main volume");
+    await p.click("#qs .qs-back"); await wait(300);
+    ok(await p.evaluate(() => !!document.querySelector('#qs [data-s="volume"]') && document.querySelector('#qs [data-s="volume"]').value === "64"), "Back shows Quick Settings with the same volume");
+    await call("POST", "/audio/app-volume", { id: 7, vol: 80, muted: false }); await call("POST", "/audio", { id: "sink:speakers" }); await call("POST", "/fake/tv", { on: false });
+    await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setPref("volume", 60); });
+  });
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

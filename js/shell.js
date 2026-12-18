@@ -66,7 +66,7 @@
     $("#desktop").classList.toggle("tb-left", p.align === "left");
   }
   let resizeT = 0; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { applyLook(); if (NX.me) icons(); }, 150); });
-  document.addEventListener("nx:prefs", (e) => { applyLook(); const k = e.detail; if (["battPct", "volume", "airplane", "wifi"].includes(k)) tray(); if (k === "clockSec") clock(); if (["installed", "pinned", "desktop", "align"].includes(k)) { icons(); taskbar(); } if (["wifi", "bt", "airplane", "volume", "brightness", "night", "theme", "net", "battery", "dnd", "saver", "saverAuto"].includes(k)) { tray(); if (!$("#qs").hidden) qsDraw(); } if (k === "clock24") clock(); });
+  document.addEventListener("nx:prefs", (e) => { applyLook(); const k = e.detail; if (["battPct", "volume", "airplane", "wifi"].includes(k)) tray(); if (k === "clockSec") clock(); if (["installed", "pinned", "desktop", "align"].includes(k)) { icons(); taskbar(); } if (["wifi", "bt", "airplane", "volume", "brightness", "night", "theme", "net", "battery", "dnd", "saver", "saverAuto"].includes(k)) { tray(); if (qsMain()) qsDraw(); } if (k === "clock24") clock(); });
 
   // 4.8.3: see-through (blur) effects are what makes slow computers lag. They start off when the computer draws without a
   // graphics chip (software rendering), and the lag guard below turns them off by itself if frames drop while a panel opens.
@@ -617,12 +617,14 @@
   function toggleStart(focus) { if (NX.browserHide) NX.browserHide(); if (NX.nativeHideActive) NX.nativeHideActive(); const S = $("#start"); if (!S.hidden) { closeFlyouts(); return; } closeFlyouts("start"); smPage = 0; startDraw(""); S.hidden = false; if (focus) setTimeout(() => $(".sm-search input").focus(), 30); }
   var qsEdit = false; // Edit mode: tap tiles to show or hide them
   // what is playing changed (a web window paused, the next song): Quick Settings shows it at once (5.0.1)
-  document.addEventListener("nx:media", () => { const q = document.getElementById("qs"); if (q && !q.hidden && !qsEdit) qsDraw(); });
+  document.addEventListener("nx:media", () => { if (qsMain() && !qsEdit) qsDraw(); });
+  // Quick Settings is open on its main page (not the Wi-Fi, Bluetooth, sound or accessibility list, which stay put when a setting changes)
+  function qsMain() { const q = document.getElementById("qs"); return !!q && !q.hidden && !q.querySelector(".qs-sub"); }
   function qsDraw() {
     const p = NX.prefs(), t = (k, icon, label, on, more) => more ? `<div class="qs-t qs-split ${on ? "on" : ""}"><button class="qs-main" data-k="${k}" aria-label="${label}">${NX.icon(icon, 18)}</button><button class="qs-more" data-more="${k}" aria-label="${label} list">${NX.icon("chevron", 12)}</button><span>${label}</span></div>` : `<button class="qs-t ${on ? "on" : ""}" data-k="${k}">${NX.icon(icon, 18)}<span>${label}</span></button>`;
     const hide = p.qsHide || [], tiles = [["wifi", t("wifi", "wifi", "Wi-Fi", p.wifi && !p.airplane, true)], ["bt", t("bt", "bt", "Bluetooth", p.bt && !p.airplane, true)], ["airplane", t("airplane", "plane", "Airplane mode", p.airplane)], ["night", t("night", "moon", "Night light", p.night)], ["theme", t("theme", "contrast", p.theme === "dark" ? "Dark mode" : "Light mode", p.theme === "dark")], ["dnd", t("dnd", "bell", "Do not disturb", !!p.dnd)], ...(batt() ? [["saver", t("saver", "leaf", "Battery saver", NX.saverOn())]] : []), ["cast", t("cast", "cast", "Cast", false)], ["snip", t("snip", "shot", "Screenshot", false)], ["bigcursor", t("bigcursor", "mouse", "Large pointer", !!p.bigcursor)], ...(NX.native && NX.liveCaptions ? [["captions", t("captions", "cc", "Live captions", NX.liveCaptions.isOn())]] : []), ["access", t("access", "access", "Accessibility", !!(p.narrator || p.stickyKeys || p.bigfocus || (p.colorFilter && p.colorFilter !== "none")), true)], ...(NX.native && NX.vpnHas ? [["vpn", t("vpn", "shield", "VPN", !!NX.vpnOn)]] : [])];
     $("#qs").innerHTML = `<div class="qs-grid ${qsEdit ? "qs-editing" : ""}">${tiles.filter(([k]) => qsEdit || !hide.includes(k)).map(([k, h]) => qsEdit ? h.replace(/class="qs-t/, `class="qs-t ${hide.includes(k) ? "qs-hid" : "qs-shown"}`) : h).join("")}</div>
-      <label class="qs-sl">${NX.icon("sun", 18)}<input type="range" min="30" max="100" value="${p.brightness}" data-s="brightness" aria-label="Brightness"></label><label class="qs-sl">${NX.icon("volume", 18)}<input type="range" min="0" max="100" value="${p.volume}" data-s="volume" aria-label="Volume"></label>
+      <label class="qs-sl">${NX.icon("sun", 18)}<input type="range" min="30" max="100" value="${p.brightness}" data-s="brightness" aria-label="Brightness"></label><label class="qs-sl">${NX.icon("volume", 18)}<input type="range" min="0" max="100" value="${p.volume}" data-s="volume" aria-label="Volume"><button class="qs-slm" data-qsnd="1" aria-label="Sound output and volume mixer" title="Sound output and volume mixer">${NX.icon("chevron", 14)}</button></label>
       ${NX.mediaCard ? NX.mediaCard() : ""}
       <div class="qs-foot"><button class="qs-batt" aria-label="Power and battery settings" ${batt() ? "" : "hidden"}>${batt() ? `${NX.battIcon(20)} ${batt().percent}%${batt().charging ? " (charging)" : ""}${NX.battLeft() ? `<small class="qs-left">${NX.battLeft()}</small>` : ""}` : ""}</button>${qsEdit ? `<button class="btn primary qs-done">Done</button>` : `<button class="qs-editb" aria-label="Edit quick settings" title="Edit quick settings">${NX.icon("rename", 18)}</button>`}<button class="qs-set" aria-label="All settings">${NX.icon("settings", 18)}</button></div>`;
     const Q = $("#qs");
@@ -651,7 +653,38 @@
     const qd = $(".qs-done", Q); if (qd) qd.onclick = (e) => { e.stopPropagation(); qsEdit = false; qsDraw(); };
     $(".qs-batt", Q).onclick = () => { closeFlyouts(); NX.open("settings", { page: "system" }); };
     Q.querySelectorAll("[data-more]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); if (qsEdit) { b.parentElement.querySelector("[data-k]").click(); return; } qsMore(b.dataset.more); }));
+    const qn = $("[data-qsnd]", Q); if (qn) qn.onclick = (e) => { e.preventDefault(); e.stopPropagation(); if (!qsEdit) qsSound(); };
   }
+  // Quick Settings > the arrow by the volume (5.0.1, like Windows 11): which speaker or headphones play the sound, and
+  // each app's own volume (the volume mixer), without opening Settings
+  function qsSound() {
+    const Q = $("#qs"), back = (e) => { e.stopPropagation(); qsDraw(); };
+    Q.innerHTML = `<div class="qs-sub qs-snd"><div class="qs-subh"><button class="qs-back" aria-label="Back">${NX.icon("back", 16)}</button><b>Sound output</b></div><div class="qs-list qs-outs"><p class="qs-note">Looking...</p></div>
+      <b class="qs-subt">Volume mixer</b><div class="qs-list qs-mix"></div><button class="qs-link" data-go="system">More volume settings</button></div>`;
+    $(".qs-back", Q).onclick = back;
+    $(".qs-link", Q).onclick = () => { closeFlyouts(); NX.open("settings", { page: "system" }); };
+    const outs = $(".qs-outs", Q), mix = $(".qs-mix", Q);
+    if (!NX.native) { outs.innerHTML = `<p class="qs-note">The speakers and headphones this computer plays through are picked on the real Nebulux OS (from the USB).</p>`; mix.innerHTML = `<p class="qs-note">On the USB, each app playing sound gets its own volume here.</p>`; return; }
+    const drawOuts = (o) => {
+      if (!Q.contains(outs)) return; const L = (o && o.outputs) || [];
+      outs.innerHTML = L.length ? L.map((x, i) => `<div class="qs-item ${x.active ? "on" : ""}"><button class="qs-row" data-out="${i}" aria-pressed="${!!x.active}">${NX.icon(/hdmi|tv|monitor/i.test(x.id + x.label) ? "cast" : /head|blue|bt/i.test(x.id + x.label) ? "bt" : "volume", 18)}<span><b>${NX.esc(x.label)}</b>${x.active ? "<small>Playing here</small>" : ""}</span></button></div>`).join("") : `<p class="qs-note">No speakers or headphones found.</p>`;
+      outs.querySelectorAll("[data-out]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); const x = L[+b.dataset.out]; if (x.active) return; b.disabled = true; try { drawOuts(await NX.api("POST", "/audio", { id: x.id })); NX.toast("Sound plays through " + x.label + " now."); } catch (er) { b.disabled = false; NX.toast(er.message); } }));
+    };
+    const drawMix = (r) => {
+      if (!Q.contains(mix)) return; const L = (r && r.apps) || [], sys = NX.prefs().volume;
+      mix.innerHTML = `<div class="qs-mixa"><span class="qs-mixn"><span class="qs-mixm" aria-hidden="true">${NX.icon("volume", 16)}</span><b>System</b></span><input type="range" min="0" max="100" value="${sys}" data-mxs aria-label="System volume"><small>${sys}</small></div>` +
+        L.map((a) => `<div class="qs-mixa"><span class="qs-mixn"><button class="qs-mixm" data-mxm="${a.id}" aria-pressed="${!!a.muted}" aria-label="${a.muted ? "Unmute" : "Mute"} ${NX.esc(a.name)}" title="${a.muted ? "Unmute" : "Mute"}">${NX.icon(a.muted ? "mute" : "volume", 16)}</button><b>${NX.esc(a.name)}</b></span><input type="range" min="0" max="100" value="${Math.min(100, a.vol)}" data-mxv="${a.id}" aria-label="Volume for ${NX.esc(a.name)}"><small>${Math.min(100, a.vol)}</small></div>`).join("") +
+        (L.length ? "" : `<p class="qs-note">Apps show here while they play sound.</p>`);
+      const fill = (s) => s.style.setProperty("--fill", s.value + "%");
+      mix.querySelectorAll("input[type=range]").forEach((s) => { fill(s); s.onclick = (e) => e.stopPropagation(); });
+      const ss = $("[data-mxs]", mix); ss.oninput = () => { fill(ss); ss.nextElementSibling.textContent = ss.value; NX.setPref("volume", +ss.value); };
+      mix.querySelectorAll("[data-mxv]").forEach((s) => (s.oninput = () => { fill(s); s.nextElementSibling.textContent = s.value; clearTimeout(s.t); s.t = setTimeout(() => NX.api("POST", "/audio/app-volume", { id: +s.dataset.mxv, vol: +s.value }).catch((er) => NX.toast(er.message)), 120); }));
+      mix.querySelectorAll("[data-mxm]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); const m = b.getAttribute("aria-pressed") !== "true", s = $(`[data-mxv="${b.dataset.mxm}"]`, mix); try { await NX.api("POST", "/audio/app-volume", { id: +b.dataset.mxm, vol: s ? +s.value : 100, muted: m }); drawMix(await NX.api("GET", "/audio/apps")); } catch (er) { NX.toast(er.message); } }));
+    };
+    NX.api("GET", "/audio").then(drawOuts).catch(() => drawOuts(null));
+    NX.api("GET", "/audio/apps").then(drawMix).catch(() => drawMix(null));
+  }
+  NX.qsSound = () => qsSound();
   // ---------- the lists inside quick settings: Wi-Fi networks, Bluetooth devices, Cast ----------
   // Quick Settings > Accessibility (like Windows): the helpers you might need right now, one click each
   function qsAccess() {
@@ -895,6 +928,6 @@
     closeFlyouts(); NX.open("settings", { page: "network" });
     let n = 0; const t = setInterval(() => { const b = document.querySelector(".win[data-app=settings] #s-diag"); if (b) { clearInterval(t); b.scrollIntoView({ block: "center" }); b.click(); } else if (++n > 40) clearInterval(t); }, 100);
   }
-  NX.shell = { qsRedraw: () => { if (!$("#qs").hidden) qsDraw(); }, sleep, troubleshoot, nightTick, nightHours: inHours, openWifi, closeFlyouts, toggleStart, icons, lockKeep, taskbar, refresh: () => { icons(); taskbar(); if (!$("#start").hidden) startDraw($(".sm-search input") ? $(".sm-search input").value : ""); }, recent: (id) => { if (!NX.me) return; NX.setPref("recent", [id, ...NX.prefs().recent.filter((x) => x !== id)].slice(0, 6)); }, signOut, power, lock };
+  NX.shell = { qsRedraw: () => { if (qsMain()) qsDraw(); }, sleep, troubleshoot, nightTick, nightHours: inHours, openWifi, closeFlyouts, toggleStart, icons, lockKeep, taskbar, refresh: () => { icons(); taskbar(); if (!$("#start").hidden) startDraw($(".sm-search input") ? $(".sm-search input").value : ""); }, recent: (id) => { if (!NX.me) return; NX.setPref("recent", [id, ...NX.prefs().recent.filter((x) => x !== id)].slice(0, 6)); }, signOut, power, lock };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
