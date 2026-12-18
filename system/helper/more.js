@@ -1319,11 +1319,11 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (f.error) return { configured: true, current, error: f.error, job: updJob };
     return { configured: true, current, latest: f.version, available: newer(f.version, current), notes: Array.isArray(f.notes) ? f.notes.slice(0, 30).map(String) : [], size: +f.size || 0, needsIso: needsUsb(f, readTxt("/opt/nebulux/VERSION")), job: updJob };
   };
-  if (FAKE) api["POST /fake/update-reset"] = async () => { fakeCache = 3.2e8; fakeUpd = { current: "3.1", latest: "3.2" }; updJob = null; jobs = {}; fakeNative.clear(); fakeRunning.clear(); fakeWebApps = []; return { ok: true }; };
+  if (FAKE) api["POST /fake/update-reset"] = async () => { fakeCache = 3.2e8; fakeUpd = { current: "3.1", latest: "3.2" }; fakeBack = { list: ["3.0"], from: null }; updJob = null; jobs = {}; fakeNative.clear(); fakeRunning.clear(); fakeWebApps = []; return { ok: true }; };
   api["POST /update/install"] = async () => {
     if (updJob && updJob.state === "installing") return updJob;
     updJob = { state: "installing", msg: "Downloading the update..." };
-    if (FAKE) { setTimeout(() => { fakeUpd.current = fakeUpd.latest; updJob = { state: "done" }; }, 1200); return updJob; }
+    if (FAKE) { setTimeout(() => { fakeBack.list.push(fakeUpd.current); fakeBack.from = null; fakeUpd.current = fakeUpd.latest; updJob = { state: "done" }; }, 1200); return updJob; }
     (async () => {
       try {
         const f = await readFeed(); if (!f || f.error) throw new Error((f && f.error) || "Updates aren't set up on this copy of Nebulux OS.");
@@ -1339,7 +1339,9 @@ module.exports = function more({ api, run, FAKE, event }) {
         if (!x.ok) throw new Error("The update couldn't be unpacked.");
         if (readTxt(path.join(tmp, "VERSION")) !== String(f.version) || !fs.existsSync(path.join(tmp, "www", "index.html")) || !fs.existsSync(path.join(tmp, "helper", "nebulux-helper.js"))) throw new Error("The update is incomplete, so it wasn't installed.");
         fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir);
-        const link = path.join(UPD, "current"), tl = link + ".new"; fs.rmSync(tl, { force: true }); fs.symlinkSync(dir, tl); fs.renameSync(tl, link);
+        const link = path.join(UPD, "current"), tl = link + ".new"; let prev = null; try { prev = fs.realpathSync(link); } catch (e) { /* first update */ }
+        fs.rmSync(tl, { force: true }); fs.symlinkSync(dir, tl); fs.renameSync(tl, link);
+        fs.rmSync(path.join(UPD, "went-back"), { force: true }); try { prune(dir, prev); } catch (e) { /* old copies stay */ }
         updJob = { state: "done", version: f.version, restart: true };
         // start again on the new version: the session restarts the helper and the screen
         setTimeout(() => { run("pkill", ["-f", "class=NebuluxShell"]); setTimeout(() => process.exit(0), 600); }, 1500);
@@ -1347,6 +1349,38 @@ module.exports = function more({ api, run, FAKE, event }) {
     })();
     return updJob;
   };
+
+  // ---------- 4.10.1: go back to the version before an update ----------
+  // Every update is unpacked into its own folder (v4.10.0, v4.10.1, ...) and "current" points at one of them, so going
+  // back is pointing "current" at the one before, or removing it to start from the copy that came on the USB.
+  // Only the running version and the one before it are kept, so old copies don't fill the USB.
+  const okCopy = (d) => fs.existsSync(path.join(d, "www", "index.html")) && fs.existsSync(path.join(d, "helper", "nebulux-helper.js")) && fs.existsSync(path.join(d, "ext"));
+  function copies() {
+    let L = []; try { L = fs.readdirSync(UPD).filter((n) => /^v\d+(\.\d+)+$/.test(n)); } catch (e) { /* no updates yet */ }
+    return L.map((n) => ({ version: readTxt(path.join(UPD, n, "VERSION")) || n.slice(1), dir: path.join(UPD, n) })).filter((c) => okCopy(c.dir) && !fs.existsSync(path.join(UPD, "failed-" + c.version)));
+  }
+  let fakeBack = { list: ["3.1"], from: null };
+  api["GET /update/back"] = async () => {
+    if (FAKE) { const cur = fakeUpd.current, list = fakeBack.list.filter((v) => newer(cur, v)); return { current: cur, can: list.length > 0, to: list.sort((a, b) => (newer(a, b) ? -1 : 1))[0] || null, from: fakeBack.from }; }
+    const cur = curVersion(), builtIn = readTxt("/opt/nebulux/VERSION");
+    const L = copies().map((c) => c.version).concat(builtIn ? [builtIn] : []).filter((v) => newer(cur, v)).sort((a, b) => (newer(a, b) ? -1 : 1));
+    return { current: cur, can: L.length > 0, to: L[0] || null, from: readTxt(path.join(UPD, "went-back")) || null };
+  };
+  api["POST /update/back"] = async () => {
+    const b = await api["GET /update/back"](); if (!b.can) throw new Error("There's no earlier version on this computer to go back to.");
+    if (FAKE) { fakeBack.from = fakeUpd.current; fakeBack.list = fakeBack.list.filter((v) => v !== b.to); fakeUpd.current = b.to; return { ok: true, version: b.to, restart: true }; }
+    const link = path.join(UPD, "current"), c = copies().find((x) => x.version === b.to);
+    if (c) { const tl = link + ".new"; fs.rmSync(tl, { force: true }); fs.symlinkSync(c.dir, tl); fs.renameSync(tl, link); }
+    else fs.rmSync(link, { force: true }); // the copy that came on the USB
+    fs.writeFileSync(path.join(UPD, "went-back"), b.current);
+    setTimeout(() => { run("pkill", ["-f", "class=NebuluxShell"]); setTimeout(() => process.exit(0), 600); }, 1500);
+    return { ok: true, version: b.to, restart: true };
+  };
+  // after an update: keep the new version and the one before it, and remove older copies
+  function prune(keepDir, prevDir) {
+    let L = []; try { L = fs.readdirSync(UPD).filter((n) => /^v\d+(\.\d+)+(\.part)?$/.test(n)); } catch (e) { return; }
+    for (const n of L) { const d = path.join(UPD, n); if (d !== keepDir && d !== prevDir) fs.rmSync(d, { recursive: true, force: true }); }
+  }
 
   // ---------- screenshots ----------
   // a made-up screenshot for tests: a purple picture of the given size

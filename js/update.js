@@ -162,6 +162,25 @@
       const go = q$("#s-updgo"); if (go) go.onclick = async () => { go.disabled = true; go.textContent = "Updating..."; try { await install((t) => { if (q$("#s-updnow")) now.textContent = t; }); } catch (e) { go.disabled = false; go.textContent = "Try again"; } };
     };
     check().then(draw);
+    back(q$);
+  }
+
+  // 4.10.1: Go back. The version before the last update is kept, and the computer can start from it again.
+  async function back(q$) {
+    const box = q$("#s-updback"); if (!box || !NX.native) return;
+    let b; try { b = await NX.api("GET", "/update/back"); } catch (e) { return; }
+    if (!q$("#s-updback") || !b.can) return;
+    box.innerHTML = `<h3>Go back</h3><div class="s-row"><span class="s-ri" data-ri="reload">${NX.icon("reload", 18)}</span><div class="s-rt"><b>Go back to Nebulux OS ${NX.esc(b.to)}</b><small>If something stopped working after the last update. Your files, apps and settings stay.${b.from ? " You came back from " + NX.esc(b.from) + ", so it won't install by itself again." : ""}</small></div><div class="s-rc"><button class="btn" id="s-updgoback">Go back</button></div></div>`;
+    q$("#s-updgoback").onclick = async () => {
+      const yes = await NX.ask(box.closest(".win-body") || document.body, { title: "Go back to Nebulux OS " + b.to + "?", text: "The screen starts again in a few seconds, so save your work first. Your files, apps and settings stay. You can update to " + b.current + " again any time in Settings > Nebulux Update.", ok: "Go back", cancel: "Cancel" });
+      if (!yes) return;
+      try {
+        await NX.api("POST", "/update/back");
+        NX.set("upd-skip", b.current); NX.set("upd-remind", null);
+        const o = $("#off"); if (o) { o.hidden = false; o.innerHTML = `<div class="off-msg upd-installing"><div class="upd-logo big"><span class="upd-ring"></span>${NX.icon("logo", 72)}</div><b>Going back to Nebulux OS ${NX.esc(b.to)}</b><div class="upd-bar"><i></i></div><small>Keep the computer on. It starts again by itself.</small></div>`; }
+        if (!NX.fast) setTimeout(() => location.reload(), 30000); // (tests stay on the page)
+      } catch (e) { NX.toast(e.message); }
+    };
   }
 
   NX.update = { check, install, ask, consider, fillSettings, whatsNew, get info() { return info; } };
