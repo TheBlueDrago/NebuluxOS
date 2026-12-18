@@ -162,7 +162,8 @@
               <label class="fld"><span>Your password</span><input id="s-pinpw" type="password" maxlength="64" autocomplete="current-password"></label>
               <label class="fld"><span>${NX.hasPin && NX.hasPin(me.id) ? "New PIN" : "PIN"}</span><input id="s-pin" type="password" inputmode="numeric" pattern="[0-9]*" maxlength="12" autocomplete="off"></label>
               <div class="s-pinb"><button class="btn primary" id="s-pinset">${NX.hasPin && NX.hasPin(me.id) ? "Change PIN" : "Set up a PIN"}</button>${NX.hasPin && NX.hasPin(me.id) ? `<button class="btn" id="s-pinrm">Remove PIN</button>` : ""}</div><p class="s-msg" id="s-pinmsg"></p></div>
-            <h3>Other users</h3><div class="s-card">${others.length ? others.map((u) => `<div class="s-user">${NX.avatar(u, "av")}<b>${NX.esc(u.name)}</b><button class="btn" data-rmuser="${u.id}">Remove</button></div>`).join("") : `<p class="s-note">No other accounts on this PC.</p>`}
+            ${NX.family && !me.guest ? `<h3>Family</h3>${row("family", me.kid ? "Your computer time" : "Family", me.kid ? "A grown-up looks after this account: screen time, apps and websites" : "Children's accounts: screen time, apps, websites and what they did", `<button class="btn" id="s-family">${me.kid ? "See" : "Open"}</button>`)}` : ""}
+            <h3>Other users</h3><div class="s-card">${others.length ? others.map((u) => `<div class="s-user">${NX.avatar(u, "av")}<b>${NX.esc(u.name)}</b>${u.kid ? `<small class="s-kid">Child</small>` : ""}${me.kid ? "" : `<button class="btn" data-rmuser="${u.id}">Remove</button>`}</div>`).join("") : `<p class="s-note">No other accounts on this PC.</p>`}
             <p class="s-note">To add someone, sign out and choose Add account on the sign-in screen.</p></div>`;
         }
         if (pg === "time") { const d = new Date(); return `<div class="s-big-time">${NX.fmtTime(d)}<small>${d.toLocaleDateString(undefined, { weekday: "long", year: "numeric", month: "long", day: "numeric" })}</small></div>
@@ -504,6 +505,7 @@
         if (NX.native && page === "network") { fillWifi(); wireTrouble(); fillKnown(); wireHidden(); fillHot(); }
         if (NX.native && page === "devices") { fillBt(); fillPrinters(); }
         { const sb = body.querySelector("#s-scan"); if (sb) sb.onclick = () => NX.open("scan"); }
+        { const fb = body.querySelector("#s-family"); if (fb) fb.onclick = () => NX.open("family"); }
         if (page === "update" && NX.update) NX.update.fillSettings(q$);
         const cc = q$("#s-clipclear"); if (cc) cc.onclick = () => { NX.setData("clip-history", NX.data("clip-history", []).filter((x) => x.pin)); NX.toast("Clipboard history cleared. Pinned items stay."); draw(); };
         if (page === "system") fillScreenTime();

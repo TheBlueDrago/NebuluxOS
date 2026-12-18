@@ -33,3 +33,17 @@ chrome.tabs.onUpdated.addListener(async (id, info) => {
     if (!other) { const tabs = await chrome.tabs.query({}); if (tabs.length === 1) chrome.tabs.update(id, { url: OS }); }
   }
 });
+
+// Family (4.9.9): the website rules for a child's account come from Nebulux OS's own page (ids 900 to 999), and go
+// away each time the browser starts, so they never stay on for a grown-up
+const FAM = (n) => n >= 900 && n < 1000;
+async function family(rules) {
+  const old = (await chrome.declarativeNetRequest.getDynamicRules()).filter((r) => FAM(r.id)).map((r) => r.id);
+  await chrome.declarativeNetRequest.updateDynamicRules({ removeRuleIds: old, addRules: (Array.isArray(rules) ? rules : []).filter((r) => r && FAM(r.id)) });
+}
+chrome.runtime.onMessage.addListener((m, sender, reply) => {
+  if (!m || m.nx !== "family" || !isOS(sender.url || (sender.tab && sender.tab.url))) return;
+  family(m.rules).then(() => reply({ ok: true }), (e) => reply({ ok: false, error: String((e && e.message) || e) })); return true;
+});
+chrome.runtime.onStartup.addListener(() => family([]).catch(() => {}));
+chrome.runtime.onInstalled.addListener(() => family([]).catch(() => {}));

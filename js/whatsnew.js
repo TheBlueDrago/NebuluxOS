@@ -1,8 +1,12 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "4.9.8";
+  NX.version = "4.9.9";
   NX.whatsNew = [
+    ["Family", "Make an account for a child and look after it in the new Family app. Set a daily limit for each day of the week and the hours the computer can be used, turn off apps, and see how long they used the computer and each app this week."],
+    ["Time's up, kindly", "Notes come 10, 5 and 1 minute before a child's time ends, then the computer locks. On the sign-in screen a grown-up can type their password to give 15 minutes, an hour, or the rest of the day."],
+    ["Safer websites for children", "While a child is signed in, searches on Google, Bing and DuckDuckGo stay safe, YouTube uses Restricted Mode, grown-up websites don't open, and so do the websites you block. The whole computer uses a family-safe filter too."],
+    ["A grown-up says yes", "When a child wants an app that's turned off, or a new app from the Store, a grown-up types their password right there. Children can't remove other accounts, and Guest and new accounts need a grown-up's OK."],
     ["Nebulux Security", "Keeps your computer safe in one place. Scan for viruses (a quick scan, a full scan, or a file or folder you pick), put threats in quarantine or delete them, and see how safe your computer's start-up is. Everything it did is in the protection history."],
     ["A firewall, on from the start", "Other computers can't reach yours, while your apps still use the internet. Phone Share and printer finding still get through, and you can change that in Nebulux Security."],
     ["Scan, for paper", "Scan pages with your scanner or all-in-one printer, on the same Wi-Fi or plugged in by USB. No scanner? Use the camera. Turn pages, put them in order, and save them as pictures or as one PDF."],
@@ -483,6 +487,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Mail"); // what came before 4.9.8 (4.9.7 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Nebulux Security"); // what came before 4.9.9 (4.9.8 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();

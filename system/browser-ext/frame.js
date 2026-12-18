@@ -8,6 +8,9 @@
     if (window.top !== window) return;
     document.documentElement.setAttribute("data-nxext", "1");
     chrome.runtime.onMessage.addListener((m) => { if (m && m.nx === "open" && /^https?:/i.test(m.url)) window.postMessage({ nx: "open", url: m.url }, location.origin); });
+    // Family (4.9.9): the OS page hands over the website rules for a child's account
+    addEventListener("message", (e) => { if (e.source !== window || e.origin !== location.origin || !e.data || e.data.nx !== "family") return;
+      chrome.runtime.sendMessage({ nx: "family", rules: Array.isArray(e.data.rules) ? e.data.rules : [] }).then((r) => window.postMessage({ nx: "family-done", ok: !!(r && r.ok), error: (r && r.error) || "" }, location.origin)).catch(() => {}); });
     return;
   }
   if (window.top === window) return;
