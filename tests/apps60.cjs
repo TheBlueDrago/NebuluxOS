@@ -1324,6 +1324,29 @@ async function part(b, name, fn) {
     await p.evaluate(async (t) => { NX.closeAll(); NX.setData("fx-hidden", null); NX.setData("fx-ext", null); NX.setData("fx-view", null); }, T);
     require("fs").rmSync(T, { recursive: true, force: true });
   });
+  await part(b, "Compress to 7z and TAR", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const T = await p.evaluate(async () => { NX.closeAll(); const d = await NX.folder("Documents"); await NX.fs.remove([NX.fs.join(d, "Pack test")], true).catch(() => {}); await NX.fs.create(d, "Pack test", true); const t = NX.fs.join(d, "Pack test");
+      await NX.fs.create(t, "Trip", true); await NX.fs.write(NX.fs.join(NX.fs.join(t, "Trip"), "notes.txt"), "packed up ".repeat(40)); await NX.fs.write(NX.fs.join(t, "list.txt"), "milk"); return t; });
+    await p.evaluate((t) => NX.open("files", { path: t }), T);
+    ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 2), "the folder opens");
+    // right-click the Trip folder: Compress to > ZIP file, 7z file, TAR file
+    const rc = await p.evaluate(() => { const e = [...document.querySelectorAll(".win[data-app=files] .fx-item")].find((x) => /Trip/.test(x.textContent)), r = e.getBoundingClientRect(); return { x: r.x + 20, y: r.y + 10 }; });
+    await p.mouse.click(rc.x, rc.y); await p.mouse.click(rc.x, rc.y, { button: "right" }); await wait(300);
+    await p.evaluate(() => { const g = [...document.querySelectorAll("#ctx button, #ctx .ctx-i, #ctx [role=menuitem]")].find((x) => x.textContent.trim().startsWith("Compress to")); g.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true })); g.click(); }); await wait(300);
+    const sub = await p.evaluate(() => [...document.querySelectorAll("#ctx button, .ctx-sub button")].map((x) => x.textContent.trim()));
+    ok(["ZIP file", "7z file", "TAR file"].every((n) => sub.includes(n)), "Compress to has ZIP file, 7z file and TAR file", sub);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button, .ctx-sub button")].filter((x) => x.textContent.trim() === "7z file").pop().click());
+    ok(await until(() => [...document.querySelectorAll(".win[data-app=files] .fx-item")].some((x) => /Trip\.7z/.test(x.textContent)), 15000), "7z file makes Trip.7z");
+    const tgz = await p.evaluate(async (t) => NX.fs.compress([NX.fs.join(t, "Trip"), NX.fs.join(t, "list.txt")], "tar"), T);
+    ok(tgz.name === "Trip.tar.gz", "TAR file makes Trip.tar.gz", tgz);
+    // and they open again with Extract all
+    const x = await p.evaluate(async (t) => { const r = await NX.fs.unzip(NX.fs.join(t, "Trip.7z")); const L = await NX.fs.list(NX.fs.join(r.path, "Trip")); return { name: r.name, inside: L.entries.map((e) => e.name) }; }, T).catch((e) => ({ err: String(e) }));
+    ok(x.name === "Trip" && x.inside && x.inside.includes("notes.txt"), "Extract all on Trip.7z gives back the folder", x);
+    const bad = await p.evaluate(async (t) => { try { await NX.fs.compress([NX.fs.join(t, "list.txt")], "rar"); return "made"; } catch (e) { return e.message; } }, T);
+    ok(/ZIP, 7z or TAR/.test(bad), "an unknown kind is refused", bad);
+    await p.evaluate(async (t) => { NX.closeAll(); await NX.fs.remove([t], true).catch(() => {}); }, T);
+  });
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));

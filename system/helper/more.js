@@ -210,14 +210,28 @@ module.exports = function more({ api, run, FAKE, event }) {
     const dest = unique(path.dirname(ps[0]), stem + ".zip");
     await fsp.writeFile(dest, Z.makeZip(entries), { flag: "wx" }); return { path: dest, name: path.basename(dest) };
   };
+  // 5.0.6: Compress to 7z file or TAR file (like Windows 11), made by bsdtar, which the USB already has for Extract all.
+  // (The test helper on Windows uses Windows' own tar, which is the same program.)
+  const TARTOOL = () => (FAKE && process.platform === "win32" ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "bsdtar");
+  api["POST /files/compress"] = async (b) => {
+    const kind = b.kind === "7z" ? "7z" : b.kind === "tar" ? "tar" : ""; if (!kind) throw new Error("Pick ZIP, 7z or TAR.");
+    const ps = list(b.paths), dir = path.dirname(ps[0]); if (ps.some((p) => path.dirname(p) !== dir)) throw new Error("Pick things that are in the same folder.");
+    if (FAKE ? process.platform !== "win32" : !fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't make that kind of file.");
+    let total = 0; for (const p of ps) { const st = fs.lstatSync(p); if (st.isFile()) total += st.size; } if (total > 4 * 1073741824) throw new Error("That's too much to put in one file (over 4 GB).");
+    const first = path.basename(ps[0]), stem = ps.length === 1 && fs.statSync(ps[0]).isFile() ? first.replace(/\.[^.]+$/, "") || first : first;
+    const dest = unique(dir, stem + (kind === "7z" ? ".7z" : ".tar.gz"));
+    const r = await run(TARTOOL(), ["-a", "-c", "-f", dest, "-C", dir, ...ps.map((p) => "./" + path.basename(p))], 1800000);
+    if (!r.ok || !fs.existsSync(dest)) { try { fs.rmSync(dest, { force: true }); } catch (e) { /* not made */ } throw new Error("The " + (kind === "7z" ? "7z" : "TAR") + " file couldn't be made."); }
+    return { path: dest, name: path.basename(dest) };
+  };
   // 4.8.3: RAR, 7-Zip and TAR files are extracted by bsdtar, which never writes outside the new folder
   const ARCH = /\.(rar|7z|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz|zst)|cab|iso)$/i;
   api["POST /files/unzip"] = async (b) => {
     if (ARCH.test(String(b.path || "")) && !/\.zip$/i.test(String(b.path || ""))) {
-      const p = safe(b.path); if (FAKE) throw new Error("Extracting this kind of file works on the real Nebulux OS.");
-      if (!fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't extract that kind of file.");
+      const p = safe(b.path); if (FAKE && process.platform !== "win32") throw new Error("Extracting this kind of file works on the real Nebulux OS.");
+      if (!FAKE && !fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't extract that kind of file.");
       const dest = unique(path.dirname(p), path.basename(p).replace(ARCH, "") || "Extracted"); fs.mkdirSync(dest);
-      const r = await run("bsdtar", ["-x", "-f", p, "-C", dest, "--no-same-owner", "--no-same-permissions"], 600000);
+      const r = await run(TARTOOL(), ["-x", "-f", p, "-C", dest, ...(FAKE ? [] : ["--no-same-owner", "--no-same-permissions"])], 600000);
       let n = 0; (function walk(d) { for (const x of fs.readdirSync(d, { withFileTypes: true })) { if (x.isSymbolicLink()) { fs.rmSync(path.join(d, x.name), { force: true }); continue; } if (x.isDirectory()) walk(path.join(d, x.name)); else n++; } })(dest);
       if (!r.ok && !n) { fs.rmSync(dest, { recursive: true, force: true }); throw new Error(/passphrase|password|encrypt/i.test(r.err) ? "That file has a password. Nebulux OS can't open those yet." : "That file couldn't be extracted. It may be damaged."); }
       return { path: dest, name: path.basename(dest), files: n };
