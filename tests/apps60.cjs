@@ -1416,7 +1416,7 @@ async function part(b, name, fn) {
     await wait(150);
     ok(await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().widths[2] === 0), "the column is hidden");
     // pick rows 1 to 3 and unhide
-    await p.evaluate(() => NX.wins.get("sheets").sheets.select(0, 0, 16383, 2));
+    await p.evaluate(() => NX.wins.get("sheets").sheets.select(0, 0, 701, 2));
     ok(await menu("rowHead", 0, "^Unhide rows$"), "rows around a hidden one have Unhide rows");
     await wait(150);
     r = await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().heights[1]); ok(r == null || r > 0, "the row is back", r);
