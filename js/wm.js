@@ -149,6 +149,12 @@
     tb.addEventListener("pointerdown", (e) => {
       if (e.button !== 0 || e.target.closest(".wb")) return;
       const A2 = area(), sx = e.clientX, sy = e.clientY; let ox = w.x, oy = w.y, moved = false, hint = document.getElementById("snaphint"), zone = null;
+      // 5.0.6: the snap bar. Drag a window to the top middle of the screen and the snap layouts drop down; let go over a part to snap there
+      let bar = document.getElementById("snapbar");
+      const hintAt = (r) => { if (!hint) return; if (!r) { hint.style.cssText = ""; return; } hint.style.cssText = `left:${Math.round(r[0] * A2.w) + 8}px;top:${Math.round(r[1] * A2.h) + 8}px;width:${Math.round(r[2] * A2.w) - 16}px;height:${Math.round(r[3] * A2.h) - 16}px;right:auto;bottom:auto`; };
+      const barShow = (on) => { if (!on) { if (bar) bar.hidden = true; return; } if (!NX.snapLayouts || innerWidth < 700) return;
+        if (!bar) { bar = document.createElement("div"); bar.id = "snapbar"; bar.setAttribute("aria-hidden", "true"); document.body.appendChild(bar); }
+        if (bar.hidden !== false) { bar.innerHTML = NX.snapLayouts().map((lay, i) => `<div class="sb-l">${lay.map((r, j) => `<i data-sl="${i}:${j}" style="left:${r[0] * 100}%;top:${r[1] * 100}%;width:${r[2] * 100}%;height:${r[3] * 100}%"></i>`).join("")}</div>`).join(""); bar.hidden = false; } };
       const mv = (ev) => {
         const dx = ev.clientX - sx, dy = ev.clientY - sy;
         if (!moved && Math.hypot(dx, dy) < 4) return;
@@ -158,14 +164,22 @@
         const r = desk.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
         const edgeL = px < 6, edgeR = px > A2.w - 6, nearT = py < 60, nearB = py > A2.h - 60;
         zone = (edgeL || edgeR) && (nearT || nearB) ? (nearT ? "t" : "b") + (edgeL ? "l" : "r") : py < 6 ? "max" : edgeL ? "left" : edgeR ? "right" : null; // corners snap to a quarter
-        if (hint) { hint.className = zone ? "show " + zone : ""; }
+        const under = document.elementFromPoint(ev.clientX, ev.clientY), onBar = !!(bar && !bar.hidden && under && bar.contains(under));
+        if (onBar || (py < 70 && Math.abs(px - A2.w / 2) < 240 && !edgeL && !edgeR)) {
+          barShow(true); const cell = under && under.closest && under.closest("#snapbar [data-sl]");
+          if (bar) bar.querySelectorAll("i.on").forEach((x) => x !== cell && x.classList.remove("on"));
+          if (cell) { cell.classList.add("on"); const [i, j] = cell.dataset.sl.split(":").map(Number); zone = { r: NX.snapLayouts()[i][j] }; }
+          else if (zone !== "max") zone = null;
+        } else barShow(false);
+        if (hint) { hint.className = zone ? "show " + (zone.r ? "" : zone) : ""; hintAt(zone && zone.r); }
       };
       const up = () => {
         removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
-        el.classList.remove("dragging"); document.documentElement.classList.remove("nx-drag"); if (hint) hint.className = "";
+        el.classList.remove("dragging"); document.documentElement.classList.remove("nx-drag"); if (hint) { hint.className = ""; hintAt(null); } barShow(false);
         if (moved && zone) {
           w.rw = w.w; w.rh = w.h;
-          if (zone === "max") { w.max = false; NX.toggleMax(id); }
+          if (zone.r) { w.snap = null; NX.snapRect(id, ...zone.r); }
+          else if (zone === "max") { w.max = false; NX.toggleMax(id); }
           else if (zone.length === 2) NX.snapRect(id, zone[1] === "l" ? 0 : .5, zone[0] === "t" ? 0 : .5, .5, .5);
           else { const A3 = area(); w.snap = zone; w.x = zone === "left" ? 0 : Math.round(A3.w / 2); w.y = 0; w.w = Math.round(A3.w / 2); w.h = A3.h; place(w); w.onresize && w.onresize(); document.dispatchEvent(new CustomEvent("nx:snapped", { detail: { id, side: zone } })); }
         }
