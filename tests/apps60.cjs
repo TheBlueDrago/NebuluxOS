@@ -1403,6 +1403,31 @@ async function part(b, name, fn) {
     ok(await until(() => document.querySelector(".win[data-app=notepad] .np-enc").textContent === "UTF-8") && await (async () => { await wait(800); return F.readFileSync(P.join(D, "nomark.txt")).toString("utf8") === "Hello there"; })(), "picking UTF-8 saves it as UTF-8", F.readFileSync(P.join(D, "nomark.txt")).toString("hex"));
     await p.evaluate(() => NX.closeAll()); for (const n of ["wide.txt", "old.txt", "nomark.txt"]) F.rmSync(P.join(D, n), { force: true });
   });
+  await part(b, "Sheets Hide and Unhide", async (p) => {
+    await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(600);
+    const menu = async (head, i, rx) => { await p.evaluate((h, i) => { const s = NX.wins.get("sheets").sheets, r = s[h](i); document.querySelector(".win[data-app=sheets] .sh-grid").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x, clientY: r.y })); }, head, i); await wait(150);
+      return p.evaluate((rx) => { const b = [...document.querySelectorAll("#ctx button")].find((x) => new RegExp(rx).test(x.textContent)); if (b) b.click(); else document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return !!b; }, rx); };
+    await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.set("A1", "1"); s.set("A2", "2"); s.set("A3", "3"); s.set("A4", "=SUM(A1:A3)"); s.set("C1", "wide"); s.act((x) => { x.widths[2] = 160; }); });
+    ok(await menu("rowHead", 1, "^Hide row 2$"), "a row's menu has Hide row");
+    await wait(150);
+    let r = await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; return { h: s.sheet().heights[1], v: s.value("A4"), y2: s.rowHead(1).y, y3: s.rowHead(2).y }; });
+    ok(r.h === 0 && r.v === "6", "the row is hidden and sums still count it", r);
+    ok(await menu("colHead", 2, "^Hide column C$"), "a column's menu has Hide column");
+    await wait(150);
+    ok(await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().widths[2] === 0), "the column is hidden");
+    // pick rows 1 to 3 and unhide
+    await p.evaluate(() => NX.wins.get("sheets").sheets.select(0, 0, 16383, 2));
+    ok(await menu("rowHead", 0, "^Unhide rows$"), "rows around a hidden one have Unhide rows");
+    await wait(150);
+    r = await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().heights[1]); ok(r == null || r > 0, "the row is back", r);
+    await p.evaluate(() => NX.wins.get("sheets").sheets.select(1, 0, 3, 19999));
+    ok(await menu("colHead", 1, "^Unhide columns$"), "columns around a hidden one have Unhide columns");
+    await wait(150);
+    ok(await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().widths[2] === 160), "the column comes back at its old width");
+    await p.evaluate(() => { NX.wins.get("sheets").sheets.undo(); });
+    ok(await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().widths[2] === 0), "Undo hides it again");
+    await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
+  });
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
