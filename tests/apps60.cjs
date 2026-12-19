@@ -1519,6 +1519,49 @@ async function part(b, name, fn) {
     await p.evaluate(async (h) => { NX.closeAll(); const j = await (await fetch("/api/mail/accounts", { headers: h })).json(); for (const a of j.accounts) await fetch("/api/mail/remove", { method: "POST", headers: h, body: JSON.stringify({ id: a.id }) }); NX.setData("mail-snooze", []); }, H0);
   });
 
+  await part(b, "Background Slideshow and Picture of the day", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    // three pictures in a folder of their own
+    const dir = await p.evaluate(async () => { NX.closeAll(); NX.setPref("wallAuto", ""); NX.setPref("dailyWall", false); NX.setPref("dynWall", false); NX.setPref("wallpaper", 0); NX.setData("wall-auto", {});
+      const pics = await NX.folder("Pictures"), L = (await NX.fs.list(pics)).entries.filter((x) => x.name === "Show test"); if (L.length) await NX.fs.remove(L.map((x) => x.path), true).catch(() => {});
+      await NX.fs.create(pics, "Show test", true); const d = NX.fs.join(pics, "Show test");
+      for (const [n, col] of [["b.png", "#00ff00"], ["a.png", "#ff0000"], ["c.png", "#0000ff"]]) { const c = document.createElement("canvas"); c.width = 320; c.height = 200; const g = c.getContext("2d"); g.fillStyle = col; g.fillRect(0, 0, 320, 200); await NX.fs.upload(d, n, await new Promise((ok) => c.toBlob(ok, "image/png"))); }
+      await NX.fs.upload(d, "notes.txt", new Blob(["not a picture"])); return d; });
+    const mid = () => p.evaluate(async () => { const bm = await createImageBitmap(await (await fetch(NX.data("wall-custom", ""))).blob()), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"); g.drawImage(bm, 0, 0); return [...g.getImageData(bm.width >> 1, bm.height >> 1, 1, 1).data].slice(0, 3); });
+    const red = (m) => m[0] > 200 && m[1] < 60, green = (m) => m[1] > 200 && m[0] < 60, blue = (m) => m[2] > 200 && m[0] < 60;
+    await p.evaluate(() => NX.open("settings", { page: "personal" })); await until(() => !!document.querySelector(".win[data-app=settings] #s-wauto"), 8000);
+    ok(await p.evaluate(() => [...document.querySelectorAll(".win[data-app=settings] #s-wauto option")].map((o) => o.textContent).join() === "Off,Slideshow,Picture of the day"), "Change it by itself: Off, Slideshow, Picture of the day");
+    await p.evaluate((d) => NX.setPref("wallDir", d), dir);
+    await p.evaluate(() => { const s = document.querySelector(".win[data-app=settings] #s-wauto"); s.value = "show"; s.dispatchEvent(new Event("change")); });
+    ok(await until(() => NX.prefs().wallpaper === "custom" && (NX.data("wall-auto", {}) || {}).name === "a.png", 8000), "Slideshow starts with the first picture by name", await p.evaluate(() => NX.data("wall-auto", {})));
+    ok(red(await mid()), "the background is that picture");
+    ok(await until(() => /3 pictures in the slideshow/.test((document.querySelector(".win[data-app=settings] .s-wcount") || {}).textContent || "")), "it counts the pictures, not the other files");
+    ok(await p.evaluate(() => !!document.querySelector(".win[data-app=settings] #s-wevery") && document.querySelector(".win[data-app=settings] #s-wevery").value === "30"), "it changes every 30 minutes to start");
+    await p.click(".win[data-app=settings] #s-wnext"); await until(() => (NX.data("wall-auto", {}) || {}).name === "b.png");
+    ok(green(await mid()), "Next picture shows the next one");
+    ok(await p.evaluate(async () => !(await NX.wallAutoTick())), "it waits until the time is up");
+    await p.evaluate(() => { const st = NX.data("wall-auto", {}); st.at = Date.now() - 31 * 60000; NX.setData("wall-auto", st); });
+    ok(await p.evaluate(async () => (await NX.wallAutoTick()) && NX.data("wall-auto", {}).name === "c.png"), "after 30 minutes it changes by itself");
+    ok(blue(await mid()), "to the third picture");
+    ok(await p.evaluate(async () => (await NX.wallAutoTick(true)) && NX.data("wall-auto", {}).name === "a.png"), "and then starts over");
+    await p.evaluate(() => NX.setPref("wallShuffle", true)); const seen = new Set();
+    for (let i = 0; i < 6; i++) seen.add(await p.evaluate(async () => { await NX.wallAutoTick(true); return NX.data("wall-auto", {}).name; }));
+    ok(seen.size >= 2, "Shuffle mixes the order", [...seen]);
+    // picking a background yourself stops it
+    await p.evaluate(() => document.querySelector('.win[data-app=settings] [data-wall="1"]').click()); await wait(200);
+    ok(await p.evaluate(async () => !NX.prefs().wallAuto && NX.prefs().wallpaper === 1 && !(await NX.wallAutoTick(true))), "picking a background yourself turns the slideshow off");
+    // the picture of the day (the feed is made up here, so the test needs no internet)
+    await p.evaluate(() => { const c = document.createElement("canvas"); c.width = 400; c.height = 250; const g = c.getContext("2d"); g.fillStyle = "#ff00ff"; g.fillRect(0, 0, 400, 250);
+      window._feed = NX.todayFeed; NX.todayFeed = async () => ({ image: { title: "File:A_quiet_lake.jpg", artist: { text: "Jo Bloggs" }, thumbnail: { source: c.toDataURL("image/png") } } }); });
+    await p.evaluate(() => { const s = document.querySelector(".win[data-app=settings] #s-wauto"); s.value = "potd"; s.dispatchEvent(new Event("change")); });
+    ok(await until(() => NX.prefs().wallpaper === "custom" && (NX.data("wall-auto", {}) || {}).title === "A quiet lake", 8000), "Picture of the day becomes the background", await p.evaluate(() => NX.data("wall-auto", {})));
+    const m2 = await mid(); ok(m2[0] > 200 && m2[2] > 200 && m2[1] < 60, "it's today's picture", m2);
+    ok(await until(() => /Today: A quiet lake, by Jo Bloggs\. From Wikimedia Commons/.test(document.querySelector(".win[data-app=settings]").textContent)), "Settings says what it is and who took it");
+    ok(await p.evaluate(async () => !(await NX.wallAutoTick())), "it's fetched once a day");
+    await p.evaluate(() => { NX.todayFeed = window._feed; NX.setPref("wallAuto", ""); NX.setPref("wallShuffle", false); NX.setPref("wallDir", ""); NX.setPref("wallpaper", 0); NX.closeAll(); });
+    await p.evaluate(async (d) => NX.fs.remove([d], true).catch(() => {}), dir);
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
