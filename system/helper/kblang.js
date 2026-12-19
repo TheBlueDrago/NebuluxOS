@@ -34,6 +34,10 @@ while True:
 
 module.exports = ({ api, run, FAKE, event }) => {
   const ok = (k) => /^[a-z]{2,5}(-intl)?$/.test(k);
+  // 5.0.5: what keys do (Settings > Time & language). Only these X keyboard options can be asked for; one for Caps Lock at most.
+  const OPTS = ["caps:escape", "ctrl:nocaps", "ctrl:swapcaps", "caps:backspace", "caps:none", "altwin:swap_alt_win", "shift:both_capslock", "compose:ralt", "numpad:mac"], CAPS = OPTS.slice(0, 5);
+  const clean = (a) => { if (!Array.isArray(a)) return null; let caps = false; return [...new Set(a.map(String))].filter((o) => OPTS.includes(o)).filter((o) => !CAPS.includes(o) || (!caps && (caps = true))); };
+  let opts = [];
   let layouts = ["us"], group = 0, w = null, tries = 0, heard = false, why = "";
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const stopWatch = () => { if (w) { const p = w; w = null; try { p.kill("SIGTERM"); } catch (e) { /* gone */ } } };
@@ -51,15 +55,24 @@ module.exports = ({ api, run, FAKE, event }) => {
   api["POST /keyboard"] = async (b) => {
     const L = [...new Set((Array.isArray(b.layouts) ? b.layouts : [b.layout]).map(String))].filter(ok).slice(0, 4);
     if (!L.length) throw new Error("Unknown keyboard layout.");
-    layouts = L; group = 0; tries = 0;
+    layouts = L; group = 0; tries = 0; { const o = clean(b.options); if (o) opts = o; }
     if (FAKE) { if (base) await base.call(api, { layout: L[0] }); event({ kb: { group, layouts } }); return { ok: true, layouts }; } // (the pretend computer keeps the main one, as before)
     const lay = L.map((k) => k.split("-")[0]).join(","), vars = L.map((k) => k.split("-")[1] || "").join(",");
-    const args = ["-layout", lay, ...(vars.replace(/,/g, "") ? ["-variant", vars] : []), "-option", "", ...(L.length > 1 ? ["-option", "grp:alt_shift_toggle"] : [])];
+    const args = ["-layout", lay, ...(vars.replace(/,/g, "") ? ["-variant", vars] : []), "-option", "", ...(L.length > 1 ? ["-option", "grp:alt_shift_toggle"] : []), ...opts.flatMap((o) => ["-option", o])];
     const r = await run("setxkbmap", args, 6000); if (!r.ok) throw new Error("That keyboard layout couldn't be set.");
     stopWatch(); watch(); event({ kb: { group, layouts } });
     return { ok: true, layouts };
   };
-  api["GET /keyboard"] = async () => ({ layouts, group, ...(why ? { why: why.trim().split("\n").pop().slice(0, 120) } : {}) });
+  api["POST /keyboard/options"] = async (b) => {
+    const o = clean(b.options); if (!o) throw new Error("Pick what the keys should do.");
+    opts = o; if (Array.isArray(b.layouts)) { const L = b.layouts.map(String).filter(ok).slice(0, 4); if (L.length) layouts = L; }
+    if (FAKE) { event({ kb: { group, layouts, options: opts } }); return { ok: true, options: opts }; }
+    const lay = layouts.map((k) => k.split("-")[0]).join(","), vars = layouts.map((k) => k.split("-")[1] || "").join(",");
+    const r = await run("setxkbmap", ["-layout", lay, ...(vars.replace(/,/g, "") ? ["-variant", vars] : []), "-option", "", ...(layouts.length > 1 ? ["-option", "grp:alt_shift_toggle"] : []), ...opts.flatMap((x) => ["-option", x])], 6000);
+    if (!r.ok) throw new Error("The keys couldn't be changed.");
+    stopWatch(); watch(); return { ok: true, options: opts };
+  };
+  api["GET /keyboard"] = async () => ({ layouts, group, options: opts, ...(why ? { why: why.trim().split("\n").pop().slice(0, 120) } : {}) });
   api["POST /keyboard/group"] = async (b) => {
     const g = Math.round(+b.group); if (!(g >= 0 && g < layouts.length)) throw new Error("That keyboard isn't added.");
     if (FAKE) { group = g; event({ kb: { group, layouts } }); return { ok: true, group }; }

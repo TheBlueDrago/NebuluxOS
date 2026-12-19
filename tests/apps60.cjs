@@ -1379,6 +1379,28 @@ async function part(b, name, fn) {
     for (const x of [A, B, C, Lk]) try { fs.unlinkSync(x); } catch (e) { /* gone */ }
     await p.evaluate(async () => { await NX.fs.emptyTrash().catch(() => {}); NX.closeAll(); });
   });
+  await part(b, "What keys do", async (p, H) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const kb = async () => p.evaluate(async (h) => (await fetch("/api/keyboard", { headers: h })).json(), H);
+    const bad = await p.evaluate(async (h) => (await fetch("/api/keyboard/options", { method: "POST", headers: h, body: JSON.stringify({ options: ["terminate:ctrl_alt_bksp", "caps:escape", "caps:none", "compose:ralt"] }) })).json(), H);
+    ok(JSON.stringify(bad.options) === JSON.stringify(["caps:escape", "compose:ralt"]), "only known key options are used, and one for Caps Lock at most", bad);
+    await p.evaluate(async () => { await NX.kbLang.setOpts([]); NX.closeAll(); NX.open("settings", { page: "time" }); });
+    ok(await until(() => !!document.querySelector("#s-caps") && document.querySelectorAll("[data-kopt]").length === 4), "Time & language has What keys do: Caps Lock and four switches");
+    await p.evaluate(() => { const s = document.querySelector("#s-caps"); s.value = "caps:escape"; s.dispatchEvent(new Event("change")); });
+    ok(await until(async () => (NX.prefs().keyOpts || []).includes("caps:escape")), "Caps Lock as Esc is saved");
+    let k = await kb(); ok(k.options.includes("caps:escape"), "and sent to the keyboard", k);
+    await p.evaluate(() => document.querySelector('[data-kopt="compose:ralt"]').click());
+    ok(await until(async () => JSON.stringify(NX.prefs().keyOpts) === JSON.stringify(["caps:escape", "compose:ralt"])), "Right Alt types accents is added", await p.evaluate(() => NX.prefs().keyOpts));
+    ok(await p.evaluate(() => document.querySelector('[data-kopt="compose:ralt"]').parentElement.querySelector("span").textContent === "On"), "its switch says On");
+    await p.evaluate(() => { const s = document.querySelector("#s-caps"); s.value = "ctrl:nocaps"; s.dispatchEvent(new Event("change")); });
+    ok(await until(async () => JSON.stringify(NX.prefs().keyOpts) === JSON.stringify(["ctrl:nocaps", "compose:ralt"])), "picking Ctrl replaces Esc and keeps the rest", await p.evaluate(() => NX.prefs().keyOpts));
+    await p.evaluate(async (h) => { await fetch("/api/keyboard/options", { method: "POST", headers: h, body: JSON.stringify({ options: [] }) }); await NX.kbLang.apply(); }, H);
+    k = await kb(); ok(JSON.stringify(k.options) === JSON.stringify(["ctrl:nocaps", "compose:ralt"]), "signing in sends them again", k);
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "time" }); });
+    ok(await until(() => document.querySelector("#s-caps") && document.querySelector("#s-caps").value === "ctrl:nocaps" && document.querySelector('[data-kopt="compose:ralt"]').checked), "Settings shows them when opened again");
+    await p.evaluate(async () => { await NX.kbLang.setOpts([]); NX.closeAll(); });
+    k = await kb(); ok(k.options.length === 0, "and they can all be turned off", k);
+  });
   await part(b, "Restore points", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     await p.evaluate(() => { NX.closeAll(); NX.set("rpoints:" + NX.me.id, []); NX.setPref("theme", "dark"); NX.setPref("accent", "#7c5cff"); });
