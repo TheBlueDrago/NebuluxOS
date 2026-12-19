@@ -1,8 +1,13 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "5.0.4";
+  NX.version = "5.0.5";
   NX.whatsNew = [
+    ["Authenticator", "A new app for two-step sign-in codes. Add an account by scanning its QR code with the camera, from a picture, or by typing the setup key, then click a code to copy it. The codes work without the internet."],
+    ["Make a collage", "Pick two to nine pictures in Photos and press Make a collage. Choose a layout, a square, wide or tall shape, the space between pictures, round corners and a background color, then save it in Pictures."],
+    ["More ways to edit in Photos", "Edit a picture in Photos and use the new Highlights, Shadows, Warmth and Vignette sliders. Crop can keep a shape: Square, 4:3, 3:2 or 16:9."],
+    ["What keys do", "Settings, Time and language can make Caps Lock work as Escape, Ctrl or Backspace, or turn it off. You can also swap Alt and the Nebulux key, use both Shift keys for Caps Lock, and type accents with the right Alt key."],
+    ["Hidden items and file name extensions", "In File Explorer, View, Show can list hidden items (shown faded) and hide or show file name extensions. Folders that hold keys and system settings stay out of sight."],
     ["QR codes in Camera", "Camera has a QR code mode. Point it at a code and it shows what is inside, with a button to open the link, join the Wi-Fi network, write the email or copy the text. Wi-Fi passwords are never shown."],
     ["Scan documents", "Camera's Document mode finds the page, straightens it and makes it clean and easy to read. Move the corners if you need to, pick Clean, Black and white or Photo, and save it in Documents. Then make it a PDF with one click."],
     ["Read QR codes in Photos", "Right-click a picture in Photos, or open its More menu, and pick Read QR code to see what a code in a saved picture says."],
@@ -552,6 +557,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Restore points"); // what came before 5.0.4 (5.0.3 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "QR codes in Camera"); // what came before 5.0.5 (5.0.4 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
