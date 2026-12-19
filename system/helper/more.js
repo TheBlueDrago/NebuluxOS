@@ -97,16 +97,33 @@ module.exports = function more({ api, run, FAKE, event }) {
     (async () => { for (let k = 0; k < 40; k++) { await new Promise((ok) => setTimeout(ok, 150)); const w = (await windows()).filter((x) => !before.has(x.id) && /mpv/.test(x.cls)); if (w.length) { await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); return; } } })().catch(() => {});
     return { ok: true };
   };
+  // 5.0.6: text files saved by other computers open right: UTF-8 (with or without the mark at the start), UTF-16 (both byte
+  // orders, even without the mark) and ANSI (the older Windows letters). "enc" says which, so Notepad can save it back the same way.
+  const W1252 = new TextDecoder("windows-1252"), ANSI_BACK = new Map(); for (let i = 0x80; i < 0x100; i++) ANSI_BACK.set(W1252.decode(Buffer.from([i])), i);
+  const decodeText = (buf) => {
+    if (buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) return { text: buf.toString("utf8"), enc: "utf8bom" };
+    if (buf[0] === 0xff && buf[1] === 0xfe) return { text: buf.toString("utf16le", 2), enc: "utf16le" };
+    if (buf[0] === 0xfe && buf[1] === 0xff) { const b2 = Buffer.from(buf.subarray(2, 2 + ((buf.length - 2) & ~1))); return { text: b2.swap16().toString("utf16le"), enc: "utf16be" }; }
+    if (buf.length >= 4 && !(buf.length & 1)) { const n = Math.min(buf.length, 4096) >> 1; let odd = 0, even = 0; for (let i = 0; i < n; i++) { if (!buf[2 * i + 1]) odd++; if (!buf[2 * i]) even++; }
+      if (odd > n * 0.4 && even < n * 0.05) return { text: buf.toString("utf16le"), enc: "utf16le" }; if (even > n * 0.4 && odd < n * 0.05) return { text: Buffer.from(buf).swap16().toString("utf16le"), enc: "utf16be" }; }
+    try { return { text: new TextDecoder("utf-8", { fatal: true }).decode(buf), enc: "utf8" }; } catch (e) { return { text: W1252.decode(buf), enc: "ansi" }; }
+  };
+  const encodeText = (text, enc) => {
+    if (enc === "utf16le") return { buf: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text.replace(/^\ufeff/, ""), "utf16le")]), lost: 0 };
+    if (enc === "utf16be") return { buf: Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(text.replace(/^\ufeff/, ""), "utf16le").swap16()]), lost: 0 };
+    if (enc === "ansi") { let lost = 0; const out = []; for (const ch of text.replace(/^\ufeff/, "")) { const c = ch.codePointAt(0); if (c < 0x80) out.push(c); else if (ANSI_BACK.has(ch)) out.push(ANSI_BACK.get(ch)); else { out.push(63); lost++; } } return { buf: Buffer.from(out), lost }; }
+    return { buf: Buffer.from(text, "utf8"), lost: 0 };
+  };
   api["POST /files/read"] = async (b) => {
     const p = safe(b.path); const st = fs.statSync(p); if (st.isDirectory()) throw new Error("That's a folder.");
     if (st.size > 5 * 1048576) throw new Error("That file is too big to open as text (over 5 MB).");
-    return { path: p, name: path.basename(p), text: await fs.promises.readFile(p, "utf8") };
+    const d = decodeText(await fs.promises.readFile(p)); return { path: p, name: path.basename(p), text: d.text, enc: d.enc };
   };
   api["POST /files/write"] = async (b) => {
     if (typeof b.text !== "string" || b.text.length > 5 * 1048576) throw new Error("That's too much text to save.");
     const p = safe(b.path, { new: true }); if (!okName(path.basename(p))) throw new Error(nameErr);
     if (fs.existsSync(p) && fs.statSync(p).isDirectory()) throw new Error("There's a folder with that name.");
-    fs.writeFileSync(p, b.text, "utf8"); return { path: p };
+    const e = encodeText(b.text, b.enc); fs.writeFileSync(p, e.buf); return { path: p, lost: e.lost };
   };
   api["POST /files/new"] = async (b) => {
     const dir = safe(b.dir); if (!okName(b.name)) throw new Error(nameErr);
@@ -210,14 +227,28 @@ module.exports = function more({ api, run, FAKE, event }) {
     const dest = unique(path.dirname(ps[0]), stem + ".zip");
     await fsp.writeFile(dest, Z.makeZip(entries), { flag: "wx" }); return { path: dest, name: path.basename(dest) };
   };
+  // 5.0.6: Compress to 7z file or TAR file (like Windows 11), made by bsdtar, which the USB already has for Extract all.
+  // (The test helper on Windows uses Windows' own tar, which is the same program.)
+  const TARTOOL = () => (FAKE && process.platform === "win32" ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "bsdtar");
+  api["POST /files/compress"] = async (b) => {
+    const kind = b.kind === "7z" ? "7z" : b.kind === "tar" ? "tar" : ""; if (!kind) throw new Error("Pick ZIP, 7z or TAR.");
+    const ps = list(b.paths), dir = path.dirname(ps[0]); if (ps.some((p) => path.dirname(p) !== dir)) throw new Error("Pick things that are in the same folder.");
+    if (FAKE ? process.platform !== "win32" : !fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't make that kind of file.");
+    let total = 0; for (const p of ps) { const st = fs.lstatSync(p); if (st.isFile()) total += st.size; } if (total > 4 * 1073741824) throw new Error("That's too much to put in one file (over 4 GB).");
+    const first = path.basename(ps[0]), stem = ps.length === 1 && fs.statSync(ps[0]).isFile() ? first.replace(/\.[^.]+$/, "") || first : first;
+    const dest = unique(dir, stem + (kind === "7z" ? ".7z" : ".tar.gz"));
+    const r = await run(TARTOOL(), ["-a", "-c", "-f", dest, "-C", dir, ...ps.map((p) => "./" + path.basename(p))], 1800000);
+    if (!r.ok || !fs.existsSync(dest)) { try { fs.rmSync(dest, { force: true }); } catch (e) { /* not made */ } throw new Error("The " + (kind === "7z" ? "7z" : "TAR") + " file couldn't be made."); }
+    return { path: dest, name: path.basename(dest) };
+  };
   // 4.8.3: RAR, 7-Zip and TAR files are extracted by bsdtar, which never writes outside the new folder
   const ARCH = /\.(rar|7z|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz|zst)|cab|iso)$/i;
   api["POST /files/unzip"] = async (b) => {
     if (ARCH.test(String(b.path || "")) && !/\.zip$/i.test(String(b.path || ""))) {
-      const p = safe(b.path); if (FAKE) throw new Error("Extracting this kind of file works on the real Nebulux OS.");
-      if (!fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't extract that kind of file.");
+      const p = safe(b.path); if (FAKE && process.platform !== "win32") throw new Error("Extracting this kind of file works on the real Nebulux OS.");
+      if (!FAKE && !fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't extract that kind of file.");
       const dest = unique(path.dirname(p), path.basename(p).replace(ARCH, "") || "Extracted"); fs.mkdirSync(dest);
-      const r = await run("bsdtar", ["-x", "-f", p, "-C", dest, "--no-same-owner", "--no-same-permissions"], 600000);
+      const r = await run(TARTOOL(), ["-x", "-f", p, "-C", dest, ...(FAKE ? [] : ["--no-same-owner", "--no-same-permissions"])], 600000);
       let n = 0; (function walk(d) { for (const x of fs.readdirSync(d, { withFileTypes: true })) { if (x.isSymbolicLink()) { fs.rmSync(path.join(d, x.name), { force: true }); continue; } if (x.isDirectory()) walk(path.join(d, x.name)); else n++; } })(dest);
       if (!r.ok && !n) { fs.rmSync(dest, { recursive: true, force: true }); throw new Error(/passphrase|password|encrypt/i.test(r.err) ? "That file has a password. Nebulux OS can't open those yet." : "That file couldn't be extracted. It may be damaged."); }
       return { path: dest, name: path.basename(dest), files: n };
@@ -240,13 +271,24 @@ module.exports = function more({ api, run, FAKE, event }) {
       if (hits.length >= 10 || seen > 3000 || depth > 6) return; let list; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
       for (const d of list) {
         if (hits.length >= 10 || seen > 3000) return; if (d.name.startsWith(".")) continue; const p = path.join(dir, d.name);
-        if (d.isDirectory()) { walk(p, depth + 1); continue; } if (!d.isFile() || !KINDS.text.test(d.name)) continue; seen++;
+        if (d.isDirectory()) { walk(p, depth + 1); continue; } if (!d.isFile()) continue;
+        // 5.0.6: Word, Excel, PowerPoint and OpenDocument files are searched too (their words, not their markup); PDFs after
+        if (DOCS.test(d.name)) { if (docs.length < 200) docs.push(p); continue; } if (/\.pdf$/i.test(d.name)) { if (pdfs.length < 40) pdfs.push(p); continue; }
+        if (!KINDS.text.test(d.name)) continue; seen++;
         let t; try { if (fs.statSync(p).size > 1e6) continue; t = fs.readFileSync(p, "utf8"); } catch (e) { continue; }
         const i = t.toLowerCase().indexOf(q); if (i >= 0) hits.push({ name: d.name, path: p, snippet: t.slice(Math.max(0, i - 30), i + q.length + 40).replace(/\s+/g, " ").trim() });
       }
     };
-    walk(root, 0); return { hits };
+    const docs = [], pdfs = [], t0 = Date.now(), hit = (p, t) => { const i = t.toLowerCase().indexOf(q); if (i >= 0) hits.push({ name: path.basename(p), path: p, snippet: t.slice(Math.max(0, i - 30), i + q.length + 40).replace(/\s+/g, " ").trim() }); };
+    walk(root, 0);
+    for (const p of docs) { if (hits.length >= 10 || Date.now() - t0 > 4000) break; try { if (fs.statSync(p).size > 8e6) continue; hit(p, docText(await fsp.readFile(p))); } catch (e) { /* not a document after all */ } }
+    if (!FAKE && fs.existsSync("/usr/bin/pdftotext")) for (const p of pdfs) { if (hits.length >= 10 || Date.now() - t0 > 6000) break; try { if (fs.statSync(p).size > 30e6) continue; const r = await run("pdftotext", ["-l", "30", "-q", p, "-"], 5000); if (r.ok) hit(p, r.out); } catch (e) { /* skip it */ } }
+    return { hits };
   };
+  // the words in a .docx, .xlsx, .pptx, .odt, .ods or .odp file: its text parts, with the markup taken out
+  const DOCS = /\.(docx|xlsx|pptx|odt|ods|odp)$/i;
+  const docText = (buf) => { const Z = zipLib(), out = []; for (const it of Z.readZip(buf, 40 * 1048576, true)) { if (it.dir || !/^(word\/document|word\/(header|footer)\d*|xl\/sharedStrings|ppt\/slides\/slide\d+|content)\.xml$/.test(it.name)) continue;
+    out.push(it.data.toString("utf8").replace(/<\/(w:p|a:p|text:p|text:h|si)>/g, "\n").replace(/<(w:tab|text:tab)\/>/g, " ").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")); } return out.join("\n"); };
   // 4.8.4: File Explorer's search also looks in the folders inside this one, like Windows (names only, without blocking)
   api["POST /files/find"] = async (b) => {
     const q = String((b && b.q) || "").toLowerCase().slice(0, 100), root = safe(b.dir); if (q.length < 2) return { entries: [] };

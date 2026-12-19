@@ -135,23 +135,37 @@
         Power: { Watts: 1, Kilowatts: 1000, Horsepower: 745.6998715822702 },
         Pressure: { Pascals: 1, Kilopascals: 1000, Bars: 1e5, "Pounds per square inch": 6894.757293168, Atmospheres: 101325, "Inches of mercury": 3386.389 },
         Angle: { Degrees: Math.PI / 180, Radians: 1, "Full turns": Math.PI * 2 },
+        Currency: {},
       };
+      // 5.0.6: Currency, with each workday's rates from the European Central Bank (through Frankfurter: free, no account). The last
+      // rates are kept on this computer, so it still works without internet, and it says how old they are.
+      const fxFill = () => { const R = NX.get("fx-rates", null); U.Currency = {}; if (!R || !R.rates) return null; const N = R.names || {}; [["EUR", 1], ...Object.entries(R.rates)].forEach(([c, r]) => { if (r > 0) U.Currency[(N[c] || c) + " (" + c + ")"] = 1 / r; }); return R; };
+      let fxBusy = null;
+      const fxGet = (force) => { const R = NX.get("fx-rates", null); if (!force && R && R.rates && Date.now() - R.at < 6 * 3600000) return Promise.resolve(R); if (NX.netOK && !NX.netOK()) return Promise.resolve(R); if (fxBusy) return fxBusy;
+        fxBusy = (async () => { try { const base = "https://api.frankfurter.dev/v1/", [l, n] = await Promise.all([fetch(base + "latest").then((r) => r.json()), fetch(base + "currencies").then((r) => r.json()).catch(() => (R && R.names) || {})]);
+          if (!l || !l.rates || !Object.keys(l.rates).length) throw new Error("no rates"); const v = { at: Date.now(), date: l.date, rates: l.rates, names: n || {} }; NX.set("fx-rates", v); return v; } catch (e) { return R; } finally { fxBusy = null; } })(); return fxBusy; };
+      NX.calcFx = { fill: fxFill, get: fxGet };
+      fxFill();
       const toC = { Celsius: (v) => v, Fahrenheit: (v) => (v - 32) * 5 / 9, Kelvin: (v) => v - 273.15 }, fromC = { Celsius: (v) => v, Fahrenheit: (v) => v * 9 / 5 + 32, Kelvin: (v) => v + 273.15 };
       const PAIR = { Area: ["Square meters", "Square feet"], Data: ["Gigabytes", "Megabytes"], Energy: ["Food calories", "Kilojoules"], Power: ["Kilowatts", "Horsepower"], Pressure: ["Pounds per square inch", "Bars"], Angle: ["Degrees", "Radians"], Volume: ["Cups", "Milliliters"], Speed: ["Miles per hour", "Kilometers per hour"], Time: ["Hours", "Minutes"] };
       const conv = body.querySelector(".c-conv"); let cat = NX.data("calc-cat", "Length"); if (!U[cat]) cat = "Length";
       const opts = (sel) => Object.keys(U[cat]).map((u) => `<option ${u === sel ? "selected" : ""}>${u}</option>`).join("");
       const convDraw = () => {
-        const us = Object.keys(U[cat]), pr = PAIR[cat], a = pr ? pr[0] : us[cat === "Temperature" ? 0 : cat === "Length" ? 2 : cat === "Weight" ? 1 : 0], b = pr ? pr[1] : us[cat === "Temperature" ? 1 : cat === "Length" ? 5 : cat === "Weight" ? 3 : us.length - 1];
+        if (cat === "Currency" && !Object.keys(fxFill() ? U.Currency : {}).length) { conv.innerHTML = `<select class="cv-cat" aria-label="What to convert">${Object.keys(U).map((c) => `<option ${c === cat ? "selected" : ""}>${c}</option>`).join("")}</select><p class="cv-note cv-wait">${NX.netOK && !NX.netOK() ? "Connect to the internet to get today's money rates." : "Getting today's money rates..."}</p>`;
+          conv.querySelector(".cv-cat").onchange = (e) => { cat = e.target.value; NX.setData("calc-cat", cat); convDraw(); }; fxGet(true).then((R) => { if (cat !== "Currency" || !body.isConnected) return; if (R && R.rates) convDraw(); else if (!(NX.netOK && !NX.netOK())) conv.querySelector(".cv-wait").textContent = "The money rates didn't come. Check the internet and try again."; }); return; }
+        if (cat === "Currency") fxGet().then((R) => { if (R && conv.dataset.fx && R.date !== conv.dataset.fx && cat === "Currency" && !conv.contains(document.activeElement)) convDraw(); });
+        const us = Object.keys(U[cat]), byCode = (c) => us.find((u) => u.endsWith("(" + c + ")")), pr = cat === "Currency" ? [byCode("USD") || us[0], byCode("EUR") || us[1]] : PAIR[cat], a = pr ? pr[0] : us[cat === "Temperature" ? 0 : cat === "Length" ? 2 : cat === "Weight" ? 1 : 0], b = pr ? pr[1] : us[cat === "Temperature" ? 1 : cat === "Length" ? 5 : cat === "Weight" ? 3 : us.length - 1];
         conv.innerHTML = `<select class="cv-cat" aria-label="What to convert">${Object.keys(U).map((c) => `<option ${c === cat ? "selected" : ""}>${c}</option>`).join("")}</select>
           <label class="cv-box"><input class="cv-a" type="number" inputmode="decimal" value="1" aria-label="Amount"><select class="cv-ua" aria-label="From">${opts(a)}</select></label>
           <button class="cv-swap" type="button" aria-label="Swap" title="Swap"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 4v16M4 8l4-4 4 4M16 20V4M12 16l4 4 4-4"/></svg></button>
-          <label class="cv-box out"><output class="cv-b"></output><select class="cv-ub" aria-label="To">${opts(b)}</select></label><p class="cv-note"></p><div class="cv-all" aria-label="In every unit"></div>`;
+          <label class="cv-box out"><output class="cv-b"></output><select class="cv-ub" aria-label="To">${opts(b)}</select></label><p class="cv-note"></p>${cat === "Currency" ? ((R) => `<p class="cv-src">Rates from ${NX.esc(new Date(R.date + "T12:00").toLocaleDateString(undefined, { month: "long", day: "numeric", year: "numeric" }))}, from the European Central Bank. They change each workday.</p>`)(NX.get("fx-rates", {})) : ""}<div class="cv-all" aria-label="In every unit"></div>`;
+        if (cat === "Currency") conv.dataset.fx = (NX.get("fx-rates", {}) || {}).date || ""; else delete conv.dataset.fx;
         const q = (s) => conv.querySelector(s), go = () => {
           const v = parseFloat(q(".cv-a").value), ua = q(".cv-ua").value, ub = q(".cv-ub").value;
           if (!isFinite(v)) { q(".cv-b").textContent = ""; q(".cv-note").textContent = ""; q(".cv-all").innerHTML = ""; return; }
-          const to = (u) => { const r = cat === "Temperature" ? fromC[u](toC[ua](v)) : (v * U[cat][ua]) / U[cat][u]; return Math.abs(r) >= 1e12 || (Math.abs(r) < 1e-6 && r !== 0) ? r.toExponential(6) : String(+r.toPrecision(10)); }, s = to(ub);
+          const to = (u) => { const r = cat === "Temperature" ? fromC[u](toC[ua](v)) : (v * U[cat][ua]) / U[cat][u]; if (cat === "Currency") return Math.abs(r) >= 1 || r === 0 ? r.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : String(+r.toPrecision(3)); return Math.abs(r) >= 1e12 || (Math.abs(r) < 1e-6 && r !== 0) ? r.toExponential(6) : String(+r.toPrecision(10)); }, s = to(ub);
           q(".cv-all").innerHTML = Object.keys(U[cat]).filter((u) => u !== ua && u !== ub).map((u) => `<button type="button" data-u="${NX.esc(u)}"><b>${to(u)}</b><small>${NX.esc(u)}</small></button>`).join("");
-          q(".cv-b").textContent = s; q(".cv-note").textContent = v + " " + ua.toLowerCase() + " = " + s + " " + ub.toLowerCase();
+          q(".cv-b").textContent = s; q(".cv-note").textContent = cat === "Currency" ? v + " " + ua.replace(/ \(.*/, "") + " = " + s + " " + ub.replace(/ \(.*/, "") : v + " " + ua.toLowerCase() + " = " + s + " " + ub.toLowerCase();
         };
         q(".cv-cat").onchange = (e) => { cat = e.target.value; NX.setData("calc-cat", cat); convDraw(); };
         q(".cv-all").onclick = (e) => { const b = e.target.closest("[data-u]"); if (b) { q(".cv-ub").value = b.dataset.u; go(); } };

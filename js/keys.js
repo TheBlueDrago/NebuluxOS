@@ -167,6 +167,8 @@
     ["Letters", "á à â ä ã å æ ç é è ê ë í ì î ï ñ ó ò ô ö õ ø œ ß ú ù û ü ý ÿ Á À Â Ä Ã Å Æ Ç É È Ê Ë Í Ì Î Ï Ñ Ó Ò Ô Ö Õ Ø Œ Ú Ù Û Ü Ý"],
     ["Greek", "α β γ δ ε ζ η θ ι κ λ μ ν ξ ο π ρ σ τ υ φ χ ψ ω Α Β Γ Δ Θ Λ Ξ Π Σ Φ Ψ Ω"],
     ["Shapes", "■ □ ▪ ▫ ▲ △ ▼ ▽ ◆ ◇ ○ ● ◎ ◐ ◑ ★ ☆ ♠ ♣ ♥ ♦ ♤ ♧ ♡ ♢ ♪ ♫ ✦ ✧ ✱ ✳"],
+    // 5.0.6: text faces made of letters and marks (kaomoji), like Windows' panel has
+    ["Faces", "(^_^) (^o^) (^▽^) (≧▽≦) (*^‿^*) (•‿•) (｡◕‿◕｡) (✿◠‿◠) (^_^;) (-_-;) (・_・;) (>_<) (T_T) (;_;) (o_O) (O_O) (¬_¬) ಠ_ಠ (⌐■_■) ¯\\_(ツ)_/¯ \\(^o^)/ ヽ(°〇°)ﾉ (╯°□°)╯︵┻━┻ ┬─┬ノ(º_ºノ) ʕ•ᴥ•ʔ (ᵔᴥᵔ) (=^･ω･^=) (づ｡◕‿‿◕｡)づ (っ˘ω˘ς) (～￣▽￣)～ <(￣︶￣)> (•̀ᴗ•́)و ✧", true],
   ];
   let lastEdit = null;
   const editable = (el) => el && (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && /^(text|search|email|url|tel|password|)$/i.test(el.type || "")) || el.isContentEditable);
@@ -186,7 +188,7 @@
     const d = document.createElement("div"); d.className = "nx-sym"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Symbols");
     let g = 0;
     const draw = () => {
-      d.innerHTML = `<div class="sy-head"><b>Symbols</b><button class="wb sy-x" aria-label="Close" title="Close (Esc)">${NX.icon("close", 12)}</button></div><div class="sy-tabs" role="tablist">${groups.map(([n], i) => `<button role="tab" aria-selected="${i === g}" class="${i === g ? "on" : ""}" data-g="${i}">${NX.esc(n)}</button>`).join("")}</div><div class="sy-grid">${groups[g][1].split(" ").filter(Boolean).map((c) => `<button data-c="${NX.esc(c)}" aria-label="${NX.esc(c)}" title="${NX.esc(c)}">${NX.esc(c)}</button>`).join("")}</div><small class="sy-tip">Click a symbol to type it. Nebulux + . opens this any time.</small>`;
+      d.innerHTML = `<div class="sy-head"><b>Symbols</b><button class="wb sy-x" aria-label="Close" title="Close (Esc)">${NX.icon("close", 12)}</button></div><div class="sy-tabs" role="tablist">${groups.map(([n], i) => `<button role="tab" aria-selected="${i === g}" class="${i === g ? "on" : ""}" data-g="${i}">${NX.esc(n)}</button>`).join("")}</div><div class="sy-grid${groups[g][2] || groups[g][1].split(" ").some((c) => [...c].length > 3) ? " wide" : ""}">${groups[g][1].split(" ").filter(Boolean).map((c) => `<button data-c="${NX.esc(c)}" aria-label="${NX.esc(c)}" title="${NX.esc(c)}">${NX.esc(c)}</button>`).join("")}</div><small class="sy-tip">Click a symbol to type it. Nebulux + . opens this any time.</small>`;
       d.querySelectorAll("[data-g]").forEach((b) => (b.onclick = () => { g = +b.dataset.g; draw(); }));
       d.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { const c = b.dataset.c; put(c); NX.setData("sym-recent", [c, ...NX.data("sym-recent", []).filter((x) => x !== c)].slice(0, 24)); }));
       d.querySelector(".sy-x").onclick = () => d.remove();

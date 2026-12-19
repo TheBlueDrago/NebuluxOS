@@ -1324,6 +1324,283 @@ async function part(b, name, fn) {
     await p.evaluate(async (t) => { NX.closeAll(); NX.setData("fx-hidden", null); NX.setData("fx-ext", null); NX.setData("fx-view", null); }, T);
     require("fs").rmSync(T, { recursive: true, force: true });
   });
+  await part(b, "Compress to 7z and TAR", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const T = await p.evaluate(async () => { NX.closeAll(); const d = await NX.folder("Documents"); await NX.fs.remove([NX.fs.join(d, "Pack test")], true).catch(() => {}); await NX.fs.create(d, "Pack test", true); const t = NX.fs.join(d, "Pack test");
+      await NX.fs.create(t, "Trip", true); await NX.fs.write(NX.fs.join(NX.fs.join(t, "Trip"), "notes.txt"), "packed up ".repeat(40)); await NX.fs.write(NX.fs.join(t, "list.txt"), "milk"); return t; });
+    await p.evaluate((t) => NX.open("files", { path: t }), T);
+    ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 2), "the folder opens");
+    // right-click the Trip folder: Compress to > ZIP file, 7z file, TAR file
+    const rc = await p.evaluate(() => { const e = [...document.querySelectorAll(".win[data-app=files] .fx-item")].find((x) => /Trip/.test(x.textContent)), r = e.getBoundingClientRect(); return { x: r.x + 20, y: r.y + 10 }; });
+    await p.mouse.click(rc.x, rc.y); await p.mouse.click(rc.x, rc.y, { button: "right" }); await wait(300);
+    await p.evaluate(() => { const g = [...document.querySelectorAll("#ctx button, #ctx .ctx-i, #ctx [role=menuitem]")].find((x) => x.textContent.trim().endsWith("Compress to")); g.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true })); g.click(); }); await wait(300);
+    const sub = await p.evaluate(() => [...document.querySelectorAll("#ctx button, .ctx-sub button")].map((x) => x.textContent.trim()));
+    ok(["ZIP file", "7z file", "TAR file"].every((n) => sub.some((s) => s.endsWith(n))), "Compress to has ZIP file, 7z file and TAR file", sub);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button, .ctx-sub button")].filter((x) => x.textContent.trim() === "7z file").pop().click());
+    ok(await until(() => [...document.querySelectorAll(".win[data-app=files] .fx-item")].some((x) => /Trip\.7z/.test(x.textContent)), 15000), "7z file makes Trip.7z");
+    const tgz = await p.evaluate(async (t) => NX.fs.compress([NX.fs.join(t, "Trip"), NX.fs.join(t, "list.txt")], "tar"), T);
+    ok(tgz.name === "Trip.tar.gz", "TAR file makes Trip.tar.gz", tgz);
+    // and they open again with Extract all
+    const x = await p.evaluate(async (t) => { const r = await NX.fs.unzip(NX.fs.join(t, "Trip.7z")); const L = await NX.fs.list(NX.fs.join(r.path, "Trip")); return { name: r.name, inside: L.entries.map((e) => e.name) }; }, T).catch((e) => ({ err: String(e) }));
+    ok(/^Trip/.test(x.name || "") && x.inside && x.inside.includes("notes.txt"), "Extract all on Trip.7z gives back what was in the folder", x);
+    const bad = await p.evaluate(async (t) => { try { await NX.fs.compress([NX.fs.join(t, "list.txt")], "rar"); return "made"; } catch (e) { return e.message; } }, T);
+    ok(/ZIP, 7z or TAR/.test(bad), "an unknown kind is refused", bad);
+    await p.evaluate(async (t) => { NX.closeAll(); await NX.fs.remove([t], true).catch(() => {}); }, T);
+  });
+  await part(b, "Search finds words inside documents", async (p) => {
+    const D = await p.evaluate(async () => NX.folder("Documents")), Z = require(require("path").join(__dirname, "..", "system", "helper", "zip.js"));
+    const doc = (name, files) => require("fs").writeFileSync(require("path").join(D, name), Z.makeZip(files.map(([n, s]) => ({ name: n, data: Buffer.from(s), mtime: Date.now() }))));
+    doc("Trip plan.docx", [["[Content_Types].xml", "<Types/>"], ["word/document.xml", '<w:document><w:body><w:p><w:r><w:t>We fly to Zanzibar on Friday &amp; stay a week.</w:t></w:r></w:p></w:body></w:document>']]);
+    doc("Budget.xlsx", [["xl/sharedStrings.xml", "<sst><si><t>Quokka food</t></si><si><t>Rent</t></si></sst>"]]);
+    doc("Talk.odp", [["content.xml", "<office:document-content><text:p>Thank you for listening, platypus fans</text:p></office:document-content>"]]);
+    const s = await p.evaluate(async () => { const f = async (q) => (await NX.fs.searchText(q)).map((h) => h.name + ": " + h.snippet); return { a: await f("zanzibar"), b: await f("quokka"), c: await f("platypus"), d: await f("w:document") }; });
+    ok(s.a.some((x) => /^Trip plan\.docx: .*Zanzibar on Friday & stay/.test(x)), "a word in a Word file is found, with the words around it", s.a);
+    ok(s.b.some((x) => /^Budget\.xlsx: Quokka food/.test(x)), "a word in an Excel file is found", s.b);
+    ok(s.c.some((x) => /^Talk\.odp: .*platypus fans/.test(x)), "a word in an OpenDocument file is found", s.c);
+    ok(!s.d.length, "the file's markup isn't searched", s.d);
+    for (const n of ["Trip plan.docx", "Budget.xlsx", "Talk.odp"]) require("fs").rmSync(require("path").join(D, n), { force: true });
+  });
+  await part(b, "Symbols has text faces", async (p) => {
+    const r = await p.evaluate(async () => { NX.closeAll(); const t = document.createElement("textarea"); t.id = "fc-t"; document.body.appendChild(t); t.focus(); NX.symbols(); await new Promise((ok) => setTimeout(ok, 200));
+      const tab = [...document.querySelectorAll(".nx-sym [data-g]")].find((x) => x.textContent === "Faces"); if (!tab) return { tab: false }; tab.click(); await new Promise((ok) => setTimeout(ok, 100));
+      const grid = document.querySelector(".nx-sym .sy-grid"), shrug = [...grid.querySelectorAll("[data-c]")].find((x) => x.dataset.c === "¯\\_(ツ)_/¯"), w = shrug && shrug.scrollWidth <= shrug.clientWidth + 1;
+      if (shrug) shrug.click(); await new Promise((ok) => setTimeout(ok, 100)); const v = t.value; const sym = document.querySelector(".nx-sym"); if (sym) sym.remove(); t.remove();
+      return { tab: true, wide: grid.classList.contains("wide"), n: grid.querySelectorAll("[data-c]").length, shrug: !!shrug, fits: w, v };
+    });
+    ok(r.tab && r.n >= 25, "Symbols has a Faces tab with many faces", r);
+    ok(r.wide && r.fits, "the faces get wide buttons and fit in them", r);
+    ok(r.v === "¯\\_(ツ)_/¯", "clicking a face types it", r.v);
+  });
+  await part(b, "Preview pane shows picture size", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const T = await p.evaluate(async () => { NX.closeAll(); const d = await NX.folder("Documents"); await NX.fs.remove([NX.fs.join(d, "Pv test")], true).catch(() => {}); const f = await NX.fs.create(d, "Pv test", true);
+      const c = document.createElement("canvas"); c.width = 640; c.height = 360; c.getContext("2d").fillRect(0, 0, 640, 360); await NX.fs.upload(f.path, "Wide.png", await new Promise((ok) => c.toBlob(ok, "image/png")));
+      NX.setData("fx-pv", true); NX.open("files", { path: f.path }); return f.path; });
+    ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 1), "the folder opens");
+    await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-item").click());
+    ok(await until(() => /Size in pixels\s*640 x 360/.test((document.querySelector(".win[data-app=files] .fx-pv .pv-dl") || {}).textContent || "")), "the Preview pane shows the picture is 640 x 360",
+      await p.evaluate(() => (document.querySelector(".win[data-app=files] .fx-pv") || {}).textContent));
+    await p.evaluate(async (t) => { NX.setData("fx-pv", false); NX.closeAll(); await NX.fs.remove([t], true).catch(() => {}); }, T);
+  });
+  await part(b, "Notepad keeps UTF-16 and ANSI files", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const D = await p.evaluate(async () => { NX.closeAll(); return NX.folder("Documents"); }), F = require("fs"), P = require("path");
+    F.writeFileSync(P.join(D, "wide.txt"), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("Caf\u00e9 menu\r\nTea \u2013 2\r\n", "utf16le")]));
+    F.writeFileSync(P.join(D, "old.txt"), Buffer.from([0x43, 0x61, 0x66, 0xe9, 0x20, 0x93, 0x6f, 0x6b, 0x94, 0x0d, 0x0a]));
+    F.writeFileSync(P.join(D, "nomark.txt"), Buffer.from("Hello there", "utf16le"));
+    const open = async (name) => { await p.evaluate(async (f) => { NX.closeAll(); NX.setData("np-tabs", null); NX.open("notepad", { file: f }); }, P.join(D, name)); await until((n) => { const w = document.querySelector(".win[data-app=notepad]"), t = w && w.querySelector("textarea"); return t && t.value.length > 2 && (w.querySelector(".wt-name") || {}).textContent === n; }, 8000, name); await wait(300); return p.evaluate(() => ({ v: document.querySelector(".win[data-app=notepad] textarea").value, enc: document.querySelector(".win[data-app=notepad] .np-enc").textContent })); };
+    let r = await open("wide.txt");
+    ok(r.v === "Caf\u00e9 menu\nTea \u2013 2\n" && r.enc === "UTF-16 LE", "a UTF-16 file opens with the right letters and says UTF-16 LE", r);
+    await p.evaluate(() => { const t = document.querySelector(".win[data-app=notepad] textarea"); t.focus(); t.setRangeText("More ", t.value.length, t.value.length, "end"); t.dispatchEvent(new Event("input", { bubbles: true })); });
+    ok(await until(() => true, 2500) && await (async () => { await wait(2200); const b = F.readFileSync(P.join(D, "wide.txt")); return b[0] === 0xff && b[1] === 0xfe && b.toString("utf16le", 2) === "Caf\u00e9 menu\r\nTea \u2013 2\r\nMore "; })(), "saving keeps it UTF-16 with Windows lines", F.readFileSync(P.join(D, "wide.txt")).toString("hex").slice(0, 40));
+    r = await open("old.txt");
+    ok(r.v === "Caf\u00e9 \u201cok\u201d\n" && r.enc === "ANSI", "an ANSI file opens with the right letters and says ANSI", r);
+    r = await open("nomark.txt");
+    ok(r.v === "Hello there" && r.enc === "UTF-16 LE", "UTF-16 without the mark at the start is found too", r);
+    // change it to UTF-8 from the status bar
+    await p.evaluate(() => document.querySelector(".win[data-app=notepad] .np-enc").click()); await wait(200);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.trim() === "UTF-8").click());
+    ok(await until(() => document.querySelector(".win[data-app=notepad] .np-enc").textContent === "UTF-8") && await (async () => { await wait(800); return F.readFileSync(P.join(D, "nomark.txt")).toString("utf8") === "Hello there"; })(), "picking UTF-8 saves it as UTF-8", F.readFileSync(P.join(D, "nomark.txt")).toString("hex"));
+    await p.evaluate(() => NX.closeAll()); for (const n of ["wide.txt", "old.txt", "nomark.txt"]) F.rmSync(P.join(D, n), { force: true });
+  });
+  await part(b, "Sheets Hide and Unhide", async (p) => {
+    await p.evaluate(() => { NX.closeAll(); NX.setData("sheet-doc", null); NX.open("sheets"); }); await wait(600);
+    const menu = async (head, i, rx) => { await p.evaluate((h, i) => { const s = NX.wins.get("sheets").sheets, r = s[h](i); document.querySelector(".win[data-app=sheets] .sh-grid").dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: r.x, clientY: r.y })); }, head, i); await wait(150);
+      return p.evaluate((rx) => { const b = [...document.querySelectorAll("#ctx button")].find((x) => new RegExp(rx).test(x.textContent)); if (b) b.click(); else document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })); return !!b; }, rx); };
+    await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.set("A1", "1"); s.set("A2", "2"); s.set("A3", "3"); s.set("A4", "=SUM(A1:A3)"); s.set("C1", "wide"); s.act((x) => { x.widths[2] = 160; }); });
+    ok(await menu("rowHead", 1, "^Hide row 2$"), "a row's menu has Hide row");
+    await wait(150);
+    let r = await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; return { h: s.sheet().heights[1], v: s.value("A4"), y2: s.rowHead(1).y, y3: s.rowHead(2).y }; });
+    ok(r.h === 0 && r.v === "6", "the row is hidden and sums still count it", r);
+    ok(await menu("colHead", 2, "^Hide column C$"), "a column's menu has Hide column");
+    await wait(150);
+    ok(await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().widths[2] === 0), "the column is hidden");
+    await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.select(1, 0); document.querySelector(".win[data-app=sheets] .sh-grid").focus(); });
+    await p.keyboard.press("ArrowRight"); await wait(100);
+    ok(await p.evaluate(() => NX.wins.get("sheets").sheets.range()[0] === 3), "the arrow key jumps over the hidden column", await p.evaluate(() => NX.wins.get("sheets").sheets.range()));
+    // pick rows 1 to 3 and unhide
+    await p.evaluate(() => NX.wins.get("sheets").sheets.select(0, 0, 701, 2));
+    ok(await menu("rowHead", 0, "^Unhide rows$"), "rows around a hidden one have Unhide rows");
+    await wait(150);
+    r = await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().heights[1]); ok(r == null || r > 0, "the row is back", r);
+    await p.evaluate(() => NX.wins.get("sheets").sheets.select(1, 0, 3, 19999));
+    ok(await menu("colHead", 1, "^Unhide columns$"), "columns around a hidden one have Unhide columns");
+    await wait(150);
+    ok(await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().widths[2] === 160), "the column comes back at its old width");
+    await p.evaluate(() => { NX.wins.get("sheets").sheets.undo(); });
+    ok(await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().widths[2] === 0), "Undo hides it again");
+    await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
+  });
+  await part(b, "Lock screen with my own picture", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const before = await p.evaluate(() => ({ w: NX.prefs().wallpaper, l: NX.prefs().lockPic, c: NX.data("wall-custom", null) }));
+    await p.evaluate(async () => { NX.closeAll(); const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.fillStyle = "#c02040"; g.fillRect(0, 0, 400, 300);
+      const blob = await new Promise((ok) => c.toBlob(ok, "image/png")); NX.setPref("lockPic", "match"); await NX.setWallpaperFile(new File([blob], "red.png", { type: "image/png" })); });
+    ok(await until(() => NX.get("lock-wall", 0) === "own" && /^data:image\/jpeg/.test(NX.get("lock-own", ""))), "Same as my background follows a background that is my own picture", await p.evaluate(() => [NX.get("lock-wall", 0), NX.get("lock-own", "").slice(0, 30)]));
+    const sameOnce = await p.evaluate(() => { const a = NX.get("lock-own-of", ""); NX.setPref("lockPic", "match"); return a && NX.get("lock-own-of", "") === a; });
+    ok(sameOnce, "the same picture isn't made again");
+    ok(await p.evaluate(() => { NX.setPref("lockPic", 2); return NX.get("lock-wall", 0) === 2; }), "picking a built-in picture still works");
+    ok(await p.evaluate(() => { NX.setPref("lockPic", "own"); return NX.get("lock-wall", 0) === "own"; }), "My own picture puts it on the lock screen");
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "personal" }); });
+    ok(await until(() => [...document.querySelectorAll("[data-lockpic] option")].some((o) => o.value === "own" && o.selected)), "Settings lists My own picture and shows it picked");
+    await p.evaluate((b) => { NX.closeAll(); if (b.c) NX.setData("wall-custom", b.c); NX.setPref("wallpaper", b.w); NX.setPref("lockPic", b.l == null ? "match" : b.l); }, before);
+  });
+  await part(b, "Mail Send later", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const H0 = await p.evaluate(() => ({ "x-nx": window.NX_NATIVE.token, "Content-Type": "application/json" })), A = ".win[data-app=mail] ";
+    await p.evaluate(async (h) => { NX.closeAll(); NX.setData("mail-set", { undo: 0 }); NX.setData("mail-drafts", []); const j = await (await fetch("/api/mail/accounts", { headers: h })).json(); for (const a of j.accounts) await fetch("/api/mail/remove", { method: "POST", headers: h, body: JSON.stringify({ id: a.id }) });
+      await fetch("/api/fake/mail-reset", { method: "POST", headers: h, body: "{}" }); await fetch("/api/mail/add", { method: "POST", headers: h, body: JSON.stringify({ email: "ada@nebulux.test", pass: "nebula1", name: "Ada" }) }); }, H0);
+    // the choices: Monday morning only when Monday isn't tomorrow; this evening only before 5 PM
+    const ch = await p.evaluate(() => [NX.mailLaterChoices(new Date(2026, 11, 18, 10)).map((x) => x[0]), NX.mailLaterChoices(new Date(2026, 11, 20, 19)).map((x) => x[0])]);
+    ok(ch[0].join() === "This evening,Tomorrow morning,Tomorrow afternoon,Monday morning" && ch[1].join() === "Tomorrow morning,Tomorrow afternoon", "the times to pick from fit the day", ch);
+    await p.evaluate(() => NX.open("mail", { compose: true, to: [{ name: "", email: "ada@nebulux.test" }], subject: "Later hello" })); await until(() => !!document.querySelector(".win[data-app=mail] .ml-cmp [data-c=sendat]"), 8000);
+    await p.evaluate((A) => { document.querySelector(A + ".ml-ed").innerHTML = "See you soon"; document.querySelector(A + ".ml-ed").dispatchEvent(new Event("input")); }, A);
+    await p.click(A + "[data-c=sendat]"); await until(() => !document.querySelector("#ctx").hidden);
+    const items = await p.evaluate(() => [...document.querySelectorAll("#ctx button")].map((b) => b.textContent.trim()));
+    ok(items.some((t) => /Tomorrow morning, .*8:00/.test(t)) && items.some((t) => /Pick a date and time/.test(t)), "Send later lists times and Pick a date and time", items);
+    // a time that has passed is turned down
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /Pick a date/.test(b.textContent)).click()); await until(() => !!document.querySelector(".ml-when"));
+    await p.evaluate(() => { const i = document.querySelector(".ml-when input"); i.removeAttribute("min"); i.value = "2020-01-01T08:00"; document.querySelector(".ml-when").requestSubmit(); }); await wait(150);
+    ok(await p.evaluate(() => /hasn't come yet/.test(document.querySelector(".ml-when .ml-msg").textContent)), "a time that has passed is turned down");
+    await p.evaluate(() => { const i = document.querySelector(".ml-when input"), t = new Date(Date.now() + 2 * 864e5), pad = (n) => String(n).padStart(2, "0"); i.value = t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate()) + "T09:30"; document.querySelector(".ml-when").requestSubmit(); }); await wait(300);
+    const d1 = await p.evaluate(() => NX.data("mail-drafts", []).find((x) => x.subject === "Later hello"));
+    ok(d1 && d1.sendAt > Date.now() && new Date(d1.sendAt).getHours() === 9 && new Date(d1.sendAt).getMinutes() === 30, "it's kept in Drafts with the time to send", d1 && d1.sendAt);
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((t) => /It'll be sent .* waits in Drafts/.test(t.textContent))), "a note says when it goes out");
+    // it shows in Drafts as Sends ..., and opening it shows the bar
+    await p.evaluate((A) => document.querySelector(A + '.ml-f[data-f="Drafts"]').click(), A);
+    ok(await until(() => [...document.querySelectorAll(".win[data-app=mail] .ml-m.draft")].some((r) => /Sends .*9:30/.test(r.textContent) && /Later hello/.test(r.textContent)), 8000), "Drafts shows Sends and the time");
+    await p.evaluate((A) => document.querySelector(A + ".ml-m.draft").click(), A); await until(() => !!document.querySelector(".win[data-app=mail] .ml-cmp"));
+    ok(await p.evaluate((A) => { const l = document.querySelector(A + ".ml-later"); return l && !l.hidden && /Sends by itself/.test(l.textContent); }, A), "an opened scheduled email says it sends by itself");
+    // while it's open it doesn't go out
+    await p.evaluate(() => { const L = NX.data("mail-drafts", []); L.forEach((x) => { if (x.sendAt) x.sendAt = Date.now() - 1000; }); NX.setData("mail-drafts", L); });
+    ok(await p.evaluate(async () => (await NX.mailLaterTick()) === 0), "an email that's open to change isn't sent");
+    await p.click(A + "[data-c=unlater]"); await wait(200);
+    ok(await p.evaluate(() => !NX.data("mail-drafts", []).find((x) => x.subject === "Later hello").sendAt), "Don't send it later makes it a plain draft");
+    // schedule again, then the time comes
+    await p.click(A + "[data-c=sendat]"); await until(() => !document.querySelector("#ctx").hidden);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /Tomorrow afternoon/.test(b.textContent)).click()); await wait(300);
+    ok(await p.evaluate(() => { const x = NX.data("mail-drafts", []).find((x) => x.subject === "Later hello"); return x && new Date(x.sendAt).getHours() === 13; }), "Tomorrow afternoon is 1:00 PM");
+    await p.evaluate(() => { const L = NX.data("mail-drafts", []); L.forEach((x) => { if (x.sendAt) x.sendAt = Date.now() - 1000; }); NX.setData("mail-drafts", L); });
+    ok(await p.evaluate(async () => (await NX.mailLaterTick()) === 1), "when the time comes it's sent");
+    ok(await p.evaluate(() => !NX.data("mail-drafts", []).some((x) => x.subject === "Later hello")), "and it leaves Drafts");
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((t) => /Sent the email you scheduled: Later hello/.test(t.textContent))), "a note says it was sent");
+    await p.evaluate(async (h) => { NX.closeAll(); const j = await (await fetch("/api/mail/accounts", { headers: h })).json(); for (const a of j.accounts) await fetch("/api/mail/remove", { method: "POST", headers: h, body: JSON.stringify({ id: a.id }) }); NX.setData("mail-drafts", []); }, H0);
+  });
+
+  await part(b, "Mail Snooze", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const H0 = await p.evaluate(() => ({ "x-nx": window.NX_NATIVE.token, "Content-Type": "application/json" })), A = ".win[data-app=mail] ";
+    await p.evaluate(async (h) => { NX.closeAll(); NX.setData("mail-set", { undo: 0 }); NX.setData("mail-snooze", []); const j = await (await fetch("/api/mail/accounts", { headers: h })).json(); for (const a of j.accounts) await fetch("/api/mail/remove", { method: "POST", headers: h, body: JSON.stringify({ id: a.id }) });
+      await fetch("/api/fake/mail-reset", { method: "POST", headers: h, body: "{}" }); await fetch("/api/mail/add", { method: "POST", headers: h, body: JSON.stringify({ email: "ada@nebulux.test", pass: "nebula1", name: "Ada" }) }); }, H0);
+    const ch = await p.evaluate(() => [NX.mailSnoozeChoices(new Date(2026, 11, 16, 10)).map((x) => x[0]), NX.mailSnoozeChoices(new Date(2026, 11, 19, 22)).map((x) => x[0])]);
+    ok(ch[0].join() === "Later today,Tomorrow,This weekend,Next week" && ch[1].join() === "Tomorrow,Next week", "the snooze times fit the day", ch);
+    await p.evaluate(() => NX.open("mail")); ok(await until(() => document.querySelectorAll(".win[data-app=mail] .ml-m[data-uid]").length === 6, 12000), "the Inbox shows 6 emails");
+    const u = await p.evaluate((A) => { const r = [...document.querySelectorAll(A + ".ml-m[data-uid]")].find((x) => /table/.test(x.textContent)); r.click(); return r.dataset.uid; }, A);
+    await until(() => !!document.querySelector(".win[data-app=mail] [data-r=snooze]"), 8000);
+    await p.click(A + "[data-r=snooze]"); await until(() => !document.querySelector("#ctx").hidden);
+    const items = await p.evaluate(() => [...document.querySelectorAll("#ctx button")].map((b) => b.textContent.trim()));
+    ok(items.some((t) => /^Tomorrow, /.test(t)) && items.some((t) => /^Next week, /.test(t)) && items.some((t) => /Pick a date and time/.test(t)), "Snooze lists when it comes back", items);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /^Tomorrow, /.test(b.textContent.trim())).click()); await wait(300);
+    ok(await p.evaluate((u) => !document.querySelector(`.win[data-app=mail] .ml-m[data-uid="${u}"]`) && document.querySelectorAll(".win[data-app=mail] .ml-m[data-uid]").length === 5, u), "the snoozed email leaves the Inbox");
+    ok(await p.evaluate(() => /table/.test((document.querySelector(".win[data-app=mail] .ml-zz") || {}).textContent || "") && /Back .*8:00/.test(document.querySelector(".win[data-app=mail] .ml-zz").textContent)), "it shows under Snoozed with when it's back");
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((t) => /^Snoozed until /.test(t.textContent))), "a note says until when");
+    // Bring it back now
+    await p.click(A + ".ml-zz [data-unsnooze]"); await wait(300);
+    ok(await p.evaluate((u) => !!document.querySelector(`.win[data-app=mail] .ml-m[data-uid="${u}"]`) && !document.querySelector(".win[data-app=mail] .ml-zz"), u), "Bring it back now puts it back");
+    // snooze again, then the time comes: back and unread
+    await p.evaluate((u) => document.querySelector(`.win[data-app=mail] .ml-m[data-uid="${u}"]`).click(), u); await until(() => !!document.querySelector(".win[data-app=mail] [data-r=snooze]"), 8000); await wait(400);
+    ok(await p.evaluate((u) => !document.querySelector(`.win[data-app=mail] .ml-m[data-uid="${u}"]`).classList.contains("new"), u), "reading it marks it read");
+    await p.click(A + "[data-r=snooze]"); await until(() => !document.querySelector("#ctx").hidden);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /^Next week, /.test(b.textContent.trim())).click()); await wait(300);
+    await p.evaluate(() => { const L = NX.data("mail-snooze", []); L.forEach((x) => (x.until = Date.now() - 1000)); NX.setData("mail-snooze", L); });
+    ok(await p.evaluate(async () => (await NX.mailSnoozeTick()) === 1), "when the time comes it's let back");
+    ok(await until((u) => { const r = document.querySelector(`.win[data-app=mail] .ml-m[data-uid="${u}"]`); return r && r.classList.contains("new"); }, 10000, u), "it's back in the Inbox, unread");
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((t) => /^Back from snooze: /.test(t.textContent))), "a note says it's back");
+    await p.evaluate(async (h) => { NX.closeAll(); const j = await (await fetch("/api/mail/accounts", { headers: h })).json(); for (const a of j.accounts) await fetch("/api/mail/remove", { method: "POST", headers: h, body: JSON.stringify({ id: a.id }) }); NX.setData("mail-snooze", []); }, H0);
+  });
+
+  await part(b, "Background Slideshow and Picture of the day", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    // three pictures in a folder of their own
+    const dir = await p.evaluate(async () => { NX.closeAll(); NX.setPref("wallAuto", ""); NX.setPref("dailyWall", false); NX.setPref("dynWall", false); NX.setPref("wallpaper", 0); NX.setData("wall-auto", {});
+      const pics = await NX.folder("Pictures"), L = (await NX.fs.list(pics)).entries.filter((x) => x.name === "Show test"); if (L.length) await NX.fs.remove(L.map((x) => x.path), true).catch(() => {});
+      await NX.fs.create(pics, "Show test", true); const d = NX.fs.join(pics, "Show test");
+      for (const [n, col] of [["b.png", "#00ff00"], ["a.png", "#ff0000"], ["c.png", "#0000ff"]]) { const c = document.createElement("canvas"); c.width = 320; c.height = 200; const g = c.getContext("2d"); g.fillStyle = col; g.fillRect(0, 0, 320, 200); await NX.fs.upload(d, n, await new Promise((ok) => c.toBlob(ok, "image/png"))); }
+      await NX.fs.upload(d, "notes.txt", new Blob(["not a picture"])); return d; });
+    const mid = () => p.evaluate(async () => { const bm = await createImageBitmap(await (await fetch(NX.data("wall-custom", ""))).blob()), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"); g.drawImage(bm, 0, 0); return [...g.getImageData(bm.width >> 1, bm.height >> 1, 1, 1).data].slice(0, 3); });
+    const red = (m) => m[0] > 200 && m[1] < 60, green = (m) => m[1] > 200 && m[0] < 60, blue = (m) => m[2] > 200 && m[0] < 60;
+    await p.evaluate(() => NX.open("settings", { page: "personal" })); await until(() => !!document.querySelector(".win[data-app=settings] #s-wauto"), 8000);
+    ok(await p.evaluate(() => [...document.querySelectorAll(".win[data-app=settings] #s-wauto option")].map((o) => o.textContent).join() === "Off,Slideshow,Picture of the day"), "Change it by itself: Off, Slideshow, Picture of the day");
+    await p.evaluate((d) => NX.setPref("wallDir", d), dir);
+    await p.evaluate(() => { const s = document.querySelector(".win[data-app=settings] #s-wauto"); s.value = "show"; s.dispatchEvent(new Event("change")); });
+    ok(await until(() => NX.prefs().wallpaper === "custom" && (NX.data("wall-auto", {}) || {}).name === "a.png", 8000), "Slideshow starts with the first picture by name", await p.evaluate(() => NX.data("wall-auto", {})));
+    ok(red(await mid()), "the background is that picture");
+    ok(await until(() => /3 pictures in the slideshow/.test((document.querySelector(".win[data-app=settings] .s-wcount") || {}).textContent || "")), "it counts the pictures, not the other files");
+    ok(await p.evaluate(() => !!document.querySelector(".win[data-app=settings] #s-wevery") && document.querySelector(".win[data-app=settings] #s-wevery").value === "30"), "it changes every 30 minutes to start");
+    await p.click(".win[data-app=settings] #s-wnext"); await until(() => (NX.data("wall-auto", {}) || {}).name === "b.png");
+    ok(green(await mid()), "Next picture shows the next one");
+    ok(await p.evaluate(async () => !(await NX.wallAutoTick())), "it waits until the time is up");
+    await p.evaluate(() => { const st = NX.data("wall-auto", {}); st.at = Date.now() - 31 * 60000; NX.setData("wall-auto", st); });
+    ok(await p.evaluate(async () => (await NX.wallAutoTick()) && NX.data("wall-auto", {}).name === "c.png"), "after 30 minutes it changes by itself");
+    ok(blue(await mid()), "to the third picture");
+    ok(await p.evaluate(async () => (await NX.wallAutoTick(true)) && NX.data("wall-auto", {}).name === "a.png"), "and then starts over");
+    await p.evaluate(() => NX.setPref("wallShuffle", true)); const seen = new Set();
+    for (let i = 0; i < 6; i++) seen.add(await p.evaluate(async () => { await NX.wallAutoTick(true); return NX.data("wall-auto", {}).name; }));
+    ok(seen.size >= 2, "Shuffle mixes the order", [...seen]);
+    // picking a background yourself stops it
+    await p.evaluate(() => document.querySelector('.win[data-app=settings] [data-wall="1"]').click()); await wait(200);
+    ok(await p.evaluate(async () => !NX.prefs().wallAuto && NX.prefs().wallpaper === 1 && !(await NX.wallAutoTick(true))), "picking a background yourself turns the slideshow off");
+    // the picture of the day (the feed is made up here, so the test needs no internet)
+    await p.evaluate(() => { const c = document.createElement("canvas"); c.width = 400; c.height = 250; const g = c.getContext("2d"); g.fillStyle = "#ff00ff"; g.fillRect(0, 0, 400, 250);
+      window._feed = NX.todayFeed; NX.todayFeed = async () => ({ image: { title: "File:A_quiet_lake.jpg", artist: { text: "Jo Bloggs" }, thumbnail: { source: c.toDataURL("image/png") } } }); });
+    await p.evaluate(() => { const s = document.querySelector(".win[data-app=settings] #s-wauto"); s.value = "potd"; s.dispatchEvent(new Event("change")); });
+    ok(await until(() => NX.prefs().wallpaper === "custom" && (NX.data("wall-auto", {}) || {}).title === "A quiet lake", 8000), "Picture of the day becomes the background", await p.evaluate(() => NX.data("wall-auto", {})));
+    const m2 = await mid(); ok(m2[0] > 200 && m2[2] > 200 && m2[1] < 60, "it's today's picture", m2);
+    ok(await until(() => /Today: A quiet lake, by Jo Bloggs\. From Wikimedia Commons/.test(document.querySelector(".win[data-app=settings]").textContent)), "Settings says what it is and who took it");
+    ok(await p.evaluate(async () => !(await NX.wallAutoTick())), "it's fetched once a day");
+    await p.evaluate(() => { NX.todayFeed = window._feed; NX.setPref("wallAuto", ""); NX.setPref("wallShuffle", false); NX.setPref("wallDir", ""); NX.setPref("wallpaper", 0); NX.closeAll(); });
+    await p.evaluate(async (d) => NX.fs.remove([d], true).catch(() => {}), dir);
+  });
+
+  await part(b, "Calculator Currency", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    // the rates are put in by hand here, so the test needs no internet
+    await p.evaluate(() => { NX.closeAll(); NX.set("fx-rates", { at: Date.now(), date: "2026-12-18", rates: { USD: 1.25, GBP: 0.8, JPY: 160 }, names: { USD: "United States Dollar", EUR: "Euro", GBP: "British Pound", JPY: "Japanese Yen" } }); NX.setData("calc-cat", "Currency"); NX.open("calculator"); });
+    await until(() => !!document.querySelector(".win[data-app=calculator] [data-m=conv]")); await p.evaluate(() => document.querySelector(".win[data-app=calculator] [data-m=conv]").click());
+    ok(await until(() => { const s = document.querySelector(".win[data-app=calculator] .cv-cat"); return s && s.value === "Currency"; }), "Converter has Currency");
+    const W = ".win[data-app=calculator] ";
+    ok(await p.evaluate((W) => document.querySelector(W + ".cv-ua").value === "United States Dollar (USD)" && document.querySelector(W + ".cv-ub").value === "Euro (EUR)", W), "it starts at dollars to euros");
+    await p.evaluate((W) => { const i = document.querySelector(W + ".cv-a"); i.value = "10"; i.dispatchEvent(new Event("input")); }, W);
+    ok(await p.evaluate((W) => document.querySelector(W + ".cv-b").textContent === "8.00", W), "10 dollars is 8.00 euros", await p.evaluate((W) => document.querySelector(W + ".cv-b").textContent, W));
+    ok(await p.evaluate((W) => document.querySelector(W + ".cv-note").textContent === "10 United States Dollar = 8.00 Euro", W), "it says it in words", await p.evaluate((W) => document.querySelector(W + ".cv-note").textContent, W));
+    ok(await p.evaluate((W) => /Rates from December 18, 2026, from the European Central Bank/.test(document.querySelector(W + ".cv-src").textContent), W), "it says how old the rates are and where they're from");
+    await p.evaluate((W) => { const s = document.querySelector(W + ".cv-ub"); s.value = "Japanese Yen (JPY)"; s.dispatchEvent(new Event("change")); }, W);
+    ok(await p.evaluate((W) => document.querySelector(W + ".cv-b").textContent === (1280).toLocaleString(undefined, { minimumFractionDigits: 2 }), W), "10 dollars is 1,280 yen", await p.evaluate((W) => document.querySelector(W + ".cv-b").textContent, W));
+    ok(await p.evaluate((W) => [...document.querySelectorAll(W + ".cv-all small")].map((x) => x.textContent).join() === "Euro (EUR),British Pound (GBP)", W), "the other money shows below");
+    // with no rates kept and no internet, it says so
+    await p.evaluate(() => { NX.set("fx-rates", null); window._net = NX.netOK; NX.netOK = () => false; NX.closeAll(); }); await until(() => !document.querySelector(".win[data-app=calculator]")); await p.evaluate(() => NX.open("calculator")); await until(() => !!document.querySelector(".win[data-app=calculator] [data-m=conv]"));
+    await p.evaluate(() => document.querySelector(".win[data-app=calculator] [data-m=conv]").click());
+    ok(await until(() => /Connect to the internet to get today's money rates/.test((document.querySelector(".win[data-app=calculator] .cv-wait") || {}).textContent || "")), "with no internet and no rates, it says to connect");
+    await p.evaluate(() => { NX.netOK = window._net; NX.setData("calc-cat", "Length"); NX.closeAll(); });
+  });
+
+  await part(b, "Folders in Start", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("startPlaces", null); });
+    const names = () => p.evaluate(async () => { NX.shell.closeFlyouts(); NX.shell.toggleStart(); await new Promise((r) => setTimeout(r, 500)); const n = [...document.querySelectorAll("#start .sm-places [data-place]")].map((x) => x.dataset.place); NX.shell.closeFlyouts(); await new Promise((r) => setTimeout(r, 300)); return n.join(); });
+    ok((await names()) === "Settings,Documents,Downloads,Pictures", "Start starts with Documents, Downloads, Pictures and Settings", await names());
+    await p.evaluate(() => NX.open("settings", { page: "personal" }));
+    ok(await until(() => document.querySelectorAll(".win[data-app=settings] input[data-sfold]").length === 8), "Settings, Personalization lists 8 folders for Start");
+    await p.evaluate(() => { for (const n of ["Music", "Videos", "File Explorer"]) document.querySelector(`.win[data-app=settings] input[data-sfold="${n}"]`).click(); document.querySelector('.win[data-app=settings] input[data-sfold="Pictures"]').click(); });
+    ok(await p.evaluate(() => NX.prefs().startPlaces.join() === "Settings,File Explorer,Documents,Downloads,Music,Videos" && document.querySelector('.win[data-app=settings] input[data-sfold="Pictures"]').parentElement.querySelector("span").textContent === "Off"), "turning them on and off is kept, in Start's order", await p.evaluate(() => String(NX.prefs().startPlaces)));
+    await p.evaluate(() => NX.closeAll()); await until(() => !document.querySelector(".win[data-app=settings]"));
+    ok((await names()) === "Settings,File Explorer,Documents,Downloads,Music,Videos", "Start shows the folders picked", await names());
+    // Music opens File Explorer at Music
+    await p.evaluate(async () => { NX.shell.closeFlyouts(); NX.shell.toggleStart(); await new Promise((r) => setTimeout(r, 500)); document.querySelector('#start [data-place="Music"]').click(); });
+    ok(await until(() => { const w = document.querySelector(".win[data-app=files]"); return w && /Music/.test(w.textContent); }), "Music opens File Explorer at Music");
+    await p.evaluate(() => { NX.setPref("startPlaces", null); NX.closeAll(); });
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
@@ -1762,6 +2039,75 @@ async function part(b, name, fn) {
     ok(px.dark[1] > 0x30 + 6, "shadows lift the dark part", px.dark);
     ok(px.corner[1] < px.mid[1] - 25, "the vignette darkens the corners", { corner: px.corner, mid: px.mid });
     await p.evaluate(async (a) => { await NX.fs.remove(a, true); NX.closeAll(); }, [path, px.path]);
+  });
+  await part(b, "Photos Resize image", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    await p.evaluate(async () => { const d = await NX.folder("Pictures"), L = (await NX.fs.list(d)).entries.filter((x) => /^Big photo/.test(x.name)).map((x) => x.path); if (L.length) await NX.fs.remove(L, true).catch(() => {}); });
+    const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 3000; c.height = 2000; const g = c.getContext("2d"); g.fillStyle = "#3a7bd5"; g.fillRect(0, 0, 3000, 2000); g.fillStyle = "#ffd200"; g.fillRect(1000, 600, 1000, 800);
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Big photo.jpg", await new Promise((ok) => c.toBlob(ok, "image/jpeg", .9))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
+    const W = ".win[data-app=photos] ";
+    ok(await until((W) => { const i = document.querySelector(W + ".ph-view > img"); return i && i.naturalWidth === 3000; }, 8000, W), "Photos shows the big picture");
+    await p.evaluate((W) => document.querySelector(W + "[data-p=more]").click(), W); await wait(250);
+    ok(await p.evaluate(() => [...document.querySelectorAll("#ctx button")].some((x) => x.textContent.trim() === "Send by email")), "More has Send by email");
+    ok(await p.evaluate(() => { const g = [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.trim() === "Resize image"); if (g) g.click(); return !!g; }), "More has Resize image");
+    ok(await until((W) => !!document.querySelector(W + ".ph-rs"), 4000, W), "the Resize image box opens");
+    const sizes = await p.evaluate((W) => [...document.querySelectorAll(W + ".ph-rs-opts small")].map((x) => x.textContent), W);
+    ok(sizes[0] === "640 x 427" && sizes[1] === "1280 x 853" && sizes[2] === "1920 x 1280", "Small, Medium and Large keep the picture's shape", sizes);
+    // your own size: the height follows the width
+    await p.evaluate((W) => { const r = document.querySelector(W + '.ph-rs [name=rs][value="c"]'); r.click(); }, W); await wait(100);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-rs-own").hidden, W), "Your own size shows width and height");
+    await p.evaluate((W) => { const w = document.querySelector(W + ".ph-rs-w"); w.value = "900"; w.dispatchEvent(new Event("input", { bubbles: true })); }, W);
+    ok(await p.evaluate((W) => document.querySelector(W + ".ph-rs-h").value === "600", W), "a width of 900 makes the height 600");
+    await p.evaluate((W) => document.querySelector(W + '.ph-rs [name=rs][value="m"]').click(), W);
+    await p.evaluate((W) => document.querySelector(W + ".ph-rs [type=submit]").click(), W);
+    ok(await until(async () => (await NX.fs.list(await NX.folder("Pictures"))).entries.some((x) => x.name === "Big photo (resized).jpg"), 10000), "Save a copy makes Big photo (resized).jpg");
+    const out = await p.evaluate(async () => { const f = (await NX.fs.list(await NX.folder("Pictures"))).entries.find((x) => x.name === "Big photo (resized).jpg"); const bm = await createImageBitmap(await (await fetch(await NX.fs.url(f.path))).blob()); const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"); g.drawImage(bm, 0, 0); return { path: f.path, w: bm.width, h: bm.height, mid: Array.from(g.getImageData(640, 426, 1, 1).data.slice(0, 3)) }; });
+    ok(out.w === 1280 && out.h === 853, "the copy is 1280 x 853", out);
+    ok(out.mid[0] > 200 && out.mid[2] < 80, "the copy still shows the picture", out.mid);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-rs"), W), "the box closes after saving");
+    await p.evaluate(async (a) => { await NX.fs.remove(a, true); NX.closeAll(); }, [path, out.path]);
+  });
+  await part(b, "AutoPlay for USB drives", async (p) => {
+    const until = async (f, ms = 9000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(200); } return false; };
+    const replug = async () => { await p.evaluate(async () => { document.getElementById("nx-autoplay")?.remove(); const D = await NX.fs.drives(); for (const d of D) if (d.mount) await NX.fs.eject(d.dev).catch(() => {}); }); await wait(3600); await p.evaluate(() => NX.api("POST", "/fake/plug")); };
+    await p.evaluate(() => { NX.closeAll(); NX.setData("autoplay", null); });
+    await replug();
+    ok(await until(() => !!document.getElementById("nx-autoplay")), "plugging in a drive shows the AutoPlay card");
+    const t = await p.evaluate(() => document.getElementById("nx-autoplay").innerText);
+    ok(/MY USB/.test(t) && /Open folder to view files/.test(t) && /Import photos and videos/.test(t) && /Take no action/.test(t), "it names the drive and offers Open, Import and No action", t);
+    await p.evaluate(() => { document.querySelector("#nx-autoplay .ap-always input").checked = true; document.querySelector('#nx-autoplay [data-ap="open"]').click(); });
+    ok(await until(() => /MY USB/.test((document.querySelector(".win[data-app=files] .wt-name") || {}).textContent || "")), "Open folder to view files opens the drive in File Explorer");
+    ok(await p.evaluate(() => NX.data("autoplay", "ask") === "open" && !document.getElementById("nx-autoplay")), "Always do this keeps the choice");
+    await p.evaluate(() => NX.closeAll()); await replug();
+    ok(await until(() => /MY USB/.test((document.querySelector(".win[data-app=files] .wt-name") || {}).textContent || "")), "next time the drive opens by itself, with no card");
+    ok(await p.evaluate(() => !document.getElementById("nx-autoplay")), "no card the second time");
+    // Settings shows and changes it
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "devices" }); });
+    ok(await until(() => document.getElementById("s-autoplay")?.value === "open"), "Settings > Bluetooth & devices shows AutoPlay set to Open folder");
+    await p.evaluate(() => { const s = document.getElementById("s-autoplay"); s.value = "none"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    ok(await p.evaluate(() => NX.data("autoplay", "ask") === "none"), "choosing Take no action there saves it");
+    await p.evaluate(() => NX.closeAll()); await replug();
+    ok(await until(() => (NX.notes || []).some((n) => /MY USB is ready/.test(n.text))), "with Take no action, only a message says it's ready");
+    ok(await p.evaluate(() => !document.getElementById("nx-autoplay") && !document.querySelector(".win[data-app=files]")), "and nothing opens");
+    await p.evaluate(() => { NX.closeAll(); NX.setData("autoplay", null); });
+  });
+  await part(b, "Paint Gridlines", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.setData("pt-grid", null); NX.open("paint"); });
+    const W = ".win[data-app=paint] ";
+    ok(await until((W) => !!document.querySelector(W + ".pt-page"), 6000, W), "Paint opens");
+    ok(await p.evaluate((W) => !document.querySelector(W + ".pt-page").classList.contains("pt-grid"), W), "no gridlines to start with");
+    await p.evaluate((W) => document.querySelector(W + '[data-t="grid"]').click(), W); await wait(150);
+    const g = await p.evaluate((W) => { const pg = document.querySelector(W + ".pt-page"), o = document.querySelector(W + ".pt-over"); return { on: pg.classList.contains("pt-grid"), bg: getComputedStyle(o).backgroundImage, pressed: document.querySelector(W + '[data-t="grid"]').getAttribute("aria-pressed"), gs: pg.style.getPropertyValue("--gs") }; }, W);
+    ok(g.on && /linear-gradient/.test(g.bg) && g.pressed === "true", "the Gridlines button draws a grid over the picture", g);
+    // zoomed far in, one line per pixel
+    await p.evaluate((W) => { for (let k = 0; k < 12; k++) document.querySelector(W + '[data-t="zin"]').click(); }, W); await wait(150);
+    const gz = await p.evaluate((W) => { const pg = document.querySelector(W + ".pt-page"); return { z: parseFloat(pg.style.getPropertyValue("--z")), gs: parseFloat(pg.style.getPropertyValue("--gs")) }; }, W);
+    ok(gz.z >= 6 && Math.abs(gz.gs - gz.z) < 0.01, "zoomed far in, there is a line between every pixel", gz);
+    await p.evaluate((W) => document.querySelector(W + `[data-t="grid"]`).focus(), W);
+    await p.keyboard.down("Control"); await p.keyboard.press("g"); await p.keyboard.up("Control"); await wait(150);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".pt-page").classList.contains("pt-grid") && NX.data("pt-grid", false) === false, W), "Ctrl + G turns them off again");
+    await p.evaluate(() => { NX.setData("pt-grid", null); NX.closeAll(); });
   });
   await part(b, "Text cursor indicator and thickness", async (p) => {
     // a text box in a plain window: the marks sit on the text cursor, and follow it
