@@ -1,8 +1,22 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "5.0.5";
+  NX.version = "5.0.6";
   NX.whatsNew = [
+    ["Send later and Snooze in Mail", "In Mail, choose Send later to pick when an email goes out. It waits in Drafts until then. Snooze hides an email until the time you pick, then brings it back as unread."],
+    ["A background that changes by itself", "In Settings, Personalization, Background, choose Slideshow to show the pictures in a folder one after another, or Picture of the day for a new photo each day."],
+    ["Pick the folders in Start", "In Settings, Personalization, choose which folders show next to the power button in Start: Settings, File Explorer, Documents, Downloads, Music, Pictures, Videos or your personal folder."],
+    ["Currency in Calculator", "Calculator's Converter now changes money from one currency to another, with each workday's rates. The last rates are kept, so it works without internet too."],
+    ["Compress to 7z and TAR", "Right-click files or folders in File Explorer and choose Compress to, then ZIP file, 7z file or TAR file. Extract all opens all three."],
+    ["Search inside documents", "Search now finds words inside Word, Excel and PowerPoint files, OpenDocument files and PDFs, and shows the words around them."],
+    ["Notepad keeps every file's letters", "Text files saved as UTF-16 or ANSI open with the right letters and are saved back the same way. The bottom right shows how a file is kept, and you can change it there."],
+    ["Resize pictures", "In Photos, choose More, then Resize image to make a smaller copy: Small, Medium, Large or your own size, with the quality you pick."],
+    ["AutoPlay", "When you plug in a USB drive, Nebulux OS asks what to do: open it in File Explorer, import its pictures and videos, or nothing. You can change this in Settings, Bluetooth and devices."],
+    ["Hide rows and columns", "In Nebulux Sheets, right-click a row or column heading to hide it. Pick the ones on both sides to unhide it. Workbooks keep them hidden."],
+    ["More in the Preview pane", "File Explorer's Preview pane shows a picture's size in pixels, a video's length, a song's title, artist, album and cover, and the first page of a PDF."],
+    ["Gridlines in Paint", "Paint can show gridlines: press the grid button at the bottom, or Ctrl + G. They get finer as you zoom in."],
+    ["Faces in Symbols", "Symbols (Nebulux + .) has a Faces tab with faces made of letters and marks."],
+    ["Send pictures by email", "In Photos, choose More, then Send by email, and the pictures are added to a new email."],
     ["Authenticator", "A new app for two-step sign-in codes. Add an account by scanning its QR code with the camera, from a picture, or by typing the setup key, then click a code to copy it. The codes work without the internet."],
     ["Make a collage", "Pick two to nine pictures in Photos and press Make a collage. Choose a layout, a square, wide or tall shape, the space between pictures, round corners and a background color, then save it in Pictures."],
     ["More ways to edit in Photos", "Edit a picture in Photos and use the new Highlights, Shadows, Warmth and Vignette sliders. Crop can keep a shape: Square, 4:3, 3:2 or 16:9."],
@@ -557,6 +571,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "QR codes in Camera"); // what came before 5.0.5 (5.0.4 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Authenticator"); // what came before 5.0.6 (5.0.5 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
