@@ -1415,6 +1415,9 @@ async function part(b, name, fn) {
     ok(await menu("colHead", 2, "^Hide column C$"), "a column's menu has Hide column");
     await wait(150);
     ok(await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().widths[2] === 0), "the column is hidden");
+    await p.evaluate(() => { const s = NX.wins.get("sheets").sheets; s.select(1, 0); document.querySelector(".win[data-app=sheets] .sh-grid").focus(); });
+    await p.keyboard.press("ArrowRight"); await wait(100);
+    ok(await p.evaluate(() => NX.wins.get("sheets").sheets.range()[0] === 3), "the arrow key jumps over the hidden column", await p.evaluate(() => NX.wins.get("sheets").sheets.range()));
     // pick rows 1 to 3 and unhide
     await p.evaluate(() => NX.wins.get("sheets").sheets.select(0, 0, 701, 2));
     ok(await menu("rowHead", 0, "^Unhide rows$"), "rows around a hidden one have Unhide rows");

@@ -215,7 +215,7 @@ Money|PMT(rate, payments, loan)|The payment on a loan, like =PMT(5%/12, 360, -20
         if (c + 4 >= S._c || r + 20 >= S._r) layout(); reveal(c, r); mark();
       }
       // one step, over merged cells and filtered-out rows
-      function step(dc, dr, more) { let [c, r] = more ? end : cur; const m = !more && mergeAt(c, r); if (m) { if (dc > 0) c = m[2]; if (dr > 0) r = m[3]; } c += dc; r += dr; while (r > 0 && r < ROWS - 1 && AY.size(r) === 0) r += dr || 1; go(c, r, more); }
+      function step(dc, dr, more) { let [c, r] = more ? end : cur; const m = !more && mergeAt(c, r); if (m) { if (dc > 0) c = m[2]; if (dr > 0) r = m[3]; } c += dc; r += dr; while (r > 0 && r < ROWS - 1 && AY.size(r) === 0) r += dr || 1; while (dc && c > 0 && c < COLS - 1 && AX.size(c) === 0) c += dc; go(c, r, more); }
       // Ctrl and an arrow: to the edge of the filled cells, like every spreadsheet
       function jump(dc, dr, more) { let [c, r] = more ? end : cur; const full = (x, y) => S.cells[name(x, y)] != null && S.cells[name(x, y)] !== "", inside = (x, y) => x >= 0 && y >= 0 && x < COLS && y < ROWS, U = X.used(S), far = (x, y) => (dc > 0 && x > U[0]) || (dr > 0 && y > U[1]); let x = c + dc, y = r + dr; if (!inside(x, y)) return; if (full(c, r) && full(x, y)) while (inside(x + dc, y + dr) && full(x + dc, y + dr)) { x += dc; y += dr; } else { while (inside(x, y) && !full(x, y) && !far(x, y)) { x += dc; y += dr; } if (!inside(x, y) || far(x, y)) { x = dc > 0 ? COLS - 1 : dc < 0 ? 0 : c; y = dr > 0 ? ROWS - 1 : dr < 0 ? 0 : r; } } go(x, y, more); }
       // the block of filled cells around the picked one (for sorting, filters and charts)
