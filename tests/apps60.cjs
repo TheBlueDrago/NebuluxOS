@@ -1562,6 +1562,28 @@ async function part(b, name, fn) {
     await p.evaluate(async (d) => NX.fs.remove([d], true).catch(() => {}), dir);
   });
 
+  await part(b, "Calculator Currency", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    // the rates are put in by hand here, so the test needs no internet
+    await p.evaluate(() => { NX.closeAll(); NX.set("fx-rates", { at: Date.now(), date: "2026-12-18", rates: { USD: 1.25, GBP: 0.8, JPY: 160 }, names: { USD: "United States Dollar", EUR: "Euro", GBP: "British Pound", JPY: "Japanese Yen" } }); NX.setData("calc-cat", "Currency"); NX.open("calculator"); });
+    await until(() => !!document.querySelector(".win[data-app=calculator] [data-m=conv]")); await p.evaluate(() => document.querySelector(".win[data-app=calculator] [data-m=conv]").click());
+    ok(await until(() => { const s = document.querySelector(".win[data-app=calculator] .cv-cat"); return s && s.value === "Currency"; }), "Converter has Currency");
+    const W = ".win[data-app=calculator] ";
+    ok(await p.evaluate((W) => document.querySelector(W + ".cv-ua").value === "United States Dollar (USD)" && document.querySelector(W + ".cv-ub").value === "Euro (EUR)", W), "it starts at dollars to euros");
+    await p.evaluate((W) => { const i = document.querySelector(W + ".cv-a"); i.value = "10"; i.dispatchEvent(new Event("input")); }, W);
+    ok(await p.evaluate((W) => document.querySelector(W + ".cv-b").textContent === "8.00", W), "10 dollars is 8.00 euros", await p.evaluate((W) => document.querySelector(W + ".cv-b").textContent, W));
+    ok(await p.evaluate((W) => document.querySelector(W + ".cv-note").textContent === "10 United States Dollar = 8.00 Euro", W), "it says it in words", await p.evaluate((W) => document.querySelector(W + ".cv-note").textContent, W));
+    ok(await p.evaluate((W) => /Rates from December 18, 2026, from the European Central Bank/.test(document.querySelector(W + ".cv-src").textContent), W), "it says how old the rates are and where they're from");
+    await p.evaluate((W) => { const s = document.querySelector(W + ".cv-ub"); s.value = "Japanese Yen (JPY)"; s.dispatchEvent(new Event("change")); }, W);
+    ok(await p.evaluate((W) => document.querySelector(W + ".cv-b").textContent === (1280).toLocaleString(undefined, { minimumFractionDigits: 2 }), W), "10 dollars is 1,280 yen", await p.evaluate((W) => document.querySelector(W + ".cv-b").textContent, W));
+    ok(await p.evaluate((W) => [...document.querySelectorAll(W + ".cv-all small")].map((x) => x.textContent).join() === "Euro (EUR),British Pound (GBP)", W), "the other money shows below");
+    // with no rates kept and no internet, it says so
+    await p.evaluate(() => { NX.set("fx-rates", null); window._net = NX.netOK; NX.netOK = () => false; NX.closeAll(); }); await until(() => !document.querySelector(".win[data-app=calculator]")); await p.evaluate(() => NX.open("calculator")); await until(() => !!document.querySelector(".win[data-app=calculator] [data-m=conv]"));
+    await p.evaluate(() => document.querySelector(".win[data-app=calculator] [data-m=conv]").click());
+    ok(await until(() => /Connect to the internet to get today's money rates/.test((document.querySelector(".win[data-app=calculator] .cv-wait") || {}).textContent || "")), "with no internet and no rates, it says to connect");
+    await p.evaluate(() => { NX.netOK = window._net; NX.setData("calc-cat", "Length"); NX.closeAll(); });
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));

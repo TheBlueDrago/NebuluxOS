@@ -3423,3 +3423,4 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .ml-zz b{color:var(--text)}
 .ml-zz small{display:block;font-size:12px}
 .ml-zz .ml-lnk{flex:none}
+.cv-src{margin:0;color:var(--sub);font-size:11px;text-align:center;opacity:.85}
