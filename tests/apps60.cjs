@@ -1584,6 +1584,23 @@ async function part(b, name, fn) {
     await p.evaluate(() => { NX.netOK = window._net; NX.setData("calc-cat", "Length"); NX.closeAll(); });
   });
 
+  await part(b, "Folders in Start", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("startPlaces", null); });
+    const names = () => p.evaluate(async () => { NX.shell.closeFlyouts(); NX.shell.toggleStart(); await new Promise((r) => setTimeout(r, 500)); const n = [...document.querySelectorAll("#start .sm-places [data-place]")].map((x) => x.dataset.place); NX.shell.closeFlyouts(); await new Promise((r) => setTimeout(r, 300)); return n.join(); });
+    ok((await names()) === "Settings,Documents,Downloads,Pictures", "Start starts with Documents, Downloads, Pictures and Settings", await names());
+    await p.evaluate(() => NX.open("settings", { page: "personal" }));
+    ok(await until(() => document.querySelectorAll(".win[data-app=settings] input[data-sfold]").length === 8), "Settings, Personalization lists 8 folders for Start");
+    await p.evaluate(() => { for (const n of ["Music", "Videos", "File Explorer"]) document.querySelector(`.win[data-app=settings] input[data-sfold="${n}"]`).click(); document.querySelector('.win[data-app=settings] input[data-sfold="Pictures"]').click(); });
+    ok(await p.evaluate(() => NX.prefs().startPlaces.join() === "Settings,File Explorer,Documents,Downloads,Music,Videos" && document.querySelector('.win[data-app=settings] input[data-sfold="Pictures"]').parentElement.querySelector("span").textContent === "Off"), "turning them on and off is kept, in Start's order", await p.evaluate(() => String(NX.prefs().startPlaces)));
+    await p.evaluate(() => NX.closeAll()); await until(() => !document.querySelector(".win[data-app=settings]"));
+    ok((await names()) === "Settings,File Explorer,Documents,Downloads,Music,Videos", "Start shows the folders picked", await names());
+    // Music opens File Explorer at Music
+    await p.evaluate(async () => { NX.shell.closeFlyouts(); NX.shell.toggleStart(); await new Promise((r) => setTimeout(r, 500)); document.querySelector('#start [data-place="Music"]').click(); });
+    ok(await until(() => { const w = document.querySelector(".win[data-app=files]"); return w && /Music/.test(w.textContent); }), "Music opens File Explorer at Music");
+    await p.evaluate(() => { NX.setPref("startPlaces", null); NX.closeAll(); });
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
