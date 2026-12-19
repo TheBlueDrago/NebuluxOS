@@ -1612,6 +1612,10 @@ async function part(b, name, fn) {
     await p.evaluate(() => { NX.closeAll(); NX.shell.closeFlyouts(); document.getElementById("tb-clock").click(); });
     ok(await until(() => [...document.querySelectorAll("#cal .cal-ck span")].map((x) => x.textContent).join() === "Tokyo,London"), "the calendar shows Tokyo and London");
     ok(await until(() => /Tokyo: (Today|Tomorrow|Yesterday), /.test(document.getElementById("tb-clock").title) && /London: /.test(document.getElementById("tb-clock").title), 3000), "pointing at the clock shows them too", await p.evaluate(() => document.getElementById("tb-clock").title));
+    await p.evaluate(() => { const k = document.querySelector("#cal .cal-ck"); k && k.click(); });
+    ok(await until(() => !!document.querySelector(".win[data-app=clock]") && document.getElementById("cal").hidden !== false), "clicking a clock opens the Clock app");
+    await p.evaluate(() => NX.closeAll()); await until(() => !document.querySelector(".win[data-app=clock]"));
+    await p.evaluate(() => document.getElementById("tb-clock").click()); await until(() => !!document.querySelector("#cal .cal-ck"));
     await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setPref("extraClocks", []); document.getElementById("tb-clock").click(); });
     ok(await until(() => !document.querySelector("#cal .cal-clocks")), "with none picked, the calendar has none");
     await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setPref("extraClocks", null); });
