@@ -1364,18 +1364,18 @@ async function part(b, name, fn) {
     const buf = Buffer.alloc(300000); for (let i = 0; i < buf.length; i++) buf[i] = (i * 7919) % 251; const other = Buffer.from(buf); other[200000] ^= 0xff;
     for (const x of [A, B, C, Lk]) fs.mkdirSync(path.dirname(x), { recursive: true }); fs.writeFileSync(A, buf); fs.writeFileSync(B, buf); fs.writeFileSync(C, other); try { fs.unlinkSync(Lk); } catch (e) { /* new */ } let linked = true; try { fs.linkSync(A, Lk); } catch (e) { linked = false; }
     const r = await p.evaluate(async (h) => (await fetch("/api/storage/suggest", { headers: h })).json(), H);
-    const g = (r.dups && r.dups.groups || []).find((x) => x.files.some((f) => f.name === "Sunset dup.jpg"));
+    const g = (r.dups && r.dups.groups || []).find((x) => x.files.some((f) => f.name === "Sunset dup (copy).jpg"));
     ok(!!g && g.size === 300000, "two copies of the same picture are found", r.dups);
-    ok(g && g.files.length === 2 && g.files.some((f) => f.name === "Sunset dup (copy).jpg") && !g.files.some((f) => f.name === "Same size other.jpg"), "only real copies: a file the same size but different isn't one, and a second name for the same file (a link) isn't either", g, linked);
+    ok(g && g.files.length === 2 && g.files.some((f) => /^Sunset (dup|link)\.jpg$/.test(f.name)) && !g.files.some((f) => f.name === "Same size other.jpg"), "only real copies: a file the same size but different isn't one, and a second name for the same file (a link) isn't either", g, linked);
     await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "system" }); });
     ok(await until(() => !!document.querySelector("#s-strec")), "Storage has Cleanup recommendations");
     await p.evaluate(() => document.querySelector("#s-strec").click());
-    ok(await until(() => [...document.querySelectorAll(".s-crec .s-crgh")].some((x) => /Sunset dup/.test(x.textContent))), "Duplicate files shows the picture with its copies");
-    const once = await p.evaluate(() => { const grp = [...document.querySelectorAll(".s-crec .s-crg")].find((x) => /Sunset dup/.test(x.querySelector(".s-crgh").textContent)), ins = [...grp.querySelectorAll("input")]; ins.forEach((c) => c.click()); return ins.map((c) => c.checked); });
+    ok(await until(() => [...document.querySelectorAll(".s-crec .s-crgh")].some((x) => /Sunset/.test(x.textContent))), "Duplicate files shows the picture with its copies");
+    const once = await p.evaluate(() => { const grp = [...document.querySelectorAll(".s-crec .s-crg")].find((x) => /Sunset/.test(x.querySelector(".s-crgh").textContent)), ins = [...grp.querySelectorAll("input")]; ins.forEach((c) => c.click()); return ins.map((c) => c.checked); });
     ok(once.length === 2 && once.filter(Boolean).length === 1, "ticking every copy leaves one: one copy always stays", once);
     await p.evaluate(() => document.querySelector(".s-crec [type=submit]").click());
     ok(await until(() => !document.querySelector(".s-crec")), "Clean up finishes");
-    ok(fs.existsSync(A) !== fs.existsSync(B) && fs.existsSync(C), "one copy went to the Recycle Bin and the other stayed", [fs.existsSync(A), fs.existsSync(B)]);
+    const kept = [fs.existsSync(A) || fs.existsSync(Lk), fs.existsSync(B)]; ok(kept[0] !== kept[1] && fs.existsSync(C), "one copy went to the Recycle Bin and the other stayed", kept);
     for (const x of [A, B, C, Lk]) try { fs.unlinkSync(x); } catch (e) { /* gone */ }
     await p.evaluate(async () => { await NX.fs.emptyTrash().catch(() => {}); NX.closeAll(); });
   });

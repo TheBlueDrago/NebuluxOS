@@ -239,7 +239,7 @@
         const r = img.getBoundingClientRect(), vr = v.getBoundingClientRect(); Object.assign(bx.style, { left: r.left - vr.left + v.scrollLeft + k.x * r.width + "px", top: r.top - vr.top + v.scrollTop + k.y * r.height + "px", width: k.w * r.width + "px", height: k.h * r.height + "px" });
       }
       let spotDo = null; const spotCv = () => { let c = v.querySelector(".ph-spotcv"); if (!c) { c = document.createElement("canvas"); c.className = "ph-spotcv"; v.appendChild(c); } Object.assign(c.style, { left: v.scrollLeft + "px", top: v.scrollTop + "px" }); if (c.width !== v.clientWidth || c.height !== v.clientHeight) { c.width = v.clientWidth; c.height = v.clientHeight; } return c; };
-      function editClose() { const p = $(".ph-ed"); if (p) p.remove(); if (!ed) return; ed = null; spotDo = null; const sc = v.querySelector(".ph-spotcv"); if (sc) sc.remove(); v.classList.remove("ph-spotting"); cropBox(); v.classList.remove("ph-cropping"); body.classList.remove("ph-editing"); const img = v.querySelector("img"); if (img) { img.style.filter = ""; img.style.clipPath = ""; if (img.dataset.orig) { if (img.src !== img.dataset.orig) img.src = img.dataset.orig; delete img.dataset.orig; } delete img.dataset.base; } }
+      function editClose() { const p = $(".ph-ed"); if (p) p.remove(); if (!ed) return; ed = null; spotDo = null; const sc = v.querySelector(".ph-spotcv"); if (sc) sc.remove(); v.classList.remove("ph-spotting"); cropBox(); v.classList.remove("ph-cropping"); body.classList.remove("ph-editing"); const img = v.querySelector("img"); if (img) { img.style.filter = ""; img.style.clipPath = ""; if (img.dataset.orig) { const made = img.src !== img.dataset.orig && img.src.startsWith("blob:") ? img.src : ""; if (img.src !== img.dataset.orig) img.src = img.dataset.orig; delete img.dataset.orig; if (made) setTimeout(() => URL.revokeObjectURL(made), 1000); } delete img.dataset.base; } }
       function editOpen() {
         const img = v.querySelector("img"); if (!img || !list[i]) return; editClose(); zoom = 1; pan = [0, 0]; tf(); const fresh = () => ({ b: 100, c: 100, s: 100, t: 0, f: false, look: "none", crop: null, bg: "none" }); ed = fresh(); body.classList.add("ph-editing"); film.hidden = true;
         const pane = document.createElement("div"); pane.className = "ph-ed"; const sl = (k, label, a, b, at) => `<label><span>${label}<output>0</output></span><input type="range" min="${a}" max="${b}" value="${at}" data-ed="${k}" aria-label="${label}"></label>`;
@@ -260,7 +260,13 @@
             if (!bgMask) { NX.toast("Photos couldn't find a clear background in this picture. It works best when the background is plain, faded or blurry."); ed.bg = was; return; }
             for (let q = 0; q < bgMask.length; q++) id.data[q * 4 + 3] = id.data[q * 4 + 3] * bgMask[q] / 255; sg.putImageData(id, 0, 0);
             const o = cv(W, H), og = o.getContext("2d");
-            if (k === "blur") { const r = Math.max(4, Math.round(Math.max(W, H) / 90)); og.filter = "blur(" + r + "px)"; og.drawImage(bm, -r * 2, -r * 2, W + r * 4, H + r * 4); og.filter = "none"; }
+            if (k === "blur") {
+              // the person or thing is first filled in from around it (on a small copy, as it is blurred anyway), so its color doesn't smear into the blur
+              const r = Math.max(4, Math.round(Math.max(W, H) / 90)); let under = bm;
+              if (NX.inpaint) { const sc = Math.min(1, 700 / Math.max(W, H)), w2 = Math.max(1, Math.round(W * sc)), h2 = Math.max(1, Math.round(H * sc)), c2 = cv(w2, h2), g2 = c2.getContext("2d", { willReadFrequently: true }); g2.drawImage(bm, 0, 0, w2, h2);
+                const id2 = g2.getImageData(0, 0, w2, h2), M = new Uint8Array(w2 * h2), grow = 3; for (let y = 0; y < h2; y++) for (let x = 0; x < w2; x++) if (bgMask[Math.min(H - 1, Math.floor(y / sc)) * W + Math.min(W - 1, Math.floor(x / sc))] > 40) for (let dy = -grow; dy <= grow; dy++) for (let dx = -grow; dx <= grow; dx++) { const yy = y + dy, xx = x + dx; if (yy >= 0 && yy < h2 && xx >= 0 && xx < w2) M[yy * w2 + xx] = 1; }
+                NX.inpaint(id2, M); g2.putImageData(id2, 0, 0); under = c2; }
+              og.filter = "blur(" + r + "px)"; og.drawImage(under, -r * 2, -r * 2, W + r * 4, H + r * 4); og.filter = "none"; }
             else if (k === "white") { og.fillStyle = "#fff"; og.fillRect(0, 0, W, H); }
             og.drawImage(s, 0, 0);
             const blob = await new Promise((ok) => o.toBlob(ok, "image/png")); if (!ed || ed.bg !== k) return; im.src = URL.createObjectURL(blob); await im.decode().catch(() => {});

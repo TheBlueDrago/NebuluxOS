@@ -3327,3 +3327,5 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .s-crg{border:1px solid var(--line);border-radius:8px;margin:6px 0;padding:2px 0}
 .s-crgh{margin:6px 10px 2px;font-weight:600;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .s-crgh small{font-weight:400;color:var(--sub);margin-left:6px}
+.nx-ask-card.fx-ren .fx-ren-list{display:block}
+.nx-ask-card.fx-ren .fx-ren-row{display:grid;justify-content:stretch;margin:0}
