@@ -125,7 +125,6 @@
     [[0, 0, .25, 1], [.25, 0, .5, 1], [.75, 0, .25, 1]],
   ];
   const layouts = () => (innerWidth >= 1200 ? LAYOUTS : LAYOUTS.slice(0, 4));
-  NX.snapLayouts = layouts;
   let hoverT = 0, fly = null;
   const hideFly = () => { clearTimeout(hoverT); const s = $("#snapfly"); if (s) s.hidden = true; fly = null; };
   document.addEventListener("pointerover", (e) => {

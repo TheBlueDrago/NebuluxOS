@@ -3425,5 +3425,4 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .ml-zz .ml-lnk{flex:none}
 .cv-src{margin:0;color:var(--sub);font-size:11px;text-align:center;opacity:.85}
 .cal-clocks{display:flex;gap:8px;padding:0 4px 10px}.cal-ck{flex:1;display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:8px;background:var(--hover,rgba(255,255,255,.05))}.cal-ck b{font-size:16px;font-weight:600}.cal-ck span{font-size:12px}.cal-ck small{font-size:11px;color:var(--sub)}
-#snapbar{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:100000;display:flex;gap:10px;padding:10px 12px;background:var(--bg2);border:1px solid var(--line);border-radius:var(--r-menu,14px);box-shadow:var(--shadow);animation:pop .12s ease-out}#snapbar[hidden]{display:none}#snapbar .sb-l{position:relative;width:72px;height:46px}#snapbar .sb-l i{position:absolute;box-sizing:border-box;border:2px solid var(--bg2);border-radius:5px;background:color-mix(in srgb,var(--text) 18%,transparent)}#snapbar .sb-l i.on{background:var(--accent)}
 .tm-eff{display:inline-flex;margin-left:6px;color:#22c55e;vertical-align:-1px}
