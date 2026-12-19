@@ -1360,6 +1360,17 @@ async function part(b, name, fn) {
     ok(!s.d.length, "the file's markup isn't searched", s.d);
     for (const n of ["Trip plan.docx", "Budget.xlsx", "Talk.odp"]) require("fs").rmSync(require("path").join(D, n), { force: true });
   });
+  await part(b, "Symbols has text faces", async (p) => {
+    const r = await p.evaluate(async () => { NX.closeAll(); const t = document.createElement("textarea"); t.id = "fc-t"; document.body.appendChild(t); t.focus(); NX.symbols(); await new Promise((ok) => setTimeout(ok, 200));
+      const tab = [...document.querySelectorAll(".nx-sym [data-g]")].find((x) => x.textContent === "Faces"); if (!tab) return { tab: false }; tab.click(); await new Promise((ok) => setTimeout(ok, 100));
+      const grid = document.querySelector(".nx-sym .sy-grid"), shrug = [...grid.querySelectorAll("[data-c]")].find((x) => x.dataset.c === "¯\\_(ツ)_/¯"), w = shrug && shrug.scrollWidth <= shrug.clientWidth + 1;
+      if (shrug) shrug.click(); await new Promise((ok) => setTimeout(ok, 100)); const v = t.value; const sym = document.querySelector(".nx-sym"); if (sym) sym.remove(); t.remove();
+      return { tab: true, wide: grid.classList.contains("wide"), n: grid.querySelectorAll("[data-c]").length, shrug: !!shrug, fits: w, v };
+    });
+    ok(r.tab && r.n >= 25, "Symbols has a Faces tab with many faces", r);
+    ok(r.wide && r.fits, "the faces get wide buttons and fit in them", r);
+    ok(r.v === "¯\\_(ツ)_/¯", "clicking a face types it", r.v);
+  });
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));

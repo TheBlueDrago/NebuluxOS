@@ -766,6 +766,8 @@ html.cf-protan body{filter:url(#nx-cf-protan)}html.cf-deutan body{filter:url(#nx
 .sy-tabs button.on{background:var(--accent);border-color:var(--accent);color:#fff}
 .sy-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(38px,1fr));gap:4px;overflow-y:auto;padding:2px}
 .sy-grid button{height:38px;border-radius:8px;border:1px solid transparent;background:var(--card);color:var(--txt);font:18px/1 "Segoe UI Symbol","Noto Sans Symbols","DejaVu Sans",var(--font);cursor:pointer}
+.sy-grid.wide{grid-template-columns:repeat(auto-fill,minmax(112px,1fr))}
+.sy-grid.wide button{font-size:14px;padding:0 6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sy-grid button:hover{background:var(--hover,#ffffff14);border-color:var(--line)}
 .sy-tip{color:var(--sub);font-size:11.5px}
 
