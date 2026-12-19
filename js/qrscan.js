@@ -227,6 +227,8 @@
   function meaning(t) {
     const s = String(t || "").trim(), m = /^WIFI:(.*);;?$/is.exec(s);
     if (m) { const f = {}; m[1].replace(/(?:^|;)([STPH]):((?:\\.|[^;])*)/g, (z, k, v) => { f[k] = v.replace(/\\(.)/g, "$1"); return z; }); return { kind: "wifi", ssid: f.S || "", password: f.P || "", security: (f.T || "").toUpperCase(), hidden: /^true$/i.test(f.H || "") }; }
+    // 5.0.5: a website's setup for sign-in codes (Authenticator); the key in it is never shown
+    { const o = /^otpauth:\/\/totp\/([^?]*)\?/i.exec(s); if (o && /[?&]secret=[A-Z2-7=\s]{16,}/i.test(s)) { let l = ""; try { l = decodeURIComponent(o[1]); } catch (e) { l = o[1]; } const iss = /[?&]issuer=([^&]*)/i.exec(s); let issuer = ""; try { issuer = iss ? decodeURIComponent(iss[1].replace(/\+/g, " ")) : ""; } catch (e) { /* bad */ } const ci = l.indexOf(":"); return { kind: "otp", issuer: (issuer || (ci > 0 ? l.slice(0, ci) : "")).trim(), account: (ci > 0 ? l.slice(ci + 1) : l).trim() }; } }
     if (/^https?:\/\/\S+$/i.test(s)) return { kind: "url", url: s };
     if (/^(www\.)[^\s]+\.[a-z]{2,}\S*$/i.test(s)) return { kind: "url", url: "https://" + s };
     if (/^mailto:/i.test(s)) return { kind: "email", to: s.slice(7).split("?")[0] };
@@ -237,20 +239,22 @@
   if (root && root.NX) { root.NX.qrScan = scan; root.NX.qrMeaning = meaning; }
   // what a code's text is, for people: a title, what to show (a Wi-Fi password is never shown) and the main button
   function card(text) {
-    const m = meaning(text), T = { url: "Website", wifi: "Wi-Fi network", email: "Email address", phone: "Phone number", text: "Text" };
-    const what = m.kind === "url" ? m.url : m.kind === "wifi" ? m.ssid + (m.security && m.security !== "NOPASS" ? " (with a password)" : " (open)") : m.kind === "email" ? m.to : m.kind === "phone" ? m.number : m.text;
+    const m = meaning(text), T = { url: "Website", wifi: "Wi-Fi network", email: "Email address", phone: "Phone number", text: "Text", otp: "Sign-in codes" };
+    const what = m.kind === "url" ? m.url : m.kind === "wifi" ? m.ssid + (m.security && m.security !== "NOPASS" ? " (with a password)" : " (open)") : m.kind === "email" ? m.to : m.kind === "phone" ? m.number : m.kind === "otp" ? [m.issuer, m.account].filter(Boolean).join(", ") || "An account" : m.text;
     return { m, title: T[m.kind] || T.text, what };
   }
   // the main button's job; resolves to a short message for a toast
   async function act(m, text, k) {
     const N = typeof NX !== "undefined" ? NX : null; if (!N) return "";
+    if (k === "auth") return await N.auth.add(text);
+    if (k === "copy" && m.kind === "otp") return "To keep it safe, the setup key isn't copied. Add it to Authenticator instead.";
     if (k === "copy") { const t = m.kind === "wifi" ? m.password || m.ssid : text; navigator.clipboard.writeText(t).catch(() => {}); if (N.clip) N.clip.add(t); return m.kind === "wifi" ? (m.password ? "Copied the Wi-Fi password." : "Copied the network name.") : "Copied."; }
     if (k === "open") { if (N.openWeb) N.openWeb(m.url); else window.open(m.url, "_blank", "noopener"); return ""; }
     if (k === "mail") { N.open("mail", { to: m.to }); return ""; }
     if (k === "join") { await N.api("POST", m.hidden ? "/wifi/hidden" : "/wifi/connect", { ssid: m.ssid, password: m.password }); return "Connected to " + m.ssid + "."; }
     return "";
   }
-  const mainKey = (m) => m.kind === "url" ? ["open", "Open"] : m.kind === "wifi" && typeof NX !== "undefined" && NX.native ? ["join", "Join"] : m.kind === "email" ? ["mail", "Write an email"] : null;
+  const mainKey = (m) => m.kind === "otp" ? (typeof NX !== "undefined" && NX.auth ? ["auth", "Add to Authenticator"] : null) : m.kind === "url" ? ["open", "Open"] : m.kind === "wifi" && typeof NX !== "undefined" && NX.native ? ["join", "Join"] : m.kind === "email" ? ["mail", "Write an email"] : null;
   // a QR code in a saved picture (Photos, Snipping Tool): null when there isn't one that can be read
   async function fromPicture(url, most) {
     try { const bm = await createImageBitmap(await (await fetch(url)).blob()), s = Math.min(1, (most || 1400) / Math.max(bm.width, bm.height)), c = document.createElement("canvas"); c.width = Math.max(1, Math.round(bm.width * s)); c.height = Math.max(1, Math.round(bm.height * s));

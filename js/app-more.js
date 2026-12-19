@@ -79,7 +79,7 @@
       $(".cam-pause", body).onclick = (e) => { if (!rec || rec.state === "inactive") return; if (rec.state === "recording") { rec.pause(); recMs += Date.now() - recT0; recT0 = 0; } else { rec.resume(); recT0 = Date.now(); } const held = rec.state === "paused"; recBox.classList.toggle("held", held); e.currentTarget.textContent = held ? "Go on" : "Pause"; e.currentTarget.setAttribute("aria-label", held ? "Go on" : "Pause"); e.currentTarget.blur(); };
       // QR codes: a smaller copy of the picture is read a few times a second (never with the effect or the mirror)
       const qrBox = $(".cam-qr", body), qrHint = $(".cam-qrhint", body), qrC = document.createElement("canvas"); let qrT = 0, qrLast = "", qrBusy = false;
-      const qrIcons = { url: "globe", wifi: "wifi", email: "mail", phone: "phoneshare", text: "notepad" };
+      const qrIcons = { url: "globe", wifi: "wifi", email: "mail", phone: "phoneshare", text: "notepad", otp: "shield" };
       const qrShow = (text) => {
         qrLast = text; const { m, title, what } = NX.qrCard(text), main = NX.qrMain(m);
         const act = main ? `<button class="btn primary sm" data-qr="${main[0]}">${NX.esc(main[1])}</button>` : "";

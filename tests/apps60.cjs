@@ -1428,6 +1428,39 @@ async function part(b, name, fn) {
     ok(r && [...r.cols].sort().join() === "blue,green,red,yellow", "all four pictures are in it, side by side", r && r.cols);
     await p.evaluate(async (L) => { await NX.fs.remove(L, true); NX.closeAll(); }, [...made, ...(r ? [r.path] : [])]);
   });
+  await part(b, "Authenticator", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const W = ".win[data-app=authenticator] ";
+    await p.evaluate(() => { NX.setData("auth-codes", []); NX.closeAll(); NX.open("authenticator"); });
+    ok(await until((W) => !!document.querySelector(W + ".au-empty"), 6000, W), "Authenticator opens, with no accounts yet");
+    await p.evaluate((W) => document.querySelector(W + ".au-add").click(), W);
+    ok(await until(() => [...document.querySelectorAll("#ctx button, #ctx .ctx-i, #ctx [role=menuitem]")].some((x) => /Type the setup key/.test(x.textContent))), "Add an account offers the camera, a picture, or typing the key");
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button, #ctx .ctx-i, #ctx [role=menuitem]")].find((x) => /Type the setup key/.test(x.textContent)).click());
+    ok(await until(() => !!document.querySelector(".au-key form")), "the key window opens");
+    await p.evaluate(() => { const f = document.querySelector(".au-key form"); f.issuer.value = "Example Mail"; f.account.value = "ada@example.com"; f.secret.value = "JBSW Y3DP EHPK 3PX1"; f.requestSubmit(); });
+    ok(await until(() => /isn't right/.test(document.querySelector(".au-key .au-err").textContent)), "a wrong key is caught, with what to check");
+    await p.evaluate(() => { const f = document.querySelector(".au-key form"); f.secret.value = "jbsw y3dp ehpk 3pxp"; f.requestSubmit(); });
+    ok(await until((W) => !document.querySelector(".au-key") && document.querySelectorAll(W + ".au-item").length === 1, 6000, W), "it is added");
+    const c = await p.evaluate(async (W) => { await new Promise((r) => setTimeout(r, 700)); const e = NX.auth.list()[0]; return { shown: document.querySelector(W + ".au-code span").dataset.c, want: await NX.auth.code(e), name: document.querySelector(W + ".au-t b").textContent, acc: document.querySelector(W + ".au-t small").textContent }; }, W);
+    ok(c.shown && c.shown === c.want && /^\d{6}$/.test(c.shown), "it shows the right 6-digit code", c);
+    ok(c.name === "Example Mail" && c.acc === "ada@example.com", "with the website and account", c);
+    await p.evaluate((W) => document.querySelector(W + ".au-code").click(), W);
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((x) => /Copied the code for Example Mail/.test(x.textContent))), "clicking the code copies it");
+    // a QR code from a website: Camera and Photos offer Add to Authenticator; the key is never shown or copied
+    const uri = "otpauth://totp/Star%20Bank:ada?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Star%20Bank";
+    const q = await p.evaluate(async (u) => { const k = NX.qrCard(u), m = NX.qrMain(k.m), cp = await NX.qrAct(k.m, u, "copy"); return { title: k.title, what: k.what, main: m && m[1], cp }; }, uri);
+    ok(q.title === "Sign-in codes" && q.what === "Star Bank, ada" && q.main === "Add to Authenticator" && !/GEZD/.test(q.what), "a QR code for sign-in codes says what it is, without its key", q);
+    ok(/isn't copied/.test(q.cp), "and Copy doesn't copy the key", q.cp);
+    const add = await p.evaluate(async (u) => { const k = NX.qrCard(u); const a = await NX.qrAct(k.m, u, "auth"), b2 = await NX.qrAct(k.m, u, "auth"); return [a, b2, NX.auth.list().length]; }, uri);
+    ok(/Star Bank is in Authenticator now/.test(add[0]) && /already/.test(add[1]) && add[2] === 2, "Add to Authenticator adds it once", add);
+    ok(await until((W) => document.querySelectorAll(W + ".au-item").length === 2, 4000, W), "the list shows it straight away");
+    await p.evaluate((W) => document.querySelectorAll(W + ".au-more")[1].click(), W);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button, #ctx .ctx-i, #ctx [role=menuitem]")].find((x) => /Remove/.test(x.textContent)).click());
+    ok(await until(() => !!document.querySelector(".nx-ask") && /Turn off two-step sign-in/.test(document.querySelector(".nx-ask").textContent)), "Remove warns first");
+    await p.evaluate(() => document.querySelector(".nx-ask [type=submit]").click());
+    ok(await until((W) => document.querySelectorAll(W + ".au-item").length === 1 && NX.auth.list().length === 1, 4000, W), "and removes it");
+    await p.evaluate(() => { NX.setData("auth-codes", []); NX.closeAll(); });
+  });
   await part(b, "Restore points", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     await p.evaluate(() => { NX.closeAll(); NX.set("rpoints:" + NX.me.id, []); NX.setPref("theme", "dark"); NX.setPref("accent", "#7c5cff"); });
