@@ -3383,3 +3383,16 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .ph-ratios button:hover{background:var(--hover)}
 .ph-ratios button.on{background:var(--accent);color:#fff}
 .fx-item.fx-hid > svg,.fx-item.fx-hid .fx-thumb,.fx-item.fx-hid .fx-n{opacity:.55}
+.nx-ask-card.ph-rs{width:min(400px,92vw)}
+.nx-ask-card.ph-rs .ph-rs-opts{display:grid;gap:6px;margin:4px 0 8px;justify-content:stretch}
+.nx-ask-card.ph-rs .ph-rs-opts label{display:flex;align-items:center;gap:10px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.nx-ask-card.ph-rs .ph-rs-opts label:hover{background:var(--hover)}
+.nx-ask-card.ph-rs .ph-rs-opts label:has(input:checked){border-color:var(--accent)}
+.nx-ask-card.ph-rs .ph-rs-opts span{display:flex;flex-direction:column}
+.nx-ask-card.ph-rs .ph-rs-opts small{color:var(--sub)}
+.nx-ask-card.ph-rs .ph-rs-own{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-start;margin:0 0 8px}
+.nx-ask-card.ph-rs .ph-rs-own[hidden]{display:none}
+.nx-ask-card.ph-rs .ph-rs-own input[type=number]{width:90px}
+.nx-ask-card.ph-rs .ph-rs-keep{display:flex;align-items:center;gap:6px;font-size:13px}
+.nx-ask-card.ph-rs .ph-rs-q{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:0 0 6px}
+.nx-ask-card.ph-rs input[type=radio],.nx-ask-card.ph-rs input[type=checkbox]{accent-color:var(--accent)}

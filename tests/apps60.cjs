@@ -1763,6 +1763,31 @@ async function part(b, name, fn) {
     ok(px.corner[1] < px.mid[1] - 25, "the vignette darkens the corners", { corner: px.corner, mid: px.mid });
     await p.evaluate(async (a) => { await NX.fs.remove(a, true); NX.closeAll(); }, [path, px.path]);
   });
+  await part(b, "Photos Resize image", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 3000; c.height = 2000; const g = c.getContext("2d"); g.fillStyle = "#3a7bd5"; g.fillRect(0, 0, 3000, 2000); g.fillStyle = "#ffd200"; g.fillRect(1000, 600, 1000, 800);
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Big photo.jpg", await new Promise((ok) => c.toBlob(ok, "image/jpeg", .9))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
+    const W = ".win[data-app=photos] ";
+    ok(await until((W) => { const i = document.querySelector(W + ".ph-view > img"); return i && i.naturalWidth === 3000; }, 8000, W), "Photos shows the big picture");
+    await p.evaluate((W) => document.querySelector(W + "[data-p=more]").click(), W); await wait(250);
+    ok(await p.evaluate(() => { const g = [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.trim() === "Resize image"); if (g) g.click(); return !!g; }), "More has Resize image");
+    ok(await until((W) => !!document.querySelector(W + ".ph-rs"), 4000, W), "the Resize image box opens");
+    const sizes = await p.evaluate((W) => [...document.querySelectorAll(W + ".ph-rs-opts small")].map((x) => x.textContent), W);
+    ok(sizes[0] === "640 x 427" && sizes[1] === "1280 x 853" && sizes[2] === "1920 x 1280", "Small, Medium and Large keep the picture's shape", sizes);
+    // your own size: the height follows the width
+    await p.evaluate((W) => { const r = document.querySelector(W + '.ph-rs [name=rs][value="c"]'); r.click(); }, W); await wait(100);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-rs-own").hidden, W), "Your own size shows width and height");
+    await p.evaluate((W) => { const w = document.querySelector(W + ".ph-rs-w"); w.value = "900"; w.dispatchEvent(new Event("input", { bubbles: true })); }, W);
+    ok(await p.evaluate((W) => document.querySelector(W + ".ph-rs-h").value === "600", W), "a width of 900 makes the height 600");
+    await p.evaluate((W) => document.querySelector(W + '.ph-rs [name=rs][value="m"]').click(), W);
+    await p.evaluate((W) => document.querySelector(W + ".ph-rs [type=submit]").click(), W);
+    ok(await until(async () => (await NX.fs.list(await NX.folder("Pictures"))).entries.some((x) => x.name === "Big photo (resized).jpg"), 10000), "Save a copy makes Big photo (resized).jpg");
+    const out = await p.evaluate(async () => { const f = (await NX.fs.list(await NX.folder("Pictures"))).entries.find((x) => x.name === "Big photo (resized).jpg"); const bm = await createImageBitmap(await (await fetch(await NX.fs.url(f.path))).blob()); const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"); g.drawImage(bm, 0, 0); return { path: f.path, w: bm.width, h: bm.height, mid: Array.from(g.getImageData(640, 426, 1, 1).data.slice(0, 3)) }; });
+    ok(out.w === 1280 && out.h === 853, "the copy is 1280 x 853", out);
+    ok(out.mid[0] > 200 && out.mid[2] < 80, "the copy still shows the picture", out.mid);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-rs"), W), "the box closes after saving");
+    await p.evaluate(async (a) => { await NX.fs.remove(a, true); NX.closeAll(); }, [path, out.path]);
+  });
   await part(b, "Text cursor indicator and thickness", async (p) => {
     // a text box in a plain window: the marks sit on the text cursor, and follow it
     await p.evaluate(() => { NX.closeAll(); NX.setPref("caretInd", true); NX.setPref("caretSize", 4); NX.setPref("caretColor", "#2fd36a");
