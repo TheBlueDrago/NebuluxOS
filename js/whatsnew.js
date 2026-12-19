@@ -6,6 +6,7 @@
     ["QR codes in Camera", "Camera has a QR code mode. Point it at a code and it shows what is inside, with a button to open the link, join the Wi-Fi network, write the email or copy the text. Wi-Fi passwords are never shown."],
     ["Scan documents", "Camera's Document mode finds the page, straightens it and makes it clean and easy to read. Move the corners if you need to, pick Clean, Black and white or Photo, and save it in Documents. Then make it a PDF with one click."],
     ["Read QR codes in Photos", "Right-click a picture in Photos, or open its More menu, and pick Read QR code to see what a code in a saved picture says."],
+    ["Duplicate files", "Settings, System, Storage, Cleanup recommendations now finds the same file kept in more than one place. One copy of each always stays."],
     ["Stay awake", "A Quick Settings button, and a choice in Settings, Power, that keeps the screen on and the computer from sleeping for a while or until you turn it off."],
     ["Rename files with a preview", "Pick files in File Explorer and press F2: number them, find and replace words, add text or change capital letters, and see every new name before anything changes."],
     ["Text cursor indicator", "Settings, Accessibility: a colored mark on the text cursor so it is easy to find, and a thicker text cursor if you want one."],
