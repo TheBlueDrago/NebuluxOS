@@ -1428,6 +1428,20 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => NX.wins.get("sheets").sheets.sheet().widths[2] === 0), "Undo hides it again");
     await p.evaluate(() => { NX.setData("sheet-doc", null); NX.closeAll(); });
   });
+  await part(b, "Lock screen with my own picture", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const before = await p.evaluate(() => ({ w: NX.prefs().wallpaper, l: NX.prefs().lockPic, c: NX.data("wall-custom", null) }));
+    await p.evaluate(async () => { NX.closeAll(); const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.fillStyle = "#c02040"; g.fillRect(0, 0, 400, 300);
+      const blob = await new Promise((ok) => c.toBlob(ok, "image/png")); NX.setPref("lockPic", "match"); await NX.setWallpaperFile(new File([blob], "red.png", { type: "image/png" })); });
+    ok(await until(() => NX.get("lock-wall", 0) === "own" && /^data:image\/jpeg/.test(NX.get("lock-own", ""))), "Same as my background follows a background that is my own picture", await p.evaluate(() => [NX.get("lock-wall", 0), NX.get("lock-own", "").slice(0, 30)]));
+    const sameOnce = await p.evaluate(() => { const a = NX.get("lock-own-of", ""); NX.setPref("lockPic", "match"); return a && NX.get("lock-own-of", "") === a; });
+    ok(sameOnce, "the same picture isn't made again");
+    ok(await p.evaluate(() => { NX.setPref("lockPic", 2); return NX.get("lock-wall", 0) === 2; }), "picking a built-in picture still works");
+    ok(await p.evaluate(() => { NX.setPref("lockPic", "own"); return NX.get("lock-wall", 0) === "own"; }), "My own picture puts it on the lock screen");
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "personal" }); });
+    ok(await until(() => [...document.querySelectorAll("[data-lockpic] option")].some((o) => o.value === "own" && o.selected)), "Settings lists My own picture and shows it picked");
+    await p.evaluate((b) => { NX.closeAll(); if (b.c) NX.setData("wall-custom", b.c); NX.setPref("wallpaper", b.w); NX.setPref("lockPic", b.l == null ? "match" : b.l); }, before);
+  });
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
