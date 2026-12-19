@@ -180,7 +180,7 @@
         const box = document.createElement("div"); box.className = "nx-ask";
         box.innerHTML = `<form class="nx-ask-card ph-rs" role="dialog" aria-label="Resize image"><b>Resize image</b><p>Now ${W0} x ${H0} pixels. A resized copy is saved next to it.</p>
           <div class="ph-rs-opts" role="radiogroup" aria-label="Size">${P.map(([k, n, px]) => { const [w, h] = fit(px); return `<label><input type="radio" name="rs" value="${k}"${k === "m" ? " checked" : ""}><span><b>${n}</b><small>${w} x ${h}</small></span></label>`; }).join("")}<label><input type="radio" name="rs" value="c"><span><b>Your own size</b><small>Width and height in pixels</small></span></label></div>
-          <div class="ph-rs-own" hidden><input type="number" class="ph-rs-w" min="1" max="20000" value="${W0}" aria-label="Width"><span>x</span><input type="number" class="ph-rs-h" min="1" max="20000" value="${H0}" aria-label="Height"><label class="ph-rs-keep"><input type="checkbox" checked> Keep its shape</label></div>
+          <div class="ph-rs-own" hidden><input type="number" class="ph-rs-w" min="1" max="10000" value="${W0}" aria-label="Width"><span>x</span><input type="number" class="ph-rs-h" min="1" max="10000" value="${H0}" aria-label="Height"><label class="ph-rs-keep"><input type="checkbox" checked> Keep its shape</label></div>
           ${png ? "" : `<label class="ph-rs-q"><span>Quality</span><select class="s-sel"><option value="0.95">Best</option><option value="0.85" selected>Good</option><option value="0.7">Smaller file</option></select></label>`}
           <p class="s-msg"></p><div class="ph-rs-acts"><button type="button" class="btn" data-x="1">Cancel</button><button type="submit" class="btn primary">Save a copy</button></div></form>`;
         body.appendChild(box); const f = box.querySelector("form"), q = (s) => box.querySelector(s), wI = q(".ph-rs-w"), hI = q(".ph-rs-h"), keep = q(".ph-rs-keep input");
@@ -191,7 +191,7 @@
         q("[data-x]").onclick = end; box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); end(); } });
         f.onsubmit = async (e) => {
           e.preventDefault(); const k = (f.querySelector("[name=rs]:checked") || {}).value || "m"; let w, h;
-          if (k === "c") { w = Math.round(+wI.value); h = Math.round(+hI.value); if (!(w >= 1 && h >= 1 && w <= 20000 && h <= 20000)) { q(".s-msg").textContent = "Width and height go from 1 to 20,000 pixels."; return; } }
+          if (k === "c") { w = Math.round(+wI.value); h = Math.round(+hI.value); if (!(w >= 1 && h >= 1 && w <= 10000 && h <= 10000)) { q(".s-msg").textContent = "Width and height go from 1 to 10,000 pixels."; return; } if (w * h > 60e6) { q(".s-msg").textContent = "That's too big. Keep it under 60 million pixels."; return; } }
           else [w, h] = fit(P.find((x) => x[0] === k)[2]);
           // big steps down are done in halves, so the smaller picture stays sharp
           let src = bm, sw = W0, sh = H0; while (sw / 2 >= w && sh / 2 >= h) { const c2 = document.createElement("canvas"); c2.width = Math.round(sw / 2); c2.height = Math.round(sh / 2); const g2 = c2.getContext("2d"); g2.imageSmoothingQuality = "high"; g2.drawImage(src, 0, 0, c2.width, c2.height); src = c2; sw = c2.width; sh = c2.height; }
