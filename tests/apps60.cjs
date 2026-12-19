@@ -1347,6 +1347,19 @@ async function part(b, name, fn) {
     ok(/ZIP, 7z or TAR/.test(bad), "an unknown kind is refused", bad);
     await p.evaluate(async (t) => { NX.closeAll(); await NX.fs.remove([t], true).catch(() => {}); }, T);
   });
+  await part(b, "Search finds words inside documents", async (p) => {
+    const D = await p.evaluate(async () => NX.folder("Documents")), Z = require(require("path").join(__dirname, "..", "system", "helper", "zip.js"));
+    const doc = (name, files) => require("fs").writeFileSync(require("path").join(D, name), Z.makeZip(files.map(([n, s]) => ({ name: n, data: Buffer.from(s), mtime: Date.now() }))));
+    doc("Trip plan.docx", [["[Content_Types].xml", "<Types/>"], ["word/document.xml", '<w:document><w:body><w:p><w:r><w:t>We fly to Zanzibar on Friday &amp; stay a week.</w:t></w:r></w:p></w:body></w:document>']]);
+    doc("Budget.xlsx", [["xl/sharedStrings.xml", "<sst><si><t>Quokka food</t></si><si><t>Rent</t></si></sst>"]]);
+    doc("Talk.odp", [["content.xml", "<office:document-content><text:p>Thank you for listening, platypus fans</text:p></office:document-content>"]]);
+    const s = await p.evaluate(async () => { const f = async (q) => (await NX.fs.searchText(q)).map((h) => h.name + ": " + h.snippet); return { a: await f("zanzibar"), b: await f("quokka"), c: await f("platypus"), d: await f("w:document") }; });
+    ok(s.a.some((x) => /^Trip plan\.docx: .*Zanzibar on Friday & stay/.test(x)), "a word in a Word file is found, with the words around it", s.a);
+    ok(s.b.some((x) => /^Budget\.xlsx: Quokka food/.test(x)), "a word in an Excel file is found", s.b);
+    ok(s.c.some((x) => /^Talk\.odp: .*platypus fans/.test(x)), "a word in an OpenDocument file is found", s.c);
+    ok(!s.d.length, "the file's markup isn't searched", s.d);
+    for (const n of ["Trip plan.docx", "Budget.xlsx", "Talk.odp"]) require("fs").rmSync(require("path").join(D, n), { force: true });
+  });
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));

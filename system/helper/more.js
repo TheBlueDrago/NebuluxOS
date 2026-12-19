@@ -254,13 +254,24 @@ module.exports = function more({ api, run, FAKE, event }) {
       if (hits.length >= 10 || seen > 3000 || depth > 6) return; let list; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
       for (const d of list) {
         if (hits.length >= 10 || seen > 3000) return; if (d.name.startsWith(".")) continue; const p = path.join(dir, d.name);
-        if (d.isDirectory()) { walk(p, depth + 1); continue; } if (!d.isFile() || !KINDS.text.test(d.name)) continue; seen++;
+        if (d.isDirectory()) { walk(p, depth + 1); continue; } if (!d.isFile()) continue;
+        // 5.0.6: Word, Excel, PowerPoint and OpenDocument files are searched too (their words, not their markup); PDFs after
+        if (DOCS.test(d.name)) { if (docs.length < 200) docs.push(p); continue; } if (/\.pdf$/i.test(d.name)) { if (pdfs.length < 40) pdfs.push(p); continue; }
+        if (!KINDS.text.test(d.name)) continue; seen++;
         let t; try { if (fs.statSync(p).size > 1e6) continue; t = fs.readFileSync(p, "utf8"); } catch (e) { continue; }
         const i = t.toLowerCase().indexOf(q); if (i >= 0) hits.push({ name: d.name, path: p, snippet: t.slice(Math.max(0, i - 30), i + q.length + 40).replace(/\s+/g, " ").trim() });
       }
     };
-    walk(root, 0); return { hits };
+    const docs = [], pdfs = [], t0 = Date.now(), hit = (p, t) => { const i = t.toLowerCase().indexOf(q); if (i >= 0) hits.push({ name: path.basename(p), path: p, snippet: t.slice(Math.max(0, i - 30), i + q.length + 40).replace(/\s+/g, " ").trim() }); };
+    walk(root, 0);
+    for (const p of docs) { if (hits.length >= 10 || Date.now() - t0 > 4000) break; try { if (fs.statSync(p).size > 8e6) continue; hit(p, docText(await fsp.readFile(p))); } catch (e) { /* not a document after all */ } }
+    if (!FAKE && fs.existsSync("/usr/bin/pdftotext")) for (const p of pdfs) { if (hits.length >= 10 || Date.now() - t0 > 6000) break; try { if (fs.statSync(p).size > 30e6) continue; const r = await run("pdftotext", ["-l", "30", "-q", p, "-"], 5000); if (r.ok) hit(p, r.out); } catch (e) { /* skip it */ } }
+    return { hits };
   };
+  // the words in a .docx, .xlsx, .pptx, .odt, .ods or .odp file: its text parts, with the markup taken out
+  const DOCS = /\.(docx|xlsx|pptx|odt|ods|odp)$/i;
+  const docText = (buf) => { const Z = zipLib(), out = []; for (const it of Z.readZip(buf, 40 * 1048576)) { if (it.dir || !/^(word\/document|word\/(header|footer)\d*|xl\/sharedStrings|ppt\/slides\/slide\d+|content)\.xml$/.test(it.name)) continue;
+    out.push(it.data.toString("utf8").replace(/<\/(w:p|a:p|text:p|text:h|si)>/g, "\n").replace(/<(w:tab|text:tab)\/>/g, " ").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")); } return out.join("\n"); };
   // 4.8.4: File Explorer's search also looks in the folders inside this one, like Windows (names only, without blocking)
   api["POST /files/find"] = async (b) => {
     const q = String((b && b.q) || "").toLowerCase().slice(0, 100), root = safe(b.dir); if (q.length < 2) return { entries: [] };
