@@ -22,6 +22,7 @@
   const drafts = () => NX.data("mail-drafts", []) || [], setDrafts = (L) => NX.setData("mail-drafts", L.slice(0, 200));
   const I = (d, s) => `<svg class="ico" viewBox="0 0 48 48" width="${s || 18}" height="${s || 18}" aria-hidden="true">${d}</svg>`, ST = 'fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"';
   const IC = {
+    clock: `<circle cx="24" cy="24" r="16" ${ST}/><path d="M24 15v10l7 4" ${ST}/>`,
     inbox: `<path d="M8 27l5-15h22l5 15v10H8z M8 27h10l2 4h8l2-4h10" ${ST}/>`, sent: `<path d="M7 24L41 9l-9 31-8-12z M24 28l17-19" ${ST}/>`, drafts: `<path d="M11 39h26 M13 31l18-18 5 5-18 18-7 2z" ${ST}/>`,
     archive: `<path d="M8 11h32v8H8z M11 19v19h26V19 M20 26h8" ${ST}/>`, junk: `<circle cx="24" cy="24" r="15" ${ST}/><path d="M13 13l22 22" ${ST}/>`, trash: `<path d="M12 15h24M19 15v-3h10v3M15 15l2 22h14l2-22" ${ST}/>`,
     folder: `<path d="M7 14a3 3 0 013-3h9l4 4h15a3 3 0 013 3v17a3 3 0 01-3 3H10a3 3 0 01-3-3z" ${ST}/>`, reply: `<path d="M20 12L8 23l12 11 M8 23h18a14 14 0 0114 14" ${ST}/>`, replyall: `<path d="M24 12L12 23l12 11 M14 12L3 23l11 11 M12 23h16a13 13 0 0113 13" ${ST}/>`,
@@ -63,6 +64,22 @@
     const w = NX.wins && NX.wins.get && NX.wins.get("mail"); if (w && w.el && w.el.classList.contains("active") && document.hasFocus()) return;
     NX.toast(n > 1 ? n + " new emails. The newest is from " + f.from + ": " + (f.subject || "(no subject)") : "New email from " + f.from + ": " + (f.subject || "(no subject)"), () => NX.open("mail", { show: { id: d.id, uid: f.uid } })); };
 
+  // 5.0.6: Send later. A draft with sendAt goes out by itself at that time while Nebulux OS is on; if the computer was off then,
+  // it goes out soon after the next start. One that can't be sent becomes a plain draft again, and you're told.
+  const payloadOf = (d) => ({ id: d.acct, to: d.to, cc: d.cc, bcc: d.bcc, subject: d.subject, html: d.html, files: d.files, inReplyTo: d.inReplyTo, references: d.references, replyTo: d.replyTo, fwd: d.fwd && !d.fwd.none ? { folder: d.fwd.folder, uid: d.fwd.uid, files: d.fwd.files } : null });
+  const sendWhen = (t) => new Date(t).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  let laterBusy = false;
+  NX.mailLaterTick = async () => { if (laterBusy || !NX.me) return 0; const editing = NX.mailEditing ? NX.mailEditing() : null, due = drafts().filter((x) => x.sendAt && x.sendAt <= Date.now() && x.id !== editing); if (!due.length) return 0; laterBusy = true; let n = 0;
+    try { for (const d of due) { try { await NX.api("POST", "/mail/send", payloadOf(d)); n++; setDrafts(drafts().filter((x) => x.id !== d.id)); remember([...(d.to || []), ...(d.cc || []), ...(d.bcc || [])]); NX.toast("Sent the email you scheduled: " + (d.subject || "(no subject)"), () => NX.open("mail")); }
+      catch (e) { setDrafts(drafts().map((x) => (x.id === d.id ? Object.assign({}, x, { sendAt: 0 }) : x))); NX.toast("A scheduled email wasn't sent: " + e.message + " It's kept in Drafts.", () => NX.open("mail", { draft: d.id })); } }
+      document.dispatchEvent(new CustomEvent("nx:mail-later")); } finally { laterBusy = false; } return n; };
+  setInterval(() => NX.mailLaterTick().catch(() => {}), 30000); setTimeout(() => NX.mailLaterTick().catch(() => {}), 8000);
+  // the times to pick from, like Outlook: later today, tomorrow morning and afternoon, Monday morning
+  const laterChoices = (now) => { now = now || new Date(); const at = (dd, h) => { const x = new Date(now); x.setDate(x.getDate() + dd); x.setHours(h, 0, 0, 0); return +x; }, L = [];
+    if (now.getHours() < 17) L.push(["This evening", at(0, 18)]); L.push(["Tomorrow morning", at(1, 8)], ["Tomorrow afternoon", at(1, 13)]);
+    const toMon = ((8 - now.getDay()) % 7) || 7; if (toMon > 1) L.push(["Monday morning", at(toMon, 8)]); return L; };
+  NX.mailLaterChoices = laterChoices;
+
   NX.apps.mail = { name: "Mail", icon: "mail", builtIn: true, category: "Productivity", rating: "4.7", size: "2 MB", w: 1180, h: 720, minW: 360, minH: 420,
     desc: "Your email from Gmail, Yahoo, iCloud and more, in one app. Pictures from the web wait until you say so, and drafts are kept as you type.",
     open(body, win, o) {
@@ -96,7 +113,7 @@
       const drawList = () => {
         const L = list.filter((m) => filter === "all" || (filter === "unread" ? !m.seen : m.flagged)), d = set(); let g = "", h = "";
         const F = cur && fOf(cur.id, cur.folder), sp = F ? F.special : "", local = sp === "drafts" ? drafts().filter((x) => x.acct === cur.id) : [];
-        if (local.length && !q) { h += `<h6 class="ml-g">On this computer</h6>` + local.map((x) => `<div class="ml-m draft" role="option" data-draft="${x.id}" tabindex="-1"><i class="ml-av" style="background:${colorOf(x.to && x.to[0] ? x.to[0].email : "")}">${ic("drafts", 16)}</i><div class="ml-mt"><div class="ml-m1"><b>${esc((x.to || []).map(who).join(", ") || "(no one yet)")}</b><time>${esc(when(x.at))}</time></div><div class="ml-m2"><span class="dr">Draft</span> ${esc(x.subject || "(no subject)")}</div><div class="ml-m3">${esc(NX.fs && x.text ? x.text.slice(0, 120) : "")}</div></div></div>`).join(""); }
+        if (local.length && !q) { h += `<h6 class="ml-g">On this computer</h6>` + local.map((x) => `<div class="ml-m draft" role="option" data-draft="${x.id}" tabindex="-1"><i class="ml-av" style="background:${colorOf(x.to && x.to[0] ? x.to[0].email : "")}">${ic("drafts", 16)}</i><div class="ml-mt"><div class="ml-m1"><b>${esc((x.to || []).map(who).join(", ") || "(no one yet)")}</b><time>${esc(when(x.at))}</time></div><div class="ml-m2">${x.sendAt ? `<span class="dr later">Sends ${esc(sendWhen(x.sendAt))}</span>` : `<span class="dr">Draft</span>`} ${esc(x.subject || "(no subject)")}</div><div class="ml-m3">${esc(NX.fs && x.text ? x.text.slice(0, 120) : "")}</div></div></div>`).join(""); }
         for (const m of L) { const gg = groupOf(m.date); if (gg !== g && !q) { g = gg; h += `<h6 class="ml-g">${esc(g)}</h6>`; }
           const person = sp === "sent" || sp === "drafts" ? m.to[0] || m.from : m.from, ppl = sp === "sent" || sp === "drafts" ? m.to.map(who).join(", ") : who(m.from);
           h += `<div class="ml-m${m.seen ? "" : " new"}${sel.has(m.uid) ? " on" : ""}${m.flagged ? " flg" : ""}" role="option" aria-selected="${sel.has(m.uid)}" data-uid="${m.uid}" draggable="true" tabindex="-1">
@@ -194,7 +211,8 @@
         if (!accts.length) return addAccount(); p = p || {}; if (cmp) cmp.saveNow();
         const d = p.draft || { id: "d" + Date.now().toString(36), acct: p.acct || (cur && cur.id) || accts[0].id, to: p.to || [], cc: p.cc || [], bcc: p.bcc || [], subject: p.subject || "", html: p.html != null ? p.html : "<br>" + sig(acc((cur && cur.id) || accts[0].id)), files: p.files || [], fwd: p.fwd || null, inReplyTo: p.inReplyTo || "", references: p.references || "", replyTo: p.replyTo || null };
         open = null; views++; body.classList.add("reading"); body.classList.remove("navo");
-        pane.innerHTML = `<form class="ml-cmp" autocomplete="off"><div class="ml-rt"><button class="ml-ib ml-bk" type="button" data-c="close" title="Back" aria-label="Back">${ic("back")}</button><button class="ml-send" type="submit">${ic("sent", 16)}<span>Send</span></button><button class="ml-tb" type="button" data-c="attach">${ic("attach", 16)}<span>Attach</span></button><button class="ml-tb" type="button" data-c="discard">${ic("trash", 16)}<span>Discard</span></button><span class="ml-saved" aria-live="polite"></span></div>
+        pane.innerHTML = `<form class="ml-cmp" autocomplete="off"><div class="ml-rt"><button class="ml-ib ml-bk" type="button" data-c="close" title="Back" aria-label="Back">${ic("back")}</button><button class="ml-send" type="submit">${ic("sent", 16)}<span>Send</span></button><button class="ml-tb" type="button" data-c="sendat" title="Send later" aria-label="Send later">${ic("clock", 16)}<span>Send later</span></button><button class="ml-tb" type="button" data-c="attach">${ic("attach", 16)}<span>Attach</span></button><button class="ml-tb" type="button" data-c="discard">${ic("trash", 16)}<span>Discard</span></button><span class="ml-saved" aria-live="polite"></span></div>
+          <div class="ml-later" ${d.sendAt ? "" : "hidden"}>${ic("clock", 16)}<span>Sends by itself ${d.sendAt ? esc(sendWhen(d.sendAt)) : ""}.</span><button type="button" class="ml-lnk" data-c="unlater">Don't send it later</button></div>
           <div class="ml-cs">${accts.length > 1 ? `<div class="ml-cf"><label>From</label><select data-k="acct" aria-label="From">${accts.map((a) => `<option value="${a.id}"${a.id === d.acct ? " selected" : ""}>${esc(a.name)} (${esc(a.email)})</option>`).join("")}</select></div>` : ""}
           ${["to", "cc", "bcc"].map((k) => `<div class="ml-cf" data-row="${k}"${k !== "to" && !d[k].length ? " hidden" : ""}><label for="ml-${k}-${d.id}">${k === "to" ? "To" : k === "cc" ? "Cc" : "Bcc"}</label><div class="ml-chips" data-k="${k}"><input id="ml-${k}-${d.id}" type="text" aria-label="${k === "to" ? "To" : k === "cc" ? "Cc" : "Bcc"}" spellcheck="false"></div>${k === "to" ? `<button type="button" class="ml-lnk" data-c="ccbcc">Cc and Bcc</button>` : ""}</div>`).join("")}
           <input class="ml-sj" type="text" placeholder="Add a subject" aria-label="Subject" maxlength="400" value="${esc(d.subject)}">
@@ -212,7 +230,7 @@
         const later = () => { saved.textContent = ""; clearTimeout(timer); timer = setTimeout(saveNow, 900); };
         const saveNow = () => { if (gone) return; clearTimeout(timer); d.subject = sj.value; d.html = ed.innerHTML; d.text = ed.innerText.slice(0, 400); d.at = Date.now(); const empty = !d.to.length && !d.cc.length && !d.subject && !ed.innerText.trim() && !d.files.length;
           const L = drafts().filter((x) => x.id !== d.id); if (!empty) L.unshift(JSON.parse(JSON.stringify(d))); setDrafts(L); if (!empty) saved.textContent = "Draft kept " + (NX.fmtTime ? NX.fmtTime(new Date()) : ""); drawNav(); };
-        cmp = { saveNow, d };
+        cmp = { saveNow, d }; NX.mailEditing = () => (alive && cmp ? cmp.d.id : null);
         const close = () => { saveNow(); gone = true; cmp = null; open = null; showEmpty(); if (cur && fOf(cur.id, cur.folder) && fOf(cur.id, cur.folder).special === "drafts") drawList(); };
         const showSug = (k, inp) => { const L = suggest(inp.value.trim()); if (!L.length) { sug.hidden = true; return; } const r = inp.getBoundingClientRect(), fr = f.getBoundingClientRect();
           sug.innerHTML = L.map((a, i) => `<button type="button" role="option" data-s="${i}" class="${i === 0 ? "on" : ""}"><i class="ml-av" style="background:${colorOf(a.email)}">${esc(ini(a))}</i><span><b>${esc(a.name || a.email)}</b><small>${esc(a.email)}</small></span></button>`).join(""); sug.hidden = false;
@@ -246,11 +264,24 @@
           else if (k === "ccbcc") { f.querySelectorAll("[data-row=cc],[data-row=bcc]").forEach((r) => (r.hidden = false)); c.hidden = true; f.querySelector("[data-row=cc] input").focus(); }
           else if (k === "attach") { const p = await NX.pick(body, { title: "Attach a file" }); if (p) { d.files.push(p); att(); later(); } }
           else if (k === "discard") { const ask = !(!d.to.length && !sj.value && !ed.innerText.trim()) ? await NX.ask(body, { title: "Throw this draft away?", text: "", ok: "Discard" }) : true; if (!ask) return; gone = true; setDrafts(drafts().filter((x) => x.id !== d.id)); cmp = null; showEmpty(); drawNav(); if (cur) drawList(); } };
-        f.onsubmit = async (e) => { e.preventDefault(); f.querySelectorAll(".ml-chips input").forEach((inp) => { if (inp.value.trim()) { take(inp.parentElement.dataset.k, inp.value); inp.value = ""; } });
-          const all = [...d.to, ...d.cc, ...d.bcc]; if (!all.length) { NX.toast("Add someone to send it to."); f.querySelector("[data-row=to] input").focus(); return; }
-          const bad = all.find((a) => !okMail(a.email)); if (bad) { NX.toast(`"${bad.email}" isn't an email address.`); return; }
-          if (!sj.value.trim() && !(await NX.ask(body, { title: "Send it without a subject?", text: "", ok: "Send" }))) return;
-          if (/\b(attached|attachment|i've attached|see attached)\b/i.test(sj.value + " " + ed.innerText.split(/\n-{2,}|\nFrom: /)[0]) && !d.files.length && !(d.fwd && !d.fwd.none) && !(await NX.ask(body, { title: "Did you mean to attach a file?", text: "The email talks about an attachment, but nothing is attached.", ok: "Send anyway" }))) return;
+        // the checks before sending, now or later
+        const ready = async () => { f.querySelectorAll(".ml-chips input").forEach((inp) => { if (inp.value.trim()) { take(inp.parentElement.dataset.k, inp.value); inp.value = ""; } });
+          const all = [...d.to, ...d.cc, ...d.bcc]; if (!all.length) { NX.toast("Add someone to send it to."); f.querySelector("[data-row=to] input").focus(); return null; }
+          const bad = all.find((a) => !okMail(a.email)); if (bad) { NX.toast(`"${bad.email}" isn't an email address.`); return null; }
+          if (!sj.value.trim() && !(await NX.ask(body, { title: "Send it without a subject?", text: "", ok: "Send" }))) return null;
+          if (/\b(attached|attachment|i've attached|see attached)\b/i.test(sj.value + " " + ed.innerText.split(/\n-{2,}|\nFrom: /)[0]) && !d.files.length && !(d.fwd && !d.fwd.none) && !(await NX.ask(body, { title: "Did you mean to attach a file?", text: "The email talks about an attachment, but nothing is attached.", ok: "Send anyway" }))) return null;
+          return all; };
+        const sendAt = (t) => { d.sendAt = t; saveNow(); gone = true; cmp = null; showEmpty(); drawNav(); if (cur && fOf(cur.id, cur.folder) && fOf(cur.id, cur.folder).special === "drafts") drawList();
+          NX.toast("It'll be sent " + sendWhen(t) + ". Until then it waits in Drafts."); };
+        const pickWhen = () => new Promise((done) => { const el = document.createElement("div"); el.className = "nx-ask"; const t0 = new Date(Date.now() + 3600000), pad = (n) => String(n).padStart(2, "0"), v = (x) => x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate()) + "T" + pad(x.getHours()) + ":" + pad(x.getMinutes());
+          el.innerHTML = `<form class="nx-ask-card ml-when" role="dialog" aria-label="Pick a date and time"><b>Pick a date and time</b><p>It goes out by itself then. If this computer is off, it goes out soon after it starts.</p><input type="datetime-local" required value="${v(t0)}" min="${v(new Date())}" aria-label="Date and time"><p class="ml-msg" role="alert"></p><div><button type="button" class="btn" data-x="1">Cancel</button><button type="submit" class="btn pri">Schedule</button></div></form>`;
+          body.appendChild(el); const i = el.querySelector("input"), end = (x) => { el.remove(); done(x); }; el.querySelector("[data-x]").onclick = () => end(null); el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); end(null); } });
+          el.querySelector("form").onsubmit = (e) => { e.preventDefault(); const t = new Date(i.value).getTime(); if (!isFinite(t) || t < Date.now() + 30000) { el.querySelector(".ml-msg").textContent = "Pick a time that hasn't come yet."; return; } end(t); }; setTimeout(() => i.focus(), 30); });
+        f.addEventListener("click", async (e) => { const c = e.target.closest("[data-c=sendat],[data-c=unlater]"); if (!c) return; e.stopPropagation();
+          if (c.dataset.c === "unlater") { d.sendAt = 0; f.querySelector(".ml-later").hidden = true; saveNow(); NX.toast("It won't be sent by itself. It stays in Drafts."); return; }
+          if (!(await ready())) return; const r = c.getBoundingClientRect();
+          NX.menu(r.left, r.bottom + 4, [...laterChoices().map(([n, t]) => [n + ", " + sendWhen(t), () => sendAt(t), "clock"]), ["", null], ["Pick a date and time...", async () => { const t = await pickWhen(); if (t) sendAt(t); }, "calendar"]]); }, true);
+        f.onsubmit = async (e) => { e.preventDefault(); const all = await ready(); if (!all) return;
           saveNow(); gone = true; cmp = null; const payload = { id: d.acct, to: d.to, cc: d.cc, bcc: d.bcc, subject: sj.value, html: ed.innerHTML, files: d.files, inReplyTo: d.inReplyTo, references: d.references, replyTo: d.replyTo, fwd: d.fwd && !d.fwd.none ? { folder: d.fwd.folder, uid: d.fwd.uid, files: d.fwd.files } : null };
           showEmpty(); const wait = Math.max(0, +set().undo || 0); let undone = false;
           const go = async () => { if (undone) return; try { await NX.api("POST", "/mail/send", payload); setDrafts(drafts().filter((x) => x.id !== d.id)); remember(all); NX.toast("Sent."); if (alive) { drawNav(); if (cur) { const F = fOf(cur.id, cur.folder); if (F && /sent|drafts/.test(F.special)) refresh(); } } }
@@ -347,13 +378,13 @@
         if (e.key === "Insert") { e.preventDefault(); act("flag", sel.size ? [...sel] : [now]); return; } if (e.key === "Backspace" && body.classList.contains("one") && open) { open = null; body.classList.remove("reading"); } };
       body.addEventListener("keydown", keys);
       const onMail = (e) => { const d = e.detail; if (cur && cur.id === d.id && cur.folder === "INBOX" && !q) refresh(); else if (fold[d.id]) loadFolders(d.id); };
-      document.addEventListener("nx:mail", onMail);
+      document.addEventListener("nx:mail", onMail); const onLater = () => { if (!alive) return; drawNav(); if (cur && !cmp && fOf(cur.id, cur.folder) && fOf(cur.id, cur.folder).special === "drafts") drawList(); }; document.addEventListener("nx:mail-later", onLater);
       const opts = async (o2) => { o2 = o2 || {}; if (!accts.length && (o2.to || o2.files || o2.compose)) { NX.toast("Add an email account first."); return; }
         if (o2.draft) { const d = drafts().find((x) => x.id === o2.draft); if (d) return compose({ draft: d }); }
         if (o2.to || o2.files || o2.compose || o2.subject) return compose({ to: (o2.to ? (Array.isArray(o2.to) ? o2.to : [o2.to]) : []).map((x) => (typeof x === "string" ? parseAddr(x) : x)), subject: o2.subject || "", files: o2.files || [], html: o2.text ? esc(o2.text).replace(/\n/g, "<br>") + "<br>" + sig(acc((cur && cur.id) || accts[0].id)) : undefined });
         if (o2.show && acc(o2.show.id)) { if (!cur || cur.id !== o2.show.id || cur.folder !== "INBOX") await pickFolder(o2.show.id, "INBOX"); else await refresh(); sel.clear(); sel.add(o2.show.uid); drawList(); read(o2.show.uid); } };
       win.onopts = opts;
-      win.onclose = () => { alive = false; ro.disconnect(); document.removeEventListener("nx:mail", onMail); if (cmp) cmp.saveNow(); };
+      win.onclose = () => { alive = false; ro.disconnect(); document.removeEventListener("nx:mail", onMail); document.removeEventListener("nx:mail-later", onLater); if (cmp) cmp.saveNow(); };
       const start = async () => {
         try { const r = await NX.api("GET", "/mail/accounts"); accts = r.accounts; presets = r.presets; } catch (e) { pane.innerHTML = `<div class="ml-none"><p>${esc(e.message)}</p></div>`; return; }
         body.classList.toggle("noacc", !accts.length); drawNav(); if (!accts.length) { box.innerHTML = ""; $(".ml-ft").textContent = ""; return addAccount(); }

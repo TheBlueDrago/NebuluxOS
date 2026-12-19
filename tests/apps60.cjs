@@ -1445,6 +1445,48 @@ async function part(b, name, fn) {
     ok(await until(() => [...document.querySelectorAll("[data-lockpic] option")].some((o) => o.value === "own" && o.selected)), "Settings lists My own picture and shows it picked");
     await p.evaluate((b) => { NX.closeAll(); if (b.c) NX.setData("wall-custom", b.c); NX.setPref("wallpaper", b.w); NX.setPref("lockPic", b.l == null ? "match" : b.l); }, before);
   });
+  await part(b, "Mail Send later", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const H0 = await p.evaluate(() => ({ "x-nx": window.NX_NATIVE.token, "Content-Type": "application/json" })), A = ".win[data-app=mail] ";
+    await p.evaluate(async (h) => { NX.closeAll(); NX.setData("mail-set", { undo: 0 }); NX.setData("mail-drafts", []); const j = await (await fetch("/api/mail/accounts", { headers: h })).json(); for (const a of j.accounts) await fetch("/api/mail/remove", { method: "POST", headers: h, body: JSON.stringify({ id: a.id }) });
+      await fetch("/api/fake/mail-reset", { method: "POST", headers: h, body: "{}" }); await fetch("/api/mail/add", { method: "POST", headers: h, body: JSON.stringify({ email: "ada@nebulux.test", pass: "nebula1", name: "Ada" }) }); }, H0);
+    // the choices: Monday morning only when Monday isn't tomorrow; this evening only before 5 PM
+    const ch = await p.evaluate(() => [NX.mailLaterChoices(new Date(2026, 11, 18, 10)).map((x) => x[0]), NX.mailLaterChoices(new Date(2026, 11, 20, 19)).map((x) => x[0])]);
+    ok(ch[0].join() === "This evening,Tomorrow morning,Tomorrow afternoon,Monday morning" && ch[1].join() === "Tomorrow morning,Tomorrow afternoon", "the times to pick from fit the day", ch);
+    await p.evaluate(() => NX.open("mail", { compose: true, to: [{ name: "", email: "ada@nebulux.test" }], subject: "Later hello" })); await until(() => !!document.querySelector(".win[data-app=mail] .ml-cmp [data-c=sendat]"), 8000);
+    await p.evaluate((A) => { document.querySelector(A + ".ml-ed").innerHTML = "See you soon"; document.querySelector(A + ".ml-ed").dispatchEvent(new Event("input")); }, A);
+    await p.click(A + "[data-c=sendat]"); await until(() => !document.querySelector("#ctx").hidden);
+    const items = await p.evaluate(() => [...document.querySelectorAll("#ctx button")].map((b) => b.textContent.trim()));
+    ok(items.some((t) => /Tomorrow morning, .*8:00/.test(t)) && items.some((t) => /Pick a date and time/.test(t)), "Send later lists times and Pick a date and time", items);
+    // a time that has passed is turned down
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /Pick a date/.test(b.textContent)).click()); await until(() => !!document.querySelector(".ml-when"));
+    await p.evaluate(() => { const i = document.querySelector(".ml-when input"); i.removeAttribute("min"); i.value = "2020-01-01T08:00"; document.querySelector(".ml-when").requestSubmit(); }); await wait(150);
+    ok(await p.evaluate(() => /hasn't come yet/.test(document.querySelector(".ml-when .ml-msg").textContent)), "a time that has passed is turned down");
+    await p.evaluate(() => { const i = document.querySelector(".ml-when input"), t = new Date(Date.now() + 2 * 864e5), pad = (n) => String(n).padStart(2, "0"); i.value = t.getFullYear() + "-" + pad(t.getMonth() + 1) + "-" + pad(t.getDate()) + "T09:30"; document.querySelector(".ml-when").requestSubmit(); }); await wait(300);
+    const d1 = await p.evaluate(() => NX.data("mail-drafts", []).find((x) => x.subject === "Later hello"));
+    ok(d1 && d1.sendAt > Date.now() && new Date(d1.sendAt).getHours() === 9 && new Date(d1.sendAt).getMinutes() === 30, "it's kept in Drafts with the time to send", d1 && d1.sendAt);
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((t) => /It'll be sent .* waits in Drafts/.test(t.textContent))), "a note says when it goes out");
+    // it shows in Drafts as Sends ..., and opening it shows the bar
+    await p.evaluate((A) => document.querySelector(A + '.ml-f[data-f="Drafts"]').click(), A);
+    ok(await until(() => [...document.querySelectorAll(".win[data-app=mail] .ml-m.draft")].some((r) => /Sends .*9:30/.test(r.textContent) && /Later hello/.test(r.textContent)), 8000), "Drafts shows Sends and the time");
+    await p.evaluate((A) => document.querySelector(A + ".ml-m.draft").click(), A); await until(() => !!document.querySelector(".win[data-app=mail] .ml-cmp"));
+    ok(await p.evaluate((A) => { const l = document.querySelector(A + ".ml-later"); return l && !l.hidden && /Sends by itself/.test(l.textContent); }, A), "an opened scheduled email says it sends by itself");
+    // while it's open it doesn't go out
+    await p.evaluate(() => { const L = NX.data("mail-drafts", []); L.forEach((x) => { if (x.sendAt) x.sendAt = Date.now() - 1000; }); NX.setData("mail-drafts", L); });
+    ok(await p.evaluate(async () => (await NX.mailLaterTick()) === 0), "an email that's open to change isn't sent");
+    await p.click(A + "[data-c=unlater]"); await wait(200);
+    ok(await p.evaluate(() => !NX.data("mail-drafts", []).find((x) => x.subject === "Later hello").sendAt), "Don't send it later makes it a plain draft");
+    // schedule again, then the time comes
+    await p.click(A + "[data-c=sendat]"); await until(() => !document.querySelector("#ctx").hidden);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /Tomorrow afternoon/.test(b.textContent)).click()); await wait(300);
+    ok(await p.evaluate(() => { const x = NX.data("mail-drafts", []).find((x) => x.subject === "Later hello"); return x && new Date(x.sendAt).getHours() === 13; }), "Tomorrow afternoon is 1:00 PM");
+    await p.evaluate(() => { const L = NX.data("mail-drafts", []); L.forEach((x) => { if (x.sendAt) x.sendAt = Date.now() - 1000; }); NX.setData("mail-drafts", L); });
+    ok(await p.evaluate(async () => (await NX.mailLaterTick()) === 1), "when the time comes it's sent");
+    ok(await p.evaluate(() => !NX.data("mail-drafts", []).some((x) => x.subject === "Later hello")), "and it leaves Drafts");
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((t) => /Sent the email you scheduled: Later hello/.test(t.textContent))), "a note says it was sent");
+    await p.evaluate(async (h) => { NX.closeAll(); const j = await (await fetch("/api/mail/accounts", { headers: h })).json(); for (const a of j.accounts) await fetch("/api/mail/remove", { method: "POST", headers: h, body: JSON.stringify({ id: a.id }) }); NX.setData("mail-drafts", []); }, H0);
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
