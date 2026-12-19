@@ -1401,6 +1401,33 @@ async function part(b, name, fn) {
     await p.evaluate(async () => { await NX.kbLang.setOpts([]); NX.closeAll(); });
     k = await kb(); ok(k.options.length === 0, "and they can all be turned off", k);
   });
+  await part(b, "Photos Make a collage", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const W = ".win[data-app=photos] ";
+    const made = await p.evaluate(async () => { NX.closeAll(); const P = await NX.folder("Pictures"), out = [];
+      for (const [i, col] of [["1", "#e02020"], ["2", "#20c040"], ["3", "#2040e0"], ["4", "#f0d020"]]) { const c = document.createElement("canvas"); c.width = 800; c.height = 600; const g = c.getContext("2d"); g.fillStyle = col; g.fillRect(0, 0, 800, 600); const r = await NX.fs.upload(P, "coltest-" + i + ".png", await new Promise((ok) => c.toBlob(ok, "image/png"))); out.push(r.path); }
+      for (const e of (await NX.fs.list(P)).entries) if (/^Collage /.test(e.name)) await NX.fs.remove([e.path], true); NX.open("photos"); return out; });
+    ok(made.length === 4, "four pictures to put together");
+    ok(await until((W) => document.querySelectorAll(W + ".ph-tile").length >= 4 && !!document.querySelector(W + ".ph-sb input"), 10000, W), "Photos shows them");
+    await p.evaluate((W) => { const s = document.querySelector(W + ".ph-sb input"); s.value = "coltest"; s.dispatchEvent(new Event("input")); }, W);
+    ok(await until((W) => document.querySelectorAll(W + ".ph-tile").length === 4, 6000, W), "searching finds the four");
+    await p.evaluate((W) => { document.querySelector(W + "[data-p=pick]").click(); document.querySelectorAll(W + ".ph-tile").forEach((t) => t.click()); }, W);
+    ok(await until((W) => !!document.querySelector(W + "[data-s=collage]"), 4000, W), "picked pictures have Make a collage");
+    await p.evaluate((W) => document.querySelector(W + "[data-s=collage]").click(), W);
+    ok(await until(() => { const s = document.querySelector('.col [data-cx="save"]'); return s && !s.disabled; }, 10000), "the collage window gets the pictures ready");
+    await p.evaluate(() => { document.querySelector('[data-cl="row"]').click(); document.querySelector('[data-cs="wide"]').click(); const g = document.querySelector('[data-co="gap"]'); g.value = "0"; g.dispatchEvent(new Event("input", { bubbles: true })); });
+    const pv = await p.evaluate(() => { const c = document.querySelector(".col canvas"); return [c.width, c.height]; });
+    ok(pv[0] === 600 && pv[1] === 338, "the preview changes to the wide shape", pv);
+    await p.evaluate(() => document.querySelector('.col [data-cx="save"]').click());
+    ok(await until(() => !document.querySelector(".col")), "Save closes it");
+    const r = await p.evaluate(async () => { const P = await NX.folder("Pictures"), e = (await NX.fs.list(P)).entries.find((x) => /^Collage \d{4}-\d\d-\d\d\.jpg$/.test(x.name)); if (!e) return null;
+      const bm = await createImageBitmap(await (await fetch(await NX.fs.url(e.path))).blob()), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"); g.drawImage(bm, 0, 0);
+      const at = (x) => { const d = g.getImageData(x, 675, 1, 1).data; return d[0] > 180 && d[1] < 90 && d[2] < 90 ? "red" : d[1] > 150 && d[0] < 90 && d[2] < 110 ? "green" : d[2] > 180 && d[0] < 90 ? "blue" : d[0] > 200 && d[1] > 170 && d[2] < 90 ? "yellow" : [...d].join(","); };
+      return { name: e.name, w: bm.width, h: bm.height, cols: [300, 900, 1500, 2100].map(at), path: e.path }; });
+    ok(r && r.w === 2400 && r.h === 1350, "a wide collage is saved in Pictures", r);
+    ok(r && [...r.cols].sort().join() === "blue,green,red,yellow", "all four pictures are in it, side by side", r && r.cols);
+    await p.evaluate(async (L) => { await NX.fs.remove(L, true); NX.closeAll(); }, [...made, ...(r ? [r.path] : [])]);
+  });
   await part(b, "Restore points", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     await p.evaluate(() => { NX.closeAll(); NX.set("rpoints:" + NX.me.id, []); NX.setPref("theme", "dark"); NX.setPref("accent", "#7c5cff"); });
