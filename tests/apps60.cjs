@@ -1812,6 +1812,24 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => !document.getElementById("nx-autoplay") && !document.querySelector(".win[data-app=files]")), "and nothing opens");
     await p.evaluate(() => { NX.closeAll(); NX.setData("autoplay", null); });
   });
+  await part(b, "Paint Gridlines", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.setData("pt-grid", null); NX.open("paint"); });
+    const W = ".win[data-app=paint] ";
+    ok(await until((W) => !!document.querySelector(W + ".pt-page"), 6000, W), "Paint opens");
+    ok(await p.evaluate((W) => !document.querySelector(W + ".pt-page").classList.contains("pt-grid"), W), "no gridlines to start with");
+    await p.evaluate((W) => document.querySelector(W + '[data-t="grid"]').click(), W); await wait(150);
+    const g = await p.evaluate((W) => { const pg = document.querySelector(W + ".pt-page"), o = document.querySelector(W + ".pt-over"); return { on: pg.classList.contains("pt-grid"), bg: getComputedStyle(o).backgroundImage, pressed: document.querySelector(W + '[data-t="grid"]').getAttribute("aria-pressed"), gs: pg.style.getPropertyValue("--gs") }; }, W);
+    ok(g.on && /linear-gradient/.test(g.bg) && g.pressed === "true", "the Gridlines button draws a grid over the picture", g);
+    // zoomed far in, one line per pixel
+    await p.evaluate((W) => { for (let k = 0; k < 12; k++) document.querySelector(W + '[data-t="zin"]').click(); }, W); await wait(150);
+    const gz = await p.evaluate((W) => { const pg = document.querySelector(W + ".pt-page"); return { z: parseFloat(pg.style.getPropertyValue("--z")), gs: parseFloat(pg.style.getPropertyValue("--gs")) }; }, W);
+    ok(gz.z >= 6 && Math.abs(gz.gs - gz.z) < 0.01, "zoomed far in, there is a line between every pixel", gz);
+    await p.evaluate((W) => document.querySelector(W + `[data-t="grid"]`).focus(), W);
+    await p.keyboard.down("Control"); await p.keyboard.press("g"); await p.keyboard.up("Control"); await wait(150);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".pt-page").classList.contains("pt-grid") && NX.data("pt-grid", false) === false, W), "Ctrl + G turns them off again");
+    await p.evaluate(() => { NX.setData("pt-grid", null); NX.closeAll(); });
+  });
   await part(b, "Text cursor indicator and thickness", async (p) => {
     // a text box in a plain window: the marks sit on the text cursor, and follow it
     await p.evaluate(() => { NX.closeAll(); NX.setPref("caretInd", true); NX.setPref("caretSize", 4); NX.setPref("caretColor", "#2fd36a");
