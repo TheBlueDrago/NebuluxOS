@@ -1620,8 +1620,8 @@ async function part(b, name, fn) {
   await part(b, "Snap bar", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     await p.evaluate(() => { NX.closeAll(); NX.open("notepad"); });
-    ok(await until(() => !!document.querySelector(".win[data-app=notepad] .titlebar")), "Notepad is open");
-    const t = await p.evaluate(() => { const r = document.querySelector(".win[data-app=notepad] .titlebar").getBoundingClientRect(); return { x: r.left + 80, y: r.top + r.height / 2, cx: innerWidth / 2 }; });
+    ok(await until(() => !!document.querySelector(".win[data-app=notepad] .wt")), "Notepad is open");
+    const t = await p.evaluate(() => { const r = document.querySelector(".win[data-app=notepad] .wt").getBoundingClientRect(); return { x: r.left + 80, y: r.top + r.height / 2, cx: innerWidth / 2 }; });
     await p.mouse.move(t.x, t.y); await p.mouse.down(); await p.mouse.move(t.x + 20, t.y + 20, { steps: 3 });
     await p.mouse.move(t.cx, 30, { steps: 8 }); await wait(200);
     ok(await p.evaluate(() => { const s = document.getElementById("snapbar"); return !!s && !s.hidden && s.querySelectorAll(".sb-l").length >= 4; }), "dragging a window to the top middle drops down the snap layouts");
@@ -1631,7 +1631,7 @@ async function part(b, name, fn) {
     await p.mouse.up(); await wait(300);
     ok(await p.evaluate(() => { const w = document.querySelector(".win[data-app=notepad]").getBoundingClientRect(), s = document.getElementById("snapbar"); return s.hidden && Math.abs(w.left) < 3 && Math.abs(w.width - innerWidth / 2) < 6; }), "letting go snaps the window to the left half, and the bar goes away");
     // dragging and letting go elsewhere doesn't snap
-    const t2 = await p.evaluate(() => { const r = document.querySelector(".win[data-app=notepad] .titlebar").getBoundingClientRect(); return { x: r.left + 80, y: r.top + r.height / 2, cx: innerWidth / 2 }; });
+    const t2 = await p.evaluate(() => { const r = document.querySelector(".win[data-app=notepad] .wt").getBoundingClientRect(); return { x: r.left + 80, y: r.top + r.height / 2, cx: innerWidth / 2 }; });
     await p.mouse.move(t2.x, t2.y); await p.mouse.down(); await p.mouse.move(t2.cx, 40, { steps: 8 }); await p.mouse.move(t2.cx, 300, { steps: 6 }); await p.mouse.up(); await wait(300);
     ok(await p.evaluate(() => document.getElementById("snapbar").hidden && !document.getElementById("snaphint").classList.contains("show")), "moving away from the bar hides it again");
     await p.evaluate(() => NX.closeAll());
