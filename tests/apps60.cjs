@@ -1692,6 +1692,47 @@ async function part(b, name, fn) {
     ok(await p.evaluate((W) => !document.querySelector(W + ".ph-view").classList.contains("ph-spotting") && !document.querySelector(W + ".ph-spotcv"), W), "Cancel ends Spot fix");
     await p.evaluate(async (path) => { await NX.fs.remove([path], true); NX.closeAll(); }, path);
   });
+  await part(b, "Photos Warmth Shadows Vignette and crop shapes", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    // a plain gray picture: warmth makes it redder, shadows lift the dark half, the vignette darkens the corners of the saved copy
+    const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 600; c.height = 400; const g = c.getContext("2d"); g.fillStyle = "#808080"; g.fillRect(0, 0, 600, 400); g.fillStyle = "#303030"; g.fillRect(0, 300, 600, 100);
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Gray tone.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
+    const W = ".win[data-app=photos] ";
+    ok(await until((W) => { const i = document.querySelector(W + ".ph-view > img"); return i && i.naturalWidth === 600 && i.offsetWidth > 100; }, 8000, W), "Photos shows the picture");
+    for (let k = 0; k < 20 && !(await p.evaluate((W) => !!document.querySelector(W + ".ph-ed"), W)); k++) { await p.evaluate((W) => { const e = document.querySelector(W + "[data-p=edit]"); if (e) e.click(); }, W); await wait(300); }
+    const has = await p.evaluate((W) => ["hl", "sh", "w", "vg"].map((k) => !!document.querySelector(W + `[data-ed="${k}"]`)), W);
+    ok(has.every(Boolean), "Edit has Highlights, Shadows, Warmth and Vignette", has);
+    const set = (k, val) => p.evaluate((W, k, val) => { const r = document.querySelector(W + `[data-ed="${k}"]`); r.value = val; r.dispatchEvent(new Event("input", { bubbles: true })); return r.previousElementSibling.querySelector("output").textContent; }, W, k, val);
+    ok((await set("w", 40)) === "+40", "Warmth shows +40");
+    ok(await p.evaluate((W) => /url\("?#ph-tone-/.test(document.querySelector(W + ".ph-view > img").style.filter), W), "the picture on screen gets the warmth");
+    await set("sh", 40); await set("vg", 80);
+    ok(await p.evaluate((W) => !!document.querySelector(W + ".ph-vig"), W), "the vignette shows over the picture");
+    // double-click puts a slider back
+    await p.evaluate((W) => { const r = document.querySelector(W + '[data-ed="sh"]'); r.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); }, W);
+    ok(await p.evaluate((W) => document.querySelector(W + '[data-ed="sh"]').value === "0", W), "double-click puts Shadows back to 0");
+    await set("sh", 40);
+    // crop shapes show only while cropping; Square makes a square box
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="crop"]').click(), W); await wait(200);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-ratios").hidden, W), "Crop shows the crop shapes");
+    await p.evaluate((W) => document.querySelector(W + '[data-ratio="1"]').click(), W);
+    const r = await p.evaluate((W) => { const b = document.querySelector(W + ".ph-view > img").getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }, W);
+    await p.mouse.move(r.x + r.w * .1, r.y + r.h * .1); await p.mouse.down(); await p.mouse.move(r.x + r.w * .7, r.y + r.h * .5, { steps: 4 }); await p.mouse.up(); await wait(150);
+    const bx = await p.evaluate((W) => { const b = document.querySelector(W + ".ph-cbox").getBoundingClientRect(); return [b.width, b.height]; }, W);
+    ok(Math.abs(bx[0] - bx[1]) < 3 && bx[0] > 40, "Square keeps the crop box square", bx);
+    await p.evaluate((W) => document.querySelector(W + '[data-ratio="0"]').click(), W);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-cbox"), W), "changing the shape starts the crop again");
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="crop"]').click(), W);
+    // save: the copy is warmer, the shadows lighter and the corners darker
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="save"]').click(), W);
+    const out = await until(async () => { const l = await NX.fs.list(await NX.folder("Pictures")); return l.entries.some((x) => x.name === "Gray tone (edited).png"); }, 10000);
+    ok(out, "Save a copy makes Gray tone (edited).png");
+    const px = await p.evaluate(async () => { const f = (await NX.fs.list(await NX.folder("Pictures"))).entries.find((x) => x.name === "Gray tone (edited).png"); const bm = await createImageBitmap(await (await fetch(await NX.fs.url(f.path))).blob()); const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"); g.drawImage(bm, 0, 0);
+      const at = (x, y) => Array.from(g.getImageData(x, y, 1, 1).data.slice(0, 3)); return { path: f.path, mid: at(300, 150), dark: at(300, 330), corner: at(3, 3) }; });
+    ok(px.mid[0] > px.mid[2] + 10, "warmth makes the gray redder than blue", px.mid);
+    ok(px.dark[1] > 0x30 + 6, "shadows lift the dark part", px.dark);
+    ok(px.corner[1] < px.mid[1] - 25, "the vignette darkens the corners", { corner: px.corner, mid: px.mid });
+    await p.evaluate(async (a) => { await NX.fs.remove(a, true); NX.closeAll(); }, [path, px.path]);
+  });
   await part(b, "Text cursor indicator and thickness", async (p) => {
     // a text box in a plain window: the marks sit on the text cursor, and follow it
     await p.evaluate(() => { NX.closeAll(); NX.setPref("caretInd", true); NX.setPref("caretSize", 4); NX.setPref("caretColor", "#2fd36a");
