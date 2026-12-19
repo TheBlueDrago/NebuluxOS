@@ -1601,6 +1601,22 @@ async function part(b, name, fn) {
     await p.evaluate(() => { NX.setPref("startPlaces", null); NX.closeAll(); });
   });
 
+  await part(b, "Additional clocks", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("extraClocks", null); NX.open("settings", { page: "time" }); });
+    ok(await until(() => document.querySelectorAll(".win[data-app=settings] select[data-xclock]").length === 2), "Time & language has two additional clocks");
+    await p.evaluate(() => { const s = document.querySelector('.win[data-app=settings] select[data-xclock="0"]'); s.value = "Asia/Tokyo"; s.dispatchEvent(new Event("change")); const s2 = document.querySelector('.win[data-app=settings] select[data-xclock="1"]'); s2.value = "Europe/London"; s2.dispatchEvent(new Event("change")); });
+    ok(await p.evaluate(() => NX.prefs().extraClocks.join() === "Asia/Tokyo,Europe/London"), "the clocks picked are kept");
+    const c = await p.evaluate(() => NX.clockIn("Asia/Tokyo", new Date("2026-06-01T20:00:00Z")));
+    ok(c.city === "Tokyo" && /5:00|05:00/.test(c.time) && ["Today", "Tomorrow", "Yesterday"].includes(c.day) && /hours? (ahead|behind)|Same time/.test(c.ahead), "a clock knows its city, time, day and how far ahead it is", JSON.stringify(c));
+    await p.evaluate(() => { NX.closeAll(); NX.shell.closeFlyouts(); document.getElementById("tb-clock").click(); });
+    ok(await until(() => [...document.querySelectorAll("#cal .cal-ck span")].map((x) => x.textContent).join() === "Tokyo,London"), "the calendar shows Tokyo and London");
+    ok(await until(() => /Tokyo: (Today|Tomorrow|Yesterday), /.test(document.getElementById("tb-clock").title) && /London: /.test(document.getElementById("tb-clock").title), 3000), "pointing at the clock shows them too", await p.evaluate(() => document.getElementById("tb-clock").title));
+    await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setPref("extraClocks", []); document.getElementById("tb-clock").click(); });
+    ok(await until(() => !document.querySelector("#cal .cal-clocks")), "with none picked, the calendar has none");
+    await p.evaluate(() => { NX.shell.closeFlyouts(); NX.setPref("extraClocks", null); });
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));

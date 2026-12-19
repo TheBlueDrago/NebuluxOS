@@ -3424,3 +3424,4 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .ml-zz small{display:block;font-size:12px}
 .ml-zz .ml-lnk{flex:none}
 .cv-src{margin:0;color:var(--sub);font-size:11px;text-align:center;opacity:.85}
+.cal-clocks{display:flex;gap:8px;padding:0 4px 10px}.cal-ck{flex:1;display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:8px;background:var(--hover,rgba(255,255,255,.05))}.cal-ck b{font-size:16px;font-weight:600}.cal-ck span{font-size:12px}.cal-ck small{font-size:11px;color:var(--sub)}
