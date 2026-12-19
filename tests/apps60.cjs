@@ -1535,14 +1535,15 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => NX.wins.get("paint").paintTest.pixel(60, 60).every((v) => v < 40)), "and Ctrl + Z brings the speck back");
     await p.evaluate(async (path) => { const w = NX.wins.get("paint"); w.mayClose = async () => true; NX.close("paint", true); await NX.fs.remove([path], true); }, path);
   });
-  await part(b, "Photos background: blur, take out, white", async (p) => {
+  await part(b, "Photos Background tools", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
     const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 600; c.height = 400; const g = c.getContext("2d"), s = g.createLinearGradient(0, 0, 0, 400); s.addColorStop(0, "#5f8f4f"); s.addColorStop(1, "#a9c98f"); g.fillStyle = s; g.fillRect(0, 0, 600, 400);
       g.fillStyle = "#c0392b"; g.beginPath(); g.arc(300, 210, 110, 0, 7); g.fill();
       const r = await NX.fs.upload(await NX.folder("Pictures"), "Apple on grass.jpg", await new Promise((ok) => c.toBlob(ok, "image/jpeg", .95))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
     const W = ".win[data-app=photos] ";
     ok(await until((W) => { const i = document.querySelector(W + ".ph-view > img"); return i && i.naturalWidth === 600; }, 8000, W), "Photos shows the picture");
-    await p.evaluate((W) => document.querySelector(W + "[data-p=edit]").click(), W); await wait(500);
+    const edOpen = async () => { for (let k = 0; k < 20; k++) { if (await p.evaluate((W) => !!document.querySelector(W + ".ph-ed"), W)) return true; await p.evaluate((W) => { const e = document.querySelector(W + "[data-p=edit]"); if (e && !document.querySelector(W + ".ph-ed")) e.click(); }, W); await wait(300); } return false; };
+    ok(await edOpen(), "Edit opens");
     ok(await p.evaluate((W) => document.querySelectorAll(W + ".ph-bgseg [data-bg]").length === 4, W), "Edit has a Background row: As it is, Blur, Take out, White");
     const px = (W, x, y) => { const i = document.querySelector(W + ".ph-view > img"), c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return Array.from(g.getImageData(x, y, 1, 1).data); };
     await p.evaluate((W) => document.querySelector(W + '.ph-bgseg [data-bg="out"]').click(), W);
@@ -1556,7 +1557,7 @@ async function part(b, name, fn) {
     await p.evaluate((W) => document.querySelector(W + '.ph-bgseg [data-bg="out"]').click(), W);
     await until((W) => !document.querySelector(W + ".ph-ed.ph-busy") && document.querySelector(W + '.ph-bgseg [data-bg="out"]').classList.contains("on"), 10000, W); await wait(400);
     await p.evaluate((W) => document.querySelector(W + '[data-ed2="save"]').click(), W);
-    ok(await until(async () => (await NX.fs.list(await NX.folder("Pictures"))).entries.some((e) => e.name === "Apple on grass (edited).png"), 8000), "with the background taken out, the copy is a .png (so it stays see-through)");
+    ok(await until(async () => (await NX.fs.list(await NX.folder("Pictures"))).entries.some((e) => e.name === "Apple on grass (edited).png"), 8000), "with the background taken out, the copy is a .png (so it stays see-through)", await p.evaluate(async () => (await NX.fs.list(await NX.folder("Pictures"))).entries.map((e) => e.name).filter((n) => /Apple/.test(n)).concat([document.querySelector(".nx-toast, #toast") ? document.querySelector(".nx-toast, #toast").textContent : ""])));
     await p.evaluate((W) => document.querySelector(W + "[data-p=edit]") && document.querySelector(W + "[data-p=edit]").click(), W); await wait(400);
     await p.evaluate((W) => { const b = document.querySelector(W + '.ph-bgseg [data-bg="blur"]'); if (b) b.click(); }, W);
     await until((W) => !document.querySelector(W + ".ph-ed.ph-busy") && !!document.querySelector(W + '.ph-bgseg [data-bg="blur"].on'), 10000, W); await wait(300);
@@ -1572,8 +1573,9 @@ async function part(b, name, fn) {
       const r = await NX.fs.upload(await NX.folder("Pictures"), "Beach speck.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
     const W = ".win[data-app=photos] ";
     ok(await until((W) => { const i = document.querySelector(W + ".ph-view > img"); return i && i.naturalWidth === 800 && i.offsetWidth > 100; }, 8000, W), "Photos shows the picture");
-    await p.evaluate((W) => document.querySelector(W + "[data-p=edit]").click(), W); await wait(500);
-    await p.evaluate((W) => document.querySelector(W + '[data-ed2="spot"]').click(), W); await wait(200);
+    const edOpen = async () => { for (let k = 0; k < 20; k++) { if (await p.evaluate((W) => !!document.querySelector(W + ".ph-ed"), W)) return true; await p.evaluate((W) => { const e = document.querySelector(W + "[data-p=edit]"); if (e && !document.querySelector(W + ".ph-ed")) e.click(); }, W); await wait(300); } return false; };
+    ok(await edOpen(), "Edit opens");
+    await p.evaluate((W, s) => { const e = document.querySelector(W + s); if (!e) throw new Error("no " + s + " in " + (document.querySelector(W + ".ph-ed") ? "the edit pane" : "Photos (no edit pane)")); e.click(); }, W, '[data-ed2="spot"]'); await wait(200);
     ok(await p.evaluate((W) => document.querySelector(W + ".ph-view").classList.contains("ph-spotting") && !document.querySelector(W + ".ph-spotrow").hidden, W), "Spot fix turns on and shows Brush size and Undo");
     const px = (W, x, y) => { const i = document.querySelector(W + ".ph-view > img"), c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return Array.from(g.getImageData(x, y, 1, 1).data.slice(0, 3)); };
     const at = await p.evaluate((W) => { const r = document.querySelector(W + ".ph-view > img").getBoundingClientRect(); return { x: r.left + r.width * 560 / 800, y: r.top + r.height * 380 / 500 }; }, W);
@@ -1581,9 +1583,9 @@ async function part(b, name, fn) {
     ok(await until((W) => document.querySelector(W + ".ph-view > img").src.startsWith("blob:") && !document.querySelector(W + ".ph-ed.ph-busy"), 10000, W), "brushing makes a fixed picture");
     await wait(300); const fx = await p.evaluate((W, f) => { const px = eval(f); return { spot: px(W, 560, 380), sky: px(W, 300, 100), sand: px(W, 300, 400) }; }, W, "(" + px + ")");
     ok(fx.spot.every((v, k) => Math.abs(v - fx.sand[k]) < 14) && fx.sky.join() === "142,197,234", "the speck becomes sand and the sky stays", fx);
-    await p.evaluate((W) => document.querySelector(W + '[data-ed2="spotundo"]').click(), W); await wait(500);
+    await p.evaluate((W, s) => { const e = document.querySelector(W + s); if (!e) throw new Error("no " + s + " in " + (document.querySelector(W + ".ph-ed") ? "the edit pane" : "Photos (no edit pane)")); e.click(); }, W, '[data-ed2="spotundo"]'); await wait(500);
     ok(await p.evaluate((W, f) => { const px = eval(f); return px(W, 560, 380).every((v) => v < 60); }, W, "(" + px + ")"), "Undo brings the speck back");
-    await p.evaluate((W) => document.querySelector(W + '[data-ed2="cancel"]').click(), W); await wait(300);
+    await p.evaluate((W, s) => { const e = document.querySelector(W + s); if (!e) throw new Error("no " + s + " in " + (document.querySelector(W + ".ph-ed") ? "the edit pane" : "Photos (no edit pane)")); e.click(); }, W, '[data-ed2="cancel"]'); await wait(300);
     ok(await p.evaluate((W) => !document.querySelector(W + ".ph-view").classList.contains("ph-spotting") && !document.querySelector(W + ".ph-spotcv"), W), "Cancel ends Spot fix");
     await p.evaluate(async (path) => { await NX.fs.remove([path], true); NX.closeAll(); }, path);
   });
@@ -1615,7 +1617,7 @@ async function part(b, name, fn) {
   await part(b, "Stay awake", async (p) => {
     await p.evaluate(() => { NX.closeAll(); NX.setPref("screenOffMin", 1); NX.awake.set(0); });
     // nobody touches the computer for 2 minutes: the screen goes off, unless Stay awake is on
-    const idle = (on) => p.evaluate(async (on) => { const o = document.getElementById("nx-screenoff"); if (o) o.remove(); NX.awake.set(on ? -1 : 0); const real = Date.now; Date.now = () => real() + 120000; try { await NX.idleTick(); } finally { Date.now = real; } const off = !!document.getElementById("nx-screenoff"); const o2 = document.getElementById("nx-screenoff"); if (o2) o2.remove(); return off; }, on);
+    const idle = (on) => p.evaluate(async (on) => { const o = document.getElementById("nx-screenoff"); if (o) o.remove(); NX.awake.set(on ? -1 : 0); const real = Date.now, api = NX.api; let sent = false; Date.now = () => real() + 120000; NX.api = async (m, u, b) => u === "/idle" ? { ms: 200000, known: true } : u === "/screen/off" ? ((sent = true), { ok: true }) : api(m, u, b); try { await NX.idleTick(); } finally { Date.now = real; NX.api = api; } const off = sent || !!document.getElementById("nx-screenoff"); const o2 = document.getElementById("nx-screenoff"); if (o2) o2.remove(); return off; }, on);
     ok(await idle(true) === false, "with Stay awake on, the screen stays on");
     ok(await idle(false) === true, "with it off, the screen turns off as set");
     await p.evaluate(() => NX.shell.closeFlyouts()); await p.click("#tb-qs"); await wait(400);

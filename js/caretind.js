@@ -46,7 +46,7 @@
     const c = where(); if (!c || !(c.h > 0)) { box.hidden = bar.hidden = true; last = ""; return; }
     const k = [Math.round(c.x), Math.round(c.y), Math.round(c.h), size, on, color].join(); if (k === last && !box.hidden === on) return; last = k;
     const d = Math.max(7, Math.round(c.h * 0.42));
-    box.hidden = !on; if (on) { Object.assign(box.style, { left: c.x + "px", top: c.y + "px", height: c.h + "px", "--ci": color, "--cs": d + "px" }); }
+    box.hidden = !on; if (on) { Object.assign(box.style, { left: c.x + "px", top: c.y + "px", height: c.h + "px" }); box.style.setProperty("--ci", color); box.style.setProperty("--cs", d + "px"); }
     bar.hidden = size < 2; if (size > 1) { Object.assign(bar.style, { left: c.x - Math.floor(size / 2) + "px", top: c.y + "px", width: size + "px", height: c.h + "px" }); bar.style.background = c.col || "currentColor"; bar.style.animation = "none"; void bar.offsetWidth; bar.style.animation = ""; }
   }
   const soon = () => { if (!timer) timer = requestAnimationFrame(draw); };
