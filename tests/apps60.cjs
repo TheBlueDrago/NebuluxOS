@@ -1487,6 +1487,38 @@ async function part(b, name, fn) {
     await p.evaluate(async (h) => { NX.closeAll(); const j = await (await fetch("/api/mail/accounts", { headers: h })).json(); for (const a of j.accounts) await fetch("/api/mail/remove", { method: "POST", headers: h, body: JSON.stringify({ id: a.id }) }); NX.setData("mail-drafts", []); }, H0);
   });
 
+  await part(b, "Mail Snooze", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const H0 = await p.evaluate(() => ({ "x-nx": window.NX_NATIVE.token, "Content-Type": "application/json" })), A = ".win[data-app=mail] ";
+    await p.evaluate(async (h) => { NX.closeAll(); NX.setData("mail-set", { undo: 0 }); NX.setData("mail-snooze", []); const j = await (await fetch("/api/mail/accounts", { headers: h })).json(); for (const a of j.accounts) await fetch("/api/mail/remove", { method: "POST", headers: h, body: JSON.stringify({ id: a.id }) });
+      await fetch("/api/fake/mail-reset", { method: "POST", headers: h, body: "{}" }); await fetch("/api/mail/add", { method: "POST", headers: h, body: JSON.stringify({ email: "ada@nebulux.test", pass: "nebula1", name: "Ada" }) }); }, H0);
+    const ch = await p.evaluate(() => [NX.mailSnoozeChoices(new Date(2026, 11, 16, 10)).map((x) => x[0]), NX.mailSnoozeChoices(new Date(2026, 11, 19, 22)).map((x) => x[0])]);
+    ok(ch[0].join() === "Later today,Tomorrow,This weekend,Next week" && ch[1].join() === "Tomorrow,Next week", "the snooze times fit the day", ch);
+    await p.evaluate(() => NX.open("mail")); ok(await until(() => document.querySelectorAll(".win[data-app=mail] .ml-m[data-uid]").length === 6, 12000), "the Inbox shows 6 emails");
+    const u = await p.evaluate((A) => { const r = [...document.querySelectorAll(A + ".ml-m[data-uid]")].find((x) => /table/.test(x.textContent)); r.click(); return r.dataset.uid; }, A);
+    await until(() => !!document.querySelector(".win[data-app=mail] [data-r=snooze]"), 8000);
+    await p.click(A + "[data-r=snooze]"); await until(() => !document.querySelector("#ctx").hidden);
+    const items = await p.evaluate(() => [...document.querySelectorAll("#ctx button")].map((b) => b.textContent.trim()));
+    ok(items.some((t) => /^Tomorrow, /.test(t)) && items.some((t) => /^Next week, /.test(t)) && items.some((t) => /Pick a date and time/.test(t)), "Snooze lists when it comes back", items);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /^Tomorrow, /.test(b.textContent.trim())).click()); await wait(300);
+    ok(await p.evaluate((u) => !document.querySelector(`.win[data-app=mail] .ml-m[data-uid="${u}"]`) && document.querySelectorAll(".win[data-app=mail] .ml-m[data-uid]").length === 5, u), "the snoozed email leaves the Inbox");
+    ok(await p.evaluate(() => /table/.test((document.querySelector(".win[data-app=mail] .ml-zz") || {}).textContent || "") && /Back .*8:00/.test(document.querySelector(".win[data-app=mail] .ml-zz").textContent)), "it shows under Snoozed with when it's back");
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((t) => /^Snoozed until /.test(t.textContent))), "a note says until when");
+    // Bring it back now
+    await p.click(A + ".ml-zz [data-unsnooze]"); await wait(300);
+    ok(await p.evaluate((u) => !!document.querySelector(`.win[data-app=mail] .ml-m[data-uid="${u}"]`) && !document.querySelector(".win[data-app=mail] .ml-zz"), u), "Bring it back now puts it back");
+    // snooze again, then the time comes: back and unread
+    await p.evaluate((u) => document.querySelector(`.win[data-app=mail] .ml-m[data-uid="${u}"]`).click(), u); await until(() => !!document.querySelector(".win[data-app=mail] [data-r=snooze]"), 8000); await wait(400);
+    ok(await p.evaluate((u) => !document.querySelector(`.win[data-app=mail] .ml-m[data-uid="${u}"]`).classList.contains("new"), u), "reading it marks it read");
+    await p.click(A + "[data-r=snooze]"); await until(() => !document.querySelector("#ctx").hidden);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((b) => /^Next week, /.test(b.textContent.trim())).click()); await wait(300);
+    await p.evaluate(() => { const L = NX.data("mail-snooze", []); L.forEach((x) => (x.until = Date.now() - 1000)); NX.setData("mail-snooze", L); });
+    ok(await p.evaluate(async () => (await NX.mailSnoozeTick()) === 1), "when the time comes it's let back");
+    ok(await until((u) => { const r = document.querySelector(`.win[data-app=mail] .ml-m[data-uid="${u}"]`); return r && r.classList.contains("new"); }, 10000, u), "it's back in the Inbox, unread");
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((t) => /^Back from snooze: /.test(t.textContent))), "a note says it's back");
+    await p.evaluate(async (h) => { NX.closeAll(); const j = await (await fetch("/api/mail/accounts", { headers: h })).json(); for (const a of j.accounts) await fetch("/api/mail/remove", { method: "POST", headers: h, body: JSON.stringify({ id: a.id }) }); NX.setData("mail-snooze", []); }, H0);
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));

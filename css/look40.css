@@ -3418,3 +3418,8 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .ml-later .ml-lnk{margin-left:auto}
 .ml-m2 .dr.later,.ml-m3 .dr.later{color:var(--accent)}
 .ml-when input[type=datetime-local]{width:100%;margin-top:6px}
+.ml-zz{display:flex;align-items:center;gap:10px;padding:8px 14px;font-size:13px;color:var(--sub)}
+.ml-zz span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ml-zz b{color:var(--text)}
+.ml-zz small{display:block;font-size:12px}
+.ml-zz .ml-lnk{flex:none}

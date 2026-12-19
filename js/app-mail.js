@@ -73,7 +73,23 @@
     try { for (const d of due) { try { await NX.api("POST", "/mail/send", payloadOf(d)); n++; setDrafts(drafts().filter((x) => x.id !== d.id)); remember([...(d.to || []), ...(d.cc || []), ...(d.bcc || [])]); NX.toast("Sent the email you scheduled: " + (d.subject || "(no subject)"), () => NX.open("mail")); }
       catch (e) { setDrafts(drafts().map((x) => (x.id === d.id ? Object.assign({}, x, { sendAt: 0 }) : x))); NX.toast("A scheduled email wasn't sent: " + e.message + " It's kept in Drafts.", () => NX.open("mail", { draft: d.id })); } }
       document.dispatchEvent(new CustomEvent("nx:mail-later")); } finally { laterBusy = false; } return n; };
-  setInterval(() => NX.mailLaterTick().catch(() => {}), 30000); setTimeout(() => NX.mailLaterTick().catch(() => {}), 8000);
+  // 5.0.6: Snooze. A snoozed email hides from its folder until the time you pick, then comes back unread with a note.
+  const snz = () => NX.data("mail-snooze", []) || [], setSnz = (L) => NX.setData("mail-snooze", L.slice(-300));
+  NX.mailSnoozeTick = async () => { if (!NX.me) return 0; const due = snz().filter((x) => x.until <= Date.now()); if (!due.length) return 0; setSnz(snz().filter((x) => x.until > Date.now())); let n = 0;
+    for (const x of due) { try { await NX.api("POST", "/mail/flag", { id: x.acct, folder: x.folder, uids: [x.uid], flag: "seen", on: false }); n++; NX.toast("Back from snooze: " + (x.from ? x.from + ": " : "") + (x.subject || "(no subject)"), () => NX.open("mail", { show: { id: x.acct, uid: x.uid, folder: x.folder } })); } catch (e) { /* the email is gone */ } }
+    document.dispatchEvent(new CustomEvent("nx:mail-later", { detail: { snooze: due } })); return n; };
+  const tick = () => { NX.mailLaterTick().catch(() => {}); NX.mailSnoozeTick().catch(() => {}); };
+  setInterval(tick, 30000); setTimeout(tick, 8000);
+  // a date and time that hasn't come yet
+  const pickWhen = (host, title, text, okText) => new Promise((done) => { const el = document.createElement("div"); el.className = "nx-ask"; const t0 = new Date(Date.now() + 3600000), pad = (n) => String(n).padStart(2, "0"), v = (x) => x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate()) + "T" + pad(x.getHours()) + ":" + pad(x.getMinutes());
+    el.innerHTML = `<form class="nx-ask-card ml-when" role="dialog" aria-label="${esc(title)}"><b>${esc(title)}</b><p>${esc(text)}</p><input type="datetime-local" required value="${v(t0)}" min="${v(new Date())}" aria-label="Date and time"><p class="ml-msg" role="alert"></p><div><button type="button" class="btn" data-x="1">Cancel</button><button type="submit" class="btn pri">${esc(okText)}</button></div></form>`;
+    host.appendChild(el); const i = el.querySelector("input"), end = (x) => { el.remove(); done(x); }; el.querySelector("[data-x]").onclick = () => end(null); el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); end(null); } });
+    el.querySelector("form").onsubmit = (e) => { e.preventDefault(); const t = new Date(i.value).getTime(); if (!isFinite(t) || t < Date.now() + 30000) { el.querySelector(".ml-msg").textContent = "Pick a time that hasn't come yet."; return; } end(t); }; setTimeout(() => i.focus(), 30); });
+  // when a snoozed email comes back: in a few hours, tomorrow, this weekend, next week
+  const snoozeChoices = (now) => { now = now || new Date(); const at = (dd, h) => { const x = new Date(now); x.setDate(x.getDate() + dd); x.setHours(h, 0, 0, 0); return +x; }, L = [], h3 = new Date(now); h3.setHours(h3.getHours() + 3, 0, 0, 0);
+    if (h3.getDate() === now.getDate()) L.push(["Later today", +h3]); L.push(["Tomorrow", at(1, 8)]); const wd = now.getDay(); if (wd >= 1 && wd <= 4) L.push(["This weekend", at(6 - wd, 8)]);
+    L.push(["Next week", at(((8 - wd) % 7) || 7, 8)]); return L; };
+  NX.mailSnoozeChoices = snoozeChoices;
   // the times to pick from, like Outlook: later today, tomorrow morning and afternoon, Monday morning
   const laterChoices = (now) => { now = now || new Date(); const at = (dd, h) => { const x = new Date(now); x.setDate(x.getDate() + dd); x.setHours(h, 0, 0, 0); return +x; }, L = [];
     if (now.getHours() < 17) L.push(["This evening", at(0, 18)]); L.push(["Tomorrow morning", at(1, 8)], ["Tomorrow afternoon", at(1, 13)]);
@@ -111,7 +127,8 @@
 
       /* ----- the list ----- */
       const drawList = () => {
-        const L = list.filter((m) => filter === "all" || (filter === "unread" ? !m.seen : m.flagged)), d = set(); let g = "", h = "";
+        const Z = cur ? snz().filter((x) => x.acct === cur.id && x.folder === cur.folder && x.until > Date.now()) : [], zz = new Set(Z.map((x) => x.uid));
+        const L = list.filter((m) => !zz.has(m.uid) && (filter === "all" || (filter === "unread" ? !m.seen : m.flagged))), d = set(); let g = "", h = "";
         const F = cur && fOf(cur.id, cur.folder), sp = F ? F.special : "", local = sp === "drafts" ? drafts().filter((x) => x.acct === cur.id) : [];
         if (local.length && !q) { h += `<h6 class="ml-g">On this computer</h6>` + local.map((x) => `<div class="ml-m draft" role="option" data-draft="${x.id}" tabindex="-1"><i class="ml-av" style="background:${colorOf(x.to && x.to[0] ? x.to[0].email : "")}">${ic("drafts", 16)}</i><div class="ml-mt"><div class="ml-m1"><b>${esc((x.to || []).map(who).join(", ") || "(no one yet)")}</b><time>${esc(when(x.at))}</time></div><div class="ml-m2">${x.sendAt ? `<span class="dr later">Sends ${esc(sendWhen(x.sendAt))}</span>` : `<span class="dr">Draft</span>`} ${esc(x.subject || "(no subject)")}</div><div class="ml-m3">${esc(NX.fs && x.text ? x.text.slice(0, 120) : "")}</div></div></div>`).join(""); }
         for (const m of L) { const gg = groupOf(m.date); if (gg !== g && !q) { g = gg; h += `<h6 class="ml-g">${esc(g)}</h6>`; }
@@ -122,6 +139,7 @@
             <div class="ml-mq"><button data-q="del" title="Delete" aria-label="Delete">${ic("trash", 15)}</button><button data-q="flag" title="${m.flagged ? "Take the flag off" : "Flag"}" aria-label="Flag" class="${m.flagged ? "on" : ""}">${ic("flag", 15)}</button><button data-q="seen" title="${m.seen ? "Mark as unread" : "Mark as read"}" aria-label="${m.seen ? "Mark as unread" : "Mark as read"}">${ic(m.seen ? "mail" : "open", 15)}</button></div></div>`; }
         if (!L.length && !local.length) h = `<div class="ml-empty">${ic(q ? "search" : "inbox", 40)}<p>${loading ? "Loading..." : q ? "Nothing found for " + esc(q) + "." : filter !== "all" ? "Nothing " + (filter === "unread" ? "unread" : "flagged") + " here." : "Nothing here."}</p></div>`;
         if (more && !q && filter === "all") h += `<button class="ml-more" data-a="more">Show older mail</button>`;
+        if (Z.length && !q) h += `<h6 class="ml-g">Snoozed</h6>` + Z.sort((a, b) => a.until - b.until).map((x) => `<div class="ml-zz" data-zz="${x.uid}">${ic("clock", 15)}<span><b>${esc(x.from || "")}</b> ${esc(x.subject || "(no subject)")}<small>Back ${esc(sendWhen(x.until))}</small></span><button class="ml-lnk" data-unsnooze="${x.uid}">Bring it back now</button></div>`).join("");
         box.innerHTML = h; body.classList.toggle("dense", !!d.dense);
         $(".ml-ft").textContent = q ? "Search results" : F ? F.name : cur ? "Inbox" : ""; $(".ml-cnt").textContent = filter !== "all" ? (filter === "unread" ? "Unread" : "Flagged") : F && F.unread && !q ? F.unread + " unread" : "";
       };
@@ -154,7 +172,7 @@
         const ppl = (L) => L.map((a) => `<span title="${esc(a.email)}">${esc(a.name || a.email)}</span>`).join(", ");
         const unsub = /<(https:[^>]+)>/.exec(r.unsubscribe || "");
         pane.innerHTML = `<div class="ml-rt" role="toolbar" aria-label="Message"><button class="ml-ib ml-bk" data-r="back" title="Back" aria-label="Back">${ic("back")}</button>${sp === "drafts" ? `<button class="ml-tb pri" data-r="edit">${ic("pen", 16)}<span>Keep writing</span></button>` : `<button class="ml-tb" data-r="reply">${ic("reply", 16)}<span>Reply</span></button><button class="ml-tb" data-r="all">${ic("replyall", 16)}<span>Reply all</span></button><button class="ml-tb" data-r="fwd">${ic("forward", 16)}<span>Forward</span></button>`}<i class="ml-sep"></i>
-          ${sp !== "archive" ? `<button class="ml-tb" data-r="archive" title="Archive">${ic("archive", 16)}<span>Archive</span></button>` : ""}<button class="ml-tb" data-r="del" title="Delete">${ic("trash", 16)}<span>Delete</span></button><button class="ml-tb" data-r="move" title="Move to a folder">${ic("move", 16)}<span>Move</span></button><button class="ml-tb${m.flagged ? " on" : ""}" data-r="flag" title="${m.flagged ? "Take the flag off" : "Flag"}">${ic("flag", 16)}<span>${m.flagged ? "Flagged" : "Flag"}</span></button><button class="ml-tb" data-r="more" title="More" aria-label="More">${ic("more", 16)}</button></div>
+          ${sp !== "archive" ? `<button class="ml-tb" data-r="archive" title="Archive">${ic("archive", 16)}<span>Archive</span></button>` : ""}<button class="ml-tb" data-r="del" title="Delete">${ic("trash", 16)}<span>Delete</span></button><button class="ml-tb" data-r="move" title="Move to a folder">${ic("move", 16)}<span>Move</span></button><button class="ml-tb" data-r="snooze" title="Snooze: hide it until later">${ic("clock", 16)}<span>Snooze</span></button><button class="ml-tb${m.flagged ? " on" : ""}" data-r="flag" title="${m.flagged ? "Take the flag off" : "Flag"}">${ic("flag", 16)}<span>${m.flagged ? "Flagged" : "Flag"}</span></button><button class="ml-tb" data-r="more" title="More" aria-label="More">${ic("more", 16)}</button></div>
           <div class="ml-rs"><h2 class="ml-subj">${esc(r.subject || "(no subject)")}</h2>
           <div class="ml-from"><i class="ml-av big" style="background:${colorOf(r.from.email)}">${esc(ini(r.from))}</i><div><div class="ml-fn"><b>${esc(r.from.name || r.from.email)}</b>${r.from.name ? `<span>&lt;${esc(r.from.email)}&gt;</span>` : ""}</div><div class="ml-to">To: ${ppl(r.to) || "(no one)"}${r.cc.length ? `<br>Cc: ${ppl(r.cc)}` : ""}</div></div><time>${esc(longWhen(r.date))}</time></div>
           ${unsub ? `<div class="ml-bar"><span>This is from a mailing list.</span><button class="ml-lnk" data-r="unsub">Unsubscribe</button></div>` : ""}
@@ -179,7 +197,7 @@
           else if (k === "reply" || k === "all" || k === "fwd") compose(answer(r, m, k));
           else if (k === "edit") compose({ to: r.to, cc: r.cc, subject: r.subject, html: r.html ? clean(r.html) : textHtml(r.text) });
           else if (k === "archive") act("archive", [m.uid]); else if (k === "del") act("del", [m.uid]); else if (k === "flag") act("flag", [m.uid]);
-          else if (k === "move") moveMenu([m.uid], b); else if (k === "more") { const x = b.getBoundingClientRect(); NX.menu(x.left, x.bottom + 4, [[m.seen === false ? "Mark as read" : "Mark as unread", () => act("seen", [m.uid])], ["Move to Junk", () => act("junk", [m.uid])], ["Print", () => { try { fr.contentWindow.print(); } catch (er) { NX.toast("Can't print this one."); } }], ["Save the whole email", () => saveEml(m.uid)]]); }
+          else if (k === "move") moveMenu([m.uid], b); else if (k === "snooze") snoozeMenu([m.uid], b); else if (k === "more") { const x = b.getBoundingClientRect(); NX.menu(x.left, x.bottom + 4, [[m.seen === false ? "Mark as read" : "Mark as unread", () => act("seen", [m.uid])], ["Move to Junk", () => act("junk", [m.uid])], ["Print", () => { try { fr.contentWindow.print(); } catch (er) { NX.toast("Can't print this one."); } }], ["Save the whole email", () => saveEml(m.uid)]]); }
           else if (b.dataset.fa) { const part = b.dataset.fa === "all" ? "all" : b.closest("[data-part]").dataset.part; try { const s = await NX.api("POST", "/mail/save", { id: cur.id, folder: cur.folder, uid: m.uid, part }); NX.filesChanged && NX.filesChanged();
             if (b.dataset.fa === "open") NX.openFile({ path: s.path, name: NX.fs.base(s.path) }); else NX.toast(s.paths.length > 1 ? "Saved " + s.paths.length + " files in Downloads." : "Saved " + NX.fs.base(s.path) + " in Downloads.", () => NX.open("files", { path: s.path.replace(/\/[^/]*$/, "") })); } catch (er) { err(er); } } };
       };
@@ -203,6 +221,10 @@
           else { const to = k === "archive" ? "archive" : k === "junk" ? "junk" : k; gone(); const r = await NX.api("POST", "/mail/move", { id, folder, uids, to }); NX.toast((uids.length > 1 ? uids.length + " messages moved to " : "Moved to ") + (k === "archive" ? "Archive" : k === "junk" ? "Junk" : (fOf(id, r.to) || { name: r.to }).name) + "."); }
           loadFolders(id);
         } catch (e) { err(e); refresh(); } };
+      const snooze = (uids, t) => { if (!cur) return; const id = cur.id, folder = cur.folder, M = uids.map(msgOf).filter(Boolean); if (!M.length) return;
+        setSnz([...snz().filter((x) => !(x.acct === id && x.folder === folder && uids.includes(x.uid))), ...M.map((m) => ({ acct: id, folder, uid: m.uid, until: t, subject: m.subject || "", from: who(m.from) }))]);
+        sel.clear(); if (open && uids.includes(open)) { open = null; body.classList.remove("reading"); showEmpty(); } drawList(); NX.toast((M.length > 1 ? M.length + " emails snoozed" : "Snoozed") + " until " + sendWhen(t) + "."); };
+      const snoozeMenu = (uids, anchorEl) => { const x = anchorEl.getBoundingClientRect(); NX.menu(x.left, x.bottom + 4, [...snoozeChoices().map(([n, t]) => [n + ", " + sendWhen(t), () => snooze(uids, t), "clock"]), ["", null], ["Pick a date and time...", async () => { const t = await pickWhen(body, "Snooze until", "It hides from this folder until then, and comes back unread.", "Snooze"); if (t) snooze(uids, t); }, "calendar"]]); };
       const moveMenu = (uids, anchorEl) => { const F = (fold[cur.id] || []).filter((f) => f.path !== cur.folder && f.special !== "drafts"), x = anchorEl.getBoundingClientRect(); NX.menu(x.left, x.bottom + 4, F.map((f) => [f.name, () => act(f.path, uids)])); };
 
       /* ----- writing ----- */
@@ -273,14 +295,10 @@
           return all; };
         const sendAt = (t) => { d.sendAt = t; saveNow(); gone = true; cmp = null; showEmpty(); drawNav(); if (cur && fOf(cur.id, cur.folder) && fOf(cur.id, cur.folder).special === "drafts") drawList();
           NX.toast("It'll be sent " + sendWhen(t) + ". Until then it waits in Drafts."); };
-        const pickWhen = () => new Promise((done) => { const el = document.createElement("div"); el.className = "nx-ask"; const t0 = new Date(Date.now() + 3600000), pad = (n) => String(n).padStart(2, "0"), v = (x) => x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate()) + "T" + pad(x.getHours()) + ":" + pad(x.getMinutes());
-          el.innerHTML = `<form class="nx-ask-card ml-when" role="dialog" aria-label="Pick a date and time"><b>Pick a date and time</b><p>It goes out by itself then. If this computer is off, it goes out soon after it starts.</p><input type="datetime-local" required value="${v(t0)}" min="${v(new Date())}" aria-label="Date and time"><p class="ml-msg" role="alert"></p><div><button type="button" class="btn" data-x="1">Cancel</button><button type="submit" class="btn pri">Schedule</button></div></form>`;
-          body.appendChild(el); const i = el.querySelector("input"), end = (x) => { el.remove(); done(x); }; el.querySelector("[data-x]").onclick = () => end(null); el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); end(null); } });
-          el.querySelector("form").onsubmit = (e) => { e.preventDefault(); const t = new Date(i.value).getTime(); if (!isFinite(t) || t < Date.now() + 30000) { el.querySelector(".ml-msg").textContent = "Pick a time that hasn't come yet."; return; } end(t); }; setTimeout(() => i.focus(), 30); });
         f.addEventListener("click", async (e) => { const c = e.target.closest("[data-c=sendat],[data-c=unlater]"); if (!c) return; e.stopPropagation();
           if (c.dataset.c === "unlater") { d.sendAt = 0; f.querySelector(".ml-later").hidden = true; saveNow(); NX.toast("It won't be sent by itself. It stays in Drafts."); return; }
           if (!(await ready())) return; const r = c.getBoundingClientRect();
-          NX.menu(r.left, r.bottom + 4, [...laterChoices().map(([n, t]) => [n + ", " + sendWhen(t), () => sendAt(t), "clock"]), ["", null], ["Pick a date and time...", async () => { const t = await pickWhen(); if (t) sendAt(t); }, "calendar"]]); }, true);
+          NX.menu(r.left, r.bottom + 4, [...laterChoices().map(([n, t]) => [n + ", " + sendWhen(t), () => sendAt(t), "clock"]), ["", null], ["Pick a date and time...", async () => { const t = await pickWhen(body, "Pick a date and time", "It goes out by itself then. If this computer is off, it goes out soon after it starts.", "Schedule"); if (t) sendAt(t); }, "calendar"]]); }, true);
         f.onsubmit = async (e) => { e.preventDefault(); const all = await ready(); if (!all) return;
           saveNow(); gone = true; cmp = null; const payload = { id: d.acct, to: d.to, cc: d.cc, bcc: d.bcc, subject: sj.value, html: ed.innerHTML, files: d.files, inReplyTo: d.inReplyTo, references: d.references, replyTo: d.replyTo, fwd: d.fwd && !d.fwd.none ? { folder: d.fwd.folder, uid: d.fwd.uid, files: d.fwd.files } : null };
           showEmpty(); const wait = Math.max(0, +set().undo || 0); let undone = false;
@@ -341,6 +359,7 @@
 
       /* ----- the list: clicks, keys, dragging ----- */
       const rowsUids = () => [...box.querySelectorAll(".ml-m[data-uid]")].map((r) => +r.dataset.uid);
+      box.addEventListener("click", (e) => { const uz = e.target.closest("[data-unsnooze]"); if (uz) { e.stopPropagation(); const u = +uz.dataset.unsnooze; setSnz(snz().filter((x) => !(cur && x.acct === cur.id && x.folder === cur.folder && x.uid === u))); drawList(); NX.toast("It's back."); return; } }, true);
       box.addEventListener("click", (e) => { const qb = e.target.closest("[data-q]"), r = e.target.closest(".ml-m"), mo = e.target.closest("[data-a=more]");
         if (mo) { page++; loading++; NX.api("POST", "/mail/list", { id: cur.id, folder: cur.folder, page }).then((x) => { list = [...list, ...x.messages.filter((m) => !list.some((y) => y.uid === m.uid))]; more = x.more; }).catch(err).finally(() => { loading--; drawList(); }); return; }
         if (r && r.dataset.draft) { const d = drafts().find((x) => x.id === r.dataset.draft); if (d) compose({ draft: d }); return; }
@@ -378,11 +397,11 @@
         if (e.key === "Insert") { e.preventDefault(); act("flag", sel.size ? [...sel] : [now]); return; } if (e.key === "Backspace" && body.classList.contains("one") && open) { open = null; body.classList.remove("reading"); } };
       body.addEventListener("keydown", keys);
       const onMail = (e) => { const d = e.detail; if (cur && cur.id === d.id && cur.folder === "INBOX" && !q) refresh(); else if (fold[d.id]) loadFolders(d.id); };
-      document.addEventListener("nx:mail", onMail); const onLater = () => { if (!alive) return; drawNav(); if (cur && !cmp && fOf(cur.id, cur.folder) && fOf(cur.id, cur.folder).special === "drafts") drawList(); }; document.addEventListener("nx:mail-later", onLater);
+      document.addEventListener("nx:mail", onMail); const onLater = (e) => { if (!alive) return; const zb = e && e.detail && e.detail.snooze; if (zb && cur && !cmp && zb.some((x) => x.acct === cur.id && x.folder === cur.folder)) { refresh(); loadFolders(cur.id); return; } drawNav(); if (cur && !cmp && fOf(cur.id, cur.folder) && fOf(cur.id, cur.folder).special === "drafts") drawList(); }; document.addEventListener("nx:mail-later", onLater);
       const opts = async (o2) => { o2 = o2 || {}; if (!accts.length && (o2.to || o2.files || o2.compose)) { NX.toast("Add an email account first."); return; }
         if (o2.draft) { const d = drafts().find((x) => x.id === o2.draft); if (d) return compose({ draft: d }); }
         if (o2.to || o2.files || o2.compose || o2.subject) return compose({ to: (o2.to ? (Array.isArray(o2.to) ? o2.to : [o2.to]) : []).map((x) => (typeof x === "string" ? parseAddr(x) : x)), subject: o2.subject || "", files: o2.files || [], html: o2.text ? esc(o2.text).replace(/\n/g, "<br>") + "<br>" + sig(acc((cur && cur.id) || accts[0].id)) : undefined });
-        if (o2.show && acc(o2.show.id)) { if (!cur || cur.id !== o2.show.id || cur.folder !== "INBOX") await pickFolder(o2.show.id, "INBOX"); else await refresh(); sel.clear(); sel.add(o2.show.uid); drawList(); read(o2.show.uid); } };
+        if (o2.show && acc(o2.show.id)) { if (!cur || cur.id !== o2.show.id || cur.folder !== (o2.show.folder || "INBOX")) await pickFolder(o2.show.id, o2.show.folder || "INBOX"); else await refresh(); sel.clear(); sel.add(o2.show.uid); drawList(); read(o2.show.uid); } };
       win.onopts = opts;
       win.onclose = () => { alive = false; ro.disconnect(); document.removeEventListener("nx:mail", onMail); document.removeEventListener("nx:mail-later", onLater); if (cmp) cmp.saveNow(); };
       const start = async () => {
