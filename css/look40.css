@@ -3411,3 +3411,4 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 #nx-autoplay .ap-always{display:flex;align-items:center;gap:8px;font-size:12.5px;color:var(--sub);padding:6px 10px 2px}
 #nx-autoplay .ap-always input{accent-color:var(--accent)}
 .pt-page.pt-grid .pt-over{background-image:linear-gradient(to right,rgba(128,128,128,.45) 1px,transparent 1px),linear-gradient(to bottom,rgba(128,128,128,.45) 1px,transparent 1px);background-size:var(--gs) var(--gs)}
+.pv-pic img.pv-page{background:#fff;max-height:260px;box-shadow:0 1px 4px #0003}

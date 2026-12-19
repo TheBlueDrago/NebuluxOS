@@ -1371,6 +1371,17 @@ async function part(b, name, fn) {
     ok(r.wide && r.fits, "the faces get wide buttons and fit in them", r);
     ok(r.v === "¯\\_(ツ)_/¯", "clicking a face types it", r.v);
   });
+  await part(b, "Preview pane shows picture size", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const T = await p.evaluate(async () => { NX.closeAll(); const d = await NX.folder("Documents"); await NX.fs.remove([NX.fs.join(d, "Pv test")], true).catch(() => {}); const f = await NX.fs.create(d, "Pv test", true);
+      const c = document.createElement("canvas"); c.width = 640; c.height = 360; c.getContext("2d").fillRect(0, 0, 640, 360); await NX.fs.upload(f.path, "Wide.png", await new Promise((ok) => c.toBlob(ok, "image/png")));
+      NX.setData("fx-pv", true); NX.open("files", { path: f.path }); return f.path; });
+    ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 1), "the folder opens");
+    await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-item").click());
+    ok(await until(() => /Size in pixels\s*640 x 360/.test((document.querySelector(".win[data-app=files] .fx-pv .pv-dl") || {}).textContent || "")), "the Preview pane shows the picture is 640 x 360",
+      await p.evaluate(() => (document.querySelector(".win[data-app=files] .fx-pv") || {}).textContent));
+    await p.evaluate(async (t) => { NX.setData("fx-pv", false); NX.closeAll(); await NX.fs.remove([t], true).catch(() => {}); }, T);
+  });
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
