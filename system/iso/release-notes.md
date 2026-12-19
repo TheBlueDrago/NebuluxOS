@@ -1,5 +1,12 @@
 Nebulux OS @VERSION@: a real operating system that starts from a USB stick.
 
+> **Warning: Nebulux OS is experimental.** It is still being built and tested, so things can go wrong. Use it at your own risk.
+>
+> - **Back up your files first.** Copy everything you want to keep, from the USB drive and from your computer, somewhere safe before you start.
+> - **Writing the ISO to a drive with Rufus erases that drive.** Everything on the drive you pick in Rufus is deleted.
+> - **Only select your USB drive in Rufus. Do not select your computer's main drive** (the one Windows is on). Check the drive's name and size before you press START.
+
+
 **Download `@FILE@`** (@SIZE@), write it to a USB stick with Rufus or balenaEtcher, and start a computer from the USB. The steps are in the README.
 
 - Starts on most 64-bit PCs from the last 15 years (UEFI with Secure Boot, or older BIOS).
