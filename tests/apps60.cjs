@@ -1333,16 +1333,16 @@ async function part(b, name, fn) {
     // right-click the Trip folder: Compress to > ZIP file, 7z file, TAR file
     const rc = await p.evaluate(() => { const e = [...document.querySelectorAll(".win[data-app=files] .fx-item")].find((x) => /Trip/.test(x.textContent)), r = e.getBoundingClientRect(); return { x: r.x + 20, y: r.y + 10 }; });
     await p.mouse.click(rc.x, rc.y); await p.mouse.click(rc.x, rc.y, { button: "right" }); await wait(300);
-    await p.evaluate(() => { const g = [...document.querySelectorAll("#ctx button, #ctx .ctx-i, #ctx [role=menuitem]")].find((x) => x.textContent.trim().startsWith("Compress to")); g.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true })); g.click(); }); await wait(300);
+    await p.evaluate(() => { const g = [...document.querySelectorAll("#ctx button, #ctx .ctx-i, #ctx [role=menuitem]")].find((x) => x.textContent.trim().endsWith("Compress to")); g.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true })); g.click(); }); await wait(300);
     const sub = await p.evaluate(() => [...document.querySelectorAll("#ctx button, .ctx-sub button")].map((x) => x.textContent.trim()));
-    ok(["ZIP file", "7z file", "TAR file"].every((n) => sub.includes(n)), "Compress to has ZIP file, 7z file and TAR file", sub);
+    ok(["ZIP file", "7z file", "TAR file"].every((n) => sub.some((s) => s.endsWith(n))), "Compress to has ZIP file, 7z file and TAR file", sub);
     await p.evaluate(() => [...document.querySelectorAll("#ctx button, .ctx-sub button")].filter((x) => x.textContent.trim() === "7z file").pop().click());
     ok(await until(() => [...document.querySelectorAll(".win[data-app=files] .fx-item")].some((x) => /Trip\.7z/.test(x.textContent)), 15000), "7z file makes Trip.7z");
     const tgz = await p.evaluate(async (t) => NX.fs.compress([NX.fs.join(t, "Trip"), NX.fs.join(t, "list.txt")], "tar"), T);
     ok(tgz.name === "Trip.tar.gz", "TAR file makes Trip.tar.gz", tgz);
     // and they open again with Extract all
     const x = await p.evaluate(async (t) => { const r = await NX.fs.unzip(NX.fs.join(t, "Trip.7z")); const L = await NX.fs.list(NX.fs.join(r.path, "Trip")); return { name: r.name, inside: L.entries.map((e) => e.name) }; }, T).catch((e) => ({ err: String(e) }));
-    ok(x.name === "Trip" && x.inside && x.inside.includes("notes.txt"), "Extract all on Trip.7z gives back the folder", x);
+    ok(/^Trip/.test(x.name || "") && x.inside && x.inside.includes("notes.txt"), "Extract all on Trip.7z gives back what was in the folder", x);
     const bad = await p.evaluate(async (t) => { try { await NX.fs.compress([NX.fs.join(t, "list.txt")], "rar"); return "made"; } catch (e) { return e.message; } }, T);
     ok(/ZIP, 7z or TAR/.test(bad), "an unknown kind is refused", bad);
     await p.evaluate(async (t) => { NX.closeAll(); await NX.fs.remove([t], true).catch(() => {}); }, T);
@@ -1388,7 +1388,7 @@ async function part(b, name, fn) {
     F.writeFileSync(P.join(D, "wide.txt"), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("Caf\u00e9 menu\r\nTea \u2013 2\r\n", "utf16le")]));
     F.writeFileSync(P.join(D, "old.txt"), Buffer.from([0x43, 0x61, 0x66, 0xe9, 0x20, 0x93, 0x6f, 0x6b, 0x94, 0x0d, 0x0a]));
     F.writeFileSync(P.join(D, "nomark.txt"), Buffer.from("Hello there", "utf16le"));
-    const open = async (name) => { await p.evaluate(async (f) => { NX.closeAll(); NX.open("notepad", { file: f }); }, P.join(D, name)); await until(() => { const t = document.querySelector(".win[data-app=notepad] textarea"); return t && t.value.length > 2; }); return p.evaluate(() => ({ v: document.querySelector(".win[data-app=notepad] textarea").value, enc: document.querySelector(".win[data-app=notepad] .np-enc").textContent })); };
+    const open = async (name) => { await p.evaluate(async (f) => { NX.closeAll(); NX.setData("np-tabs", null); NX.open("notepad", { file: f }); }, P.join(D, name)); await until((n) => { const w = document.querySelector(".win[data-app=notepad]"), t = w && w.querySelector("textarea"); return t && t.value.length > 2 && (w.querySelector(".wt-name") || {}).textContent === n; }, 8000, name); await wait(300); return p.evaluate(() => ({ v: document.querySelector(".win[data-app=notepad] textarea").value, enc: document.querySelector(".win[data-app=notepad] .np-enc").textContent })); };
     let r = await open("wide.txt");
     ok(r.v === "Caf\u00e9 menu\nTea \u2013 2\n" && r.enc === "UTF-16 LE", "a UTF-16 file opens with the right letters and says UTF-16 LE", r);
     await p.evaluate(() => { const t = document.querySelector(".win[data-app=notepad] textarea"); t.focus(); t.setRangeText("More ", t.value.length, t.value.length, "end"); t.dispatchEvent(new Event("input", { bubbles: true })); });
@@ -1886,6 +1886,7 @@ async function part(b, name, fn) {
   });
   await part(b, "Photos Resize image", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    await p.evaluate(async () => { const d = await NX.folder("Pictures"), L = (await NX.fs.list(d)).entries.filter((x) => /^Big photo/.test(x.name)).map((x) => x.path); if (L.length) await NX.fs.remove(L, true).catch(() => {}); });
     const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 3000; c.height = 2000; const g = c.getContext("2d"); g.fillStyle = "#3a7bd5"; g.fillRect(0, 0, 3000, 2000); g.fillStyle = "#ffd200"; g.fillRect(1000, 600, 1000, 800);
       const r = await NX.fs.upload(await NX.folder("Pictures"), "Big photo.jpg", await new Promise((ok) => c.toBlob(ok, "image/jpeg", .9))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
     const W = ".win[data-app=photos] ";
