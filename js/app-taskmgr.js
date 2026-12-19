@@ -81,6 +81,8 @@
       const canEnd = (g) => !!g && (g.win ? g.win !== "taskmgr" : g.part === "a" || g.part === "b"), picked = () => (tab === "details" ? (procs || []).find((p) => "p" + p.pid === sel) : items.get(sel)), mayEnd = (g) => (tab === "details" ? !!(g && g.mine && !g.core) : canEnd(g));
       function ends() { const g = picked(); endB.disabled = !mayEnd(g); endB.title = !g ? "Pick something first" : endB.disabled ? (g.win ? "This is Task Manager" : "Nebulux OS needs this to run") : "End " + g.name; }
       async function endPids(ids, name) { let n = 0, why = ""; for (const pid of ids) try { await NX.api("POST", "/processes/end", { pid }); n++; } catch (e) { why = e.message; } if (n) { NX.toast(name + " ended."); procs = (procs || []).filter((p) => !ids.includes(p.pid)); } else if (why) NX.toast(why); }
+      async function eff(ps, on, name) { let n = 0, why = ""; for (const p of ps) try { await NX.api("POST", "/processes/efficiency", { pid: p.pid, on }); p.eff = on; n++; } catch (e) { why = e.message; }
+        if (n) NX.toast(on ? name + " is in Efficiency mode. It gives way to your other apps, so the computer stays quick." : name + " runs at normal speed again."); else if (why) NX.toast(why); if (NX.wins.get("taskmgr") === win) draw(); }
       async function end(k) {
         if (tab === "details") { const p = (procs || []).find((x) => "p" + x.pid === k); if (!p) return; sel = null; await endPids([p.pid], p.name); draw(); return; }
         const g = items.get(k); if (!canEnd(g)) return; sel = null; endB.disabled = true;
@@ -91,7 +93,7 @@
       function drawDetails() {
         if (!NX.native) return only("Every process shows here on the real Nebulux OS."); if (!procs) return only(err || "Looking at what's running...");
         const L = procs.filter(found).sort(by), host = frame(heads([["name", "Name"], ["pid", "ID"], ["cpu", "CPU"], ["mem", "Memory"]]), "det"); cnt.textContent = q ? L.length + " found" : (total || procs.length) + " running";
-        rows(host, L.map((p) => ({ k: "p" + p.pid, c: "tm-row tm-pr" + ("p" + p.pid === sel ? " on" : ""), t: p.cmd, h: `<span class="tm-app"><b>${esc(p.name)}</b><em class="l">${esc(p.cmd || "")}</em></span><span class="tm-n">${p.pid}</span><span class="tm-n">${p.cpu.toFixed(1)}%</span><span class="tm-n">${size(p.mem)}</span>` }))); none(L.length ? "" : `Nothing running matches "${q}".`); ends();
+        rows(host, L.map((p) => ({ k: "p" + p.pid, c: "tm-row tm-pr" + ("p" + p.pid === sel ? " on" : ""), t: p.cmd, h: `<span class="tm-app"><b>${esc(p.name)}${p.eff ? `<i class="tm-eff" title="Efficiency mode" aria-label="Efficiency mode">${NX.icon("leaf", 12)}</i>` : ""}</b><em class="l">${esc(p.cmd || "")}</em></span><span class="tm-n">${p.pid}</span><span class="tm-n">${p.cpu.toFixed(1)}%</span><span class="tm-n">${size(p.mem)}</span>` }))); none(L.length ? "" : `Nothing running matches "${q}".`); ends();
       }
       // ---------- App history (5.0.2): how long each app kept the processor busy in the last 7 days, in all and on battery ----------
       let usage = null, usageAt = 0, usageBusy = false;
@@ -220,6 +222,8 @@
       function rowMenu(e, k) {
         pick(k); const d = tab === "details", g = picked(); if (!g) return; const M = [];
         if (!d && (g.win || g.app)) M.push(["Switch to", () => goTo(g), "apps"]); if (mayEnd(g)) M.push(["End task", () => end(k), "close"]);
+        // 5.0.6: Efficiency mode, for your own programs (never Nebulux OS's parts)
+        { const ps = (procs || []).filter((p) => (d ? p.pid === g.pid : (g.pids || []).includes(p.pid)) && p.mine && !p.core); if (NX.native && ps.length && mayEnd(g)) { const on = ps.every((p) => p.eff); M.push([(on ? "\u2713 " : "") + "Efficiency mode", () => eff(ps, !on, g.name), "leaf"]); } }
         if (!d && g.pids.length) M.push(["Go to details", () => { const id = "p" + g.pids[0]; setTab("details"); pick(id); const r = have.get(id); if (r) r.scrollIntoView({ block: "center" }); }, "list"]);
         M.push(["Copy name", () => { navigator.clipboard.writeText(g.name).catch(() => {}); NX.toast("Copied."); }, "copy"]); if (NX.searchWeb && !g.win) M.push(["Search Google", () => NX.searchWeb(g.name + " process"), "search"]); NX.menu(e.clientX, e.clientY, M);
       }

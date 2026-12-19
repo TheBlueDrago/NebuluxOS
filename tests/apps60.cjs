@@ -1637,6 +1637,32 @@ async function part(b, name, fn) {
     await p.evaluate(() => NX.closeAll());
   });
 
+  await part(b, "Task Manager Efficiency mode", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const H = await p.evaluate(() => ({ "x-nx": window.NX_NATIVE.token, "Content-Type": "application/json" }));
+    const api = (path, body) => p.evaluate(async ([path, body, h]) => { const r = await fetch("/api" + path, { method: "POST", headers: h, body: JSON.stringify(body) }); return { status: r.status, j: await r.json().catch(() => ({})) }; }, [path, body, H]);
+    let r = await api("/processes/efficiency", { pid: 202, on: true });
+    ok(r.status === 200 && r.j.on === true, "the helper puts your own program (VLC) in Efficiency mode", JSON.stringify(r));
+    r = await api("/processes/efficiency", { pid: 101, on: true });
+    ok(r.status !== 200 && /part of Nebulux OS/.test(r.j.error || ""), "but never a part of Nebulux OS", JSON.stringify(r));
+    await api("/processes/efficiency", { pid: 202, on: false });
+    await p.evaluate(() => { NX.closeAll(); NX.open("taskmgr"); });
+    ok(await until(() => !!document.querySelector('.win[data-app=taskmgr] [data-tab="details"]')), "Task Manager is open");
+    await p.evaluate(() => document.querySelector('.win[data-app=taskmgr] [data-tab="details"]').click());
+    ok(await until(() => [...document.querySelectorAll(".win[data-app=taskmgr] .tm-pr")].some((r) => /VLC/.test(r.textContent))), "Details lists VLC");
+    const menu = async () => { await p.evaluate(() => { const r = [...document.querySelectorAll(".win[data-app=taskmgr] .tm-pr")].find((x) => /VLC/.test(x.textContent)), b = r.getBoundingClientRect(); r.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: b.left + 30, clientY: b.top + 5 })); }); await wait(250); return p.evaluate(() => [...document.querySelectorAll("#ctx button[data-i]")].map((x) => x.textContent.trim())); };
+    let items = await menu();
+    ok(items.some((x) => x === "Efficiency mode"), "right-clicking it offers Efficiency mode", items.join("|"));
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button[data-i]")].find((x) => x.textContent.trim() === "Efficiency mode").click());
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => /VLC is in Efficiency mode/.test(t.textContent))), "it says VLC is in Efficiency mode");
+    ok(await until(() => { const r = [...document.querySelectorAll(".win[data-app=taskmgr] .tm-pr")].find((x) => /VLC/.test(x.textContent)); return r && !!r.querySelector(".tm-eff"); }), "VLC shows the leaf");
+    items = await menu();
+    ok(items.some((x) => /^\u2713 ?Efficiency mode$/.test(x)), "and the menu shows it ticked", items.join("|"));
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button[data-i]")].find((x) => /Efficiency mode$/.test(x.textContent.trim())).click());
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => /VLC runs at normal speed again/.test(t.textContent))), "turning it off says so");
+    await p.evaluate(() => { document.querySelectorAll("#toasts .toast").forEach((x) => x.remove()); NX.closeAll(); });
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
