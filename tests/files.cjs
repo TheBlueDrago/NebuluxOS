@@ -1032,9 +1032,20 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   // rename several files at once: one name, numbered, each keeps its type
   await p.evaluate(async () => { NX.closeAll(); const f = await NX.fs.create("/Documents", "Batch", true); for (const n of ["a.txt", "b.txt", "c.md"]) await NX.fs.write(f.path + "/" + n, n); NX.open("files", { path: f.path }); }); await wait(700);
   await p.focus(".win[data-app=files] .fx-list"); await p.keyboard.down("Control"); await p.keyboard.press("a"); await p.keyboard.up("Control"); await p.keyboard.press("F2"); await wait(300);
-  ok(await p.evaluate(() => /Rename 3 items/.test((document.querySelector(".win[data-app=files] .nx-ask-card") || {}).textContent || "")), "F2 with several files selected asks for one name for all of them");
-  await p.evaluate(() => { const f = document.querySelector(".win[data-app=files] .nx-ask-card"); f.querySelector("input").value = "Notes"; f.requestSubmit(); }); await wait(800);
-  ok(await p.evaluate(async () => { const L = (await NX.fs.list("/Documents/Batch")).entries.map((e) => e.name).sort().join(","); await NX.fs.remove(["/Documents/Batch"], true); NX.closeAll(); return L === "Notes (1).txt,Notes (2).txt,Notes (3).md"; }), "and numbers them, each keeping its type");
+  ok(await p.evaluate(() => /Rename 3 items/.test((document.querySelector(".win[data-app=files] .fx-ren") || {}).textContent || "")), "F2 with several files selected opens Rename 3 items");
+  const prev = await p.evaluate(() => { const i = document.querySelector('.fx-ren [data-ro="base"]'); i.value = "Notes"; i.dispatchEvent(new Event("input", { bubbles: true })); return [...document.querySelectorAll(".fx-ren-row b")].map((b) => b.textContent).join(","); });
+  ok(prev === "Notes (1).txt,Notes (2).txt,Notes (3).md", "it shows how they'll be named as you type", prev);
+  await p.keyboard.press("Enter"); await wait(900);
+  ok(await p.evaluate(async () => (await NX.fs.list("/Documents/Batch")).entries.map((e) => e.name).sort().join(",") === "Notes (1).txt,Notes (2).txt,Notes (3).md"), "and numbers them, each keeping its type");
+  // Find and replace, a clash shown in red, then Ctrl + Z puts every name back
+  await p.focus(".win[data-app=files] .fx-list"); await p.keyboard.down("Control"); await p.keyboard.press("a"); await p.keyboard.up("Control"); await p.keyboard.press("F2"); await wait(300);
+  await p.evaluate(() => document.querySelector('.fx-ren [data-rm="replace"]').click()); await wait(100);
+  const clash = await p.evaluate(() => { const set = (k, v) => { const i = document.querySelector('.fx-ren [data-ro="' + k + '"]'); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }; set("find", "Notes (1)"); set("with", "Notes (2)"); return { bad: document.querySelectorAll(".fx-ren-row.bad").length, off: document.querySelector('.fx-ren [data-rb="ok"]').disabled, msg: document.querySelector(".fx-ren-msg").textContent }; });
+  ok(clash.bad === 1 && clash.off && /same as another/.test(clash.msg), "a name that would clash is shown and Rename waits", clash);
+  await p.evaluate(() => { const set = (k, v) => { const i = document.querySelector('.fx-ren [data-ro="' + k + '"]'); i.value = v; i.dispatchEvent(new Event("input", { bubbles: true })); }; set("find", "notes"); set("with", "Page"); document.querySelector('.fx-ren [data-rb="ok"]').click(); }); await wait(900);
+  ok(await p.evaluate(async () => (await NX.fs.list("/Documents/Batch")).entries.map((e) => e.name).sort().join(",") === "Page (1).txt,Page (2).txt,Page (3).md"), "Find and replace renames them all");
+  await p.focus(".win[data-app=files] .fx-list"); await p.keyboard.down("Control"); await p.keyboard.press("z"); await p.keyboard.up("Control"); await wait(900);
+  ok(await p.evaluate(async () => { const L = (await NX.fs.list("/Documents/Batch")).entries.map((e) => e.name).sort().join(","); await NX.fs.remove(["/Documents/Batch"], true); NX.closeAll(); return L === "Notes (1).txt,Notes (2).txt,Notes (3).md"; }), "and Ctrl + Z puts every name back");
   // Ctrl + Z undoes a rename
   await p.evaluate(async () => { NX.closeAll(); const f = await NX.fs.create("/Documents", "Undo", true); await NX.fs.write(f.path + "/old.txt", "x"); NX.open("files", { path: f.path }); }); await wait(700);
   await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-item").click()); await p.focus(".win[data-app=files] .fx-list"); await p.keyboard.press("F2"); await wait(300);

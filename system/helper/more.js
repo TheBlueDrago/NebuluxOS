@@ -1220,8 +1220,27 @@ module.exports = function more({ api, run, FAKE, event }) {
   };
   // 5.0.2, like Windows' Cleanup recommendations: the biggest files in your folders, and downloads nobody has changed
   // for 30 days. Hidden (dot) folders are left out; it stops after 100,000 items or 12 seconds and says so.
+  // 5.0.4: duplicate files. Files the same size are compared by their first 64 KB, then all of them, so only real copies show.
+  // The same file under two names (a hard link) isn't a copy. It stops hashing after 10 seconds or 4 GB.
+  const hashOf = (p, max) => new Promise((ok) => { const h = require("crypto").createHash("sha1"), s = fs.createReadStream(p, max ? { start: 0, end: max - 1 } : {}); s.on("data", (b) => h.update(b)); s.on("end", () => ok(h.digest("hex"))); s.on("error", () => ok(null)); });
+  async function dupGroups(bySize) {
+    const t0 = Date.now(), out = []; let bytes = 0, partial = false;
+    const sizes = [...bySize.keys()].filter((k) => bySize.get(k).length > 1).sort((a, b) => b - a);
+    for (const size of sizes) {
+      if (Date.now() - t0 > 10000 || bytes > 4e9) { partial = true; break; }
+      const seenIno = new Set(), L = bySize.get(size).filter((e) => !seenIno.has(e.ino) && seenIno.add(e.ino)); if (L.length < 2) continue;
+      const head = new Map(); for (const e of L) { const h = await hashOf(e.path, 65536); bytes += Math.min(size, 65536); if (!h) continue; (head.get(h) || head.set(h, []).get(h)).push(e); }
+      for (const g of head.values()) {
+        if (g.length < 2) continue; let groups = new Map([["", g]]);
+        if (size > 65536) { groups = new Map(); for (const e of g) { const h = await hashOf(e.path); bytes += size; if (!h) continue; (groups.get(h) || groups.set(h, []).get(h)).push(e); } }
+        for (const c of groups.values()) if (c.length > 1) out.push({ size, files: c.sort((a, b) => b.mtime - a.mtime).map(({ ino, ...f }) => f) });
+      }
+    }
+    out.sort((a, b) => b.size * (b.files.length - 1) - a.size * (a.files.length - 1));
+    return { groups: out.slice(0, 15), more: Math.max(0, out.length - 15), partial };
+  }
   api["GET /storage/suggest"] = async () => {
-    const BIG = FAKE ? 1e6 : 5e7, OLD = Date.now() - 30 * 864e5, big = [], old = [], t0 = Date.now(); let seen = 0, partial = false;
+    const BIG = FAKE ? 1e6 : 5e7, OLD = Date.now() - 30 * 864e5, big = [], old = [], t0 = Date.now(), bySize = new Map(), DUPMIN = FAKE ? 1 : 65536; let seen = 0, partial = false;
     for (const top of FOLDERS) {
       const stack = [path.join(HOME, top)];
       while (stack.length) {
@@ -1232,12 +1251,13 @@ module.exports = function more({ api, run, FAKE, event }) {
           if (d.isDirectory()) { stack.push(p); continue; } if (!d.isFile()) continue;
           let s; try { s = await fs.promises.stat(p); } catch (e) { continue; }
           const it = { path: p, name: d.name, folder: path.relative(HOME, dir) || top, size: s.size, mtime: s.mtimeMs };
+          if (s.size >= DUPMIN) { const k = s.size, L = bySize.get(k); const e = { ...it, ino: s.dev + ":" + s.ino }; if (L) L.push(e); else bySize.set(k, [e]); }
           if (s.size >= BIG) big.push(it); else if (top === "Downloads" && s.mtimeMs < OLD && !PARTIAL.test(d.name)) old.push(it);
         }
       }
     }
     big.sort((a, b) => b.size - a.size); old.sort((a, b) => b.size - a.size);
-    return { big: big.slice(0, 20), old: old.slice(0, 30), bigOver: BIG, partial };
+    return { big: big.slice(0, 20), old: old.slice(0, 30), bigOver: BIG, partial, dups: await dupGroups(bySize) };
   };
   // Clean up: the caches websites and apps keep (they fill up the USB over time and come back by themselves), and app
   // parts no app uses any more. Your files, sign-ins and settings stay. Apps that are open keep their cache.

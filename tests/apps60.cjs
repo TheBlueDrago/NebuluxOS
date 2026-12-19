@@ -1358,6 +1358,27 @@ async function part(b, name, fn) {
     try { fs.unlinkSync(fresh); } catch (e) { /* gone */ }
     await p.evaluate(async () => { await NX.fs.emptyTrash().catch(() => {}); NX.closeAll(); });
   });
+  await part(b, "Duplicate files in Cleanup recommendations", async (p, H) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const home = path.join(os.tmpdir(), "nx-fake-home"), A = path.join(home, "Pictures", "Trip", "Sunset dup.jpg"), B = path.join(home, "Documents", "Sunset dup (copy).jpg"), C = path.join(home, "Documents", "Same size other.jpg"), Lk = path.join(home, "Desktop", "Sunset link.jpg");
+    const buf = Buffer.alloc(300000); for (let i = 0; i < buf.length; i++) buf[i] = (i * 7919) % 251; const other = Buffer.from(buf); other[200000] ^= 0xff;
+    for (const x of [A, B, C, Lk]) fs.mkdirSync(path.dirname(x), { recursive: true }); fs.writeFileSync(A, buf); fs.writeFileSync(B, buf); fs.writeFileSync(C, other); try { fs.unlinkSync(Lk); } catch (e) { /* new */ } let linked = true; try { fs.linkSync(A, Lk); } catch (e) { linked = false; }
+    const r = await p.evaluate(async (h) => (await fetch("/api/storage/suggest", { headers: h })).json(), H);
+    const g = (r.dups && r.dups.groups || []).find((x) => x.files.some((f) => f.name === "Sunset dup (copy).jpg"));
+    ok(!!g && g.size === 300000, "two copies of the same picture are found", r.dups);
+    ok(g && g.files.length === 2 && g.files.some((f) => /^Sunset (dup|link)\.jpg$/.test(f.name)) && !g.files.some((f) => f.name === "Same size other.jpg"), "only real copies: a file the same size but different isn't one, and a second name for the same file (a link) isn't either", g, linked);
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "system" }); });
+    ok(await until(() => !!document.querySelector("#s-strec")), "Storage has Cleanup recommendations");
+    await p.evaluate(() => document.querySelector("#s-strec").click());
+    ok(await until(() => [...document.querySelectorAll(".s-crec .s-crgh")].some((x) => /Sunset/.test(x.textContent))), "Duplicate files shows the picture with its copies");
+    const once = await p.evaluate(() => { const grp = [...document.querySelectorAll(".s-crec .s-crg")].find((x) => /Sunset/.test(x.querySelector(".s-crgh").textContent)), ins = [...grp.querySelectorAll("input")]; ins.forEach((c) => c.click()); return ins.map((c) => c.checked); });
+    ok(once.length === 2 && once.filter(Boolean).length === 1, "ticking every copy leaves one: one copy always stays", once);
+    await p.evaluate(() => document.querySelector(".s-crec [type=submit]").click());
+    ok(await until(() => !document.querySelector(".s-crec")), "Clean up finishes");
+    const kept = [fs.existsSync(A) || fs.existsSync(Lk), fs.existsSync(B)]; ok(kept[0] !== kept[1] && fs.existsSync(C), "one copy went to the Recycle Bin and the other stayed", kept);
+    for (const x of [A, B, C, Lk]) try { fs.unlinkSync(x); } catch (e) { /* gone */ }
+    await p.evaluate(async () => { await NX.fs.emptyTrash().catch(() => {}); NX.closeAll(); });
+  });
   await part(b, "Restore points", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     await p.evaluate(() => { NX.closeAll(); NX.set("rpoints:" + NX.me.id, []); NX.setPref("theme", "dark"); NX.setPref("accent", "#7c5cff"); });
@@ -1450,6 +1471,222 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => { const x = document.querySelector('#tb-apps .tb-app[data-app="files"] .tb-prog'); return !!x && x.style.getPropertyValue("--p") === "75%"; }), "it moves on, and stays when the taskbar is drawn again");
     await p.evaluate(() => NX.tbProgress("files", null));
     ok(await p.evaluate(() => !document.querySelector("#tb-apps .tb-prog")), "and goes away when the copy is done");
+    await p.evaluate(() => NX.closeAll());
+  });
+  await part(b, "Camera QR codes", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    // a made-up camera that films a Wi-Fi QR code held a little crooked (never the real camera)
+    await p.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { const cv = document.createElement("canvas"); cv.width = 640; cv.height = 360; const g = cv.getContext("2d");
+      const q = qrcode(0, "M"); q.addData("WIFI:T:WPA;S:Neighbor 5G;P:rightpass1;;"); q.make(); const n = q.getModuleCount(); let t = 0;
+      setInterval(() => { t++; g.setTransform(1, 0, 0, 1, 0, 0); g.fillStyle = "#8a8f99"; g.fillRect(0, 0, 640, 360); g.translate(320, 180); g.rotate(.12 + Math.sin(t / 9) * .03); const s = 6, o = -(n + 8) * s / 2;
+        g.fillStyle = "#fff"; g.fillRect(o, o, (n + 8) * s, (n + 8) * s); g.fillStyle = "#111"; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(o + (x + 4) * s, o + (y + 4) * s, s, s); }, 60);
+      return cv.captureStream(15); }; });
+    await p.evaluate(() => { document.querySelectorAll(".toast").forEach((x) => x.remove()); NX.open("camera"); });
+    ok(await until(() => { const v = document.querySelector(".win[data-app=camera] video"); return v && v.videoWidth > 0; }), "the Camera shows the picture");
+    const C = ".win[data-app=camera] ";
+    ok(await p.evaluate((C) => !!document.querySelector(C + '.cam-modes [data-mode="qr"]'), C), "there is a QR code mode next to Photo and Video");
+    ok(await p.evaluate((C) => document.querySelector(C + ".cam-qr").hidden, C), "nothing is read in Photo mode");
+    await p.click(C + '.cam-modes [data-mode="qr"]');
+    ok(await p.evaluate((C) => getComputedStyle(document.querySelector(C + ".cam-shoot")).visibility === "hidden", C), "in QR code mode the shutter button goes away");
+    ok(await until((C) => { const x = document.querySelector(C + ".cam-qr"); return x && !x.hidden && /Wi-Fi network/.test(x.textContent) && /Neighbor 5G/.test(x.textContent); }, 8000, C), "pointing it at a Wi-Fi code shows the network's name",
+      await p.evaluate((C) => document.querySelector(C + ".cam-qr").textContent, C));
+    ok(await p.evaluate((C) => !/rightpass1/.test(document.querySelector(C + ".cam-qr").textContent), C), "the password is not shown on screen");
+    await p.click(C + '.cam-qr [data-qr="join"]');
+    ok(await until((C) => /Connected/.test(document.querySelector(C + '.cam-qr [data-qr="join"]').textContent), 6000, C), "Join connects to it");
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((x) => /Connected to Neighbor 5G/.test(x.textContent)), 3000), "and says so");
+    // a web link: a card with Open, and Copy
+    await p.evaluate(() => { NX.wins.get("camera").cam.qrShow("https://example.com/menu"); });
+    ok(await p.evaluate((C) => { const x = document.querySelector(C + ".cam-qr"); return /Website/.test(x.textContent) && /example\.com\/menu/.test(x.textContent) && !!x.querySelector('[data-qr="open"]'); }, C), "a link shows Website with Open");
+    await p.click(C + '.cam-modes [data-mode="photo"]');
+    ok(await p.evaluate((C) => document.querySelector(C + ".cam-qr").hidden && getComputedStyle(document.querySelector(C + ".cam-shoot")).visibility === "visible", C), "back in Photo mode the card goes and the shutter comes back");
+    await p.evaluate(() => NX.open("camera", { mode: "doc" })); await wait(300);
+    ok(await p.evaluate((C) => document.querySelector(C + '.cam-modes [data-mode="doc"]').classList.contains("on"), C), "other apps can open Camera straight in Document mode");
+    await p.evaluate(() => { NX.closeAll(); NX.open("help", { q: "qr code" }); }); await wait(800);
+    ok(await p.evaluate(() => [...document.querySelectorAll(".win[data-app=help] .gh-item")].some((x) => /Read a QR code/.test(x.textContent))), "Get Help finds Read a QR code");
+    await p.evaluate(() => [...document.querySelectorAll(".win[data-app=help] .gh-item")].find((x) => /Read a QR code/.test(x.textContent)).click()); await wait(400);
+    await p.evaluate(() => { const b = [...document.querySelectorAll(".win[data-app=help] [data-act]")].find((x) => x.dataset.act === "cam:qr"); if (b) b.click(); }); await wait(800);
+    ok(await p.evaluate((C) => { const b = document.querySelector(C + '.cam-modes [data-mode="qr"]'); return !!b && b.classList.contains("on"); }, C), "Get Help's Read a QR code opens Camera in QR code mode");
+    await p.evaluate(() => NX.closeAll());
+    // Photos: Read QR code on a saved picture of a code
+    const up = await p.evaluate(async () => {
+      const q = qrcode(0, "M"); q.addData("https://example.com/menu"); q.make(); const n = q.getModuleCount(), s = 8, c = document.createElement("canvas"); c.width = c.height = (n + 8) * s + 60; const g = c.getContext("2d");
+      g.fillStyle = "#e8e3d8"; g.fillRect(0, 0, c.width, c.height); g.fillStyle = "#fff"; g.fillRect(30, 30, (n + 8) * s, (n + 8) * s); g.fillStyle = "#222"; for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (q.isDark(y, x)) g.fillRect(30 + (x + 4) * s, 30 + (y + 4) * s, s, s);
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Menu code.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
+    ok(await until(() => !!document.querySelector(".win[data-app=photos] .ph-more") && document.querySelector(".win[data-app=photos] .ph-more").offsetWidth > 0, 8000), "Photos shows the picture");
+    await wait(500); await p.click(".win[data-app=photos] .ph-more");
+    if (!(await until(() => [...document.querySelectorAll("#ctx button[data-i]")].some((b) => /Read QR code/.test(b.textContent)), 3000))) { await wait(800); await p.click(".win[data-app=photos] .ph-more"); await wait(400); }
+    const item = await p.evaluateHandle(() => [...document.querySelectorAll("#ctx button[data-i]")].find((b) => /Read QR code/.test(b.textContent)));
+    ok(!!(await item.evaluate((b) => !!b)), "its More menu has Read QR code");
+    await item.evaluate((b) => b.click());
+    ok(await until(() => { const a = document.querySelector(".win[data-app=photos] .nx-ask-card"); return a && /Website/.test(a.textContent) && /example\.com\/menu/.test(a.textContent) && /Open/.test(a.querySelector("[type=submit]").textContent); }, 6000), "it reads the code: a website, with Open");
+    await p.evaluate(() => document.querySelector(".win[data-app=photos] .nx-ask [data-x]").click());
+    // Snipping Tool: a screenshot with a QR code gets a QR code button by itself; one without gets none
+    await p.evaluate((path) => { NX.closeAll(); NX.open("snip", { path }); }, up);
+    ok(await until(() => !!document.querySelector('.win[data-app=snip] .sn-acts [data-o="qr"]'), 8000), "Snipping Tool notices the QR code in a screenshot and shows a QR code button");
+    await p.evaluate(() => document.querySelector('.win[data-app=snip] .sn-acts [data-o="qr"]').click());
+    ok(await until(() => { const a = document.querySelector(".win[data-app=snip] .nx-ask-card"); return a && /Website/.test(a.textContent) && /example\.com\/menu/.test(a.textContent); }, 6000), "its QR code button says what the code is");
+    await p.evaluate(() => document.querySelector(".win[data-app=snip] .nx-ask [data-x]").click());
+    const plain = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 400; c.height = 300; const g = c.getContext("2d"); g.fillStyle = "#3a6"; g.fillRect(0, 0, 400, 300); g.fillStyle = "#fff"; g.font = "30px sans-serif"; g.fillText("No code here", 60, 160);
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Plain shot.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("snip", { path: r.path }); return r.path; });
+    await until(() => !!document.querySelector(".win[data-app=snip] .sn-acts [data-o=crop]"), 6000); await wait(1200);
+    ok(await p.evaluate(() => !document.querySelector('.win[data-app=snip] .sn-acts [data-o="qr"]')), "a screenshot with no QR code has no QR code button");
+    await p.evaluate(async (path) => { await NX.fs.remove([path], true); NX.closeAll(); }, plain);
+    await p.evaluate(async (path) => { await NX.fs.remove([path], true); NX.closeAll(); }, up);
+  });
+  await part(b, "Paint takes out the background", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    // a yellow ball in front of a sky that fades, with a little grain: the old way (filling from the corners) left most of the sky
+    const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 480; c.height = 320; const g = c.getContext("2d"), s = g.createLinearGradient(0, 0, 0, 320); s.addColorStop(0, "#7fb2ef"); s.addColorStop(1, "#f2f6fb"); g.fillStyle = s; g.fillRect(0, 0, 480, 320);
+      const im = g.getImageData(0, 0, 480, 320); let k = 3; for (let i = 0; i < im.data.length; i += 4) { k = (k * 1103515245 + 12345) & 0x7fffffff; const n = (k % 13) - 6; im.data[i] += n; im.data[i + 1] += n; im.data[i + 2] += n; } g.putImageData(im, 0, 0);
+      g.fillStyle = "#e8b020"; g.beginPath(); g.arc(240, 170, 90, 0, 7); g.fill(); g.fillStyle = "#101010"; g.fillRect(55, 55, 10, 10);
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Ball in the sky.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("paint", { path: r.path }); return r.path; });
+    ok(await until(() => { const w = NX.wins.get("paint"); return w && w.paintTest && w.paintTest.size()[0] === 480; }), "Paint opens the picture");
+    await p.evaluate(() => NX.wins.get("paint").paintTest.cutBg()); await wait(300);
+    const r = await p.evaluate(() => { const t = NX.wins.get("paint").paintTest; return { mid: t.alpha(240, 170), corners: [t.alpha(3, 3), t.alpha(476, 3), t.alpha(3, 316), t.alpha(476, 316), t.alpha(100, 160), t.alpha(400, 60)], edge: t.alpha(240, 80) }; });
+    ok(r.mid === 255, "the ball stays", r.mid); ok(r.corners.every((a) => a < 20), "the whole fading, grainy sky goes", r.corners);
+    await p.evaluate(() => NX.wins.get("paint").paintTest.undo()); await wait(200);
+    ok(await p.evaluate(() => NX.wins.get("paint").paintTest.alpha(3, 3) === 255), "Ctrl + Z brings the background back");
+    // Fill the selection from around it: the dark speck in the sky goes, and nothing outside the selection changes
+    const spot = await p.evaluate(() => { const t = NX.wins.get("paint").paintTest; return { dark: t.pixel(60, 60), sky: t.pixel(40, 60), out: t.pixel(30, 30) }; });
+    ok(spot.dark.every((v) => v < 40), "the test picture has a dark speck in the sky", spot);
+    await p.evaluate(() => NX.wins.get("paint").paintTest.fillFrom(52, 52, 16, 16)); await wait(200);
+    const after = await p.evaluate(() => { const t = NX.wins.get("paint").paintTest; return { mid: t.pixel(60, 60), out: t.pixel(30, 30), sel: t.sel() }; });
+    ok(after.mid.every((v, k) => Math.abs(v - spot.sky[k]) < 24) && after.out.join() === spot.out.join() && !after.sel, "Fill the selection from around it: the speck becomes sky, and only there", { spot, after });
+    await p.evaluate(() => NX.wins.get("paint").paintTest.undo()); await wait(100);
+    ok(await p.evaluate(() => NX.wins.get("paint").paintTest.pixel(60, 60).every((v) => v < 40)), "and Ctrl + Z brings the speck back");
+    await p.evaluate(async (path) => { const w = NX.wins.get("paint"); w.mayClose = async () => true; NX.close("paint", true); await NX.fs.remove([path], true); }, path);
+  });
+  await part(b, "Photos Background tools", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 600; c.height = 400; const g = c.getContext("2d"), s = g.createLinearGradient(0, 0, 0, 400); s.addColorStop(0, "#5f8f4f"); s.addColorStop(1, "#a9c98f"); g.fillStyle = s; g.fillRect(0, 0, 600, 400);
+      g.fillStyle = "#c0392b"; g.beginPath(); g.arc(300, 210, 110, 0, 7); g.fill();
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Apple on grass.jpg", await new Promise((ok) => c.toBlob(ok, "image/jpeg", .95))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
+    const W = ".win[data-app=photos] ";
+    ok(await until((W) => { const i = document.querySelector(W + ".ph-view > img"); return i && i.naturalWidth === 600; }, 8000, W), "Photos shows the picture");
+    const edOpen = async () => { for (let k = 0; k < 20; k++) { if (await p.evaluate((W) => !!document.querySelector(W + ".ph-ed"), W)) return true; await p.evaluate((W) => { const e = document.querySelector(W + "[data-p=edit]"); if (e && !document.querySelector(W + ".ph-ed")) e.click(); }, W); await wait(300); } return false; };
+    ok(await edOpen(), "Edit opens");
+    ok(await p.evaluate((W) => document.querySelectorAll(W + ".ph-bgseg [data-bg]").length === 4, W), "Edit has a Background row: As it is, Blur, Take out, White");
+    const px = (W, x, y) => { const i = document.querySelector(W + ".ph-view > img"), c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return Array.from(g.getImageData(x, y, 1, 1).data); };
+    await p.evaluate((W) => document.querySelector(W + '.ph-bgseg [data-bg="out"]').click(), W);
+    ok(await until((W) => document.querySelector(W + ".ph-view > img").src.startsWith("blob:") && !document.querySelector(W + ".ph-ed.ph-busy"), 10000, W), "Take out makes a new picture");
+    const o = await p.evaluate((W, f) => { const px = eval(f); return { c: px(W, 300, 210), k: px(W, 10, 10), k2: px(W, 590, 390) }; }, W, "(" + px + ")");
+    ok(o.c[3] === 255 && o.c[0] > 150 && o.k[3] < 20 && o.k2[3] < 20, "the apple stays and the grass is gone", o);
+    await p.evaluate((W) => document.querySelector(W + '.ph-bgseg [data-bg="white"]').click(), W);
+    await until((W) => !document.querySelector(W + ".ph-ed.ph-busy") && document.querySelector(W + '.ph-bgseg [data-bg="white"]').classList.contains("on"), 10000, W); await wait(400);
+    const w = await p.evaluate((W, f) => { const px = eval(f); return px(W, 10, 10); }, W, "(" + px + ")");
+    ok(w[0] > 245 && w[1] > 245 && w[2] > 245 && w[3] === 255, "White puts it on white", w);
+    await p.evaluate((W) => document.querySelector(W + '.ph-bgseg [data-bg="out"]').click(), W);
+    await until((W) => !document.querySelector(W + ".ph-ed.ph-busy") && document.querySelector(W + '.ph-bgseg [data-bg="out"]').classList.contains("on"), 10000, W); await wait(400);
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="save"]').click(), W);
+    ok(await until(async () => (await NX.fs.list(await NX.folder("Pictures"))).entries.some((e) => e.name === "Apple on grass (edited).png"), 8000), "with the background taken out, the copy is a .png (so it stays see-through)", await p.evaluate(async () => (await NX.fs.list(await NX.folder("Pictures"))).entries.map((e) => e.name).filter((n) => /Apple/.test(n)).concat([document.querySelector(".nx-toast, #toast") ? document.querySelector(".nx-toast, #toast").textContent : ""])));
+    await p.evaluate((W) => document.querySelector(W + "[data-p=edit]") && document.querySelector(W + "[data-p=edit]").click(), W); await wait(400);
+    await p.evaluate((W) => { const b = document.querySelector(W + '.ph-bgseg [data-bg="blur"]'); if (b) b.click(); }, W);
+    await until((W) => !document.querySelector(W + ".ph-ed.ph-busy") && !!document.querySelector(W + '.ph-bgseg [data-bg="blur"].on'), 10000, W); await wait(300);
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="cancel"]').click(), W); await wait(400);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-view > img").src.startsWith("blob:"), W), "Cancel puts the picture back as it was");
+    await p.evaluate(async (path) => { const P = await NX.folder("Pictures"), L = (await NX.fs.list(P)).entries.filter((e) => /^Apple on grass/.test(e.name)).map((e) => e.path); await NX.fs.remove(L, true); NX.closeAll(); }, path);
+  });
+  await part(b, "Photos Spot fix", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    // a beach picture with a dark speck: brush over the speck and it becomes sand
+    const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 800; c.height = 500; const g = c.getContext("2d"); g.fillStyle = "#8ec5ea"; g.fillRect(0, 0, 800, 220); g.fillStyle = "#e7d3a1"; g.fillRect(0, 220, 800, 280);
+      g.fillStyle = "#222"; g.beginPath(); g.arc(560, 380, 9, 0, 7); g.fill();
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Beach speck.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
+    const W = ".win[data-app=photos] ";
+    ok(await until((W) => { const i = document.querySelector(W + ".ph-view > img"); return i && i.naturalWidth === 800 && i.offsetWidth > 100; }, 8000, W), "Photos shows the picture");
+    const edOpen = async () => { for (let k = 0; k < 20; k++) { if (await p.evaluate((W) => !!document.querySelector(W + ".ph-ed"), W)) return true; await p.evaluate((W) => { const e = document.querySelector(W + "[data-p=edit]"); if (e && !document.querySelector(W + ".ph-ed")) e.click(); }, W); await wait(300); } return false; };
+    ok(await edOpen(), "Edit opens");
+    await p.evaluate((W, s) => { const e = document.querySelector(W + s); if (!e) throw new Error("no " + s + " in " + (document.querySelector(W + ".ph-ed") ? "the edit pane" : "Photos (no edit pane)")); e.click(); }, W, '[data-ed2="spot"]'); await wait(200);
+    ok(await p.evaluate((W) => document.querySelector(W + ".ph-view").classList.contains("ph-spotting") && !document.querySelector(W + ".ph-spotrow").hidden, W), "Spot fix turns on and shows Brush size and Undo");
+    const px = (W, x, y) => { const i = document.querySelector(W + ".ph-view > img"), c = document.createElement("canvas"); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext("2d"); g.drawImage(i, 0, 0); return Array.from(g.getImageData(x, y, 1, 1).data.slice(0, 3)); };
+    const at = await p.evaluate((W) => { const r = document.querySelector(W + ".ph-view > img").getBoundingClientRect(); return { x: r.left + r.width * 560 / 800, y: r.top + r.height * 380 / 500 }; }, W);
+    await p.mouse.move(at.x - 4, at.y); await p.mouse.down(); await p.mouse.move(at.x, at.y, { steps: 3 }); await p.mouse.move(at.x + 4, at.y, { steps: 3 }); await p.mouse.up();
+    ok(await until((W) => document.querySelector(W + ".ph-view > img").src.startsWith("blob:") && !document.querySelector(W + ".ph-ed.ph-busy"), 10000, W), "brushing makes a fixed picture");
+    await wait(300); const fx = await p.evaluate((W, f) => { const px = eval(f); return { spot: px(W, 560, 380), sky: px(W, 300, 100), sand: px(W, 300, 400) }; }, W, "(" + px + ")");
+    ok(fx.spot.every((v, k) => Math.abs(v - fx.sand[k]) < 14) && fx.sky.join() === "142,197,234", "the speck becomes sand and the sky stays", fx);
+    await p.evaluate((W, s) => { const e = document.querySelector(W + s); if (!e) throw new Error("no " + s + " in " + (document.querySelector(W + ".ph-ed") ? "the edit pane" : "Photos (no edit pane)")); e.click(); }, W, '[data-ed2="spotundo"]'); await wait(500);
+    ok(await p.evaluate((W, f) => { const px = eval(f); return px(W, 560, 380).every((v) => v < 60); }, W, "(" + px + ")"), "Undo brings the speck back");
+    await p.evaluate((W, s) => { const e = document.querySelector(W + s); if (!e) throw new Error("no " + s + " in " + (document.querySelector(W + ".ph-ed") ? "the edit pane" : "Photos (no edit pane)")); e.click(); }, W, '[data-ed2="cancel"]'); await wait(300);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-view").classList.contains("ph-spotting") && !document.querySelector(W + ".ph-spotcv"), W), "Cancel ends Spot fix");
+    await p.evaluate(async (path) => { await NX.fs.remove([path], true); NX.closeAll(); }, path);
+  });
+  await part(b, "Text cursor indicator and thickness", async (p) => {
+    // a text box in a plain window: the marks sit on the text cursor, and follow it
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("caretInd", true); NX.setPref("caretSize", 4); NX.setPref("caretColor", "#2fd36a");
+      const d = document.createElement("div"); d.id = "ci-test"; d.style.cssText = "position:fixed;left:200px;top:200px;z-index:9999;background:#fff;padding:20px"; d.innerHTML = '<input id="ci-in" style="font:16px monospace;width:300px;padding:4px 6px"><textarea id="ci-ta" style="font:16px/20px monospace;width:300px;height:80px;display:block;margin-top:10px"></textarea><div id="ci-ce" contenteditable="true" style="font:16px monospace;width:300px;min-height:24px;margin-top:10px">abc</div>'; document.body.appendChild(d); });
+    await p.focus("#ci-in"); await p.keyboard.type("hello"); await wait(250);
+    const r1 = await p.evaluate(() => { const b = document.querySelector(".nx-caretind"), bar = document.querySelector(".nx-caretbar"), i = document.getElementById("ci-in").getBoundingClientRect(); return { show: !!b && !b.hidden, x: parseFloat(b.style.left), y: parseFloat(b.style.top), h: parseFloat(b.style.height), bar: !!bar && !bar.hidden && bar.offsetWidth, col: getComputedStyle(b.querySelector("i")).backgroundColor, il: i.left, it: i.top, ib: i.bottom }; });
+    ok(r1.show && r1.x > r1.il + 40 && r1.x < r1.il + 70 && r1.y >= r1.it && r1.y + r1.h <= r1.ib + 1, "in a text box the marks sit on the text cursor (after 5 letters)", r1);
+    ok(r1.bar === 4 && r1.col === "rgb(47, 211, 106)", "the cursor is 4 dots wide and the marks are the chosen color", r1);
+    await p.keyboard.press("Home"); await wait(250);
+    ok(await p.evaluate((x0) => parseFloat(document.querySelector(".nx-caretind").style.left) < x0 - 30, r1.x), "they follow the text cursor (Home)");
+    await p.focus("#ci-ta"); await p.keyboard.type("one"); await p.keyboard.press("Enter"); await p.keyboard.type("two"); await wait(250);
+    const r2 = await p.evaluate(() => { const b = document.querySelector(".nx-caretind"), i = document.getElementById("ci-ta").getBoundingClientRect(); return { show: !b.hidden, y: parseFloat(b.style.top), it: i.top }; });
+    ok(r2.show && r2.y > r2.it + 18 && r2.y < r2.it + 50, "in a box with lines, on the second line", r2);
+    await p.click("#ci-ce"); await p.keyboard.press("End"); await wait(250);
+    const r3 = await p.evaluate(() => { const b = document.querySelector(".nx-caretind"), i = document.getElementById("ci-ce").getBoundingClientRect(); return { show: !b.hidden, x: parseFloat(b.style.left), il: i.left }; });
+    ok(r3.show && r3.x > r3.il + 20 && r3.x < r3.il + 45, "and where you type in documents (after abc)", r3);
+    await p.evaluate(() => document.activeElement.blur()); await wait(250);
+    ok(await p.evaluate(() => document.querySelector(".nx-caretind").hidden && document.querySelector(".nx-caretbar").hidden), "nothing shows when no text box has the cursor");
+    await p.evaluate(() => { NX.setPref("caretInd", false); NX.setPref("caretSize", 1); }); await p.focus("#ci-in"); await wait(250);
+    ok(await p.evaluate(() => document.querySelector(".nx-caretind").hidden && document.querySelector(".nx-caretbar").hidden), "turned off, nothing shows");
+    await p.evaluate(() => { document.getElementById("ci-test").remove(); NX.setPref("caretColor", "accent"); NX.open("settings", { page: "access" }); });
+    await wait(900);
+    ok(await p.evaluate(() => { const w = NX.wins.get("settings"); return !!w && /Text cursor indicator/.test(w.el.textContent) && !!w.el.querySelector('[data-pref="caretSize"]') && w.el.querySelectorAll("[data-ccol]").length === 6; }), "Settings > Accessibility has Text cursor indicator, its color and thickness");
+    await p.evaluate(() => NX.closeAll());
+  });
+  await part(b, "Stay awake", async (p) => {
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("screenOffMin", 1); NX.awake.set(0); });
+    // nobody touches the computer for 2 minutes: the screen goes off, unless Stay awake is on
+    const idle = (on) => p.evaluate(async (on) => { const o = document.getElementById("nx-screenoff"); if (o) o.remove(); NX.awake.set(on ? -1 : 0); const real = Date.now, api = NX.api; let sent = false; Date.now = () => real() + 120000; NX.api = async (m, u, b) => u === "/idle" ? { ms: 200000, known: true } : u === "/screen/off" ? ((sent = true), { ok: true }) : api(m, u, b); try { await NX.idleTick(); } finally { Date.now = real; NX.api = api; } const off = sent || !!document.getElementById("nx-screenoff"); const o2 = document.getElementById("nx-screenoff"); if (o2) o2.remove(); return off; }, on);
+    ok(await idle(true) === false, "with Stay awake on, the screen stays on");
+    ok(await idle(false) === true, "with it off, the screen turns off as set");
+    await p.evaluate(() => NX.shell.closeFlyouts()); await p.click("#tb-qs"); await wait(400);
+    const tile = await p.evaluate(() => { const b = document.querySelector('#qs [data-k="awake"]'); return b ? b.textContent.trim() : null; });
+    ok(tile === "Stay awake", "Quick Settings has a Stay awake tile", tile);
+    await p.evaluate(() => document.querySelector('#qs [data-k="awake"]').click()); await wait(300);
+    ok(await p.evaluate(() => NX.awake.until() === -1 && document.querySelector('#qs [data-k="awake"]').classList.contains("on") && /Staying awake/.test(document.querySelector('#qs [data-k="awake"]').textContent)), "pressing it keeps the computer awake until it's turned off");
+    await p.evaluate(() => document.querySelector('#qs [data-k="awake"]').click()); await wait(200);
+    ok(await p.evaluate(() => !NX.awake.on()), "and pressing it again turns it off");
+    await p.evaluate(() => { NX.shell.closeFlyouts(); NX.open("settings", { page: "system" }); }); await wait(900);
+    const st = await p.evaluate(() => { const s = document.querySelector(".win[data-app=settings] #s-awake"); if (!s) return null; s.value = "30"; s.dispatchEvent(new Event("change", { bubbles: true })); return true; }); await wait(400);
+    ok(st && await p.evaluate(() => NX.awake.until() > Date.now() + 29 * 60000 && /30 min left|29 min left/.test(NX.awake.left()) && /min left/.test(document.querySelector(".win[data-app=settings] #s-awake").selectedOptions[0].textContent)), "Settings > Power: Stay awake for 30 minutes", st);
+    await p.evaluate(() => { NX.awake.set(0); NX.setPref("screenOffMin", 0); NX.closeAll(); });
+  });
+  await part(b, "Camera Document mode", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    // a made-up camera filming a sheet with lines of writing on a wooden table, a little turned (never the real camera)
+    await p.evaluate(() => { navigator.mediaDevices.getUserMedia = async () => { const cv = document.createElement("canvas"); cv.width = 640; cv.height = 480; const g = cv.getContext("2d");
+      const Q = [[200, 70], [450, 90], [430, 440], [170, 420]];
+      setInterval(() => { g.fillStyle = "#5c4634"; g.fillRect(0, 0, 640, 480); g.fillStyle = "#eeebe4"; g.beginPath(); Q.forEach(([x, y], k) => (k ? g.lineTo(x, y) : g.moveTo(x, y))); g.closePath(); g.fill();
+        g.strokeStyle = "#222"; g.lineWidth = 3; for (let k = 0; k < 12; k++) { const t = .15 + k * .06, a = [Q[0][0] + (Q[3][0] - Q[0][0]) * t + 30, Q[0][1] + (Q[3][1] - Q[0][1]) * t], c = [Q[1][0] + (Q[2][0] - Q[1][0]) * t - 30, Q[1][1] + (Q[2][1] - Q[1][1]) * t]; g.beginPath(); g.moveTo(...a); g.lineTo(...c); g.stroke(); } }, 60);
+      return cv.captureStream(15); }; });
+    await p.evaluate(() => { document.querySelectorAll(".toast").forEach((x) => x.remove()); NX.closeAll(); NX.open("camera"); });
+    ok(await until(() => { const v = document.querySelector(".win[data-app=camera] video"); return v && v.videoWidth > 0; }), "the Camera shows the picture");
+    const C = ".win[data-app=camera] ";
+    await p.click(C + '.cam-modes [data-mode="doc"]');
+    ok(await until((C) => { const s = document.querySelector(C + ".cam-page"); return s && getComputedStyle(s).display !== "none" && s.getBoundingClientRect().width > 100 && (s.querySelector("polygon").getAttribute("points") || "").split(" ").length === 4; }, 6000, C), "Document mode outlines the page as it sees it");
+    await p.click(C + ".cam-shoot");
+    ok(await until((C) => { const d = document.querySelector(C + ".cam-doc"); return d && !d.hidden && d.querySelectorAll("circle").length === 4; }, 4000, C), "the shutter keeps the picture still, with four corners to move");
+    const Q = await p.evaluate(() => NX.wins.get("camera").cam.docCorners());
+    const want = [[200, 70], [450, 90], [430, 440], [170, 420]].map(([x, y]) => [x / 640, y / 480]);
+    ok(Q.every(([x, y], k) => Math.hypot(x - want[k][0], y - want[k][1]) < .04), "the corners start on the page's corners", Q.map((q) => q.map((n) => +n.toFixed(3))));
+    // a corner moved with the keyboard
+    await p.evaluate((C) => document.querySelector(C + '.cam-doc circle[data-k="0"]').focus(), C); await p.keyboard.press("ArrowLeft");
+    const Q2 = await p.evaluate(() => NX.wins.get("camera").cam.docCorners());
+    ok(Q2[0][0] < Q[0][0] - .005, "the arrow keys move a corner");
+    await p.evaluate(() => NX.wins.get("camera").cam.docCorners([[200, 70], [450, 90], [430, 440], [170, 420]].map(([x, y]) => [x / 640, y / 480])));
+    await p.click(C + '.cam-doc [data-how="bw"]');
+    await p.click(C + '.cam-doc [data-d="save"]');
+    ok(await until(() => [...document.querySelectorAll(".toast")].some((x) => /Saved in Documents as Scan /.test(x.textContent)), 8000), "Save scan saves it in Documents");
+    const info = await p.evaluate(async () => { const path = NX.wins.get("camera").cam.lastScan; if (!path) return null; const bm = await createImageBitmap(await (await fetch(await NX.fs.url(path))).blob()), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"); g.drawImage(bm, 0, 0);
+      const d = g.getImageData(0, 0, c.width, c.height).data; let mid = 0, dark = 0; for (let i = 0; i < d.length; i += 4) { if (d[i] > 70 && d[i] < 190) mid++; if (d[i] < 70) dark++; }
+      const edge = [g.getImageData(3, Math.round(c.height / 2), 1, 1).data[0], g.getImageData(c.width - 4, Math.round(c.height / 2), 1, 1).data[0]];
+      await NX.fs.remove([path], true); return { w: c.width, h: c.height, mid: mid / (d.length / 4), dark: dark / (d.length / 4), edge }; });
+    ok(info && info.h > info.w * 1.1, "the scan is a flat, tall page", info);
+    ok(info && info.edge[0] > 200 && info.edge[1] > 200, "its edges are paper, not table", info && info.edge);
+    ok(info && info.dark > .01 && info.mid < .08, "in Black and white the writing is black on white", info);
+    ok(await p.evaluate((C) => document.querySelector(C + ".cam-doc").hidden && !document.querySelector(C + ".cam-shoot").hidden, C), "then it is back to the camera");
     await p.evaluate(() => NX.closeAll());
   });
   fs.rmSync(dir, { recursive: true, force: true });

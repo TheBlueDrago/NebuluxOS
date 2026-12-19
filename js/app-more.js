@@ -9,11 +9,11 @@
   const recType = (kind) => ["video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm", "audio/webm;codecs=opus", "audio/webm", "audio/ogg"].filter((t) => t.startsWith(kind)).find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t)) || "";
 
   // ---------- Camera: photos and videos from the computer's camera, saved in Pictures > Camera and Videos ----------
-  A.camera = { name: "Camera", icon: "camapp", builtIn: true, category: "Photo & video", w: 860, h: 600, minW: 360, minH: 360, desc: "Take photos and videos with your computer's camera, with zoom, effects, a grid and a self-timer.",
-    open(body, win) {
+  A.camera = { name: "Camera", icon: "camapp", builtIn: true, category: "Photo & video", w: 860, h: 600, minW: 360, minH: 360, desc: "Take photos and videos with your computer's camera, with zoom, effects, a grid and a self-timer, scan pages into Documents, and read QR codes.",
+    open(body, win, opts) {
       body.classList.add("cam");
-      body.innerHTML = `<div class="cam-view"><video playsinline muted></video><div class="cam-msg" hidden></div><div class="cam-count" hidden></div><div class="cam-flash"></div><div class="cam-fx" hidden role="radiogroup" aria-label="Effects"></div><div class="cam-rec" hidden><i></i><span>0:00</span><button type="button" class="cam-pause" aria-label="Pause">Pause</button></div><div class="cam-grid" hidden></div><div class="cam-tools"><button type="button" data-ct="grid" aria-pressed="false" title="Lines that help you line things up">Grid</button><span class="cam-zoom" role="group" aria-label="Zoom"><button type="button" data-ct="out" aria-label="Zoom out">&minus;</button><b>1x</b><button type="button" data-ct="in" aria-label="Zoom in">+</button></span><button type="button" data-ct="flip" hidden title="Use the other camera">Switch camera</button></div></div>
-        <div class="cam-bar"><div class="cam-modes" role="radiogroup" aria-label="Photo or video"><button class="on" data-mode="photo" role="radio" aria-checked="true">Photo</button><button data-mode="video" role="radio" aria-checked="false">Video</button></div>
+      body.innerHTML = `<div class="cam-view"><video playsinline muted></video><div class="cam-msg" hidden></div><div class="cam-qr" hidden role="status" aria-live="polite"></div><div class="cam-qrhint" hidden>Point the camera at a QR code</div><svg class="cam-page" hidden aria-hidden="true"><polygon/></svg><div class="cam-dochint" hidden>Hold the whole page in the picture</div><div class="cam-doc" hidden role="dialog" aria-label="Your scan"></div><div class="cam-count" hidden></div><div class="cam-flash"></div><div class="cam-fx" hidden role="radiogroup" aria-label="Effects"></div><div class="cam-rec" hidden><i></i><span>0:00</span><button type="button" class="cam-pause" aria-label="Pause">Pause</button></div><div class="cam-grid" hidden></div><div class="cam-tools"><button type="button" data-ct="grid" aria-pressed="false" title="Lines that help you line things up">Grid</button><span class="cam-zoom" role="group" aria-label="Zoom"><button type="button" data-ct="out" aria-label="Zoom out">&minus;</button><b>1x</b><button type="button" data-ct="in" aria-label="Zoom in">+</button></span><button type="button" data-ct="flip" hidden title="Use the other camera">Switch camera</button></div></div>
+        <div class="cam-bar"><div class="cam-modes" role="radiogroup" aria-label="Camera mode"><button class="on" data-mode="photo" role="radio" aria-checked="true">Photo</button><button data-mode="video" role="radio" aria-checked="false">Video</button><button data-mode="doc" role="radio" aria-checked="false">Document</button><button data-mode="qr" role="radio" aria-checked="false">QR code</button></div>
         <button class="cam-shoot" aria-label="Take a photo"><i></i></button>
         <div class="cam-side"><button class="cam-fxb" title="Effects" aria-label="Effects" aria-expanded="false">${NX.icon("brush", 18)}<span>Effects</span></button><button class="cam-timer" title="Self-timer" aria-label="Self-timer: off">${NX.icon("time", 18)}<span>Off</span></button><button class="cam-last" aria-label="See your photos" hidden><img alt=""></button></div></div>`;
       const v = $("video", body), msg = $(".cam-msg", body), shoot = $(".cam-shoot", body), count = $(".cam-count", body), recBox = $(".cam-rec", body);
@@ -25,7 +25,8 @@
       let fx = NX.data("cam-fx", "none"), mirror = NX.data("cam-mirror", true); if (!FX.some((x) => x[0] === fx)) fx = "none";
       const fxCss = () => (FX.find((x) => x[0] === fx) || FX[0])[2];
       const fxBox = $(".cam-fx", body), fxBtn = $(".cam-fxb", body);
-      const fxApply = () => { v.style.filter = fxCss() === "none" ? "" : fxCss(); v.style.transform = `scale(${mirror ? -zoom : zoom},${zoom})`; fxBtn.classList.toggle("on", fx !== "none");
+      const flat = () => mode === "doc" || mode === "qr"; // pages and codes are shown the right way round, never mirrored
+      const fxApply = () => { v.style.filter = fxCss() === "none" ? "" : fxCss(); v.style.transform = `scale(${mirror && !flat() ? -zoom : zoom},${zoom})`; fxBtn.classList.toggle("on", fx !== "none");
         fxBox.innerHTML = FX.map(([k, t]) => `<button data-fx="${k}" role="radio" aria-checked="${k === fx}" class="${k === fx ? "on" : ""}"><i style="filter:${(FX.find((x) => x[0] === k) || FX[0])[2]}"></i><span>${t}</span></button>`).join("") + `<button data-mirror class="cam-mir${mirror ? " on" : ""}" aria-pressed="${mirror}"><span>Mirror</span></button>`; };
       fxBtn.onclick = () => { fxBox.hidden = !fxBox.hidden; fxBtn.setAttribute("aria-expanded", !fxBox.hidden); };
       fxBox.onclick = (e) => { const b = e.target.closest("button"); if (!b) return; if (b.hasAttribute("data-mirror")) { mirror = !mirror; NX.setData("cam-mirror", mirror); } else { fx = b.dataset.fx; NX.setData("cam-fx", fx); } fxApply(); };
@@ -44,7 +45,7 @@
         try { stream = await navigator.mediaDevices.getUserMedia({ video: { width: { ideal: 1920 }, height: { ideal: 1080 }, ...(want ? { deviceId: { ideal: want } } : {}) }, audio: false }); if (!NX.wins.has("camera")) { stream.getTracks().forEach((t) => t.stop()); return; } v.srcObject = stream; await v.play().catch(() => {}); show(""); cams = navigator.mediaDevices.enumerateDevices ? (await navigator.mediaDevices.enumerateDevices().catch(() => [])).filter((d) => d.kind === "videoinput") : []; toolsDraw(); }
         catch (e) { show(camErr(e, "camera")); const again = document.createElement("button"); again.className = "btn sm cam-again"; again.textContent = "Try again"; again.onclick = () => start(); msg.append(document.createElement("br"), again); }
       };
-      const stop = () => { if (rec && rec.state !== "inactive") rec.stop(); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; clearInterval(tick); clearInterval(draw); };
+      const stop = () => { clearInterval(qrT); clearInterval(docT); if (rec && rec.state !== "inactive") rec.stop(); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; clearInterval(tick); clearInterval(draw); };
       // Space takes the photo or starts and stops the video, also when no button has the focus
       const keyCam = (e) => { if (!win.el.classList.contains("active") || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select|button/i.test((document.activeElement || {}).tagName)) return; if (e.key === " " || e.key === "Enter") { e.preventDefault(); shoot.click(); } else if (e.key === "+" || e.key === "=") setZoom(zoom + .5); else if (e.key === "-") setZoom(zoom - .5); };
       addEventListener("keydown", keyCam); win.onclose = () => { removeEventListener("keydown", keyCam); stop(); };
@@ -76,10 +77,91 @@
         tick = setInterval(() => { const s2 = Math.floor((recMs + (rec.state === "recording" ? Date.now() - recT0 : 0)) / 1000); $("span", recBox).textContent = Math.floor(s2 / 60) + ":" + String(s2 % 60).padStart(2, "0"); }, 250);
       };
       $(".cam-pause", body).onclick = (e) => { if (!rec || rec.state === "inactive") return; if (rec.state === "recording") { rec.pause(); recMs += Date.now() - recT0; recT0 = 0; } else { rec.resume(); recT0 = Date.now(); } const held = rec.state === "paused"; recBox.classList.toggle("held", held); e.currentTarget.textContent = held ? "Go on" : "Pause"; e.currentTarget.setAttribute("aria-label", held ? "Go on" : "Pause"); e.currentTarget.blur(); };
-      shoot.onclick = () => { if (document.activeElement === shoot) shoot.blur(); return mode === "photo" ? photo() : video(); };
-      body.querySelector(".cam-modes").onclick = (e) => { const b = e.target.closest("[data-mode]"); if (!b || (rec && rec.state !== "inactive")) return; b.blur(); mode = b.dataset.mode; body.querySelectorAll("[data-mode]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); shoot.classList.toggle("video", mode === "video"); shoot.setAttribute("aria-label", mode === "photo" ? "Take a photo" : "Start recording"); };
+      // QR codes: a smaller copy of the picture is read a few times a second (never with the effect or the mirror)
+      const qrBox = $(".cam-qr", body), qrHint = $(".cam-qrhint", body), qrC = document.createElement("canvas"); let qrT = 0, qrLast = "", qrBusy = false;
+      const qrIcons = { url: "globe", wifi: "wifi", email: "mail", phone: "phoneshare", text: "notepad" };
+      const qrShow = (text) => {
+        qrLast = text; const { m, title, what } = NX.qrCard(text), main = NX.qrMain(m);
+        const act = main ? `<button class="btn primary sm" data-qr="${main[0]}">${NX.esc(main[1])}</button>` : "";
+        qrBox.innerHTML = `<span class="cam-qri">${NX.icon(qrIcons[m.kind] || "notepad", 22)}</span><div class="cam-qrt"><b>${NX.esc(title)}</b><span title="${NX.esc(what)}">${NX.esc(what.length > 140 ? what.slice(0, 140) + "..." : what)}</span></div><div class="cam-qra">${act}<button class="btn sm" data-qr="copy">Copy</button><button class="cam-qrx" data-qr="close" aria-label="Close">${NX.icon("close", 14)}</button></div>`;
+        qrBox.hidden = false; qrHint.hidden = true; qrBox.classList.remove("go"); void qrBox.offsetWidth; qrBox.classList.add("go");
+        qrBox.onclick = async (e) => { const b = e.target.closest("[data-qr]"); if (!b) return; const k = b.dataset.qr;
+          if (k === "close") { qrBox.hidden = true; qrHint.hidden = mode !== "qr"; return; }
+          const join = k === "join"; if (join) { b.disabled = true; b.textContent = "Joining..."; }
+          try { const msg = await NX.qrAct(m, text, k); if (msg) NX.toast(msg); if (join) b.textContent = "Connected"; }
+          catch (err) { NX.toast(err.message || "That didn't work."); if (join) { b.disabled = false; b.textContent = "Join"; } }
+        };
+        win.qrFound = text;
+      };
+      const qrTick = () => {
+        if (mode !== "qr" || !stream || !v.videoWidth || qrBusy || !NX.qrScan || document.hidden) return; qrBusy = true;
+        try {
+          const W = v.videoWidth, H = v.videoHeight, s = Math.min(1, 720 / Math.max(W, H)), w = W / zoom, h = H / zoom; qrC.width = Math.round(W * s); qrC.height = Math.round(H * s);
+          const g = qrC.getContext("2d", { willReadFrequently: true }); g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h, 0, 0, qrC.width, qrC.height);
+          const r = NX.qrScan(g.getImageData(0, 0, qrC.width, qrC.height)); if (r && r.text && r.text !== qrLast) qrShow(r.text);
+        } catch (e) { /* the next frame */ } finally { qrBusy = false; }
+      };
+      win.cam.qrShow = qrShow;
+      // ---------- Document mode ----------
+      const pageSvg = $(".cam-page", body), pagePoly = $("polygon", pageSvg), docHint = $(".cam-dochint", body), docBox = $(".cam-doc", body), docC = document.createElement("canvas"); let docT = 0, docQ = null;
+      // where the video's picture is drawn inside the view (object-fit: contain), so the outline sits on the page
+      const vidRect = () => { const r = v.getBoundingClientRect(), vr = $(".cam-view", body).getBoundingClientRect(), W = v.videoWidth, H = v.videoHeight, s = Math.min(r.width / W, r.height / H);
+        return { x: r.left - vr.left + (r.width - W * s) / 2, y: r.top - vr.top + (r.height - H * s) / 2, w: W * s, h: H * s }; };
+      const docTick = () => {
+        if (mode !== "doc" || !stream || !v.videoWidth || !NX.docScan || document.hidden || !docBox.hidden) return;
+        const W = v.videoWidth, H = v.videoHeight, s = Math.min(1, 320 / Math.max(W, H)), w = W / zoom, h = H / zoom; docC.width = Math.round(W * s); docC.height = Math.round(H * s);
+        const g = docC.getContext("2d", { willReadFrequently: true }); g.drawImage(v, (W - w) / 2, (H - h) / 2, w, h, 0, 0, docC.width, docC.height);
+        docQ = NX.docScan.findPage(g.getImageData(0, 0, docC.width, docC.height));
+        if (!docQ) { pageSvg.toggleAttribute("hidden", true); docHint.hidden = false; return; }
+        const R = vidRect(); pageSvg.toggleAttribute("hidden", false); docHint.hidden = true; pageSvg.setAttribute("viewBox", "0 0 " + $(".cam-view", body).clientWidth + " " + $(".cam-view", body).clientHeight);
+        pagePoly.setAttribute("points", docQ.map(([x, y]) => (R.x + x * R.w).toFixed(1) + "," + (R.y + y * R.h).toFixed(1)).join(" "));
+      };
+      const docMode = () => { clearInterval(docT); docT = 0; const on = mode === "doc"; pageSvg.toggleAttribute("hidden", true); docHint.hidden = !on; if (on) docT = setInterval(docTick, 350); else docBox.hidden = true; };
+      // the shutter in Document mode: the picture stays still and its corners can be moved
+      const docShoot = async () => {
+        if (!stream || !v.videoWidth || busy) return;
+        const full = document.createElement("canvas"), W = v.videoWidth, H = v.videoHeight, w = W / zoom, h = H / zoom; full.width = W; full.height = H; full.getContext("2d").drawImage(v, (W - w) / 2, (H - h) / 2, w, h, 0, 0, W, H);
+        body.querySelector(".cam-flash").classList.remove("go"); void body.offsetWidth; body.querySelector(".cam-flash").classList.add("go");
+        let Q = docQ || NX.docScan.findPage(full.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H)) || [[.08, .08], [.92, .08], [.92, .92], [.08, .92]], how = NX.data("cam-doc-how", "clean");
+        docBox.innerHTML = `<div class="cam-docpic"><canvas></canvas><svg><polygon/>${[0, 1, 2, 3].map((k) => `<circle r="11" data-k="${k}" tabindex="0" role="slider" aria-label="${["Top left", "Top right", "Bottom right", "Bottom left"][k]} corner" aria-valuetext="Move with the arrow keys"/>`).join("")}</svg></div>
+          <div class="cam-docbar"><div class="cam-dochow" role="radiogroup" aria-label="Look">${[["clean", "Clean"], ["bw", "Black and white"], ["photo", "Photo"]].map(([k, t]) => `<button data-how="${k}" role="radio" aria-checked="${k === how}" class="${k === how ? "on" : ""}">${t}</button>`).join("")}</div>
+          <span class="cam-docsp"></span><button class="btn" data-d="retake">Retake</button><button class="btn primary" data-d="save">Save scan</button></div>`;
+        docBox.hidden = false; body.classList.add("cam-editing"); pageSvg.toggleAttribute("hidden", true); docHint.hidden = true; shoot.hidden = true;
+        const cv = $("canvas", docBox), svg = $("svg", docBox), poly = $("polygon", svg), dots = [...svg.querySelectorAll("circle")], pic = $(".cam-docpic", docBox);
+        const fit = () => { const r = pic.getBoundingClientRect(), s = Math.min(r.width / W, r.height / H) || 1; cv.style.width = svg.style.width = W * s + "px"; cv.style.height = svg.style.height = H * s + "px"; return { w: W * s, h: H * s }; };
+        cv.width = W; cv.height = H; cv.getContext("2d").drawImage(full, 0, 0);
+        const drawQ = () => { const { w, h } = fit(); svg.setAttribute("viewBox", `0 0 ${w} ${h}`); poly.setAttribute("points", Q.map(([x, y]) => x * w + "," + y * h).join(" ")); dots.forEach((d, k) => { d.setAttribute("cx", Q[k][0] * w); d.setAttribute("cy", Q[k][1] * h); }); };
+        requestAnimationFrame(drawQ); const ro = new ResizeObserver(drawQ); ro.observe(pic);
+        let drag = -1;
+        svg.onpointerdown = (e) => { const d = e.target.closest("circle"); if (!d) return; drag = +d.dataset.k; svg.setPointerCapture(e.pointerId); e.preventDefault(); };
+        svg.onpointermove = (e) => { if (drag < 0) return; const r = svg.getBoundingClientRect(); Q[drag] = [Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)), Math.max(0, Math.min(1, (e.clientY - r.top) / r.height))]; drawQ(); };
+        svg.onpointerup = svg.onpointercancel = () => { drag = -1; };
+        svg.onkeydown = (e) => { const d = e.target.closest("circle"); if (!d) return; const k = +d.dataset.k, st = e.shiftKey ? .05 : .01, m = { ArrowLeft: [-st, 0], ArrowRight: [st, 0], ArrowUp: [0, -st], ArrowDown: [0, st] }[e.key]; if (!m) return; e.preventDefault(); e.stopPropagation(); Q[k] = [Math.max(0, Math.min(1, Q[k][0] + m[0])), Math.max(0, Math.min(1, Q[k][1] + m[1]))]; drawQ(); };
+        const close = () => { ro.disconnect(); body.classList.remove("cam-editing"); docBox.hidden = true; docBox.innerHTML = ""; shoot.hidden = false; docHint.hidden = mode !== "doc"; };
+        win.cam.docCorners = (q) => { if (q) { Q = q.map((p) => p.slice()); drawQ(); } return Q.map((p) => p.slice()); };
+        docBox.onclick = async (e) => {
+          const hb = e.target.closest("[data-how]"); if (hb) { how = hb.dataset.how; NX.setData("cam-doc-how", how); docBox.querySelectorAll("[data-how]").forEach((x) => { x.classList.toggle("on", x === hb); x.setAttribute("aria-checked", x === hb); }); return; }
+          const b = e.target.closest("[data-d]"); if (!b) return;
+          if (b.dataset.d === "retake") return close();
+          if (busy) return; busy = true; b.disabled = true; b.textContent = "Saving...";
+          try {
+            await new Promise((r) => setTimeout(r, 30)); // the button shows Saving... first
+            const S = NX.docScan, [ow, oh] = S.pageSize(Q, W, H, 2400), out = new ImageData(ow, oh); if (!S.straighten(full.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, W, H), Q, out)) throw new Error("Those corners don't make a page. Move them to the page's corners.");
+            S.clean(out, how); const oc = document.createElement("canvas"); oc.width = ow; oc.height = oh; oc.getContext("2d").putImageData(out, 0, 0);
+            const blob = await new Promise((r) => oc.toBlob(r, "image/jpeg", .9)), saved = await save("Documents", "Scan " + stamp() + ".jpg", blob);
+            close(); win.cam.lastScan = saved.path;
+            NX.toast("Saved in Documents as " + saved.name + "." + (NX.apps.pdf ? " Click here to make it a PDF." : ""), NX.apps.pdf ? () => NX.open("pdf", { pics: [saved.path] }) : undefined);
+          } catch (er) { NX.toast(er.message || "The scan couldn't be saved."); b.disabled = false; b.textContent = "Save scan"; } finally { busy = false; }
+        };
+      };
+      const qrMode = () => { clearInterval(qrT); qrT = 0; const on = mode === "qr"; shoot.classList.toggle("gone", on); shoot.setAttribute("aria-hidden", on); shoot.tabIndex = on ? -1 : 0; qrHint.hidden = !on || !qrBox.hidden; if (!on) { qrBox.hidden = true; qrLast = ""; } else qrT = setInterval(qrTick, 280); };
+      shoot.onclick = () => { if (document.activeElement === shoot) shoot.blur(); return mode === "photo" ? photo() : mode === "video" ? video() : mode === "doc" ? docShoot() : null; };
+      body.querySelector(".cam-modes").onclick = (e) => { const b = e.target.closest("[data-mode]"); if (!b || (rec && rec.state !== "inactive")) return; b.blur(); mode = b.dataset.mode; body.querySelectorAll("[data-mode]").forEach((x) => { x.classList.toggle("on", x === b); x.setAttribute("aria-checked", x === b); }); shoot.classList.toggle("video", mode === "video"); shoot.setAttribute("aria-label", mode === "photo" ? "Take a photo" : "Start recording"); qrMode(); docMode(); fxApply(); };
       $(".cam-timer", body).onclick = (e) => { timer = { 0: 3, 3: 10, 10: 0 }[timer]; const b = e.currentTarget; $("span", b).textContent = timer ? timer + "s" : "Off"; b.setAttribute("aria-label", "Self-timer: " + (timer ? timer + " seconds" : "off")); b.classList.toggle("on", !!timer); };
       $(".cam-last", body).onclick = () => NX.open("photos");
+      // other apps (Get Help, Start search) can open Camera straight in a mode: { mode: "qr" | "doc" | "video" | "photo" }
+      const toMode = (o) => { const b = o && o.mode && body.querySelector('.cam-modes [data-mode="' + o.mode + '"]'); if (b && mode !== o.mode) b.click(); };
+      win.onopts = toMode; toMode(opts);
       start();
     } };
 

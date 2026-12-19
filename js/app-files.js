@@ -9,7 +9,7 @@
   NX.fxUndoRun = async () => {
     const u = NX.fxUndo; if (!u) return false; NX.fxUndo = null;
     if (u.moves) { for (const [p2, dir] of u.moves) { try { await NX.fs.copy([p2], dir, true, "both"); } catch (er) { NX.toast(er.message); } } NX.toast("Moved back."); }
-    else if (u.renames) { for (const [p2, old] of u.renames) { try { await NX.fs.rename(p2, old); } catch (er) { NX.toast(er.message); } } NX.toast("Renamed back."); }
+    else if (u.renames) { if (u.renames.length > 1 && NX.fxRenameAll) await NX.fxRenameAll(u.renames); else for (const [p2, old] of u.renames) { try { await NX.fs.rename(p2, old); } catch (er) { NX.toast(er.message); } } NX.toast("Renamed back."); }
     else { try { await NX.fs.restore(u); NX.toast("Put back."); } catch (er) { NX.toast(er.message); } }
     NX.filesChanged && NX.filesChanged(); return true;
   };
@@ -695,6 +695,7 @@
           if (k === "unzip") { const r = await NX.fs.unzip(s[0].path); await load(); sel = new Set([r.path]); render(); NX.toast("Extracted " + r.files + (r.files === 1 ? " file" : " files") + " into " + r.name + "."); return; }
           // several at once (like Windows): one name for all of them, numbered, each keeping its own file type
           if (k === "rename" && s.length > 1) {
+            if (NX.fxRenameMany) { const und = await NX.fxRenameMany(body, s, items.map((x) => x.name)); if (!und) return; NX.fxUndo = und.length ? { renames: und } : null; if (und.length) NX.toast("Renamed " + und.length + (und.length === 1 ? " item." : " items.")); await load(); sel = new Set(und.map(([p]) => p)); render(); return; }
             const stem0 = s[0].name.replace(/\.[^.]+$/, "") || s[0].name, base = await NX.ask(body, { title: "Rename " + s.length + " items", text: "They'll be named like " + stem0 + " (1), " + stem0 + " (2) and so on.", input: true, value: stem0, ok: "Rename" });
             if (!base || !String(base).trim()) return; const b = String(base).trim(), done = [], und = []; let n = 0;
             for (const e of s) { n++; const ext = e.dir ? "" : (/\.[^.]+$/.exec(e.name) || [""])[0]; try { const r = await NX.fs.rename(e.path, b + " (" + n + ")" + ext); done.push(r.path); und.push([r.path, e.name]); } catch (er) { NX.toast(er.message); } }

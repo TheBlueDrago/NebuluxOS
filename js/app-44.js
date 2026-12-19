@@ -191,8 +191,16 @@
   let last = Date.now(), offAt = 0, slept = false;
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((t) => addEventListener(t, () => { last = Date.now(); slept = false; const o = document.getElementById("nx-screenoff"); if (o) o.remove(); }, { capture: true, passive: true }));
   const playing = () => [...document.querySelectorAll("video,audio")].some((m) => !m.paused && !m.ended);
+  // Stay awake (Quick Settings and Settings > Power): the screen stays on and the computer doesn't sleep, for a while or until turned off.
+  // pref awakeUntil: 0 = off, -1 = until turned off, else the time it ends.
+  NX.awake = {
+    until: () => { if (!NX.me) return 0; const u = +NX.prefs().awakeUntil || 0; return u === -1 || u > Date.now() ? u : 0; },
+    on: () => !!NX.awake.until(),
+    set: (min) => { NX.setPref("awakeUntil", !min ? 0 : min < 0 ? -1 : Date.now() + min * 60000); },
+    left: () => { const u = NX.awake.until(); if (u <= 0) return ""; const m = Math.max(1, Math.round((u - Date.now()) / 60000)); return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60 ? (m % 60) + " min " : "") + "left" : m + " min left"; },
+  };
   NX.idleTick = async () => {
-    if (!NX.me) return; const p = NX.prefs(), scr = (p.screenOffMin == null ? (NX.native ? 10 : 0) : +p.screenOffMin) * 60000, slp = (+p.sleepMin || 0) * 60000; if (!scr && !slp) return;
+    if (!NX.me || NX.awake.on()) return; const p = NX.prefs(), scr = (p.screenOffMin == null ? (NX.native ? 10 : 0) : +p.screenOffMin) * 60000, slp = (+p.sleepMin || 0) * 60000; if (!scr && !slp) return;
     let idle = Date.now() - last, sound = playing();
     // (on the USB the display's idle time counts every window, the OS screen too)
     if (NX.native) { try { const r = await NX.api("GET", "/idle"); if (r && r.known !== false) idle = r.ms; sound = sound || !!(r && r.sound); } catch (e) { return; } }

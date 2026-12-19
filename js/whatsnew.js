@@ -1,8 +1,20 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "5.0.3";
+  NX.version = "5.0.4";
   NX.whatsNew = [
+    ["QR codes in Camera", "Camera has a QR code mode. Point it at a code and it shows what is inside, with a button to open the link, join the Wi-Fi network, write the email or copy the text. Wi-Fi passwords are never shown."],
+    ["Scan documents", "Camera's Document mode finds the page, straightens it and makes it clean and easy to read. Move the corners if you need to, pick Clean, Black and white or Photo, and save it in Documents. Then make it a PDF with one click."],
+    ["Read QR codes in Photos", "Right-click a picture in Photos, or open its More menu, and pick Read QR code to see what a code in a saved picture says."],
+    ["Duplicate files", "Settings, System, Storage, Cleanup recommendations now finds the same file kept in more than one place. One copy of each always stays."],
+    ["Stay awake", "A Quick Settings button, and a choice in Settings, Power, that keeps the screen on and the computer from sleeping for a while or until you turn it off."],
+    ["Rename files with a preview", "Pick files in File Explorer and press F2: number them, find and replace words, add text or change capital letters, and see every new name before anything changes."],
+    ["Text cursor indicator", "Settings, Accessibility: a colored mark on the text cursor so it is easy to find, and a thicker text cursor if you want one."],
+    ["Take things out of a picture in Paint", "Select a speck, a wire or a sign, then pick Image, Fill the selection from around it. Paint fills that part in from the colors around it."],
+    ["Background and Spot fix in Photos", "Edit a picture in Photos and pick Blur, Take out or White under Background, or brush over a speck with Spot fix to take it away. It all happens on the computer."],
+    ["QR codes in screenshots", "Snipping Tool notices a QR code in a screenshot by itself and shows a QR code button that says what it is."],
+    ["Better Take out the background", "In Paint, Image > Take out the background now also takes away skies that fade, soft shadows and grainy walls, keeps what touches the edge of the picture, and leaves a soft edge."],
+    ["Make a PDF in Photos", "Pick some pictures in Photos and press Make a PDF to put them in one PDF, one on each page."],
     ["Restore points", "Settings > System > Recovery keeps copies of your settings, made before updates, before Reset settings and once a day. Go back to one if something changed that you did not want. Your files stay as they are."],
     ["Snap groups", "Windows you snap side by side stay together: point at one of them on the taskbar and pick Snap group to bring them all back where they were."],
     ["Recently added apps", "Apps you add from the Store show first in Start under Recommended until you open them. Settings > Personalization can turn it off."],
@@ -540,6 +552,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "App history"); // what came before 5.0.3 (5.0.2 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Restore points"); // what came before 5.0.4 (5.0.3 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();
