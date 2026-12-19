@@ -38,7 +38,7 @@ function makeZip(entries) {
 }
 
 // returns [{ name, dir, data }]; names are checked so nothing lands outside the folder it is extracted into
-function readZip(buf, maxTotal) {
+function readZip(buf, maxTotal, asIs) {
   maxTotal = maxTotal || 1024 * 1048576;
   let e = -1; for (let i = buf.length - 22; i >= Math.max(0, buf.length - 65557); i--) if (buf.readUInt32LE(i) === 0x06054b50) { e = i; break; }
   if (e < 0) throw new Error("That isn't a ZIP file, or it's damaged.");
@@ -63,7 +63,7 @@ function readZip(buf, maxTotal) {
   }
   // everything in one folder (like a zipped-up folder): unpack its insides, so it isn't a folder inside a folder
   const tops = new Set(out.map((x) => x.name.split("/")[0])), top = [...tops][0];
-  if (tops.size === 1 && out.some((x) => x.name.startsWith(top + "/"))) return out.filter((x) => x.name !== top).map((x) => ({ ...x, name: x.name.slice(top.length + 1) }));
+  if (!asIs && tops.size === 1 && out.some((x) => x.name.startsWith(top + "/"))) return out.filter((x) => x.name !== top).map((x) => ({ ...x, name: x.name.slice(top.length + 1) }));
   return out;
 }
 

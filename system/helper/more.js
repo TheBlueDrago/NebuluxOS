@@ -287,7 +287,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   };
   // the words in a .docx, .xlsx, .pptx, .odt, .ods or .odp file: its text parts, with the markup taken out
   const DOCS = /\.(docx|xlsx|pptx|odt|ods|odp)$/i;
-  const docText = (buf) => { const Z = zipLib(), out = []; for (const it of Z.readZip(buf, 40 * 1048576)) { if (it.dir || !/^(word\/document|word\/(header|footer)\d*|xl\/sharedStrings|ppt\/slides\/slide\d+|content)\.xml$/.test(it.name)) continue;
+  const docText = (buf) => { const Z = zipLib(), out = []; for (const it of Z.readZip(buf, 40 * 1048576, true)) { if (it.dir || !/^(word\/document|word\/(header|footer)\d*|xl\/sharedStrings|ppt\/slides\/slide\d+|content)\.xml$/.test(it.name)) continue;
     out.push(it.data.toString("utf8").replace(/<\/(w:p|a:p|text:p|text:h|si)>/g, "\n").replace(/<(w:tab|text:tab)\/>/g, " ").replace(/<[^>]+>/g, "").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&amp;/g, "&")); } return out.join("\n"); };
   // 4.8.4: File Explorer's search also looks in the folders inside this one, like Windows (names only, without blocking)
   api["POST /files/find"] = async (b) => {
