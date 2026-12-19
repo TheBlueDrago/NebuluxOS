@@ -1793,6 +1793,7 @@ async function part(b, name, fn) {
     const W = ".win[data-app=photos] ";
     ok(await until((W) => { const i = document.querySelector(W + ".ph-view > img"); return i && i.naturalWidth === 3000; }, 8000, W), "Photos shows the big picture");
     await p.evaluate((W) => document.querySelector(W + "[data-p=more]").click(), W); await wait(250);
+    ok(await p.evaluate(() => [...document.querySelectorAll("#ctx button")].some((x) => x.textContent.trim() === "Send by email")), "More has Send by email");
     ok(await p.evaluate(() => { const g = [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.trim() === "Resize image"); if (g) g.click(); return !!g; }), "More has Resize image");
     ok(await until((W) => !!document.querySelector(W + ".ph-rs"), 4000, W), "the Resize image box opens");
     const sizes = await p.evaluate((W) => [...document.querySelectorAll(W + ".ph-rs-opts small")].map((x) => x.textContent), W);
