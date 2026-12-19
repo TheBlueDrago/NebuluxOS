@@ -1294,6 +1294,36 @@ async function part(b, name, fn) {
     ok(!!bad.error, "out-of-range numbers are refused", bad);
     await p.evaluate(() => { NX.setPref("kbDelay", null); NX.setPref("kbRate", null); NX.closeAll(); });
   });
+  await part(b, "Hidden items and File name extensions", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const Dc = await p.evaluate(async () => NX.folder("Documents"));
+    const T = await p.evaluate(async (d) => { NX.closeAll(); NX.setData("fx-hidden", null); NX.setData("fx-ext", null); NX.setData("fx-view", "list"); await NX.fs.remove([NX.fs.join(d, "Hid test")], true).catch(() => {}); await NX.fs.create(d, "Hid test", true); const t = NX.fs.join(d, "Hid test");
+      for (const n of ["report.txt", "photo.png"]) await NX.fs.write(NX.fs.join(t, n), "x"); return t; }, Dc);
+    require("fs").writeFileSync(require("path").join(T, ".secret"), "hidden"); require("fs").mkdirSync(require("path").join(T, ".config"), { recursive: true });
+    await p.evaluate((t) => NX.open("files", { path: t }), T);
+    const names = () => p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-item .fx-n")].map((x) => x.textContent.trim()).sort().join(","));
+    ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 2), "the folder opens with only the two usual files", await names());
+    const menu = async (path) => { await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-tools [data-t=view]").click()); await wait(250);
+      for (const l of path) { await p.evaluate((l) => { const L = [...document.querySelectorAll("#ctx button, .ctx-sub button")].filter((x) => x.textContent.trim() === l); const g = L[L.length - 1]; if (!g) throw new Error("no menu item " + l); g.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true })); g.click(); }, l); await wait(260); } };
+    await menu(["Show", "Hidden items"]);
+    ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 4), "Show > Hidden items lists the hidden file and folder too", await names());
+    ok(await p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-item.fx-hid .fx-n")].map((x) => x.textContent.trim()).sort().join() === ".config,.secret"), "hidden items look faded, the others don't");
+    ok(await p.evaluate(() => NX.data("fx-hidden", false) === true), "the choice is kept");
+    ok(await p.evaluate(async (t) => { await NX.fs.rename(NX.fs.join(t, ".secret"), ".secret2"); return true; }, T).catch((e) => String(e)) === true && require("fs").existsSync(require("path").join(T, ".secret2")), "a hidden file can be renamed and keep its dot");
+    ok(await p.evaluate(async (t) => (await NX.fs.list(NX.fs.join(t, ".config"))).path.endsWith(".config"), T).catch(() => false), "a hidden folder opens");
+    require("fs").mkdirSync(require("path").join(T, ".Trash-1000"), { recursive: true });
+    const sh = await p.evaluate(async (t) => { const l = await NX.fs.list(t, { hidden: true }); let opened = true; try { await NX.fs.list(NX.fs.join(t, ".Trash-1000")); } catch (e) { opened = false; } return { listed: l.entries.some((e) => e.name === ".Trash-1000"), opened }; }, T);
+    ok(!sh.listed && !sh.opened, "system folders like a drive's .Trash-1000 stay out of sight and can't be opened", sh);
+    await menu(["Show", "Hidden items"]);
+    ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 2), "turning it off hides them again");
+    await menu(["Show", "File name extensions"]);
+    ok(await until(() => document.querySelector(".win[data-app=files] .fx-item .fx-n") && [...document.querySelectorAll(".win[data-app=files] .fx-item .fx-n")].map((x) => x.textContent.trim()).sort().join() === "photo,report"), "turning off File name extensions shows names without .txt and .png", await names());
+    ok(await p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-item")].some((x) => /TXT file|Text/i.test(x.textContent))), "the Type column still says what each file is");
+    await menu(["Show", "File name extensions"]);
+    ok(await until(() => [...document.querySelectorAll(".win[data-app=files] .fx-item .fx-n")].map((x) => x.textContent.trim()).sort().join() === "photo.png,report.txt"), "turning it back on shows the full names");
+    await p.evaluate(async (t) => { NX.closeAll(); NX.setData("fx-hidden", null); NX.setData("fx-ext", null); NX.setData("fx-view", null); }, T);
+    require("fs").rmSync(T, { recursive: true, force: true });
+  });
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
@@ -1378,6 +1408,88 @@ async function part(b, name, fn) {
     const kept = [fs.existsSync(A) || fs.existsSync(Lk), fs.existsSync(B)]; ok(kept[0] !== kept[1] && fs.existsSync(C), "one copy went to the Recycle Bin and the other stayed", kept);
     for (const x of [A, B, C, Lk]) try { fs.unlinkSync(x); } catch (e) { /* gone */ }
     await p.evaluate(async () => { await NX.fs.emptyTrash().catch(() => {}); NX.closeAll(); });
+  });
+  await part(b, "What keys do", async (p, H) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const kb = async () => p.evaluate(async (h) => (await fetch("/api/keyboard", { headers: h })).json(), H);
+    const bad = await p.evaluate(async (h) => (await fetch("/api/keyboard/options", { method: "POST", headers: h, body: JSON.stringify({ options: ["terminate:ctrl_alt_bksp", "caps:escape", "caps:none", "compose:ralt"] }) })).json(), H);
+    ok(JSON.stringify(bad.options) === JSON.stringify(["caps:escape", "compose:ralt"]), "only known key options are used, and one for Caps Lock at most", bad);
+    await p.evaluate(async () => { await NX.kbLang.setOpts([]); NX.closeAll(); NX.open("settings", { page: "time" }); });
+    ok(await until(() => !!document.querySelector("#s-caps") && document.querySelectorAll("[data-kopt]").length === 4), "Time & language has What keys do: Caps Lock and four switches");
+    await p.evaluate(() => { const s = document.querySelector("#s-caps"); s.value = "caps:escape"; s.dispatchEvent(new Event("change")); });
+    ok(await until(async () => (NX.prefs().keyOpts || []).includes("caps:escape")), "Caps Lock as Esc is saved");
+    let k = await kb(); ok(k.options.includes("caps:escape"), "and sent to the keyboard", k);
+    await p.evaluate(() => document.querySelector('[data-kopt="compose:ralt"]').click());
+    ok(await until(async () => JSON.stringify(NX.prefs().keyOpts) === JSON.stringify(["caps:escape", "compose:ralt"])), "Right Alt types accents is added", await p.evaluate(() => NX.prefs().keyOpts));
+    ok(await p.evaluate(() => document.querySelector('[data-kopt="compose:ralt"]').parentElement.querySelector("span").textContent === "On"), "its switch says On");
+    await p.evaluate(() => { const s = document.querySelector("#s-caps"); s.value = "ctrl:nocaps"; s.dispatchEvent(new Event("change")); });
+    ok(await until(async () => JSON.stringify(NX.prefs().keyOpts) === JSON.stringify(["ctrl:nocaps", "compose:ralt"])), "picking Ctrl replaces Esc and keeps the rest", await p.evaluate(() => NX.prefs().keyOpts));
+    await p.evaluate(async (h) => { await fetch("/api/keyboard/options", { method: "POST", headers: h, body: JSON.stringify({ options: [] }) }); await NX.kbLang.apply(); }, H);
+    k = await kb(); ok(JSON.stringify(k.options) === JSON.stringify(["ctrl:nocaps", "compose:ralt"]), "signing in sends them again", k);
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "time" }); });
+    ok(await until(() => document.querySelector("#s-caps") && document.querySelector("#s-caps").value === "ctrl:nocaps" && document.querySelector('[data-kopt="compose:ralt"]').checked), "Settings shows them when opened again");
+    await p.evaluate(async () => { await NX.kbLang.setOpts([]); NX.closeAll(); });
+    k = await kb(); ok(k.options.length === 0, "and they can all be turned off", k);
+  });
+  await part(b, "Photos Make a collage", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const W = ".win[data-app=photos] ";
+    const made = await p.evaluate(async () => { NX.closeAll(); const P = await NX.folder("Pictures"), out = [];
+      for (const [i, col] of [["1", "#e02020"], ["2", "#20c040"], ["3", "#2040e0"], ["4", "#f0d020"]]) { const c = document.createElement("canvas"); c.width = 800; c.height = 600; const g = c.getContext("2d"); g.fillStyle = col; g.fillRect(0, 0, 800, 600); const r = await NX.fs.upload(P, "coltest-" + i + ".png", await new Promise((ok) => c.toBlob(ok, "image/png"))); out.push(r.path); }
+      for (const e of (await NX.fs.list(P)).entries) if (/^Collage /.test(e.name)) await NX.fs.remove([e.path], true); NX.open("photos"); return out; });
+    ok(made.length === 4, "four pictures to put together");
+    ok(await until((W) => document.querySelectorAll(W + ".ph-tile").length >= 4 && !!document.querySelector(W + ".ph-sb input"), 10000, W), "Photos shows them");
+    await p.evaluate((W) => { const s = document.querySelector(W + ".ph-sb input"); s.value = "coltest"; s.dispatchEvent(new Event("input")); }, W);
+    ok(await until((W) => document.querySelectorAll(W + ".ph-tile").length === 4, 6000, W), "searching finds the four");
+    await p.evaluate((W) => { document.querySelector(W + "[data-p=pick]").click(); document.querySelectorAll(W + ".ph-tile").forEach((t) => t.click()); }, W);
+    ok(await until((W) => !!document.querySelector(W + "[data-s=collage]"), 4000, W), "picked pictures have Make a collage");
+    await p.evaluate((W) => document.querySelector(W + "[data-s=collage]").click(), W);
+    ok(await until(() => { const s = document.querySelector('.col [data-cx="save"]'); return s && !s.disabled; }, 10000), "the collage window gets the pictures ready");
+    await p.evaluate(() => { document.querySelector('[data-cl="row"]').click(); document.querySelector('[data-cs="wide"]').click(); const g = document.querySelector('[data-co="gap"]'); g.value = "0"; g.dispatchEvent(new Event("input", { bubbles: true })); });
+    const pv = await p.evaluate(() => { const c = document.querySelector(".col canvas"); return [c.width, c.height]; });
+    ok(pv[0] === 600 && pv[1] === 338, "the preview changes to the wide shape", pv);
+    await p.evaluate(() => document.querySelector('.col [data-cx="save"]').click());
+    ok(await until(() => !document.querySelector(".col")), "Save closes it");
+    const r = await p.evaluate(async () => { const P = await NX.folder("Pictures"), e = (await NX.fs.list(P)).entries.find((x) => /^Collage \d{4}-\d\d-\d\d\.jpg$/.test(x.name)); if (!e) return null;
+      const bm = await createImageBitmap(await (await fetch(await NX.fs.url(e.path))).blob()), c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"); g.drawImage(bm, 0, 0);
+      const at = (x) => { const d = g.getImageData(x, 675, 1, 1).data; return d[0] > 180 && d[1] < 90 && d[2] < 90 ? "red" : d[1] > 150 && d[0] < 90 && d[2] < 110 ? "green" : d[2] > 180 && d[0] < 90 ? "blue" : d[0] > 200 && d[1] > 170 && d[2] < 90 ? "yellow" : [...d].join(","); };
+      return { name: e.name, w: bm.width, h: bm.height, cols: [300, 900, 1500, 2100].map(at), path: e.path }; });
+    ok(r && r.w === 2400 && r.h === 1350, "a wide collage is saved in Pictures", r);
+    ok(r && [...r.cols].sort().join() === "blue,green,red,yellow", "all four pictures are in it, side by side", r && r.cols);
+    await p.evaluate(async (L) => { await NX.fs.remove(L, true); NX.closeAll(); }, [...made, ...(r ? [r.path] : [])]);
+  });
+  await part(b, "Authenticator", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const W = ".win[data-app=authenticator] ";
+    await p.evaluate(() => { NX.setData("auth-codes", []); NX.closeAll(); NX.open("authenticator"); });
+    ok(await until((W) => !!document.querySelector(W + ".au-empty"), 6000, W), "Authenticator opens, with no accounts yet");
+    await p.evaluate((W) => document.querySelector(W + ".au-add").click(), W);
+    ok(await until(() => [...document.querySelectorAll("#ctx button, #ctx .ctx-i, #ctx [role=menuitem]")].some((x) => /Type the setup key/.test(x.textContent))), "Add an account offers the camera, a picture, or typing the key");
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button, #ctx .ctx-i, #ctx [role=menuitem]")].find((x) => /Type the setup key/.test(x.textContent)).click());
+    ok(await until(() => !!document.querySelector(".au-key form")), "the key window opens");
+    await p.evaluate(() => { const f = document.querySelector(".au-key form"); f.issuer.value = "Example Mail"; f.account.value = "ada@example.com"; f.secret.value = "JBSW Y3DP EHPK 3PX1"; f.requestSubmit(); });
+    ok(await until(() => /isn't right/.test(document.querySelector(".au-key .au-err").textContent)), "a wrong key is caught, with what to check");
+    await p.evaluate(() => { const f = document.querySelector(".au-key form"); f.secret.value = "jbsw y3dp ehpk 3pxp"; f.requestSubmit(); });
+    ok(await until((W) => !document.querySelector(".au-key") && document.querySelectorAll(W + ".au-item").length === 1, 6000, W), "it is added");
+    const c = await p.evaluate(async (W) => { await new Promise((r) => setTimeout(r, 700)); const e = NX.auth.list()[0]; return { shown: document.querySelector(W + ".au-code span").dataset.c, want: await NX.auth.code(e), name: document.querySelector(W + ".au-t b").textContent, acc: document.querySelector(W + ".au-t small").textContent }; }, W);
+    ok(c.shown && c.shown === c.want && /^\d{6}$/.test(c.shown), "it shows the right 6-digit code", c);
+    ok(c.name === "Example Mail" && c.acc === "ada@example.com", "with the website and account", c);
+    await p.evaluate((W) => document.querySelector(W + ".au-code").click(), W);
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((x) => /Copied the code for Example Mail/.test(x.textContent))), "clicking the code copies it");
+    // a QR code from a website: Camera and Photos offer Add to Authenticator; the key is never shown or copied
+    const uri = "otpauth://totp/Star%20Bank:ada?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&issuer=Star%20Bank";
+    const q = await p.evaluate(async (u) => { const k = NX.qrCard(u), m = NX.qrMain(k.m), cp = await NX.qrAct(k.m, u, "copy"); return { title: k.title, what: k.what, main: m && m[1], cp }; }, uri);
+    ok(q.title === "Sign-in codes" && q.what === "Star Bank, ada" && q.main === "Add to Authenticator" && !/GEZD/.test(q.what), "a QR code for sign-in codes says what it is, without its key", q);
+    ok(/isn't copied/.test(q.cp), "and Copy doesn't copy the key", q.cp);
+    const add = await p.evaluate(async (u) => { const k = NX.qrCard(u); const a = await NX.qrAct(k.m, u, "auth"), b2 = await NX.qrAct(k.m, u, "auth"); return [a, b2, NX.auth.list().length]; }, uri);
+    ok(/Star Bank is in Authenticator now/.test(add[0]) && /already/.test(add[1]) && add[2] === 2, "Add to Authenticator adds it once", add);
+    ok(await until((W) => document.querySelectorAll(W + ".au-item").length === 2, 4000, W), "the list shows it straight away");
+    await p.evaluate((W) => document.querySelectorAll(W + ".au-more")[1].click(), W);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button, #ctx .ctx-i, #ctx [role=menuitem]")].find((x) => /Remove/.test(x.textContent)).click());
+    ok(await until(() => !!document.querySelector(".nx-ask") && /Turn off two-step sign-in/.test(document.querySelector(".nx-ask").textContent)), "Remove warns first");
+    await p.evaluate(() => document.querySelector(".nx-ask [type=submit]").click());
+    ok(await until((W) => document.querySelectorAll(W + ".au-item").length === 1 && NX.auth.list().length === 1, 4000, W), "and removes it");
+    await p.evaluate(() => { NX.setData("auth-codes", []); NX.closeAll(); });
   });
   await part(b, "Restore points", async (p) => {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
@@ -1609,6 +1721,47 @@ async function part(b, name, fn) {
     await p.evaluate((W, s) => { const e = document.querySelector(W + s); if (!e) throw new Error("no " + s + " in " + (document.querySelector(W + ".ph-ed") ? "the edit pane" : "Photos (no edit pane)")); e.click(); }, W, '[data-ed2="cancel"]'); await wait(300);
     ok(await p.evaluate((W) => !document.querySelector(W + ".ph-view").classList.contains("ph-spotting") && !document.querySelector(W + ".ph-spotcv"), W), "Cancel ends Spot fix");
     await p.evaluate(async (path) => { await NX.fs.remove([path], true); NX.closeAll(); }, path);
+  });
+  await part(b, "Photos Warmth Shadows Vignette and crop shapes", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    // a plain gray picture: warmth makes it redder, shadows lift the dark half, the vignette darkens the corners of the saved copy
+    const path = await p.evaluate(async () => { const c = document.createElement("canvas"); c.width = 600; c.height = 400; const g = c.getContext("2d"); g.fillStyle = "#808080"; g.fillRect(0, 0, 600, 400); g.fillStyle = "#303030"; g.fillRect(0, 300, 600, 100);
+      const r = await NX.fs.upload(await NX.folder("Pictures"), "Gray tone.png", await new Promise((ok) => c.toBlob(ok, "image/png"))); NX.closeAll(); NX.open("photos", { path: r.path }); return r.path; });
+    const W = ".win[data-app=photos] ";
+    ok(await until((W) => { const i = document.querySelector(W + ".ph-view > img"); return i && i.naturalWidth === 600 && i.offsetWidth > 100; }, 8000, W), "Photos shows the picture");
+    for (let k = 0; k < 20 && !(await p.evaluate((W) => !!document.querySelector(W + ".ph-ed"), W)); k++) { await p.evaluate((W) => { const e = document.querySelector(W + "[data-p=edit]"); if (e) e.click(); }, W); await wait(300); }
+    const has = await p.evaluate((W) => ["hl", "sh", "w", "vg"].map((k) => !!document.querySelector(W + `[data-ed="${k}"]`)), W);
+    ok(has.every(Boolean), "Edit has Highlights, Shadows, Warmth and Vignette", has);
+    const set = (k, val) => p.evaluate((W, k, val) => { const r = document.querySelector(W + `[data-ed="${k}"]`); r.value = val; r.dispatchEvent(new Event("input", { bubbles: true })); return r.previousElementSibling.querySelector("output").textContent; }, W, k, val);
+    ok((await set("w", 40)) === "+40", "Warmth shows +40");
+    ok(await p.evaluate((W) => /url\("?#ph-tone-/.test(document.querySelector(W + ".ph-view > img").style.filter), W), "the picture on screen gets the warmth");
+    await set("sh", 40); await set("vg", 80);
+    ok(await p.evaluate((W) => !!document.querySelector(W + ".ph-vig"), W), "the vignette shows over the picture");
+    // double-click puts a slider back
+    await p.evaluate((W) => { const r = document.querySelector(W + '[data-ed="sh"]'); r.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); }, W);
+    ok(await p.evaluate((W) => document.querySelector(W + '[data-ed="sh"]').value === "0", W), "double-click puts Shadows back to 0");
+    await set("sh", 40);
+    // crop shapes show only while cropping; Square makes a square box
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="crop"]').click(), W); await wait(200);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-ratios").hidden, W), "Crop shows the crop shapes");
+    await p.evaluate((W) => document.querySelector(W + '[data-ratio="1"]').click(), W);
+    const r = await p.evaluate((W) => { const b = document.querySelector(W + ".ph-view > img").getBoundingClientRect(); return { x: b.left, y: b.top, w: b.width, h: b.height }; }, W);
+    await p.mouse.move(r.x + r.w * .1, r.y + r.h * .1); await p.mouse.down(); await p.mouse.move(r.x + r.w * .7, r.y + r.h * .5, { steps: 4 }); await p.mouse.up(); await wait(150);
+    const bx = await p.evaluate((W) => { const b = document.querySelector(W + ".ph-cbox").getBoundingClientRect(); return [b.width, b.height]; }, W);
+    ok(Math.abs(bx[0] - bx[1]) < 3 && bx[0] > 40, "Square keeps the crop box square", bx);
+    await p.evaluate((W) => document.querySelector(W + '[data-ratio="0"]').click(), W);
+    ok(await p.evaluate((W) => !document.querySelector(W + ".ph-cbox"), W), "changing the shape starts the crop again");
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="crop"]').click(), W);
+    // save: the copy is warmer, the shadows lighter and the corners darker
+    await p.evaluate((W) => document.querySelector(W + '[data-ed2="save"]').click(), W);
+    const out = await until(async () => { const l = await NX.fs.list(await NX.folder("Pictures")); return l.entries.some((x) => x.name === "Gray tone (edited).png"); }, 10000);
+    ok(out, "Save a copy makes Gray tone (edited).png");
+    const px = await p.evaluate(async () => { const f = (await NX.fs.list(await NX.folder("Pictures"))).entries.find((x) => x.name === "Gray tone (edited).png"); const bm = await createImageBitmap(await (await fetch(await NX.fs.url(f.path))).blob()); const c = document.createElement("canvas"); c.width = bm.width; c.height = bm.height; const g = c.getContext("2d"); g.drawImage(bm, 0, 0);
+      const at = (x, y) => Array.from(g.getImageData(x, y, 1, 1).data.slice(0, 3)); return { path: f.path, mid: at(300, 150), dark: at(300, 330), corner: at(3, 3) }; });
+    ok(px.mid[0] > px.mid[2] + 10, "warmth makes the gray redder than blue", px.mid);
+    ok(px.dark[1] > 0x30 + 6, "shadows lift the dark part", px.dark);
+    ok(px.corner[1] < px.mid[1] - 25, "the vignette darkens the corners", { corner: px.corner, mid: px.mid });
+    await p.evaluate(async (a) => { await NX.fs.remove(a, true); NX.closeAll(); }, [path, px.path]);
   });
   await part(b, "Text cursor indicator and thickness", async (p) => {
     // a text box in a plain window: the marks sit on the text cursor, and follow it

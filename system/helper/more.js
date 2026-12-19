@@ -23,6 +23,11 @@ module.exports = function more({ api, run, FAKE, event }) {
   const ROOTS = () => [real(HOME), real(MEDIA), ...driveRoots].filter(Boolean);
   const inside = (p, r) => p === r || p.startsWith(r + path.sep);
   // a path the OS may touch: inside the home folder or a USB drive, not hidden, after following links
+  // 5.0.5: hidden items (names with a dot) can be opened, renamed and deleted, like Windows does once Hidden items is on,
+  // except the ones that hold keys and Nebulux OS's own settings, web sign-ins, the Recycle Bin and app installs
+  const SHUT1 = new Set([".ssh", ".gnupg", ".pki", ".nebulux-key", ".nebulux-alive", ".Xauthority", ".var", ".wine", ".themes", ".cups"]);
+  const shutAway = (segs) => { if (!segs.some((s) => s.startsWith("."))) return false; if (SHUT1.has(segs[0]) || segs.some((s) => /^nebulux/i.test(s) || /^\.Trash(-\d+)?$/.test(s))) return true;
+    const j = segs.join("/"); return j === ".local/share/Trash" || j.startsWith(".local/share/Trash/") || j.startsWith(".local/share/flatpak") || j.startsWith(".local/share/keyrings"); };
   function safe(p, opts) {
     opts = opts || {};
     if (typeof p !== "string" || !p || p.length > 4096 || /\0/.test(p)) throw new Error("That place doesn't look right.");
@@ -31,7 +36,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (!r) throw new Error("That file or folder isn't there any more.");
     const root = ROOTS().find((x) => inside(r, x));
     if (!root) throw new Error("Nebulux OS only opens your own folders and USB drives.");
-    if (path.relative(root, r).split(path.sep).some((s) => s.startsWith("."))) throw new Error("That's a hidden system folder.");
+    if (shutAway(path.relative(root, r).split(path.sep).filter(Boolean))) throw new Error("That's a hidden system folder.");
     if (opts.notRoot && isTop(r)) throw new Error("That folder can't be changed.");
     return r;
   }
@@ -54,8 +59,10 @@ module.exports = function more({ api, run, FAKE, event }) {
   api["POST /files/list"] = async (b) => {
     const dir = safe(b.path); const st = fs.statSync(dir); if (!st.isDirectory()) throw new Error("That's a file, not a folder.");
     // 4.8.4: read without blocking, many at a time (a big folder on a slow USB stick used to hold up everything else)
-    const names = (await fs.promises.readdir(dir)).filter((n) => !n.startsWith(".")).slice(0, 5000), got = [];
-    for (let i = 0; i < names.length; i += 64) got.push(...await Promise.all(names.slice(i, i + 64).map(async (n) => { const p = path.join(dir, n); let s2; try { s2 = await fs.promises.stat(p); } catch (e) { return null; } const isDir = s2.isDirectory(); return { name: n, path: p, dir: isDir, size: isDir ? null : s2.size, mtime: s2.mtimeMs, kind: kindOf(n, isDir) }; })));
+    // 5.0.5: File Explorer's Show > Hidden items lists the names that start with a dot too (marked hidden)
+    const rel0 = path.relative(ROOTS().find((x) => inside(dir, x)) || dir, dir).split(path.sep).filter(Boolean);
+    const names = (await fs.promises.readdir(dir)).filter((n) => !n.startsWith(".") || (b.hidden && !shutAway([...rel0, n]))).slice(0, 5000), got = [];
+    for (let i = 0; i < names.length; i += 64) got.push(...await Promise.all(names.slice(i, i + 64).map(async (n) => { const p = path.join(dir, n); let s2; try { s2 = await fs.promises.stat(p); } catch (e) { return null; } const isDir = s2.isDirectory(); return Object.assign({ name: n, path: p, dir: isDir, size: isDir ? null : s2.size, mtime: s2.mtimeMs, kind: kindOf(n, isDir) }, n.startsWith(".") ? { hidden: true } : {}); })));
     const entries = got.filter(Boolean).sort((a, b2) => (b2.dir - a.dir) || a.name.localeCompare(b2.name, undefined, { numeric: true, sensitivity: "base" }));
     const root = ROOTS().find((x) => inside(dir, x));
     const parent = dir === root || path.dirname(dir) === real(MEDIA) ? null : path.dirname(dir); // a drive's top folder has nothing above it
@@ -106,7 +113,8 @@ module.exports = function more({ api, run, FAKE, event }) {
     const p = unique(dir, b.name); if (b.folder) fs.mkdirSync(p); else fs.writeFileSync(p, "", { flag: "wx" }); return { path: p, name: path.basename(p) };
   };
   api["POST /files/rename"] = async (b) => {
-    const p = safe(b.path, { notRoot: true }); if (!okName(b.name)) throw new Error(nameErr);
+    // 5.0.5: a hidden item (shown with Hidden items) can keep or get a name that starts with a dot
+    const p = safe(b.path, { notRoot: true }); if (!okName(b.name) && !(/^\.[^.]/.test(b.name || "") && okName(b.name.slice(1)))) throw new Error(nameErr);
     const t = path.join(path.dirname(p), b.name); if (t === p) return { path: p };
     if (fs.existsSync(t) && t.toLowerCase() !== p.toLowerCase()) throw new Error("There's already something called " + b.name + " here.");
     fs.renameSync(p, t); return { path: t };

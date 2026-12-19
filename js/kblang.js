@@ -8,6 +8,9 @@
   const nameOf = (k) => { const f = (NX.keyboards || []).find((x) => x[0] === k); return f ? f[1] : k.toUpperCase(); };
   // the keyboards of the person signed in: the main one first
   const list = () => { const p = NX.prefs(), main = p.keyboard || "us", more = Array.isArray(p.keyboards) ? p.keyboards : []; return [...new Set([main, ...more])].filter((k) => CODE[k]).slice(0, 4); };
+  // 5.0.5: what keys do, for the person signed in (Settings > Time & language)
+  const opts = () => (Array.isArray(NX.prefs().keyOpts) ? NX.prefs().keyOpts : []).map(String).slice(0, 8);
+  async function setOpts(L) { NX.setPref("keyOpts", L); if (!NX.native || !NX.me) return true; try { await NX.api("POST", "/keyboard/options", { options: L, layouts: list() }); return true; } catch (e) { NX.toast(e.message); return false; } }
   let group = 0, btn = null;
   function draw() {
     const L = NX.me ? list() : []; if (!btn) { const r = document.querySelector(".tb-right"), q = document.getElementById("tb-qs"); if (!r || !q) return;
@@ -24,16 +27,16 @@
   }
   async function pick(i) {
     if (NX.native) { // 5.0.3: if the computer has an older list of keyboards (changed on another computer, say), send ours and try once more
-      try { await NX.api("POST", "/keyboard/group", { group: i }); } catch (e) { try { await NX.api("POST", "/keyboard", { layouts: list() }); await NX.api("POST", "/keyboard/group", { group: i }); } catch (e2) { NX.toast(e2.message); return; } } }
+      try { await NX.api("POST", "/keyboard/group", { group: i }); } catch (e) { try { await NX.api("POST", "/keyboard", { layouts: list(), options: opts() }); await NX.api("POST", "/keyboard/group", { group: i }); } catch (e2) { NX.toast(e2.message); return; } } }
     group = i; draw();
   }
   // sends this person's keyboards to the computer (sign-in, and Settings)
   async function apply() {
     group = 0; draw(); if (!NX.native || !NX.me) return;
-    try { await NX.api("POST", "/keyboard", { layouts: list() }); } catch (e) { NX.toast(e.message); }
+    try { await NX.api("POST", "/keyboard", { layouts: list(), options: opts() }); } catch (e) { NX.toast(e.message); }
   }
   NX.kbEvent = (d) => { if (typeof d.group === "number") { group = d.group; draw(); } };
-  NX.kbLang = { list, apply, pick, draw, code: (k) => CODE[k], current: () => list()[group] || list()[0] };
+  NX.kbLang = { list, opts, setOpts, apply, pick, draw, code: (k) => CODE[k], current: () => list()[group] || list()[0] };
   document.addEventListener("nx:signin", () => setTimeout(draw, 50));
   const L = document.getElementById("lock"); if (L) new MutationObserver(() => draw()).observe(L, { attributes: true, attributeFilter: ["hidden"] });
   addEventListener("load", () => setTimeout(draw, 300));
