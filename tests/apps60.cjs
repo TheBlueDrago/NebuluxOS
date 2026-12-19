@@ -1294,6 +1294,36 @@ async function part(b, name, fn) {
     ok(!!bad.error, "out-of-range numbers are refused", bad);
     await p.evaluate(() => { NX.setPref("kbDelay", null); NX.setPref("kbRate", null); NX.closeAll(); });
   });
+  await part(b, "Hidden items and File name extensions", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const Dc = await p.evaluate(async () => NX.folder("Documents"));
+    const T = await p.evaluate(async (d) => { NX.closeAll(); NX.setData("fx-hidden", null); NX.setData("fx-ext", null); NX.setData("fx-view", "list"); await NX.fs.remove([NX.fs.join(d, "Hid test")], true).catch(() => {}); await NX.fs.create(d, "Hid test", true); const t = NX.fs.join(d, "Hid test");
+      for (const n of ["report.txt", "photo.png"]) await NX.fs.write(NX.fs.join(t, n), "x"); return t; }, Dc);
+    require("fs").writeFileSync(require("path").join(T, ".secret"), "hidden"); require("fs").mkdirSync(require("path").join(T, ".config"), { recursive: true });
+    await p.evaluate((t) => NX.open("files", { path: t }), T);
+    const names = () => p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-item .fx-n")].map((x) => x.textContent.trim()).sort().join(","));
+    ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 2), "the folder opens with only the two usual files", await names());
+    const menu = async (path) => { await p.evaluate(() => document.querySelector(".win[data-app=files] .fx-tools [data-t=view]").click()); await wait(250);
+      for (const l of path) { await p.evaluate((l) => { const L = [...document.querySelectorAll("#ctx button, .ctx-sub button")].filter((x) => x.textContent.trim() === l); const g = L[L.length - 1]; if (!g) throw new Error("no menu item " + l); g.dispatchEvent(new MouseEvent("mouseenter", { bubbles: true })); g.click(); }, l); await wait(260); } };
+    await menu(["Show", "Hidden items"]);
+    ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 4), "Show > Hidden items lists the hidden file and folder too", await names());
+    ok(await p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-item.fx-hid .fx-n")].map((x) => x.textContent.trim()).sort().join() === ".config,.secret"), "hidden items look faded, the others don't");
+    ok(await p.evaluate(() => NX.data("fx-hidden", false) === true), "the choice is kept");
+    ok(await p.evaluate(async (t) => { await NX.fs.rename(NX.fs.join(t, ".secret"), ".secret2"); return true; }, T).catch((e) => String(e)) === true && require("fs").existsSync(require("path").join(T, ".secret2")), "a hidden file can be renamed and keep its dot");
+    ok(await p.evaluate(async (t) => (await NX.fs.list(NX.fs.join(t, ".config"))).path.endsWith(".config"), T).catch(() => false), "a hidden folder opens");
+    require("fs").mkdirSync(require("path").join(T, ".Trash-1000"), { recursive: true });
+    const sh = await p.evaluate(async (t) => { const l = await NX.fs.list(t, { hidden: true }); let opened = true; try { await NX.fs.list(NX.fs.join(t, ".Trash-1000")); } catch (e) { opened = false; } return { listed: l.entries.some((e) => e.name === ".Trash-1000"), opened }; }, T);
+    ok(!sh.listed && !sh.opened, "system folders like a drive's .Trash-1000 stay out of sight and can't be opened", sh);
+    await menu(["Show", "Hidden items"]);
+    ok(await until(() => document.querySelectorAll(".win[data-app=files] .fx-item").length === 2), "turning it off hides them again");
+    await menu(["Show", "File name extensions"]);
+    ok(await until(() => document.querySelector(".win[data-app=files] .fx-item .fx-n") && [...document.querySelectorAll(".win[data-app=files] .fx-item .fx-n")].map((x) => x.textContent.trim()).sort().join() === "photo,report"), "turning off File name extensions shows names without .txt and .png", await names());
+    ok(await p.evaluate(() => [...document.querySelectorAll(".win[data-app=files] .fx-item")].some((x) => /TXT file|Text/i.test(x.textContent))), "the Type column still says what each file is");
+    await menu(["Show", "File name extensions"]);
+    ok(await until(() => [...document.querySelectorAll(".win[data-app=files] .fx-item .fx-n")].map((x) => x.textContent.trim()).sort().join() === "photo.png,report.txt"), "turning it back on shows the full names");
+    await p.evaluate(async (t) => { NX.closeAll(); NX.setData("fx-hidden", null); NX.setData("fx-ext", null); NX.setData("fx-view", null); }, T);
+    require("fs").rmSync(T, { recursive: true, force: true });
+  });
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
