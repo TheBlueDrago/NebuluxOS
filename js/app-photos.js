@@ -437,6 +437,7 @@
       win.albums = { list: ALB, open: (id) => goTo(id ? { k: "alb", id } : { k: "all" }), current: () => (where.k === "alb" ? where.id : null) };
       let at = 0; const again = () => { clearTimeout(at); at = setTimeout(() => { if (body.isConnected && body.classList.contains("ph-g") && !sel.size && !picking) gallery(true); }, 400); }; document.addEventListener("nx:files", again);
       const start = (o) => {
+        if (o.importFrom && o.importFrom.path) { gallery(); setTimeout(() => importFrom(o.importFrom), 300); return; } // AutoPlay (5.0.6)
         if (!o.path) { gallery(); return; } list = o.list && o.list.length ? o.list : [{ name: NX.fs.base(o.path), path: o.path, kind: "image" }]; i = Math.max(0, list.findIndex((x) => x.path === o.path)); show();
         // opened on its own (the desktop, a message, Recent): the other pictures in its folder are a press of the arrows away too
         if (!(o.list && o.list.length) && NX.fs.parent(o.path)) NX.fs.list(NX.fs.parent(o.path)).then((r) => { const P = r.entries.filter((x) => x.kind === "image"), k = P.findIndex((x) => x.path === o.path); if (k < 0 || list.length !== 1 || list[0].path !== o.path) return; list = P; i = k; show(); }).catch(() => {});

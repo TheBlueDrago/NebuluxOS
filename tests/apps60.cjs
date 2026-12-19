@@ -1788,6 +1788,30 @@ async function part(b, name, fn) {
     ok(await p.evaluate((W) => !document.querySelector(W + ".ph-rs"), W), "the box closes after saving");
     await p.evaluate(async (a) => { await NX.fs.remove(a, true); NX.closeAll(); }, [path, out.path]);
   });
+  await part(b, "AutoPlay for USB drives", async (p) => {
+    const until = async (f, ms = 9000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(200); } return false; };
+    const replug = async () => { await p.evaluate(async () => { document.getElementById("nx-autoplay")?.remove(); const D = await NX.fs.drives(); for (const d of D) if (d.mount) await NX.fs.eject(d.dev).catch(() => {}); }); await wait(3600); await p.evaluate(() => NX.api("POST", "/fake/plug")); };
+    await p.evaluate(() => { NX.closeAll(); NX.setData("autoplay", null); });
+    await replug();
+    ok(await until(() => !!document.getElementById("nx-autoplay")), "plugging in a drive shows the AutoPlay card");
+    const t = await p.evaluate(() => document.getElementById("nx-autoplay").innerText);
+    ok(/MY USB/.test(t) && /Open folder to view files/.test(t) && /Import photos and videos/.test(t) && /Take no action/.test(t), "it names the drive and offers Open, Import and No action", t);
+    await p.evaluate(() => { document.querySelector("#nx-autoplay .ap-always input").checked = true; document.querySelector('#nx-autoplay [data-ap="open"]').click(); });
+    ok(await until(() => /MY USB/.test((document.querySelector(".win[data-app=files] .wt-name") || {}).textContent || "")), "Open folder to view files opens the drive in File Explorer");
+    ok(await p.evaluate(() => NX.data("autoplay", "ask") === "open" && !document.getElementById("nx-autoplay")), "Always do this keeps the choice");
+    await p.evaluate(() => NX.closeAll()); await replug();
+    ok(await until(() => /MY USB/.test((document.querySelector(".win[data-app=files] .wt-name") || {}).textContent || "")), "next time the drive opens by itself, with no card");
+    ok(await p.evaluate(() => !document.getElementById("nx-autoplay")), "no card the second time");
+    // Settings shows and changes it
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "devices" }); });
+    ok(await until(() => document.getElementById("s-autoplay")?.value === "open"), "Settings > Bluetooth & devices shows AutoPlay set to Open folder");
+    await p.evaluate(() => { const s = document.getElementById("s-autoplay"); s.value = "none"; s.dispatchEvent(new Event("change", { bubbles: true })); });
+    ok(await p.evaluate(() => NX.data("autoplay", "ask") === "none"), "choosing Take no action there saves it");
+    await p.evaluate(() => NX.closeAll()); await replug();
+    ok(await until(() => (NX.notes || []).some((n) => /MY USB is ready/.test(n.text))), "with Take no action, only a message says it's ready");
+    ok(await p.evaluate(() => !document.getElementById("nx-autoplay") && !document.querySelector(".win[data-app=files]")), "and nothing opens");
+    await p.evaluate(() => { NX.closeAll(); NX.setData("autoplay", null); });
+  });
   await part(b, "Text cursor indicator and thickness", async (p) => {
     // a text box in a plain window: the marks sit on the text cursor, and follow it
     await p.evaluate(() => { NX.closeAll(); NX.setPref("caretInd", true); NX.setPref("caretSize", 4); NX.setPref("caretColor", "#2fd36a");
