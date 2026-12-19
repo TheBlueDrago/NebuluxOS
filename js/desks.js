@@ -51,6 +51,8 @@
 
   // new windows open on the desktop you're on; bringing up a window on another desktop goes there
   document.addEventListener("nx:winopen", (e) => { const w = NX.wins.get(e.detail); if (w) { w.desk = cur; apply(); } });
+  // 5.0.6: the taskbar can show the windows of every desktop; picking one switches to its desktop
+  document.addEventListener("nx:prefs", (e) => { if (e.detail === "deskTaskbarAll" && NX.shell && NX.me) NX.shell.taskbar(); });
   const focus = NX.focus;
   NX.focus = (id) => { const w = NX.wins.get(id); if (w && w.desk && w.desk !== cur) { cur = w.desk; apply(); tellSystem(); flash(); } focus(id); };
   const topWin = NX.topWin;

@@ -1663,6 +1663,29 @@ async function part(b, name, fn) {
     await p.evaluate(() => { document.querySelectorAll("#toasts .toast").forEach((x) => x.remove()); NX.closeAll(); });
   });
 
+  await part(b, "Windows from every desktop", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("deskTaskbarAll", false); NX.setPref("deskAltTabAll", false); });
+    await until(() => !document.querySelector(".win[data-app=notepad]"));
+    // Notepad on desktop 1, Calculator on a new desktop 2
+    await p.evaluate(() => NX.open("notepad")); await until(() => !!document.querySelector(".win[data-app=notepad]"));
+    await p.evaluate(() => { const d = NX.desks.add(); NX.open("calculator"); }); await until(() => !!document.querySelector(".win[data-app=calculator]"));
+    const tbHas = (id) => p.evaluate((id) => [...document.querySelectorAll("#tb-apps [data-app]")].some((b) => b.dataset.app === id && b.classList.contains("run")), id);
+    ok(await p.evaluate(() => NX.desks.list().length === 2 && NX.desks.current() !== "d1"), "a second desktop is in use");
+    const runCls = await p.evaluate(() => { const b = document.querySelector('#tb-apps [data-app="calculator"]'); return b ? b.className : "none"; });
+    ok(!(await p.evaluate(() => NX.allWins().some((x) => x.key === "notepad"))), "Alt + Tab lists only this desktop's windows at first");
+    ok(await p.evaluate(() => NX.allWins(true).some((x) => x.key === "notepad")), "and every desktop's when asked");
+    await p.evaluate(() => NX.open("settings", { page: "personal" }));
+    ok(await until(() => !!document.querySelector('.win[data-app=settings] [data-pref="deskTaskbarAll"]') && !!document.querySelector('.win[data-app=settings] [data-pref="deskAltTabAll"]')), "Personalization has both desktop choices");
+    await p.evaluate(() => { for (const k of ["deskTaskbarAll", "deskAltTabAll"]) document.querySelector(`.win[data-app=settings] [data-pref="${k}"]`).click(); });
+    ok(await p.evaluate(() => NX.prefs().deskTaskbarAll === true && NX.prefs().deskAltTabAll === true), "turning them on is kept");
+    ok(await until(() => [...document.querySelectorAll("#tb-apps [data-app]")].some((b) => b.dataset.app === "notepad")), "the taskbar now shows Notepad from desktop 1", runCls);
+    await p.evaluate(() => NX.focus("notepad"));
+    ok(await until(() => NX.desks.current() === "d1"), "picking Notepad goes to desktop 1");
+    await p.evaluate(() => { NX.setPref("deskTaskbarAll", false); NX.setPref("deskAltTabAll", false); NX.closeAll(); const L = NX.desks.list(); for (const d of L) if (d.id !== "d1") NX.desks.remove(d.id); });
+    ok(await p.evaluate(() => NX.desks.list().length === 1), "back to one desktop");
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));

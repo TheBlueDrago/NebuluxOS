@@ -311,7 +311,7 @@
     if (pc == null) { if (s) s.remove(); return; } if (!s) { s = document.createElement("s"); s.className = "tb-prog"; b.appendChild(s); } s.style.setProperty("--p", tbProg.get(id) + "%");
   };
   function taskbar() {
-    if (!NX.me) return; const p = NX.prefs(), running = [...NX.wins.values()].filter(((w) => !w.desk || !NX.desks || w.desk === NX.desks.current())).map((w) => w.id), ids = [...p.pinned.filter((id) => NX.apps[id] && (NX.apps[id].builtIn || p.installed.includes(id))), ...running.filter((id) => !p.pinned.includes(id)), ...[...(NX.nativeRunning || [])].filter((id) => NX.apps[id] && !p.pinned.includes(id) && !running.includes(id))];
+    if (!NX.me) return; const p = NX.prefs(), running = [...NX.wins.values()].filter(((w) => !w.desk || !NX.desks || NX.prefs().deskTaskbarAll || w.desk === NX.desks.current())).map((w) => w.id), ids = [...p.pinned.filter((id) => NX.apps[id] && (NX.apps[id].builtIn || p.installed.includes(id))), ...running.filter((id) => !p.pinned.includes(id)), ...[...(NX.nativeRunning || [])].filter((id) => NX.apps[id] && !p.pinned.includes(id) && !running.includes(id))];
     const top = [...NX.wins.values()].filter((w) => !w.min).sort((a, b) => (+b.el.style.zIndex) - (+a.el.style.zIndex))[0];
     $("#tb-apps").innerHTML = ids.map((id) => { const w = NX.wins.get(id) || (id === "google" && NX.browserRunning ? { browser: true } : null) || (NX.nativeRunning && NX.nativeRunning.has(id) ? { nat: true } : null); return `<button class="tb-app ${w ? "run" : ""} ${w && (top === w || (w.browser && NX.browserShown) || (w.nat && NX.nativeActive.has(id))) ? "act" : ""}" data-app="${id}" title="${NX.esc(NX.apps[id].name)}" aria-label="${NX.esc(NX.apps[id].name)}">${NX.icon(NX.apps[id].icon || id, 26)}<span class="tb-lbl">${NX.esc((w && w.el && w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : NX.apps[id].name).replace(/ - [^-]+$/, ""))}</span><i></i>${NX.appBadge && NX.appBadge(id) ? `<b class="tb-cnt">${NX.appBadge(id)}</b>` : ""}${tbProg.has(id) ? `<s class="tb-prog" style="--p:${tbProg.get(id)}%"></s>` : ""}</button>`; }).join("");
     $("#tb-apps").querySelectorAll(".tb-app").forEach((b) => {
@@ -860,7 +860,7 @@
     const swEnd = (cancel) => { const el = document.getElementById("switcher"); if (!sw) return; const w = sw.list[sw.i]; sw = null; if (w && cancel !== true) NX.goWin(w); el.hidden = true; };
     const swStep = (d, key) => {
       if (sw) { sw.i = (sw.i + d + sw.list.length) % sw.list.length; swDraw(); return; }
-      const list = NX.allWins(); if (!list.length) return; const cur = NX.frontKey(), at = list.findIndex((x) => x.key === cur && !x.min);
+      const list = NX.allWins(!!NX.prefs().deskAltTabAll); if (!list.length) return; const cur = NX.frontKey(), at = list.findIndex((x) => x.key === cur && !x.min);
       sw = { list, i: at < 0 ? 0 : d < 0 ? list.length - 1 : Math.min(1, list.length - 1), key }; swDraw(); if (key) swWatch(sw);
     };
     // caught by the window manager (so it works over every app): the keyboard may still be with the app, so ask whether Alt is down

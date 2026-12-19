@@ -20,8 +20,8 @@
   // pictures of real windows (the last one taken of each), put into el(id) as soon as they're here; icons stay until then
   NX.realShots = async (ids, put) => { ids = [...new Set(ids)].filter(Boolean); if (!NX.native || !ids.length) return; const r = await api("/windows/shots", { ids }), S = r.shots || {}; for (const id of ids) { const s = S[id]; if (!s || !/^data:image\/png;base64,/.test(s.src)) continue; const im = new Image(); im.alt = ""; im.className = "x-shot"; im.draggable = false; im.src = s.src; try { await im.decode(); } catch (e) { continue; } const box = put(id); if (box && box.isConnected) { box.innerHTML = ""; box.classList.add("x-has"); box.appendChild(im); } } };
   // all windows on this desktop, the one used last first
-  NX.allWins = () => {
-    const own = [...NX.wins.values()].filter((w) => !w.desk || !NX.desks || w.desk === NX.desks.current()).map((w) => ({ key: w.id, w, icon: w.app.icon || w.id, name: w.app.name, title: w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : w.app.name, min: w.min, t: stamp.get("w:" + w.id) || 0, z: +w.el.style.zIndex || 0 }));
+  NX.allWins = (everyDesk) => { // 5.0.6: everyDesk lists the windows on every desktop (Settings > System > Multitasking)
+    const own = [...NX.wins.values()].filter((w) => everyDesk || !w.desk || !NX.desks || w.desk === NX.desks.current()).map((w) => ({ key: w.id, w, icon: w.app.icon || w.id, name: w.app.name, title: w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : w.app.name, min: w.min, t: stamp.get("w:" + w.id) || 0, z: +w.el.style.zIndex || 0 }));
     const real = NX.xwins.map((x) => { const a = NX.apps[x.app]; return { key: "x:" + x.id, x: x.id, icon: a ? a.icon || x.app : "window", name: a ? a.name : x.title || "Window", title: x.title || (a && a.name) || "Window", min: !!x.hidden, t: stamp.get("x:" + x.id) || 0, z: 0 }; });
     return [...own, ...real].sort((a, b) => (a.min - b.min) || (b.t - a.t) || (b.z - a.z));
   };
