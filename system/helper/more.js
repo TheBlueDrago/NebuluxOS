@@ -97,16 +97,33 @@ module.exports = function more({ api, run, FAKE, event }) {
     (async () => { for (let k = 0; k < 40; k++) { await new Promise((ok) => setTimeout(ok, 150)); const w = (await windows()).filter((x) => !before.has(x.id) && /mpv/.test(x.cls)); if (w.length) { await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); return; } } })().catch(() => {});
     return { ok: true };
   };
+  // 5.0.6: text files saved by other computers open right: UTF-8 (with or without the mark at the start), UTF-16 (both byte
+  // orders, even without the mark) and ANSI (the older Windows letters). "enc" says which, so Notepad can save it back the same way.
+  const W1252 = new TextDecoder("windows-1252"), ANSI_BACK = new Map(); for (let i = 0x80; i < 0x100; i++) ANSI_BACK.set(W1252.decode(Buffer.from([i])), i);
+  const decodeText = (buf) => {
+    if (buf[0] === 0xef && buf[1] === 0xbb && buf[2] === 0xbf) return { text: buf.toString("utf8"), enc: "utf8bom" };
+    if (buf[0] === 0xff && buf[1] === 0xfe) return { text: buf.toString("utf16le", 2), enc: "utf16le" };
+    if (buf[0] === 0xfe && buf[1] === 0xff) { const b2 = Buffer.from(buf.subarray(2, 2 + ((buf.length - 2) & ~1))); return { text: b2.swap16().toString("utf16le"), enc: "utf16be" }; }
+    if (buf.length >= 4 && !(buf.length & 1)) { const n = Math.min(buf.length, 4096) >> 1; let odd = 0, even = 0; for (let i = 0; i < n; i++) { if (!buf[2 * i + 1]) odd++; if (!buf[2 * i]) even++; }
+      if (odd > n * 0.4 && even < n * 0.05) return { text: buf.toString("utf16le"), enc: "utf16le" }; if (even > n * 0.4 && odd < n * 0.05) return { text: Buffer.from(buf).swap16().toString("utf16le"), enc: "utf16be" }; }
+    try { return { text: new TextDecoder("utf-8", { fatal: true }).decode(buf), enc: "utf8" }; } catch (e) { return { text: W1252.decode(buf), enc: "ansi" }; }
+  };
+  const encodeText = (text, enc) => {
+    if (enc === "utf16le") return { buf: Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from(text.replace(/^\ufeff/, ""), "utf16le")]), lost: 0 };
+    if (enc === "utf16be") return { buf: Buffer.concat([Buffer.from([0xfe, 0xff]), Buffer.from(text.replace(/^\ufeff/, ""), "utf16le").swap16()]), lost: 0 };
+    if (enc === "ansi") { let lost = 0; const out = []; for (const ch of text.replace(/^\ufeff/, "")) { const c = ch.codePointAt(0); if (c < 0x80) out.push(c); else if (ANSI_BACK.has(ch)) out.push(ANSI_BACK.get(ch)); else { out.push(63); lost++; } } return { buf: Buffer.from(out), lost }; }
+    return { buf: Buffer.from(text, "utf8"), lost: 0 };
+  };
   api["POST /files/read"] = async (b) => {
     const p = safe(b.path); const st = fs.statSync(p); if (st.isDirectory()) throw new Error("That's a folder.");
     if (st.size > 5 * 1048576) throw new Error("That file is too big to open as text (over 5 MB).");
-    return { path: p, name: path.basename(p), text: await fs.promises.readFile(p, "utf8") };
+    const d = decodeText(await fs.promises.readFile(p)); return { path: p, name: path.basename(p), text: d.text, enc: d.enc };
   };
   api["POST /files/write"] = async (b) => {
     if (typeof b.text !== "string" || b.text.length > 5 * 1048576) throw new Error("That's too much text to save.");
     const p = safe(b.path, { new: true }); if (!okName(path.basename(p))) throw new Error(nameErr);
     if (fs.existsSync(p) && fs.statSync(p).isDirectory()) throw new Error("There's a folder with that name.");
-    fs.writeFileSync(p, b.text, "utf8"); return { path: p };
+    const e = encodeText(b.text, b.enc); fs.writeFileSync(p, e.buf); return { path: p, lost: e.lost };
   };
   api["POST /files/new"] = async (b) => {
     const dir = safe(b.dir); if (!okName(b.name)) throw new Error(nameErr);

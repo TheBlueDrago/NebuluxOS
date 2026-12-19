@@ -1382,6 +1382,27 @@ async function part(b, name, fn) {
       await p.evaluate(() => (document.querySelector(".win[data-app=files] .fx-pv") || {}).textContent));
     await p.evaluate(async (t) => { NX.setData("fx-pv", false); NX.closeAll(); await NX.fs.remove([t], true).catch(() => {}); }, T);
   });
+  await part(b, "Notepad keeps UTF-16 and ANSI files", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const D = await p.evaluate(async () => { NX.closeAll(); return NX.folder("Documents"); }), F = require("fs"), P = require("path");
+    F.writeFileSync(P.join(D, "wide.txt"), Buffer.concat([Buffer.from([0xff, 0xfe]), Buffer.from("Caf\u00e9 menu\r\nTea \u2013 2\r\n", "utf16le")]));
+    F.writeFileSync(P.join(D, "old.txt"), Buffer.from([0x43, 0x61, 0x66, 0xe9, 0x20, 0x93, 0x6f, 0x6b, 0x94, 0x0d, 0x0a]));
+    F.writeFileSync(P.join(D, "nomark.txt"), Buffer.from("Hello there", "utf16le"));
+    const open = async (name) => { await p.evaluate(async (f) => { NX.closeAll(); NX.open("notepad", { file: f }); }, P.join(D, name)); await until(() => { const t = document.querySelector(".win[data-app=notepad] textarea"); return t && t.value.length > 2; }); return p.evaluate(() => ({ v: document.querySelector(".win[data-app=notepad] textarea").value, enc: document.querySelector(".win[data-app=notepad] .np-enc").textContent })); };
+    let r = await open("wide.txt");
+    ok(r.v === "Caf\u00e9 menu\nTea \u2013 2\n" && r.enc === "UTF-16 LE", "a UTF-16 file opens with the right letters and says UTF-16 LE", r);
+    await p.evaluate(() => { const t = document.querySelector(".win[data-app=notepad] textarea"); t.focus(); t.setRangeText("More ", t.value.length, t.value.length, "end"); t.dispatchEvent(new Event("input", { bubbles: true })); });
+    ok(await until(() => true, 2500) && await (async () => { await wait(2200); const b = F.readFileSync(P.join(D, "wide.txt")); return b[0] === 0xff && b[1] === 0xfe && b.toString("utf16le", 2) === "Caf\u00e9 menu\r\nTea \u2013 2\r\nMore "; })(), "saving keeps it UTF-16 with Windows lines", F.readFileSync(P.join(D, "wide.txt")).toString("hex").slice(0, 40));
+    r = await open("old.txt");
+    ok(r.v === "Caf\u00e9 \u201cok\u201d\n" && r.enc === "ANSI", "an ANSI file opens with the right letters and says ANSI", r);
+    r = await open("nomark.txt");
+    ok(r.v === "Hello there" && r.enc === "UTF-16 LE", "UTF-16 without the mark at the start is found too", r);
+    // change it to UTF-8 from the status bar
+    await p.evaluate(() => document.querySelector(".win[data-app=notepad] .np-enc").click()); await wait(200);
+    await p.evaluate(() => [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.trim() === "UTF-8").click());
+    ok(await until(() => document.querySelector(".win[data-app=notepad] .np-enc").textContent === "UTF-8") && await (async () => { await wait(800); return F.readFileSync(P.join(D, "nomark.txt")).toString("utf8") === "Hello there"; })(), "picking UTF-8 saves it as UTF-8", F.readFileSync(P.join(D, "nomark.txt")).toString("hex"));
+    await p.evaluate(() => NX.closeAll()); for (const n of ["wide.txt", "old.txt", "nomark.txt"]) F.rmSync(P.join(D, n), { force: true });
+  });
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
