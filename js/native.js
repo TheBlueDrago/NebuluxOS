@@ -204,7 +204,6 @@
       if (k !== "x" && c.querySelector(".ap-always input").checked) { NX.setData("autoplay", k); NX.toast("AutoPlay will do this every time. Change it in Settings > Bluetooth & devices."); }
       if (k === "open") open(); else if (k === "photos") photos(); else if (k === "x") NX.toast(label + " is ready. Click here to open it.", open); };
     c.addEventListener("keydown", (e) => { if (e.key === "Escape") { clearTimeout(t); c.remove(); } });
-    setTimeout(() => { const f = c.querySelector(".ap-o"); if (f && c.isConnected) f.focus({ preventScroll: true }); }, 50);
   };
   setInterval(watch, 3000);
   document.addEventListener("nx:signin", () => { lastExt = null; knownDrives = null; lastSig = null; lastDl = null; watch(true);
