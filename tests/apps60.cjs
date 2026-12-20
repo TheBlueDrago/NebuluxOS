@@ -1699,6 +1699,12 @@ async function part(b, name, fn) {
     ok(L.some((x) => x.includes("Copy picture")) && L.some((x) => x.includes("Save to Pictures")), "a picture can be copied or saved", L);
     await p.evaluate(() => { const b = [...document.querySelectorAll("#ctx button[data-i]")].find((x) => x.textContent.includes("Save to Pictures")); b.click(); });
     ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => /Picture .*\.png is in Pictures\./.test(t.textContent.trim()))), "Save to Pictures saves it");
+    if (await p.evaluate(() => !!NX.native)) {
+      await ctd(ip); L = await items();
+      ok(L.some((x) => x.includes("Copy text from picture")), "on this computer a picture's words can be copied", L);
+      await p.evaluate(() => { const b = [...document.querySelectorAll("#ctx button[data-i]")].find((x) => x.textContent.includes("Copy text from picture")); b.click(); });
+      ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => /The words in the picture are copied\./.test(t.textContent))), "Copy text from picture copies them");
+    }
     await p.evaluate(() => NX.setPref("clickToDo", false)); await ctd(await at("today"));
     ok((await items()).length === 0, "with Click to Do off, nothing happens");
     await p.evaluate(() => { NX.setPref("clickToDo", null); const d = document.getElementById("ctdt"); d && d.remove(); NX.closeAll(); });
