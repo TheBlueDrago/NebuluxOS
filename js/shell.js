@@ -506,7 +506,7 @@
     const aa = $("[data-allapps]", S); if (aa) aa.onclick = (e) => { e.stopPropagation(); startDraw("", "all"); };
     S.querySelectorAll("[data-rfile]").forEach((b) => (b.onclick = () => { const f = NX.data("recent-files", [])[+b.dataset.rfile]; closeFlyouts(); if (f) NX.openFile(f); }));
     S.querySelectorAll("[data-rfile]").forEach((b) => { const f = NX.data("recent-files", [])[+b.dataset.rfile]; if (f && f.kind === "image" && NX.fs && NX.fs.url) NX.fs.url(f.path).then((u) => { const i = b.querySelector("svg"); if (i) i.outerHTML = `<img class="sm-thumb" src="${NX.esc(u)}" alt="">`; }).catch(() => {}); });
-    $("[data-me]", S).onclick = () => { closeFlyouts(); NX.open("settings", { page: "accounts" }); };
+    $("[data-me]", S).onclick = (e) => { e.stopPropagation(); acctCard(S); };
     smFootWire(S);
     S.querySelectorAll("[data-pg]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); smPage = +b.dataset.pg; startDraw(""); const d = S.querySelector(".sm-dot.on"); if (d) d.focus(); }));
     // the mouse wheel over Pinned turns the page
@@ -541,6 +541,23 @@
   NX.startPlaces = [["Settings", "settings"], ["File Explorer", "files"], ["Documents", "file"], ["Downloads", "download"], ["Music", "sound"], ["Pictures", "folder"], ["Videos", "play"], ["Personal folder", "user"]];
   NX.startPlacesOn = () => { const v = NX.prefs().startPlaces; return Array.isArray(v) ? v : ["Documents", "Downloads", "Pictures", "Settings"]; };
   const smFoot = (me) => `<div class="sm-foot"><button class="sm-me" data-me="1">${NX.avatar(me, "av")}<span>${NX.esc(me.name)}</span></button><div class="sm-right"><div class="sm-places">${((on) => NX.startPlaces.filter(([n]) => on.includes(n)))(NX.startPlacesOn()).map(([n, ic]) => `<button data-place="${n}" title="${n}" aria-label="${n}">${NX.icon(ic, 17)}</button>`).join("")}</div><div class="sm-pw"><button class="sm-pwb" aria-label="Power" title="Power">${NX.icon("power", 18)}</button><div class="sm-pwm" hidden><button data-pw="lock">${NX.icon("lock", 16)}Lock</button><button data-pw="out">${NX.icon("signout", 16)}Sign out</button><button data-pw="sleep">${NX.icon("moon", 16)}Sleep</button>${NX.update && NX.update.info && NX.update.info.available ? `<button data-pw="update">${NX.icon("download", 16)}Update and restart</button>` : ""}<button data-pw="restart">${NX.icon("restart", 16)}Restart</button><button data-pw="off">${NX.icon("power", 16)}Shut down</button></div></div></div></div>`;
+  // 5.0.8: the account card. Your picture in Start shows your account, Manage my account, Lock, Sign out, and the
+  // other people on this computer to switch to (your apps stay open)
+  function acctCard(S) {
+    const old = $(".sm-acct", S); if (old) { old.remove(); return; }
+    const me = NX.me; if (!me) return; const kid = NX.family && NX.family.isKid(me), others = NX.users().filter((u) => u.id !== me.id).slice(0, 5);
+    const c = document.createElement("div"); c.className = "sm-acct"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", "Your account");
+    c.innerHTML = `<div class="sa-top">${NX.avatar(me, "av big")}<div><b>${NX.esc(me.name)}</b><small>${kid ? "Child account" : "Local account"} on this computer</small><button class="sa-link" data-sa="manage">Manage my account</button></div></div>
+      ${others.length ? `<div class="sa-h">Switch to</div><div class="sa-us">${others.map((u) => `<button class="sa-u" data-sau="${NX.esc(u.id)}">${NX.avatar(u, "av")}<span>${NX.esc(u.name)}</span></button>`).join("")}</div>` : ""}
+      <div class="sa-foot"><button class="sa-b" data-sa="lock">${NX.icon("lock", 16)}<span>Lock</span></button><button class="sa-b" data-sa="out">${NX.icon("signout", 16)}<span>Sign out</span></button></div>`;
+    $(".sm-foot", S).appendChild(c);
+    c.addEventListener("click", (e) => e.stopPropagation());
+    c.querySelectorAll("[data-sa]").forEach((b) => (b.onclick = () => { const k = b.dataset.sa; if (k === "manage") { closeFlyouts(); NX.open("settings", { page: "accounts" }); } else if (k === "lock") lockKeep(); else signOut(); }));
+    c.querySelectorAll("[data-sau]").forEach((b) => (b.onclick = () => { const id = b.dataset.sau; lockKeep(); setTimeout(() => { const u = document.querySelector(`#lock [data-u="${CSS.escape(id)}"]`); if (u) u.click(); }, 60); }));
+    const away = (e) => { if (!c.isConnected) return S.removeEventListener("click", away, true); if (!c.contains(e.target) && !e.target.closest("[data-me]")) { c.remove(); S.removeEventListener("click", away, true); } };
+    S.addEventListener("click", away, true);
+    const f = c.querySelector("button"); if (f) f.focus({ preventScroll: true });
+  }
   function smFootWire(S) {
     $(".sm-pwb", S).onclick = (e) => { e.stopPropagation(); const m = $(".sm-pwm", S); m.hidden = !m.hidden; };
     S.querySelectorAll("[data-place]").forEach((b) => (b.onclick = () => { closeFlyouts(); const n = b.dataset.place; if (n === "Settings") NX.open("settings"); else if (n === "File Explorer" || n === "Personal folder") NX.open("files"); else NX.open("files", { place: n }); }));
@@ -574,7 +591,7 @@
     const stb = $("[data-store]", S); if (stb) stb.onclick = () => { closeFlyouts(); NX.open("store"); };
     S.querySelectorAll("[data-av]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); NX.setPref("allView", b.dataset.av); allAppsDraw(all, me); }));
     S.querySelectorAll(".sm-cat-h").forEach((h) => (h.onclick = (e) => { e.stopPropagation(); h.parentElement.classList.toggle("open"); }));
-    $("[data-me]", S).onclick = () => { closeFlyouts(); NX.open("settings", { page: "accounts" }); }; smFootWire(S);
+    $("[data-me]", S).onclick = (e) => { e.stopPropagation(); acctCard(S); }; smFootWire(S);
     const si = $(".sm-search input", S); si.oninput = () => { startDraw(si.value); const n = $(".sm-search input"); n.focus(); };
   }
   // the details panel of Start search

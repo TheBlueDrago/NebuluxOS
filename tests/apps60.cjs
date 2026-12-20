@@ -1722,6 +1722,25 @@ async function part(b, name, fn) {
     ok(await until(() => !document.getElementById("lc-bar")), "Live captions close");
   });
 
+  await part(b, "Start account card", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.set("users", [...NX.users(), { id: "u-ctd-ben", name: "Ben" }]); NX.shell.toggleStart(); });
+    ok(await until(() => !!document.querySelector("#start [data-me]")), "Start is open");
+    await p.evaluate(() => document.querySelector("#start [data-me]").click());
+    ok(await until(() => !!document.querySelector("#start .sm-acct")), "clicking your picture shows the account card, not Settings");
+    ok(await p.evaluate(() => { const c = document.querySelector("#start .sm-acct"); return /Ada/.test(c.textContent) && /Local account on this computer/.test(c.textContent) && /Manage my account/.test(c.textContent) && /Lock/.test(c.textContent) && /Sign out/.test(c.textContent) && !!c.querySelector('[data-sau="u-ctd-ben"]') && !document.querySelector(".win[data-app=settings]"); }), "it has your name and account, Manage my account, Lock, Sign out and the other people");
+    await p.evaluate(() => document.querySelector("#start .sm-search, #start .sm-body").click());
+    ok(await until(() => !document.querySelector("#start .sm-acct")), "clicking elsewhere in Start closes it");
+    await p.evaluate(() => document.querySelector("#start [data-me]").click()); await until(() => !!document.querySelector("#start .sm-acct"));
+    await p.evaluate(() => document.querySelector('#start [data-sa="manage"]').click());
+    ok(await until(() => !!document.querySelector(".win[data-app=settings]")), "Manage my account opens Settings");
+    await p.evaluate(() => { NX.closeAll(); NX.shell.toggleStart(); }); await until(() => !!document.querySelector("#start [data-me]"));
+    await p.evaluate(() => document.querySelector("#start [data-me]").click()); await until(() => !!document.querySelector('#start [data-sau="u-ctd-ben"]'));
+    await p.evaluate(() => document.querySelector('#start [data-sau="u-ctd-ben"]').click());
+    ok(await until(() => !document.getElementById("lock").hidden && !!document.querySelector('#lock .lk-user.on[data-u="u-ctd-ben"]')), "Switch to Ben goes to the sign-in screen with Ben picked");
+    await p.evaluate(() => NX.set("users", NX.users().filter((u) => u.id !== "u-ctd-ben")));
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
