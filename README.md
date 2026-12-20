@@ -1,5 +1,11 @@
 # Nebulux OS
 
+> **Warning: Nebulux OS is experimental.** It is still being built and tested, so things can go wrong. Use it at your own risk.
+>
+> - **Back up your files first.** Copy everything you want to keep, from the USB drive and from your computer, somewhere safe before you start.
+> - **Writing the ISO to a drive with Rufus erases that drive.** Everything on the drive you pick in Rufus is deleted.
+> - **Only select your USB drive in Rufus. Do not select your computer's main drive** (the one Windows is on). Check the drive's name and size before you press START.
+
 Nebulux OS is a real operating system that starts from a USB stick. It looks and works like Windows 11, with Nebulux designs. It has:
 
 - a lock screen and sign-in;
@@ -26,7 +32,7 @@ It runs on the computer itself, not inside Windows. It never touches the compute
 1. **Back up the USB.** Plug it in, open it in File Explorer, and copy everything you want to keep to a folder on your computer.
 2. **Get Rufus.** It's a free, well-known USB tool. Download it only from its official site, **rufus.ie** (the "Rufus Portable" one is fine).
 3. **Open Rufus** and choose these settings:
-   - **Device:** your USB stick. Check the name and size, because whatever you pick here gets erased.
+   - **Device:** your USB stick, and nothing else. **Do not pick your computer's main drive.** Check the name and size, because whatever you pick here gets erased.
    - **Boot selection:** click **SELECT** and pick `Nebulux-OS-4.4.iso`.
    - **Persistent partition size:** slide it to about **4 GB** or more. This makes Nebulux OS **remember your accounts, settings, Wi-Fi passwords and notes** between restarts. Without it, Nebulux OS starts fresh every time.
    - **Partition scheme:** **GPT** for most computers from 2013 or later. Pick **MBR** for older ones.
