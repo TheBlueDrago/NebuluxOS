@@ -3426,6 +3426,7 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .cv-src{margin:0;color:var(--sub);font-size:11px;text-align:center;opacity:.85}
 .cal-ck{cursor:pointer}.cal-ck:hover{background:var(--hover)}.cal-clocks{display:flex;gap:8px;padding:0 4px 10px}.cal-ck{flex:1;display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:8px;background:var(--hover,rgba(255,255,255,.05))}.cal-ck b{font-size:16px;font-weight:600}.cal-ck span{font-size:12px}.cal-ck small{font-size:11px;color:var(--sub)}
 #lc-bar .lc-to{margin-left:8px;color:var(--sub);font-size:12px}
+.s-prio{display:inline-flex;align-items:center;gap:6px;margin-right:14px;font-size:13px;color:var(--sub);cursor:pointer}.s-prio input{accent-color:var(--accent);width:16px;height:16px}
 .sm-foot{position:relative}.sm-acct{position:absolute;left:24px;bottom:58px;width:320px;z-index:5;background:var(--bg2);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:16px;display:flex;flex-direction:column;gap:12px}
 .sa-top{display:flex;gap:14px;align-items:center}.sa-top .av{width:56px;height:56px;font-size:22px}.sa-top b{display:block;font-size:15px}.sa-top small{display:block;color:var(--sub);font-size:12px;margin:2px 0 6px}
 .sa-link{color:var(--accent);font-size:13px;padding:0}.sa-link:hover{text-decoration:underline}.sa-h{font-size:12px;color:var(--sub);font-weight:600}

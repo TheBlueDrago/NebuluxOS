@@ -1766,6 +1766,23 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => document.getElementById("widgets").hidden && document.getElementById("cal").hidden && document.getElementById("start").hidden), "a swipe in the middle of the screen opens nothing");
   });
 
+  await part(b, "Priority notifications", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const shown = (t) => p.evaluate((t) => [...document.querySelectorAll("#toasts .toast")].some((x) => x.textContent.includes(t)), t);
+    await p.evaluate(() => { NX.setPref("notifySeen", ["Chatter", "Newsy"]); NX.setPref("notifyPrio", []); NX.setPref("notifyOff", []); NX.setPref("dnd", true); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); });
+    await p.evaluate(() => NX.extNotify({ id: 1, app: "Chatter", title: "Quiet one" })); await wait(400);
+    ok(!(await shown("Quiet one")), "during Do not disturb an app's message stays in the notification center");
+    await p.evaluate(() => NX.open("settings", { page: "access" }));
+    ok(await until(() => !!document.querySelector('[data-nprio="Chatter"]')), "Settings has a Priority choice for each app");
+    await p.evaluate(() => document.querySelector('[data-nprio="Chatter"]').click());
+    ok(await until(() => (NX.prefs().notifyPrio || []).includes("Chatter") && /Priority: shows messages even during Do not disturb/.test(document.querySelector('[data-nprio="Chatter"]').closest(".s-row, .row, div").parentElement.textContent)), "ticking it makes the app a priority");
+    await p.evaluate(() => NX.extNotify({ id: 2, app: "Chatter", title: "Loud one" }));
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((x) => x.textContent.includes("Loud one"))), "a priority app's message shows even during Do not disturb");
+    await p.evaluate(() => NX.extNotify({ id: 3, app: "Newsy", title: "Other one" })); await wait(400);
+    ok(!(await shown("Other one")), "other apps still wait quietly");
+    await p.evaluate(() => { NX.setPref("dnd", false); NX.setPref("notifyPrio", []); NX.setPref("notifySeen", []); NX.closeAll(); });
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));

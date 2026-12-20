@@ -11,10 +11,10 @@
   NX.autoQuiet = () => !!NX.me && NX.prefs().dndFull !== false && !!document.fullscreenElement;
   // rich (5.0.1): { head, title, body } shows like a Windows notification: who sent it small on top, the title in bold, then the message
   NX.richHtml = (R) => `<span class="nt-rich">${R.head ? `<small class="nt-head">${NX.esc(R.head)}</small>` : ""}<b class="nt-title">${NX.esc(R.title)}</b>${R.body ? `<span class="nt-body">${NX.esc(R.body)}</span>` : ""}</span>`;
-  NX.toast = (text, act, pic, rich) => { pic = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic || "") ? pic : ""; rich = rich && typeof rich === "object" && rich.title ? { head: String(rich.head || "").slice(0, 60), title: String(rich.title).slice(0, 200), body: String(rich.body || "").slice(0, 400) } : null; // pic: a website's or app's own picture (5.0.1) // act: optional, what clicking the message does (4.8.3), here or later in the notification center (5.0.0)
+  NX.toast = (text, act, pic, rich) => { const prio = !!(rich && rich.prio); pic = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic || "") ? pic : ""; rich = rich && typeof rich === "object" && rich.title ? { head: String(rich.head || "").slice(0, 60), title: String(rich.title).slice(0, 200), body: String(rich.body || "").slice(0, 400) } : null; // pic: a website's or app's own picture (5.0.1) // act: optional, what clicking the message does (4.8.3), here or later in the notification center (5.0.0)
     NX.notes.unshift({ text: String(text), at: Date.now(), act: typeof act === "function" ? act : null, pic, rich }); NX.notes.length = Math.min(NX.notes.length, 30); NX.unread = (NX.unread || 0) + 1;
     if (NX.me) { const c = document.getElementById("tb-badge"); if (c) { c.textContent = NX.unread > 9 ? "9+" : NX.unread; c.hidden = false; } }
-    if (NX.me && (NX.prefs().dnd || NX.autoQuiet())) return; // Do not disturb (or something full screen): kept in the notification center, not shown
+    if (NX.me && ((NX.prefs().dnd && !prio) || NX.autoQuiet())) return; // Do not disturb (5.0.8: priority apps still show) (or something full screen): kept in the notification center, not shown
     if (NX.onToast) NX.onToast(text);
     const box = $("#toasts"), t = document.createElement("div"); t.className = "toast"; t.innerHTML = `${pic ? `<img class="nt-pic" src="${pic}" alt="">` : NX.icon(NX.noteIcon ? NX.noteIcon(text) : "logo", 18)}<span>${rich ? NX.richHtml(rich) : NX.esc(text)}</span>`; if (rich) t.classList.add("rich");
     box.appendChild(t); while (box.children.length > 3) box.firstChild.remove();
