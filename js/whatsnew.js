@@ -1,8 +1,11 @@
 // The Nebulux OS version, and what's new in it (shown once after an update, the first time someone signs in).
 "use strict";
 (function () {
-  NX.version = "5.0.6";
+  NX.version = "5.0.7";
   NX.whatsNew = [
+    ["Clocks for other time zones", "In Settings, Time & language, add up to two more clocks. They show in the calendar on the taskbar and when you point at the clock. Click one to open Clock."],
+    ["Efficiency mode", "In Task Manager, right-click one of your programs and choose Efficiency mode. It gives way to your other apps, so the computer stays quick. A leaf shows which programs use it."],
+    ["Windows from every desktop", "In Settings, Personalization, choose whether the taskbar and Alt + Tab show the windows on every desktop or only on the one you're using."],
     ["Send later and Snooze in Mail", "In Mail, choose Send later to pick when an email goes out. It waits in Drafts until then. Snooze hides an email until the time you pick, then brings it back as unread."],
     ["A background that changes by itself", "In Settings, Personalization, Background, choose Slideshow to show the pictures in a folder one after another, or Picture of the day for a new photo each day."],
     ["Pick the folders in Start", "In Settings, Personalization, choose which folders show next to the power button in Start: Settings, File Explorer, Documents, Downloads, Music, Pictures, Videos or your personal folder."],
@@ -571,6 +574,6 @@
     ["First-time setup", "Make your account, then pick your region, keyboard, Wi-Fi, privacy and look, and sign in with Google."],
   ];
   // what came in earlier versions (shown under "Earlier updates")
-  const cut = NX.whatsNew.findIndex((x) => x[0] === "Authenticator"); // what came before 5.0.6 (5.0.5 and older) goes under Earlier updates
+  const cut = NX.whatsNew.findIndex((x) => x[0] === "Send later and Snooze in Mail"); // what came before 5.0.7 (5.0.6 and older) goes under Earlier updates
   NX.whatsNewBefore = cut > 0 ? NX.whatsNew.splice(cut) : [];
 })();

@@ -102,6 +102,7 @@ Then start Nebulux OS like this (all on one line):
 
 ## What's in it
 
+- **New in 5.0.7:** clocks for two more time zones in the calendar; Efficiency mode in Task Manager; the taskbar and Alt + Tab can show windows from every desktop.
 - **New in 5.0.6:** Send later and Snooze in Mail; a background slideshow or Picture of the day; Currency in Calculator; pick the folders in Start; Compress to 7z and TAR files; search finds words inside documents and PDFs; Notepad opens and saves UTF-16 and ANSI files; Resize image in Photos; AutoPlay for USB drives; Hide rows and columns in Sheets; more in File Explorer's Preview pane; Gridlines in Paint; Faces in Symbols; Send pictures by email from Photos.
 - **New in 5.0.5:** the Authenticator app for sign-in codes; Make a collage in Photos; Highlights, Shadows, Warmth, Vignette and crop shapes in Photos; What keys do (Caps Lock and other keys) in Settings; Hidden items and File name extensions in File Explorer.
 - **New in 5.0.4:** a QR code mode in Camera; Document mode in Camera to scan pages and make them PDFs; Read QR code in Photos and in screenshots; Make a PDF in Photos; blur, take out or whiten a picture's background in Photos, and Spot fix; Paint fills a selected part in from around it; text cursor indicator and thickness in Accessibility; rename many files at once with a preview; Stay awake; duplicate files in Cleanup recommendations; Paint's Take out the background works on photos too; USB formatting waits for the stick to come back; the Calendar month view shows its weekday names in full.
