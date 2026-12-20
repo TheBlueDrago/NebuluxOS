@@ -1116,3 +1116,64 @@ NX.alarmTone = () => {
   if (k === "chime") NX.sounds.play([[659.25, 0, 0.5, 0.12], [783.99, 0.18, 0.5, 0.12], [1046.5, 0.36, 0.8, 0.1]]);
   else NX.sounds.play([[1318.5, 0, 0.9, 0.09], [1567.98, 0.12, 0.9, 0.08], [1318.5, 0.5, 0.9, 0.09], [1567.98, 0.62, 0.9, 0.08]]);
 };
+
+// ---------- 5.0.8: Click to Do. Hold the Nebulux key and click text, a link or a picture in a Nebulux OS window, and a menu
+// shows what you can do with it: copy, search Google, translate, look up a word, open or copy a link, write an email,
+// copy or save a picture. (Settings > Personalization > Click to Do turns it off.) ----------
+(function () {
+  let mark = null, watch = null;
+  const unmark = () => { if (mark) mark.classList.remove("nx-ctd-on"); mark = null; };
+  const BLOCK = "p, li, td, th, h1, h2, h3, h4, h5, h6, blockquote, pre, label, dd, dt, figcaption, button, a, [contenteditable]";
+  // what was clicked: a picture, a link, words picked by hand, or the line of text under the pointer (and the word under it)
+  NX.clickToDoAt = (x, y, target) => {
+    const t = target || document.elementFromPoint(x, y); if (!t || !t.closest) return null;
+    const img = t.closest("img, canvas"); if (img && img.offsetWidth >= 24 && img.offsetHeight >= 24) return { kind: "picture", el: img };
+    const f = t.closest("input, textarea");
+    if (f) { const v = f.selectionEnd > f.selectionStart ? f.value.slice(f.selectionStart, f.selectionEnd) : f.value; return (v || "").trim() && f.type !== "password" ? { kind: "text", text: v.trim().slice(0, 2000), el: f } : null; }
+    const sel = getSelection(), s = sel ? String(sel).trim() : "";
+    if (s && sel.rangeCount) { const r = sel.getRangeAt(0).getBoundingClientRect(); if (x >= r.left - 4 && x <= r.right + 4 && y >= r.top - 4 && y <= r.bottom + 4) return { kind: "text", text: s.slice(0, 2000), el: null }; }
+    let word = "", node = null;
+    const cr = document.caretRangeFromPoint && document.caretRangeFromPoint(x, y);
+    if (cr && cr.startContainer.nodeType === 3) { node = cr.startContainer; const s2 = node.textContent, i = cr.startOffset; let a = i, b = i; while (a > 0 && /[\w'@.:/%?&=+#~-]/.test(s2[a - 1])) a--; while (b < s2.length && /[\w'@.:/%?&=+#~-]/.test(s2[b])) b++; word = s2.slice(a, b).replace(/^[.:,'-]+|[.:,'-]+$/g, ""); }
+    let el = node ? node.parentElement : t; const blk = el.closest(BLOCK); if (blk && (blk.innerText || "").trim().length <= 1500) el = blk;
+    const link = el.closest("a[href]") || t.closest("a[href]"), href = link && /^https?:/i.test(link.href) ? link.href : "";
+    const text = (el.innerText || el.textContent || "").trim().replace(/\s+\n/g, "\n").slice(0, 2000);
+    if (!text && !href) return null;
+    return { kind: "text", text: text || href, word, href, el };
+  };
+  NX.clickToDoItems = (it) => {
+    const L = [];
+    if (it.kind === "picture") {
+      const blob = () => new Promise((ok, no) => { try { let c = it.el; if (c.tagName !== "CANVAS") { c = document.createElement("canvas"); c.width = it.el.naturalWidth || it.el.width; c.height = it.el.naturalHeight || it.el.height; c.getContext("2d").drawImage(it.el, 0, 0); } c.toBlob((b) => (b ? ok(b) : no(new Error("empty"))), "image/png"); } catch (e) { no(e); } });
+      L.push(["Copy picture", async () => { try { await navigator.clipboard.write([new ClipboardItem({ "image/png": await blob() })]); NX.toast("The picture is copied."); } catch (e) { NX.toast("This picture can't be copied."); } }, "copy"]);
+      L.push(["Save to Pictures", async () => { try { const d = new Date(), name = "Picture " + d.toISOString().slice(0, 10) + " " + String(d.getHours()).padStart(2, "0") + String(d.getMinutes()).padStart(2, "0") + String(d.getSeconds()).padStart(2, "0") + ".png", p = (await NX.folder("Pictures")) + NX.fs.sep + name; await NX.fs.save(p, await blob()); NX.toast(name + " is in Pictures."); } catch (e) { NX.toast("This picture can't be saved."); } }, "photos"]);
+      return L;
+    }
+    const w = it.word || "", email = /^[^@\s]+@[^@\s]+\.[a-z]{2,}$/i.test(w) ? w : "", url = it.href || (/^(https?:\/\/|www\.)[^\s]+\.[^\s]{2,}/i.test(w) ? (/^www\./i.test(w) ? "https://" + w : w) : "");
+    if (url) L.push(["Open link", () => NX.open("google", { url }), "open"], ["Copy link", () => { navigator.clipboard.writeText(url).catch(() => {}); NX.toast("The link is copied."); }, "link"]);
+    if (email) L.push(["Write an email to " + email, () => NX.open("mail", { to: email }), "mail"]);
+    const short = it.text.length > 40 ? it.text.slice(0, 38).trim() + "..." : it.text;
+    L.push(["Copy “" + short + "”", () => { navigator.clipboard.writeText(it.text).catch(() => {}); NX.toast("The text is copied."); }, "copy"]);
+    L.push(["Search Google", () => NX.open("google", { q: it.text.slice(0, 300) }), "google"]);
+    if (NX.quick49) L.push(["Translate", () => NX.quick49({ kind: "translate", text: it.text.slice(0, 1000) }), "globe"]);
+    if (NX.quick49 && /^[A-Za-z][A-Za-z'-]{1,29}$/.test(w) && !email && !url) L.push(["Look up “" + w + "”", () => NX.quick49({ kind: "define", word: w.toLowerCase() }), "search"]);
+    return L;
+  };
+  NX.clickToDo = (x, y, target) => {
+    const it = NX.clickToDoAt(x, y, target); if (!it) { NX.toast("There's nothing to do with that. Hold the Nebulux key and click words, a link or a picture."); return false; }
+    unmark(); if (it.el && it.el !== document.body) { mark = it.el; mark.classList.add("nx-ctd-on"); }
+    NX.menu(x, y, NX.clickToDoItems(it));
+    const m = document.getElementById("ctx"); if (watch) watch.disconnect();
+    if (m) { watch = new MutationObserver(() => { if (m.hidden) { unmark(); watch.disconnect(); } }); watch.observe(m, { attributes: true, attributeFilter: ["hidden"] }); }
+    return true;
+  };
+  let eat = false;
+  addEventListener("pointerdown", (e) => {
+    if (!e.metaKey || e.button !== 0 || !NX.me || NX.prefs().clickToDo === false) return;
+    const lk = document.getElementById("lock"); if (lk && !lk.hidden) return;
+    if (e.target.closest && e.target.closest("#ctx, #taskbar, #start")) return;
+    e.preventDefault(); e.stopPropagation(); eat = true; NX.metaUsed && NX.metaUsed();
+    NX.clickToDo(e.clientX, e.clientY, e.target);
+  }, true);
+  for (const k of ["pointerup", "mousedown", "mouseup", "click"]) addEventListener(k, (e) => { if (eat) { e.preventDefault(); e.stopPropagation(); if (k === "click") eat = false; else if (k === "pointerup") setTimeout(() => (eat = false), 80); } }, true);
+})();

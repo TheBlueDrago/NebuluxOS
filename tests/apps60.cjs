@@ -1670,6 +1670,40 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => NX.desks.list().length === 1), "back to one desktop");
   });
 
+  await part(b, "Click to Do", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("clickToDo", true); }); await until(() => !document.querySelector(".win[data-app=notepad]"));
+    await p.evaluate(() => NX.open("notepad")); await until(() => !!document.querySelector(".win[data-app=notepad] textarea"));
+    // a line of text, a link and a picture inside a window
+    await p.evaluate(() => { const body = document.querySelector(".win[data-app=notepad] .np-main") || document.querySelector(".win[data-app=notepad] .wbody") || document.querySelector(".win[data-app=notepad]"); const d = document.createElement("div"); d.id = "ctdt"; d.style.cssText = "position:absolute;left:20px;top:60px;z-index:50;background:var(--bg2);padding:10px;font-size:15px";
+      const c = document.createElement("canvas"); c.width = 80; c.height = 60; const g = c.getContext("2d"); g.fillStyle = "#7c5cff"; g.fillRect(0, 0, 80, 60);
+      d.innerHTML = `<p id="ctdp">Write to ada@example.com or visit www.example.org today</p><img id="ctdi" width="80" height="60" src="${c.toDataURL()}">`; body.appendChild(d); });
+    const at = (word) => p.evaluate((w) => { const n = document.getElementById("ctdp").firstChild, i = n.textContent.indexOf(w), r = document.createRange(); r.setStart(n, i + 1); r.setEnd(n, i + 2); const b = r.getBoundingClientRect(); return { x: b.left + 1, y: b.top + b.height / 2 }; }, word);
+    const ctd = async (pt) => { await p.keyboard.down("Meta"); await p.mouse.click(pt.x, pt.y); await p.keyboard.up("Meta"); await wait(250); };
+    const items = () => p.evaluate(() => { const m = document.getElementById("ctx"); return m && !m.hidden ? [...m.querySelectorAll("button[data-i]")].map((b) => b.textContent.trim()) : []; });
+    await ctd(await at("ada@example.com"));
+    let L = await items();
+    ok(L.some((x) => x.includes("Write an email to ada@example.com")) && L.some((x) => x.includes("Search Google")) && L.some((x) => x.includes("Translate")) && L.some((x) => x.includes("Copy")), "holding the Nebulux key and clicking an email address offers to write to it, copy, search and translate", L);
+    ok(await p.evaluate(() => document.getElementById("ctdp").classList.contains("nx-ctd-on")), "the text it works on is marked");
+    ok(await p.evaluate(() => document.getElementById("start").hidden !== false), "the Nebulux key doesn't open Start");
+    await p.keyboard.press("Escape"); await wait(200);
+    ok(await until(() => !document.querySelector(".nx-ctd-on")), "closing the menu takes the mark away");
+    await ctd(await at("www.example.org")); L = await items();
+    ok(L.some((x) => x.includes("Open link")) && L.some((x) => x.includes("Copy link")), "a web address can be opened or copied", L);
+    await p.keyboard.press("Escape"); await wait(200);
+    await ctd(await at("today")); L = await items();
+    ok(L.some((x) => x.includes("Look up “today”")), "one word can be looked up", L);
+    await p.keyboard.press("Escape"); await wait(200);
+    const ip = await p.evaluate(() => { const r = document.getElementById("ctdi").getBoundingClientRect(); return { x: r.left + 40, y: r.top + 30 }; });
+    await ctd(ip); L = await items();
+    ok(L.some((x) => x.includes("Copy picture")) && L.some((x) => x.includes("Save to Pictures")), "a picture can be copied or saved", L);
+    await p.evaluate(() => { const b = [...document.querySelectorAll("#ctx button[data-i]")].find((x) => x.textContent.includes("Save to Pictures")); b.click(); });
+    ok(await until(() => [...document.querySelectorAll("#toasts .toast")].some((t) => /^Picture .*\.png is in Pictures\./.test(t.textContent.trim()))), "Save to Pictures saves it");
+    await p.evaluate(() => NX.setPref("clickToDo", false)); await ctd(await at("today"));
+    ok((await items()).length === 0, "with Click to Do off, nothing happens");
+    await p.evaluate(() => { NX.setPref("clickToDo", null); const d = document.getElementById("ctdt"); d && d.remove(); NX.closeAll(); });
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
