@@ -1747,6 +1747,25 @@ async function part(b, name, fn) {
     await p.evaluate(() => NX.set("users", NX.users().filter((u) => u.id !== "u-ctd-ben")));
   });
 
+  await part(b, "Edge swipes", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    const S = await p.evaluate(() => ({ W: innerWidth, H: innerHeight }));
+    const cdp = await p.target().createCDPSession();
+    const swipe = async (x0, y0, x1, y1) => { await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: x0, y: y0 }] }); for (let i = 1; i <= 6; i++) { await cdp.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: x0 + (x1 - x0) * i / 6, y: y0 + (y1 - y0) * i / 6 }] }); await wait(16); } await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await wait(300); };
+    await p.evaluate(() => NX.shell.closeFlyouts());
+    await swipe(4, S.H / 2, 160, S.H / 2);
+    ok(await until(() => !document.getElementById("widgets").hidden), "a swipe in from the left edge opens Widgets");
+    await p.evaluate(() => NX.shell.closeFlyouts()); await wait(200);
+    await swipe(S.W - 4, S.H / 2, S.W - 160, S.H / 2);
+    ok(await until(() => !document.getElementById("cal").hidden), "a swipe in from the right edge opens notifications and the calendar");
+    await p.evaluate(() => NX.shell.closeFlyouts()); await wait(200);
+    await swipe(S.W / 2, S.H - 3, S.W / 2, S.H - 200);
+    ok(await until(() => !document.getElementById("start").hidden), "a swipe up from the middle of the bottom opens Start");
+    await p.evaluate(() => NX.shell.closeFlyouts()); await wait(200);
+    await swipe(S.W / 2, S.H / 2, S.W / 2 + 200, S.H / 2);
+    ok(await p.evaluate(() => document.getElementById("widgets").hidden && document.getElementById("cal").hidden && document.getElementById("start").hidden), "a swipe in the middle of the screen opens nothing");
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));

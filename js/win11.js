@@ -289,3 +289,30 @@
   const start = () => { const W = document.getElementById("widgets"); if (!W) return; deco(W); new MutationObserver(() => deco(W)).observe(W, { childList: true, subtree: true }); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
+
+// ---------- 5.0.8: edge swipes on a touch screen, like Windows 11: in from the left edge for Widgets, in from the right edge
+// for notifications and the calendar, and up from the middle of the bottom edge for Start (touch events keep coming
+// even when the browser starts to pan, so they're used here) ----------
+(function () {
+  const EDGE = 14, FAR = 56;
+  let s = null;
+  NX.edgeSwipe = (k) => {
+    if (k === "left") { if (NX.widgets && document.getElementById("widgets").hidden) NX.widgets(); }
+    else if (k === "right") { const c = document.getElementById("cal"); if (c && c.hidden) { const b = document.getElementById("tb-clock"); if (b) b.click(); } }
+    else if (k === "bottom") { const st = document.getElementById("start"); if (st && st.hidden) NX.shell.toggleStart(); }
+  };
+  addEventListener("touchstart", (e) => {
+    s = null; if (!NX.me || e.touches.length !== 1) return;
+    const L = document.getElementById("lock"); if (L && !L.hidden) return;
+    const p = e.touches[0], x = p.clientX, y = p.clientY, W = innerWidth, H = innerHeight;
+    const k = x <= EDGE ? "left" : x >= W - EDGE ? "right" : y >= H - EDGE && Math.abs(x - W / 2) < Math.min(260, W / 3) ? "bottom" : null;
+    if (k) s = { k, x, y };
+  }, { capture: true, passive: true });
+  addEventListener("touchmove", (e) => {
+    if (!s || e.touches.length !== 1) { s = null; return; }
+    const p = e.touches[0], dx = p.clientX - s.x, dy = p.clientY - s.y, k = s.k;
+    const go = k === "left" ? dx > FAR && Math.abs(dy) < dx : k === "right" ? -dx > FAR && Math.abs(dy) < -dx : -dy > FAR && Math.abs(dx) < -dy;
+    if (go) { s = null; NX.edgeSwipe(k); }
+  }, { capture: true, passive: true });
+  for (const n of ["touchend", "touchcancel"]) addEventListener(n, () => { s = null; }, { capture: true, passive: true });
+})();
