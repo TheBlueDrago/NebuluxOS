@@ -975,14 +975,16 @@ NX.holidayGreeting = () => {
   const inHours = (from, to, hm) => (from <= to ? hm >= from && hm < to : hm >= from || hm < to);
   let was = null;
   NX.dndTick = (now) => {
-    if (!NX.me) return; const p = NX.prefs(); if (!p.dndSched) { was = null; return; }
+    if (!NX.me) return; const p = NX.prefs();
+    if (p.dndUntil && Date.now() >= p.dndUntil) { NX.setPref("dndUntil", 0); if (p.dnd) NX.setPref("dnd", false); } // 5.0.8: Do not disturb for a while, from the bell in the notification center
+    if (!p.dndSched) { was = null; return; }
     const d = now || new Date(), hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
     const on = inHours(p.dndFrom || "22:00", p.dndTo || "07:00", hm);
     // only at the edges of the quiet hours, so turning it on or off by hand in between still works
     if (on !== was) { was = on; if (!!p.dnd !== on) NX.setPref("dnd", on); }
   };
   setInterval(() => NX.dndTick(), 30000); document.addEventListener("nx:signin", () => { was = null; setTimeout(() => NX.dndTick(), 1500); });
-  document.addEventListener("nx:prefs", (e) => { if (/^dnd(Sched|From|To)$/.test(e.detail || "")) { was = null; NX.dndTick(); } });
+  document.addEventListener("nx:prefs", (e) => { if (/^dnd(Sched|From|To)$/.test(e.detail || "")) { was = null; NX.dndTick(); } if (e.detail === "dnd" && NX.me && !NX.prefs().dnd && NX.prefs().dndUntil) NX.setPref("dndUntil", 0); });
 })();
 
 // ---------- lock screen slideshow: while locked, the lock screen moves through the backgrounds every 90 seconds ----------

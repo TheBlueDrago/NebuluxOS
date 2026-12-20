@@ -1783,6 +1783,25 @@ async function part(b, name, fn) {
     await p.evaluate(() => { NX.setPref("dnd", false); NX.setPref("notifyPrio", []); NX.setPref("notifySeen", []); NX.closeAll(); });
   });
 
+  await part(b, "Do not disturb bell", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.setPref("dnd", false); NX.setPref("dndUntil", 0); NX.shell.closeFlyouts(); document.getElementById("tb-clock").click(); });
+    ok(await until(() => !!document.querySelector("#cal .nc-dnd") && !document.querySelector("#cal .nc-dnd.on")), "the notification center has a bell, off at first");
+    await p.evaluate(() => document.querySelector("#cal .nc-dnd").click());
+    ok(await until(() => { const m = document.querySelector("#cal .nc-dndm"); return m && !m.hidden && /For 30 minutes/.test(m.textContent) && /For 1 hour/.test(m.textContent) && /For 3 hours/.test(m.textContent) && /Until I turn it off/.test(m.textContent); }), "the bell offers 30 minutes, 1 hour, 3 hours, or until you turn it off");
+    await p.evaluate(() => document.querySelector('#cal [data-dndm="60"]').click());
+    ok(await until(() => { const P = NX.prefs(); return P.dnd && Math.abs(P.dndUntil - Date.now() - 3600000) < 60000 && !!document.querySelector("#cal .nc-dnd.on") && /Until /.test(document.querySelector("#cal .nc-till").textContent) && !document.getElementById("cal").hidden; }), "For 1 hour turns Do not disturb on until an hour from now, and the calendar stays open");
+    await p.evaluate(() => { NX.setPref("dndUntil", Date.now() - 1000); NX.dndTick(); });
+    ok(await until(() => !NX.prefs().dnd && !NX.prefs().dndUntil), "when the hour is over it turns off by itself");
+    await p.evaluate(() => { NX.shell.closeFlyouts(); document.getElementById("tb-clock").click(); }); await until(() => !!document.querySelector("#cal .nc-dnd"));
+    await p.evaluate(() => document.querySelector("#cal .nc-dnd").click()); await until(() => !document.querySelector("#cal .nc-dndm").hidden);
+    await p.evaluate(() => document.querySelector('#cal [data-dndm="0"]').click());
+    ok(await until(() => NX.prefs().dnd && !NX.prefs().dndUntil && !document.querySelector("#cal .nc-till")), "Until I turn it off keeps it on with no end time");
+    await p.evaluate(() => document.querySelector("#cal .nc-dnd").click());
+    ok(await until(() => !NX.prefs().dnd), "clicking the lit bell turns Do not disturb off");
+    await p.evaluate(() => NX.shell.closeFlyouts());
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));
