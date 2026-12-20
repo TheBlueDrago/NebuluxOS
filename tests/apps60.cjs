@@ -1704,6 +1704,24 @@ async function part(b, name, fn) {
     await p.evaluate(() => { NX.setPref("clickToDo", null); const d = document.getElementById("ctdt"); d && d.remove(); NX.closeAll(); });
   });
 
+  await part(b, "Live captions in another language", async (p) => {
+    const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { window.__tr = NX.translate; window.__net = NX.netOK; NX.translate = async (t, f, to) => "[" + to + "] " + t; NX.netOK = () => true; NX.setPref("captionsTo", ""); NX.liveCaptions.open(); });
+    ok(await until(() => !!document.getElementById("lc-bar")), "Live captions open");
+    await p.evaluate(() => { NX.capEvent({ on: true }); NX.setPref("captionsTo", "es"); NX.capEvent({ text: "Hello there" }); });
+    ok(await until(() => /\[es\] Hello there\./.test(document.querySelector("#lc-bar .lc-text").textContent) && document.querySelector("#lc-bar .lc-to").textContent === "In Spanish"), "what is said shows in the language picked, and the bar says which", await p.evaluate(() => document.querySelector("#lc-bar").textContent));
+    await p.evaluate(() => document.querySelector("#lc-bar [data-lc=set]").click()); await wait(200);
+    ok(await p.evaluate(() => [...document.querySelectorAll("#ctx button")].some((b) => b.textContent.includes("Translate into"))), "the captions menu has Translate into");
+    await p.evaluate(() => { const b = [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.includes("Translate into")); b.click(); }); await wait(250);
+    ok(await p.evaluate(() => { const L = [...document.querySelectorAll("#ctx button")].map((b) => b.textContent.trim()); return L.some((x) => x.includes("Off (English)")) && L.some((x) => x.includes("Japanese")); }), "it lists the languages and Off");
+    await p.evaluate(() => { const b = [...document.querySelectorAll("#ctx button")].find((x) => x.textContent.includes("Off (English)")); b.click(); });
+    ok(await until(() => /Hello there\./.test(document.querySelector("#lc-bar .lc-text").textContent) && !/\[es\]/.test(document.querySelector("#lc-bar .lc-text").textContent) && document.querySelector("#lc-bar .lc-to").textContent === ""), "Off shows English again");
+    await p.evaluate(() => { NX.netOK = () => false; NX.setPref("captionsTo", "fr"); NX.capEvent({ text: "Good night" }); });
+    ok(await until(() => /Good night\./.test(document.querySelector("#lc-bar .lc-text").textContent) && [...document.querySelectorAll("#toasts .toast")].some((t) => /can't be translated without the internet/.test(t.textContent))), "without the internet they stay in English and it says why");
+    await p.evaluate(() => { NX.translate = window.__tr; NX.netOK = window.__net; NX.setPref("captionsTo", ""); NX.liveCaptions.close(); });
+    ok(await until(() => !document.getElementById("lc-bar")), "Live captions close");
+  });
+
   await part(b, "Check boxes and Compact view and tab menu", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     const Dc = await p.evaluate(async () => NX.folder("Documents"));

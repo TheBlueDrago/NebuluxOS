@@ -3425,5 +3425,6 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .ml-zz .ml-lnk{flex:none}
 .cv-src{margin:0;color:var(--sub);font-size:11px;text-align:center;opacity:.85}
 .cal-ck{cursor:pointer}.cal-ck:hover{background:var(--hover)}.cal-clocks{display:flex;gap:8px;padding:0 4px 10px}.cal-ck{flex:1;display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:8px;background:var(--hover,rgba(255,255,255,.05))}.cal-ck b{font-size:16px;font-weight:600}.cal-ck span{font-size:12px}.cal-ck small{font-size:11px;color:var(--sub)}
+#lc-bar .lc-to{margin-left:8px;color:var(--sub);font-size:12px}
 .nx-ctd-on{outline:2px solid var(--accent);outline-offset:2px;border-radius:6px;background:color-mix(in srgb,var(--accent) 14%,transparent)}
 .tm-eff{display:inline-flex;margin-left:6px;color:#22c55e;vertical-align:-1px}
