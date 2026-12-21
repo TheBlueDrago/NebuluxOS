@@ -2389,6 +2389,25 @@ async function part(b, name, fn) {
     ok(await p.evaluate((C) => document.querySelector(C + ".cam-doc").hidden && !document.querySelector(C + ".cam-shoot").hidden, C), "then it is back to the camera");
     await p.evaluate(() => NX.closeAll());
   });
+  await part(b, "Pointer trails", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
+    await p.evaluate(() => { NX.setPref("ptrTrails", false); NX.closeAll(); NX.open("settings", { page: "devices" }); });
+    ok(await until(() => { const t = document.querySelector('.win[data-app=settings] input[data-pref="ptrTrails"]'); return t && !t.checked && /Pointer trails/.test(t.closest(".s-row, .row, div").parentElement.textContent); }), "Mouse settings have Pointer trails, off at first");
+    await p.mouse.move(300, 300); await wait(200);
+    ok(await p.evaluate(() => document.querySelectorAll(".nx-trail").length === 0), "while it's off there is no trail");
+    await p.evaluate(() => document.querySelector('.win[data-app=settings] input[data-pref="ptrTrails"]').click());
+    ok(await until(() => NX.prefs().ptrTrails === true), "turning it on is saved");
+    for (let i = 0; i < 10; i++) { await p.mouse.move(320 + i * 25, 330 + i * 6); await wait(16); }
+    const on = await p.evaluate(() => { const d = [...document.querySelectorAll(".nx-trail")]; return { n: d.length, shown: d.filter((x) => +x.style.opacity > 0).length, first: d[0] && d[0].style.transform, z: d[0] && getComputedStyle(d[0]).pointerEvents }; });
+    ok(on.n === 7 && on.shown >= 5 && on.z === "none", "moving the mouse leaves a fading trail that can't be clicked", on);
+    ok(/translate\((5[0-9]{2}|4[5-9][0-9])px/.test(on.first || ""), "the trail is just behind the pointer", on.first);
+    await wait(500);
+    ok(await p.evaluate(() => [...document.querySelectorAll(".nx-trail")].every((x) => +x.style.opacity === 0)), "when the mouse stops, the trail goes away");
+    await p.evaluate(() => NX.setPref("ptrTrails", false)); await p.mouse.move(400, 400); await wait(100);
+    ok(await p.evaluate(() => document.querySelectorAll(".nx-trail").length === 0), "turning it off takes the trail away");
+    await p.evaluate(() => NX.closeAll());
+  });
+
   fs.rmSync(dir, { recursive: true, force: true });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

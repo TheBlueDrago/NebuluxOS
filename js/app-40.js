@@ -453,6 +453,21 @@
     box.querySelectorAll(".tb-app").forEach((b) => { const br = b.getBoundingClientRect(), d = Math.abs(e.clientX - (br.left + br.width / 2)), s = near ? 1 + .55 * Math.max(0, 1 - d / 110) : 1; const ic = b.querySelector(".ico"); if (ic) ic.style.transform = s > 1.01 ? `translateY(${-(s - 1) * 22}px) scale(${s})` : ""; });
   }, { passive: true });
 
+  // ---------- 5.0.8 Pointer trails (Settings > Bluetooth & devices > Mouse, off by default): a short fading
+  // line of pointers follows the mouse, which makes it easier to see on a big or busy screen ----------
+  const TRAIL = 7; let trail = null, trailPts = [], trailIdle = 0;
+  const drawTrail = () => {
+    trail.forEach((d, i) => { const p = trailPts[trailPts.length - 2 - i]; if (!p) { d.style.opacity = 0; return; } d.style.transform = "translate(" + p[0] + "px," + p[1] + "px)"; d.style.opacity = String(.55 * (1 - i / TRAIL)); });
+  };
+  addEventListener("pointermove", (e) => {
+    if (e.pointerType !== "mouse" || !(NX.me && NX.prefs().ptrTrails)) { if (trail) { trail.forEach((d) => d.remove()); trail = null; trailPts = []; } return; }
+    if (!trail) trail = Array.from({ length: TRAIL }, () => { const d = document.createElement("div"); d.className = "nx-trail"; d.setAttribute("aria-hidden", "true"); document.body.appendChild(d); return d; });
+    trailPts.push([e.clientX, e.clientY]); if (trailPts.length > TRAIL + 1) trailPts.shift();
+    drawTrail(); NX.trailShown = (NX.trailShown || 0) + 1;
+    // When the mouse stops, the trail catches up with the pointer and goes away.
+    clearTimeout(trailIdle); trailIdle = setTimeout(() => { trailPts = trailPts.slice(-1); if (trail) drawTrail(); }, 140);
+  }, { passive: true });
+
   // ---------- shake the pointer to find it: it grows for a moment (on by default) ----------
   let pts = [], ring = null;
   addEventListener("pointermove", (e) => {
