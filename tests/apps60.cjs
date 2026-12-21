@@ -1949,7 +1949,7 @@ async function part(b, name, fn) {
     ok(await until(() => /isn't right/.test(document.querySelector(".au-key .au-err").textContent)), "a wrong key is caught, with what to check");
     await p.evaluate(() => { const f = document.querySelector(".au-key form"); f.secret.value = "jbsw y3dp ehpk 3pxp"; f.requestSubmit(); });
     ok(await until((W) => !document.querySelector(".au-key") && document.querySelectorAll(W + ".au-item").length === 1, 6000, W), "it is added");
-    const c = await p.evaluate(async (W) => { await new Promise((r) => setTimeout(r, 700)); const e = NX.auth.list()[0]; return { shown: document.querySelector(W + ".au-code span").dataset.c, want: await NX.auth.code(e), name: document.querySelector(W + ".au-t b").textContent, acc: document.querySelector(W + ".au-t small").textContent }; }, W);
+    let c; for (let k = 0; k < 3; k++) { c = await p.evaluate(async (W) => { await new Promise((r) => setTimeout(r, 700)); const e = NX.auth.list()[0]; return { shown: document.querySelector(W + ".au-code span").dataset.c, want: await NX.auth.code(e), name: document.querySelector(W + ".au-t b").textContent, acc: document.querySelector(W + ".au-t small").textContent }; }, W); if (c.shown === c.want) break; } // the code turns over every 30 s, so a read right at the change is tried again
     ok(c.shown && c.shown === c.want && /^\d{6}$/.test(c.shown), "it shows the right 6-digit code", c);
     ok(c.name === "Example Mail" && c.acc === "ada@example.com", "with the website and account", c);
     await p.evaluate((W) => document.querySelector(W + ".au-code").click(), W);
