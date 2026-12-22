@@ -70,6 +70,14 @@ ok(/Source code: Nebulux OS is built from Debian 12/.test(terms) && /sources\.de
 ok(/Windows and Windows 11 are trademarks of Microsoft Corporation\. Nebulux OS is made by Nebulux LLC and isn't affiliated with or endorsed by Microsoft/.test(terms), "Terms: the Microsoft trademark notice");
 ok(/## Open-source software, source code and trademarks/.test(readme) && /three years after each release/.test(readme) && /isn't affiliated with or endorsed by Microsoft/.test(readme), "README: the same");
 ok(/Open-source software: Nebulux OS is built from Debian 12/.test(notes) && /three years after this release/.test(notes) && /isn't affiliated with or endorsed by Microsoft/.test(notes), "release notes: the same, on every new release page");
+// other companies' logos (img/logos, shortcut icons): the notice covers logos, and the ISO carries it with the source offer
+{
+  const re = /names and logos shown in Nebulux OS belong to their owners/;
+  ok(re.test(terms) && re.test(readme) && re.test(notes), "Terms, README and release notes: other companies' names and logos belong to them");
+  const notice = read("system/iso/root/usr/share/doc/nebulux-os/NOTICE");
+  ok(/three years after each release/.test(notice) && /sources\.debian\.org/.test(notice) && /names and logos shown in Nebulux OS/.test(notice) && /isn't affiliated with or endorsed by Microsoft/.test(notice), "the ISO has the notices too (/usr/share/doc/nebulux-os/NOTICE)");
+  ok(/cp -a "\$REPO\/system\/iso\/root\/\." config\/includes\.chroot\//.test(read("system/iso/build.sh")), "build.sh copies system/iso/root into the ISO");
+}
 ok(!/The repo is private/.test(readme) && !/SanDisk Cruzer/.test(readme), "README: no stale private-repo note or the owner's own USB");
 
 // ---- updates, as the OS does them ----

@@ -1,0 +1,35 @@
+Nebulux OS - notices
+====================
+
+Nebulux OS is made by Nebulux LLC. It is experimental: it is still being built
+and tested, so things can go wrong. Back up your files before installing it.
+
+Open-source software
+--------------------
+Nebulux OS is built from Debian 12 ("bookworm") and includes open-source
+software, such as the Linux kernel and Debian's packages, under their own
+licenses, including the GNU General Public License. Each package's license is
+in /usr/share/doc/<package>/copyright on this system. Nothing in the Nebulux OS
+terms limits your rights under those licenses.
+
+Source code
+-----------
+- Debian packages: https://sources.debian.org, and every past version at
+  https://snapshot.debian.org
+- Nebulux OS's own code: https://github.com/TheBlueDrago/NebuluxOS
+- For at least three years after each release, Nebulux LLC will also send
+  anyone who asks a copy of the source code for the open-source software in
+  that release, for no more than what it costs to send it. Ask through
+  https://nebuluxai.com/contact
+
+Trademarks
+----------
+Windows and Windows 11 are trademarks of Microsoft Corporation. Nebulux OS is
+made by Nebulux LLC and isn't affiliated with or endorsed by Microsoft. Other
+apps, websites, names and logos shown in Nebulux OS belong to their owners.
+Nebulux OS shows them only to link to those apps and websites, and that
+doesn't mean their owners are connected to or endorse Nebulux OS.
+
+Full terms: https://github.com/TheBlueDrago/NebuluxOS#readme
+
+(c) Nebulux LLC
