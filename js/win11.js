@@ -92,9 +92,11 @@
       } catch (er2) { er.textContent = "The weather service didn't answer. Try again in a moment."; }
     };
     const ch = $("[data-wx=change]", W); if (ch) ch.onclick = () => { f.hidden = false; f.querySelector("input").focus(); };
-    // Use my location: the city this internet connection is in (only when you press it; nothing is saved but the city)
+    // Use my location: the city this internet connection is in (only when you press it; nothing is saved but the city).
+    // Asks ipapi.co, so it's off when Settings > Privacy & security > Weather where you are is off (Privacy Policy).
     $("[data-wx=here]", W).onclick = async () => {
-      const er = $(".wg-err", W); if (!NX.netOK()) { er.textContent = NX.netWhy(); return; }
+      const er = $(".wg-err", W); if (NX.prefs().location === false) { er.textContent = "Location is off (Settings > Privacy & security > Weather where you are). Type your city instead."; return; }
+      if (!NX.netOK()) { er.textContent = NX.netWhy(); return; }
       er.textContent = "Finding where you are...";
       try {
         const j = await (await fetch("https://ipapi.co/json/")).json();

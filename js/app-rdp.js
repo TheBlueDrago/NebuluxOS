@@ -11,7 +11,7 @@
     if (onEvent) onEvent(e);
     if (e.error) NX.toast(e.host + ": " + e.error); else if (e.done && !onEvent) NX.toast("Remote Desktop to " + e.host + " ended.");
   };
-  NX.apps.rdp = { name: "Remote Desktop Connection", icon: "rdp", builtIn: true, category: "Utilities", rating: "4.5", size: "3 MB", w: 560, h: 620, minW: 340, minH: 420,
+  NX.apps.rdp = { name: "Remote Desktop Connection", icon: "rdp", builtIn: true, category: "Utilities", size: "3 MB", w: 560, h: 620, minW: 340, minH: 420,
     desc: "Use another computer from this one: a Windows PC with Remote Desktop turned on, or a Linux computer with xrdp.",
     open(body, win) {
       let open = new Set(), more = !!NX.data("rdp-more", false), avail = true;

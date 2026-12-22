@@ -167,7 +167,7 @@
 
 
   // ---------- Star Tiles: a sliding puzzle. Put the tiles in order 1 to 15 by sliding them into the empty space ----------
-  A.tiles = { name: "Star Tiles", icon: "tiles", category: "Games", rating: "4.7", size: "1 MB", w: 460, h: 580, minW: 340, minH: 460, desc: "A sliding puzzle: put the tiles in order from 1 to 15. Click a tile next to the gap, or use the arrow keys.",
+  A.tiles = { name: "Star Tiles", icon: "tiles", category: "Games", size: "1 MB", w: 460, h: 580, minW: 340, minH: 460, desc: "A sliding puzzle: put the tiles in order from 1 to 15. Click a tile next to the gap, or use the arrow keys.",
     open(body, win) {
       body.classList.add("tl");
       body.innerHTML = `<div class="tl-top"><span>Moves <b class="tl-m">0</b></span><span>Time <b class="tl-t">0:00</b></span><span>Best <b class="tl-b"></b></span></div><div class="tl-board" role="grid" aria-label="Puzzle"></div><div class="tl-bar"><button class="btn primary" data-tl="new">New game</button><span class="tl-msg" role="status"></span></div>`;

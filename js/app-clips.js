@@ -45,7 +45,7 @@
     const dur = new Uint8Array(11); dur.set([0x44, 0x89, 0x88]); new DataView(dur.buffer).setFloat64(3, secs * 1000); keep.push(dur); const len = keep.reduce((n, x) => n + x.length, 0), head = new Uint8Array(12); head.set([0x15, 0x49, 0xa9, 0x66, 0x01]); let v = len; for (let k = 11; k > 4; k--) { head[k] = v & 255; v = Math.floor(v / 256); }
     return new Blob([blob.slice(0, i), head, ...keep, blob.slice(at + sz)], { type: blob.type }); } catch (e) { return blob; } };
 
-  NX.apps.clips = { name: "Nebulux Clips", icon: "clips", builtIn: true, category: "Photo & video", rating: "4.8", size: "2 MB", w: 1180, h: 740, minW: 360, minH: 480,
+  NX.apps.clips = { name: "Nebulux Clips", icon: "clips", builtIn: true, category: "Photo & video", size: "2 MB", w: 1180, h: 740, minW: 360, minH: 480,
     desc: "Make videos: put clips, photos, words and music on a timeline, cut and move them, add transitions and looks, and save one video.",
     open(body, win, opts) {
       body.classList.add("vc"); const I = (n, s) => NX.icon(n, s || 16), esc = NX.esc, svg = (d, s) => `<svg viewBox="0 0 20 20" width="${s || 17}" height="${s || 17}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;

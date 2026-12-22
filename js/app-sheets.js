@@ -84,7 +84,7 @@ Money|PMT(rate, payments, loan)|The payment on a loan, like =PMT(5%/12, 360, -20
   const CSVQ = (v) => (/[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v);
   const csvRows = (s, tab) => { const rows = []; let row = [], v = "", q = false, sep = tab ? "\t" : (() => { const l = s.split("\n")[0] || "", n = (c) => l.split(c).length; return n(";") > n(",") && n(";") > n("\t") ? ";" : n("\t") > n(",") ? "\t" : ","; })(); s = s.replace(/^﻿/, ""); for (let i = 0; i < s.length; i++) { const ch = s[i]; if (q) { if (ch === '"' && s[i + 1] === '"') { v += '"'; i++; } else if (ch === '"') q = false; else v += ch; } else if (ch === '"' && !v) q = true; else if (ch === sep) { row.push(v); v = ""; } else if (ch === "\n") { row.push(v); rows.push(row); row = []; v = ""; } else if (ch !== "\r") v += ch; } if (v || row.length) { row.push(v); rows.push(row); } return rows; };
 
-  NX.apps.sheets = { name: "Nebulux Sheets", icon: "sheets", builtIn: true, category: "Productivity", rating: "4.8", size: "1 MB", w: 1200, h: 720, minW: 380, minH: 360,
+  NX.apps.sheets = { name: "Nebulux Sheets", icon: "sheets", builtIn: true, category: "Productivity", size: "1 MB", w: 1200, h: 720, minW: 380, minH: 360,
     desc: "A full spreadsheet: 195 functions, dates and money, charts, filters, frozen rows, borders and merged cells. Opens and saves Excel workbooks (.xlsx) and CSV files.",
     open(body, win, opts) {
       body.classList.add("sh");

@@ -1,0 +1,87 @@
+// Offline test (no browser): the Nebulux OS Terms, Privacy Policy, README and release notes say what the code does.
+//   - every online service the code calls is named in the Privacy Policy (a new one fails here until it's added there)
+//   - the Privacy switch for weather location really stops the location lookup
+//   - the Store shows no star ratings (none come from real people), and nothing in the code makes them up
+//   - the source-code offer for the open-source parts, and the Microsoft trademark notice, are in the Terms, README and
+//     release notes; the Terms describe updates the way the OS installs them
+// Run: node tests/legal.cjs
+"use strict";
+const fs = require("fs"), path = require("path");
+const ROOT = path.join(__dirname, "..");
+const read = (p) => fs.readFileSync(path.join(ROOT, p), "utf8").replace(/\r\n/g, "\n");
+let failed = 0;
+const ok = (c, m) => { if (c) console.log("ok   " + m); else { failed++; console.log("FAIL " + m); } };
+const plain = (h) => h.replace(/<[^>]+>/g, " ").replace(/&gt;/g, ">").replace(/&amp;/g, "&").replace(/&quot;/g, '"').replace(/\s+/g, " ");
+const privacy = plain(read("site/pages/privacy.html")), terms = plain(read("site/pages/terms.html"));
+const readme = read("README.md"), notes = read("system/iso/release-notes.md");
+
+// ---- every online service the code calls ----
+// what the Privacy Policy has to say for each one (null: not a service that gets anything)
+const SERVICES = {
+  "ipapi.co": ["ipapi.co"], "worldtimeapi.org": ["worldtimeapi.org"],
+  "api.open-meteo.com": ["Open-Meteo"], "geocoding-api.open-meteo.com": ["Open-Meteo"], "air-quality-api.open-meteo.com": ["Open-Meteo", "air quality"],
+  "all.api.radio-browser.info": ["Radio Browser"], "api.dictionaryapi.dev": ["dictionaryapi.dev"],
+  "api.frankfurter.dev": ["Frankfurter"], "open.er-api.com": ["ExchangeRate-API"],
+  "api.mymemory.translated.net": ["MyMemory"], "date.nager.at": ["Nager.Date"], "dl.flathub.org": ["Flathub"],
+  "en.wikipedia.org": ["Wikipedia"], "flagcdn.com": ["flagcdn.com"], "github.com": ["GitHub"],
+  "images-api.nasa.gov": ["NASA"], "itunes.apple.com": ["Apple's podcast search"], "ll.thespacedevs.com": ["The Space Devs"],
+  "opentdb.com": ["Open Trivia Database"], "photon.komoot.io": ["Photon"], "routing.openstreetmap.de": ["OpenStreetMap routing"],
+  "tile.openstreetmap.org": ["OpenStreetMap's map servers"], "www.google.com": ["google.com/generate_204", "Google is the search engine"],
+  "www.themealdb.com": ["TheMealDB"],
+  "127.0.0.1:7777": null, "schemas.openxmlformats.org": null, // the helper on this computer; an XML name, not fetched
+};
+const files = [
+  ...fs.readdirSync(path.join(ROOT, "js")).filter((n) => n.endsWith(".js")).map((n) => "js/" + n),
+  ...fs.readdirSync(path.join(ROOT, "system/helper")).filter((n) => n.endsWith(".js")).map((n) => "system/helper/" + n),
+];
+// a web address that's fetched, kept in a constant, or built by a little function (not the links people open)
+const FETCHED = [/fetch\(\s*[`"']https?:\/\/([^/`"'$?]+)/g, /(?:const|let|var)\s+\w+\s*=\s*[`"']https?:\/\/([^/`"'$?]+)/g, /=>\s*[`"']https?:\/\/([^/`"'$?]+)/g];
+const used = new Map();
+for (const f of files) {
+  const t = read(f);
+  for (const re of FETCHED) { re.lastIndex = 0; let m; while ((m = re.exec(t))) { if (!used.has(m[1])) used.set(m[1], new Set()); used.get(m[1]).add(path.basename(f)); } }
+}
+if (/worldtimeapi\.org/.test(read("system/helper/more.js") + read("js/win11.js"))) used.set("worldtimeapi.org", new Set(["time zone"]));
+ok(used.size >= 15, `found the online services in the code (${used.size})`);
+for (const [d, where] of [...used].sort()) {
+  if (!(d in SERVICES)) { ok(false, `${d} (${[...where].join(", ")}) is called by the code: name it in site/pages/privacy.html, then add it to SERVICES here`); continue; }
+  if (!SERVICES[d]) continue;
+  ok(SERVICES[d].every((w) => privacy.includes(w)), `Privacy names ${d}: ${SERVICES[d].join(" + ")}`);
+}
+ok(/doesn't send anything about you to Nebulux/.test(privacy) && !files.some((f) => /fetch\(\s*[`"']https?:\/\/(www\.)?nebuluxai\.com/.test(read(f))), "nothing is sent to Nebulux, as the Privacy Policy says");
+const voice = read("system/helper/voicetype.js").split("\n").filter((l) => !/^\s*(\/\/|#)/.test(l)).join("\n");
+ok(/Vosk/.test(read("system/helper/voicetype.js")) && !/https?:\/\/|fetch\(|require\("https?"\)|\burllib\b|\brequests\./.test(voice) && /Voice typing and live captions turn speech into text on your computer/.test(privacy), "voice typing and captions stay on the computer, as the Privacy Policy says");
+
+// ---- the weather location switch works ----
+const win11 = read("js/win11.js"), weather = read("js/app-weather.js"), settings = read("js/app-settings.js");
+const guarded = (src) => { const i = src.indexOf('fetch("https://ipapi.co/json/")'); const before = src.slice(Math.max(0, i - 600), i); return i > 0 && /NX\.prefs\(\)\.location === false/.test(before); };
+ok(guarded(win11), "Widgets: Use my location doesn't ask ipapi.co when Weather where you are is off");
+ok(guarded(weather), "Weather app: Use where you are doesn't ask ipapi.co when it's off");
+ok(/toggle\("location", p\.location !== false\)/.test(settings) && /ipapi\.co/.test(settings.slice(settings.indexOf('"Weather where you are"'), settings.indexOf('toggle("location"'))), "the switch says what it does (ipapi.co)");
+ok(/Turn off Settings > Privacy & security > Weather where you are, and Use my location stops/.test(privacy), "the Privacy Policy describes the switch");
+
+// ---- no made-up ratings ----
+const js = files.filter((f) => f.startsWith("js/")).map(read).join("\n");
+ok(!/\brating:\s*"\d/.test(js), "no app has a star rating written into it");
+ok(!/a\.rating|average<\/p>|st-rate"?>\$\{NX\.icon\("star"/.test(read("js/app-store.js")), "the Store shows no star ratings");
+
+// ---- open-source licenses, source code, trademarks ----
+ok(/Source code: Nebulux OS is built from Debian 12/.test(terms) && /sources\.debian\.org/.test(terms) && /snapshot\.debian\.org/.test(terms) && /three years after each release/.test(terms), "Terms: where the source code is, and the three-year offer");
+ok(/Windows and Windows 11 are trademarks of Microsoft Corporation\. Nebulux OS is made by Nebulux LLC and isn't affiliated with or endorsed by Microsoft/.test(terms), "Terms: the Microsoft trademark notice");
+ok(/## Open-source software, source code and trademarks/.test(readme) && /three years after each release/.test(readme) && /isn't affiliated with or endorsed by Microsoft/.test(readme), "README: the same");
+ok(/Open-source software: Nebulux OS is built from Debian 12/.test(notes) && /three years after this release/.test(notes) && /isn't affiliated with or endorsed by Microsoft/.test(notes), "release notes: the same, on every new release page");
+ok(!/The repo is private/.test(readme) && !/SanDisk Cruzer/.test(readme), "README: no stale private-repo note or the owner's own USB");
+
+// ---- updates, as the OS does them ----
+const upd = read("js/update.js");
+if (/installs by itself/.test(upd)) ok(/Unless you skipped it, an update also installs by itself when the computer isn't being used/.test(terms), "Terms: an update installs by itself unless skipped");
+ok(/Pause updates for 1 to 5 weeks/.test(upd) ? /pause updates for up to 5 weeks/.test(terms) : true, "Terms: pausing is up to 5 weeks");
+
+// ---- dates ----
+for (const [name, t] of [["Privacy", privacy], ["Terms", terms]]) {
+  const m = /Last updated (January|February|March|April|May|June|July|August|September|October|November|December) (\d{1,2}), (20\d\d)/.exec(t);
+  ok(!!m && !isNaN(new Date(`${m[1]} ${m[2]}, ${m[3]}`)), `${name}: has a real Last updated date${m ? " (" + m[0].slice(13) + ")" : ""}`);
+}
+
+console.log(failed ? `\n${failed} failed` : "\nall passed");
+process.exit(failed ? 1 : 0);

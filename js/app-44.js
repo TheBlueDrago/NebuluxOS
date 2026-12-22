@@ -43,7 +43,7 @@
     try { const r = await new window.EyeDropper().open(); if (r && hexOk(r.sRGBHex)) { NX.colorKeep(r.sRGBHex); return r.sRGBHex; } } catch (e) { /* Esc: nothing picked */ }
     return null;
   };
-  A.colorpick = { name: "Color Picker", icon: "colorpick", builtIn: true, category: "Utilities", rating: "4.7", size: "1 MB", w: 420, h: 560, minW: 320, minH: 420,
+  A.colorpick = { name: "Color Picker", icon: "colorpick", builtIn: true, category: "Utilities", size: "1 MB", w: 420, h: 560, minW: 320, minH: 420,
     desc: "Pick any color on your screen and copy it as HEX, RGB or HSL.",
     open(body, win) {
       body.classList.add("cpk");

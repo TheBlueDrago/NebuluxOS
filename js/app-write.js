@@ -43,7 +43,7 @@
   }
 
   const btn = (c, label, svg) => `<button class="sh-b" data-cmd="${c}" title="${label}" aria-label="${label.replace(/ \(.*/, "")}">${svg}</button>`;
-  NX.apps.write = { name: "Nebulux Write", icon: "write", builtIn: true, category: "Productivity", rating: "4.8", size: "1 MB", w: 1120, h: 720, minW: 380, minH: 380,
+  NX.apps.write = { name: "Nebulux Write", icon: "write", builtIn: true, category: "Productivity", size: "1 MB", w: 1120, h: 720, minW: 380, minH: 380,
     desc: "Write on real pages with styles, tables, pictures, headers and page numbers. Opens and saves Word documents.",
     open(body, win, opts) {
       body.classList.add("sh", "wr");

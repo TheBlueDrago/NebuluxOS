@@ -76,7 +76,7 @@
     else if (k === "va") { if (NX.voiceAccess && !NX.voiceAccess.isOn()) NX.voiceAccess.start(); }
   }
   NX.apps.help = {
-    name: "Get Help", icon: "help", builtIn: true, category: "Utilities", rating: "4.6", size: "1 MB", w: 900, h: 640, minW: 360, minH: 420,
+    name: "Get Help", icon: "help", builtIn: true, category: "Utilities", size: "1 MB", w: 900, h: 640, minW: 360, minH: 420,
     desc: "Ask a question in your own words and get short steps to fix it, with buttons that open the right place.",
     open(body, win, opts) {
       body.classList.add("gh");

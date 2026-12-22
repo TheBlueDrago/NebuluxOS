@@ -2,18 +2,36 @@
 <div class="page"><div class="wrap prose">
   <span class="kicker">Legal</span>
   <h1>Privacy</h1>
-  <p>Last updated November 22, 2026. Nebulux OS and this website are owned and operated by <strong>Nebulux LLC</strong>.</p>
+  <p>Last updated December 22, 2026. Nebulux OS and this website are owned and operated by <strong>Nebulux LLC</strong>.</p>
 
   <h2>The short version</h2>
-  <p>Nebulux OS keeps your accounts, passwords, files and settings on your USB stick. It doesn't send anything about you to Nebulux. This website has no accounts, no ads and no tracking.</p>
+  <p>Nebulux OS keeps your accounts, passwords, files and settings on your USB stick. There's no Nebulux account, and it doesn't send anything about you to Nebulux. Some features need the internet: they ask free online services for things like the weather, a map or a translation. Those services see your internet address and what you asked for. Every one of them is listed below. This website has no accounts, no ads and no tracking.</p>
 
-  <h2>Nebulux OS</h2>
+  <h2>On your USB</h2>
   <ul>
-    <li><strong>Accounts and passwords</strong> stay on your USB. Passwords are kept only as a salted, scrambled form.</li>
-    <li><strong>Update checks</strong> download a small file listing the newest version. Like any download, this shares your computer's internet address with the server; nothing else is sent.</li>
-    <li><strong>Time zone</strong>: when Set time zone automatically is on (Settings &gt; Time &amp; language), Nebulux OS asks a time zone service (ipapi.co, or worldtimeapi.org) once each start which time zone your internet address is in. Turn it off to pick the time zone yourself.</li>
-    <li><strong>Weather</strong> in Widgets sends only the city you type to Open-Meteo, a free weather service. You can turn it off in Settings &gt; Privacy &amp; security.</li>
-    <li><strong>Apps, websites and Google sign-in</strong> you use in Nebulux OS follow their own privacy policies.</li>
+    <li><strong>Accounts and passwords</strong> stay on your USB. Sign-in passwords are kept only in a salted, scrambled form.</li>
+    <li><strong>Mail</strong> connects straight to the email services you add (the standard way, IMAP and SMTP), with no server of ours in between. The app password you give it and the mail it downloads stay on your USB, in files only your account can read.</li>
+    <li><strong>Voice typing and live captions</strong> turn speech into text on your computer. Nothing you say is sent anywhere.</li>
+    <li><strong>Phone Share</strong> sends files only inside your own network, while the app is open, behind a random key in its QR code.</li>
+  </ul>
+
+  <h2>Online services Nebulux OS uses</h2>
+  <p>Each one gets your internet address, like any website you visit, plus only what's listed here. They follow their own privacy policies.</p>
+  <ul>
+    <li><strong>Updates</strong>: the newest version is checked and downloaded from GitHub (the Nebulux OS Releases page).</li>
+    <li><strong>Clock and time zone</strong>: the time is set from internet time servers. When Set time zone automatically is on (Settings &gt; Time &amp; language), Nebulux OS asks a time zone service (ipapi.co, or worldtimeapi.org) once each start which time zone your internet address is in. Turn it off to pick the time zone yourself.</li>
+    <li><strong>Internet check</strong>: to know whether you're online, Nebulux OS opens a tiny page from Google (google.com/generate_204).</li>
+    <li><strong>Web browser and search</strong>: Google is the search engine, so what you search for, and what you type in the address bar for suggestions, goes to Google. Websites you visit, and Google sign-in, follow their own policies.</li>
+    <li><strong>Weather</strong> (Widgets and the Weather app): the city you search for goes to Open-Meteo, a free weather service, for the forecast and air quality. If you press Use my location, your internet address goes to ipapi.co first to find your area. Turn off Settings &gt; Privacy &amp; security &gt; Weather where you are, and Use my location stops: you type your city instead.</li>
+    <li><strong>Maps</strong>: places you search for go to Photon (by komoot), directions to the OpenStreetMap routing service, and the map pictures come from OpenStreetMap's map servers, so they see the area you're looking at.</li>
+    <li><strong>Nebulux Translate</strong>: the text you translate goes to MyMemory (translated.net). Don't translate passwords or other private information.</li>
+    <li><strong>Dictionary</strong>: the word you look up goes to the Free Dictionary API (dictionaryapi.dev).</li>
+    <li><strong>Currency conversions</strong>: exchange rates are downloaded from Frankfurter (the European Central Bank's rates) and ExchangeRate-API. The amounts you type stay on your computer.</li>
+    <li><strong>Wikipedia and Wikimedia Commons</strong>: Picture of the day, Nebulux Today, and the facts in Elements and Atlas come from there.</li>
+    <li><strong>Other apps that show public information</strong>: Nebulux Space (NASA's image library, with what you search for, and rocket launches from The Space Devs), Trivia (Open Trivia Database), Radio (Radio Browser, and the station you play), Podcasts (Apple's podcast search, with what you search for, and each show's own feed), Recipes (TheMealDB), Countdowns (public holidays from Nager.Date) and country flags (flagcdn.com).</li>
+    <li><strong>Nebulux Store</strong>: Store apps are downloaded from Flathub. Web apps open that company's own website.</li>
+    <li><strong>Nebulux Security</strong>: virus definitions are downloaded from ClamAV's servers, only when you ask. Scans happen on your computer.</li>
+    <li><strong>Feedback</strong>: Send on GitHub opens a new issue on the Nebulux OS GitHub page in your browser, with your own GitHub account. Issues there are public, and nothing is sent until you press Submit there yourself. You can save it as a file instead.</li>
   </ul>
 
   <h2>This website</h2>
@@ -23,7 +41,7 @@
   <p>We take reasonable steps to protect Nebulux OS and this website, such as checking every update against its fingerprint before it's used, but no system is perfectly secure, and we can't guarantee it.</p>
 
   <h2>Children</h2>
-  <p>Nebulux OS doesn't collect personal information from anyone, including children.</p>
+  <p>Nebulux doesn't collect personal information through Nebulux OS from anyone, including children. The online services above get only what's listed for each of them.</p>
 
   <h2>Changes and contact</h2>
   <p>If this policy changes, the date at the top changes too. Questions: <a href="https://nebuluxai.com/contact" style="color:#c4b5fd">nebuluxai.com/contact</a>.</p>

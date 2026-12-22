@@ -33,7 +33,7 @@
   };
   NX.mapsStepText = stepText;
 
-  NX.apps.maps = { name: "Nebulux Maps", icon: "maps", builtIn: true, category: "Travel", rating: "4.7", size: "1 MB", w: 1040, h: 700, minW: 360, minH: 420,
+  NX.apps.maps = { name: "Nebulux Maps", icon: "maps", builtIn: true, category: "Travel", size: "1 MB", w: 1040, h: 700, minW: 360, minH: 420,
     desc: "Maps of the whole world: search for places and addresses, get directions by car, on foot or by bike, and save the places you go to.",
     open(body, win, opts) {
       body.classList.add("mp");
@@ -218,7 +218,7 @@
   document.addEventListener("nx:signin", () => setTimeout(daily, NX.fast ? 3000 : 60000));
   setInterval(daily, 3600e3);
 
-  NX.apps.backup = { name: "Nebulux Backup", icon: "backup", builtIn: true, category: "Utilities", rating: "4.8", size: "1 MB", w: 720, h: 600, minW: 360, minH: 420,
+  NX.apps.backup = { name: "Nebulux Backup", icon: "backup", builtIn: true, category: "Utilities", size: "1 MB", w: 720, h: 600, minW: 360, minH: 420,
     desc: "Back up your notes, contacts, calendar, documents' settings, passwords (still locked) and every setting into one file, every day by itself. Restore it on this PC or another one.",
     open(body, win) {
       body.classList.add("bk");
