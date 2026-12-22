@@ -52,7 +52,7 @@
 
   const COLS = ["#7c5cff", "#0284c7", "#0f9d6c", "#c2740a", "#dc3f3f", "#d63384", "#0d8f88", "#7a4fd0"];
   const colorOf = (e) => COLS[[...(nameOf(e) || "")].reduce((n, ch) => n + ch.charCodeAt(0), 0) % COLS.length];
-  NX.apps.authenticator = { name: "Authenticator", icon: "authenticator", builtIn: true, category: "Utilities", rating: "4.8", size: "1 MB", w: 520, h: 640, minW: 340, minH: 420,
+  NX.apps.authenticator = { name: "Authenticator", icon: "authenticator", builtIn: true, category: "Utilities", size: "1 MB", w: 520, h: 640, minW: 340, minH: 420,
     desc: "The 6-digit sign-in codes websites ask for after your password. Add accounts with a QR code.",
     open(body, win) {
       body.classList.add("au");

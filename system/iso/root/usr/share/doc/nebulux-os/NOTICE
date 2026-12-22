@@ -1,0 +1,60 @@
+Nebulux OS - notices
+====================
+
+Nebulux OS is made by Nebulux LLC. It is experimental: it is still being built
+and tested, so things can go wrong. Back up your files before installing it.
+
+Open-source software
+--------------------
+Nebulux OS is built from Debian 12 ("bookworm") and includes open-source
+software, such as the Linux kernel and Debian's packages, under their own
+licenses, including the GNU General Public License. Each package's license is
+in /usr/share/doc/<package>/copyright on this system. Nothing in the Nebulux OS
+terms limits your rights under those licenses.
+
+Source code
+-----------
+- Debian packages: https://sources.debian.org, and every past version at
+  https://snapshot.debian.org
+- Nebulux OS's own code: https://github.com/TheBlueDrago/NebuluxOS
+- For at least three years after each release, Nebulux LLC will also send
+  anyone who asks a copy of the source code for the open-source software in
+  that release, for no more than what it costs to send it. Ask through
+  https://nebuluxai.com/contact
+
+Other code in Nebulux OS
+------------------------
+QR Code Generator for JavaScript (js/vendor/qrcode.js)
+Copyright (c) 2009 Kazuhiko Arase. Used under the MIT license:
+
+  Permission is hereby granted, free of charge, to any person obtaining a copy
+  of this software and associated documentation files (the "Software"), to deal
+  in the Software without restriction, including without limitation the rights
+  to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+  copies of the Software, and to permit persons to whom the Software is
+  furnished to do so, subject to the following conditions:
+
+  The above copyright notice and this permission notice shall be included in
+  all copies or substantial portions of the Software.
+
+  THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+  IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+  FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+  AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+  LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+  OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+  SOFTWARE.
+
+"QR Code" is a registered trademark of DENSO WAVE INCORPORATED.
+
+Trademarks
+----------
+Windows and Windows 11 are trademarks of Microsoft Corporation. Nebulux OS is
+made by Nebulux LLC and isn't affiliated with or endorsed by Microsoft. Other
+apps, websites, names and logos shown in Nebulux OS belong to their owners.
+Nebulux OS shows them only to link to those apps and websites, and that
+doesn't mean their owners are connected to or endorse Nebulux OS.
+
+Full terms: https://github.com/TheBlueDrago/NebuluxOS#readme
+
+(c) Nebulux LLC

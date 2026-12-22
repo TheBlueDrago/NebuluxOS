@@ -18,22 +18,22 @@ It runs on the computer itself, not inside Windows. It never touches the compute
 
 ## Part 1: Download Nebulux OS
 
-1. Open this repo on GitHub: **TheBlueDrago/NebuluxOS**. The repo is private, so you have to be signed in to GitHub.
-2. On the right side, click **Releases**, then the newest release, **Nebulux OS 4.4**.
-3. Under **Assets**, click **`Nebulux-OS-4.4.iso`** to download it. It's about 1.5 GB.
+1. Open this repo on GitHub: **TheBlueDrago/NebuluxOS**.
+2. On the right side, click **Releases**, then the newest release (it's marked **Latest**).
+3. Under **Assets**, click the `.iso` file (for example **`Nebulux-OS-5.0.7.iso`**) to download it. It's about 1.4 GB.
 4. *(Optional)* To check that the download isn't damaged, open PowerShell in your Downloads folder and run
-   `Get-FileHash .\Nebulux-OS-4.4.iso`. The number it shows should match the `SHA-256` on the release page.
+   `Get-FileHash .\Nebulux-OS-5.0.7.iso` (with the name of the file you downloaded). The number it shows should match the `SHA-256` on the release page.
 
 ## Part 2: Put it on your USB
 
 > **Writing Nebulux OS to a USB erases everything on that USB.** Copy your files off it first.
-> The USB needs to be **4 GB or bigger**. Yours (SanDisk Cruzer Spark, 32 GB) is fine.
+> The USB needs to be **4 GB or bigger**.
 
 1. **Back up the USB.** Plug it in, open it in File Explorer, and copy everything you want to keep to a folder on your computer.
 2. **Get Rufus.** It's a free, well-known USB tool. Download it only from its official site, **rufus.ie** (the "Rufus Portable" one is fine).
 3. **Open Rufus** and choose these settings:
    - **Device:** your USB stick, and nothing else. **Do not pick your computer's main drive.** Check the name and size, because whatever you pick here gets erased.
-   - **Boot selection:** click **SELECT** and pick `Nebulux-OS-4.4.iso`.
+   - **Boot selection:** click **SELECT** and pick the `.iso` file you downloaded.
    - **Persistent partition size:** slide it to about **4 GB** or more. This makes Nebulux OS **remember your accounts, settings, Wi-Fi passwords and notes** between restarts. Without it, Nebulux OS starts fresh every time.
    - **Partition scheme:** **GPT** for most computers from 2013 or later. Pick **MBR** for older ones.
    - Leave everything else as it is.
@@ -60,7 +60,7 @@ It runs on the computer itself, not inside Windows. It never touches the compute
    | Microsoft Surface | hold **Volume down** while pressing Power |
 
    **From Windows:** click Start → Power, **hold Shift** and click **Restart**. Then choose **Use a device** → your USB.
-3. Pick your USB from the list. It may say "UEFI: SanDisk".
+3. Pick your USB from the list. It may say "UEFI:" and the USB's brand name.
 4. Nebulux OS starts by itself: no menu to pick from and no text login. You see the Nebulux logo with a spinner, then the sign-in screen with the password box ready.
 5. The first time, **first-time setup** walks you through it, like a new Windows 11 PC:
    1. Make your account: your name and a password.
@@ -88,7 +88,7 @@ QEMU on Windows is very slow unless it uses Windows' own speed-up. Do this once:
 Then start Nebulux OS like this (all on one line):
 
 ```powershell
-& "C:\Program Files\qemu\qemu-system-x86_64.exe" -accel whpx,kernel-irqchip=off -m 4096 -smp 4 -cdrom "$env:USERPROFILE\Downloads\Nebulux-OS-4.4.iso" -boot d -vga std -device qemu-xhci -device usb-tablet -nic user,model=virtio-net-pci
+& "C:\Program Files\qemu\qemu-system-x86_64.exe" -accel whpx,kernel-irqchip=off -m 4096 -smp 4 -cdrom "$env:USERPROFILE\Downloads\Nebulux-OS-5.0.7.iso" -boot d -vga std -device qemu-xhci -device usb-tablet -nic user,model=virtio-net-pci
 ```
 
 ### If it doesn't start
@@ -289,5 +289,11 @@ Open `index.html` in a browser. That's the same OS in a browser tab; Wi-Fi and B
   1. Run `NX_FAKE=1 node system/helper/nebulux-helper.js .`.
   2. Start Edge or Chrome with `--remote-debugging-port=9334 --load-extension=system/browser-ext`.
   3. Run the test.
+
+## Open-source software, source code and trademarks
+
+- Nebulux OS is built from **Debian 12 ("bookworm")** and includes open-source software, such as the Linux kernel and Debian's packages, under their own licenses, including the GNU General Public License. Nothing in the Nebulux OS terms limits your rights under those licenses.
+- **Source code:** the source of every Debian package is at [sources.debian.org](https://sources.debian.org), and every past version at [snapshot.debian.org](https://snapshot.debian.org). Nebulux OS's own code is in this repo. For at least three years after each release, Nebulux LLC will also send anyone who asks a copy of the source code for the open-source software in that release, for no more than what it costs to send it. Ask through [nebuluxai.com/contact](https://nebuluxai.com/contact).
+- **Trademarks:** Windows and Windows 11 are trademarks of Microsoft Corporation. Nebulux OS is made by Nebulux LLC and isn't affiliated with or endorsed by Microsoft. Other apps, websites, names and logos shown in Nebulux OS belong to their owners. Nebulux OS shows them only to link to those apps and websites, and that doesn't mean their owners are connected to or endorse Nebulux OS.
 
 © Nebulux LLC

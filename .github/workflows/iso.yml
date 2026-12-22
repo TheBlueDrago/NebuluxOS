@@ -39,6 +39,8 @@ jobs:
           for f in system/browser-ext/*.json system/iso/root/etc/chromium/policies/managed/*.json; do node -e "JSON.parse(require('fs').readFileSync('$f'))"; done
           bash -n system/iso/build.sh system/iso/boot-test.sh system/iso/root/usr/local/bin/nebulux-session
           sh -n system/iso/nebulux.hook.chroot
+          sh -n system/iso/root/usr/local/sbin/nebulux-format
+          node tests/drivekind.cjs   # only USB drives and SD cards can be changed, never a laptop's built-in eMMC
 
       # the Debian packages downloaded last time (saves downloading about 1,500 packages again)
       - name: Reuse downloaded packages

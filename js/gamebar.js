@@ -132,6 +132,6 @@
   document.addEventListener("nx:key", (e) => { if (e.detail === "gamebar") toggle(); });
   document.addEventListener("nx:signin", () => { if (st().pin && !pinned) pin(true); });
   // Start, search and the Store open it like an app
-  NX.apps.gamebar = { name: "Game Bar", icon: "gamebar", builtIn: true, category: "Games", rating: "4.6", size: "1 MB", desc: "Screenshots, screen recording, volume and performance over any game. Press Nebulux + G.", open() { setTimeout(() => { if (NX.close) NX.close("gamebar", true); open(); }, 0); } };
+  NX.apps.gamebar = { name: "Game Bar", icon: "gamebar", builtIn: true, category: "Games", size: "1 MB", desc: "Screenshots, screen recording, volume and performance over any game. Press Nebulux + G.", open() { setTimeout(() => { if (NX.close) NX.close("gamebar", true); open(); }, 0); } };
   const open0 = NX.open; NX.open = (id, o) => { if (id === "gamebar") { open(); return null; } return open0(id, o); };
 })();

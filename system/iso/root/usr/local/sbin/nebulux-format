@@ -27,6 +27,9 @@ fi
 B=$(basename "$DISK")
 RM=$(cat "/sys/block/$B/removable" 2>/dev/null); TRAN=$(lsblk -dno TRAN "$DISK" 2>/dev/null | tr -d ' '); HP=$(lsblk -dno HOTPLUG "$DISK" 2>/dev/null | tr -d ' ')
 [ "$RM" = 1 ] || [ "$TRAN" = usb ] || [ "$HP" = 1 ] || no 3 "Only USB drives and memory cards can be formatted here."
+# 5.0.8: a laptop's built-in eMMC storage (where Windows often lives) is named like a memory card and looks hotplug,
+# so an mmcblk drive counts only when the system says it is an SD card
+case "$B" in mmcblk*) [ "$(cat "/sys/block/$B/device/type" 2>/dev/null)" = SD ] || no 3 "Only USB drives and memory cards can be formatted here." ;; esac
 # never the drive Nebulux OS started from
 LIVE=$(findmnt -no SOURCE /run/live/medium 2>/dev/null)
 if [ -n "$LIVE" ]; then

@@ -17,7 +17,7 @@
   NX.feedbackReport = report;
 
   NX.apps.feedback = {
-    name: "Feedback", icon: "feedback", builtIn: true, category: "Utilities", rating: "4.5", size: "1 MB", w: 760, h: 640, minW: 360, minH: 460,
+    name: "Feedback", icon: "feedback", builtIn: true, category: "Utilities", size: "1 MB", w: 760, h: 640, minW: 360, minH: 460,
     desc: "Tell the makers of Nebulux OS about a problem or an idea. You choose whether to send it or keep it as a file.",
     open(body, win, opts) {
       body.classList.add("fb");

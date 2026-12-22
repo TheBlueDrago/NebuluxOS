@@ -6,6 +6,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), os = require("os");
 const { spawn } = require("child_process");
+const drivekind = require("./drivekind.js");
 
 module.exports = function more({ api, run, FAKE, event }) {
   // ---------- where files may live ----------
@@ -382,7 +383,7 @@ module.exports = function more({ api, run, FAKE, event }) {
       // on it (a stick made with Ventoy, or one with an extra partition) shows up like any USB drive (4.8.3)
       if (bootDisk && disk.path === bootDisk.path && (d.path === bootPart || d.type === "disk" || /^(VTOYEFI|NEBULUX|ESP|EFI|persistence)$/i.test(d.label || "") || d.fstype === "iso9660" || (+d.size || 0) < 64e6)) continue;
       if (d.path === bootPart) continue;
-      const removable = disk.rm === true || disk.rm === "1" || disk.hotplug === true || disk.hotplug === "1" || disk.tran === "usb";
+      const removable = drivekind.removable(disk); // a USB drive or an SD card, never a laptop's built-in eMMC (5.0.8)
       if (!removable || !d.fstype || !/^(vfat|exfat|ntfs|ntfs3|ext[234]|btrfs|iso9660|udf|hfsplus|f2fs)$/.test(d.fstype)) continue;
       if (d.type !== "part" && !(d.type === "disk" && !(d.children || []).length)) continue;
       const o = { dev: d.path, label: d.label || "USB drive", size: +d.size || 0, fs: d.fstype, mount: d.mountpoint || null }; out.push(o);
@@ -488,7 +489,7 @@ module.exports = function more({ api, run, FAKE, event }) {
       if (d.type !== "disk" || /^(loop|zram|sr|ram)/.test(d.name) || !(+d.size > 0)) continue;
       const parts = (d.children || []).filter((c) => c.type === "part" || c.type === "crypt" || c.type === "lvm");
       const isLive = live && (d.path === live || parts.some((c) => c.path === live));
-      const removable = d.rm === true || d.rm === "1" || d.hotplug === true || d.hotplug === "1" || d.tran === "usb";
+      const removable = drivekind.removable(d);
       const P = (parts.length ? parts : [Object.assign({}, d, { whole: true })]).map((c) => ({ dev: c.path, size: +c.size || 0, fs: c.fstype || "", label: c.label || "", type: c.parttypename || "", mount: c.mountpoint || null, used: c.fsused != null ? +c.fsused : null, usb: usb.has(c.path) }));
       disks.push({ dev: d.path, model: (d.model || "").trim(), size: +d.size, kind: isLive ? "startup" : removable ? "usb" : "internal", parts: P });
     }

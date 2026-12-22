@@ -6,7 +6,7 @@
   const A = NX.apps;
   const COLORS = ["#fde68a", "#fbcfe8", "#bfdbfe", "#bbf7d0", "#ddd6fe", "#fed7aa"];
   const INKS = ["#f8fafc", "#f472b6", "#38bdf8", "#34d399", "#facc15", "#a78bfa"];
-  A.whiteboard = { name: "Whiteboard", icon: "whiteboard", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 980, h: 640, minW: 420, minH: 360,
+  A.whiteboard = { name: "Whiteboard", icon: "whiteboard", builtIn: true, category: "Productivity", size: "1 MB", w: 980, h: 640, minW: 420, minH: 360,
     desc: "An endless board for sticky notes, drawing, shapes and text. Plan, brainstorm and sketch.",
     open(body, win) {
       body.classList.add("wbd");
@@ -107,7 +107,7 @@
 // ---------- Nova Mines: open every safe square, flag the hidden mines (the classic puzzle, with a space look) ----------
 (function () {
   const LV = { easy: [9, 9, 10, "Easy"], medium: [16, 16, 40, "Medium"], hard: [30, 16, 99, "Hard"] };
-  NX.apps.mines = { name: "Nova Mines", icon: "mines", category: "Games", rating: "4.8", size: "1 MB", w: 560, h: 640, minW: 340, minH: 420,
+  NX.apps.mines = { name: "Nova Mines", icon: "mines", category: "Games", size: "1 MB", w: 560, h: 640, minW: 340, minH: 420,
     desc: "Open every safe square and flag the hidden mines. Numbers tell you how many mines touch a square. Three sizes, best times kept.",
     open(body, win) {
       body.classList.add("mns");
@@ -174,7 +174,7 @@
     ["open <file, folder or app>", "open it (open . opens this folder)"], ["apps", "list your apps"], ["date", "the date and time"], ["whoami", "your account name"], ["ver, uname", "the Nebulux OS version"],
     ["history", "the commands you typed"], ["calc <sum>", "work out a sum, like calc 12*(3+4)"], ["open <web address>", "open a website, like open nebuluxai.com"], ["clear, cls", "clear the screen"], ["exit", "close the Terminal"],
   ];
-  NX.apps.terminal = { name: "Terminal", icon: "terminal", builtIn: true, category: "Utilities", rating: "4.7", size: "1 MB", w: 760, h: 480, minW: 360, minH: 260,
+  NX.apps.terminal = { name: "Terminal", icon: "terminal", builtIn: true, category: "Utilities", size: "1 MB", w: 760, h: 480, minW: 360, minH: 260,
     desc: "A command line for your files and apps. List, open, make and move files by typing.",
     open(body, win, opts) {
       body.classList.add("trm");
@@ -340,7 +340,7 @@
   const sqName = (i) => "abcdefgh"[fileOf(i)] + (8 - ((i / 8) | 0));
   function onlyKings(S) { const L = S.b.filter((c) => c !== "."); return L.length <= 3 && L.every((c) => /[kKnNbB]/.test(c)) && L.filter((c) => /[nNbB]/.test(c)).length <= 1; }
 
-  NX.apps.chess = { name: "Nova Chess", icon: "chess", category: "Games", rating: "4.8", size: "1 MB", w: 620, h: 720, minW: 340, minH: 460,
+  NX.apps.chess = { name: "Nova Chess", icon: "chess", category: "Games", size: "1 MB", w: 620, h: 720, minW: 340, minH: 460,
     desc: "Play chess against the computer at three levels, or with a friend on the same screen. Every rule is in: castling, en passant, promotion and checkmate.",
     open(body, win) {
       body.classList.add("chs");
@@ -399,7 +399,7 @@
   const SNAME = ["spades", "hearts", "diamonds", "clubs"], RN = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"], RNAME = ["", "ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king"];
   const red = (c) => c.s === 1 || c.s === 2;
   const suit = (s, cls) => `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true"><path d="${SUIT[s]}"/></svg>`;
-  NX.apps.solitaire = { name: "Star Solitaire", icon: "solitaire", category: "Games", rating: "4.9", size: "1 MB", w: 820, h: 640, minW: 360, minH: 460,
+  NX.apps.solitaire = { name: "Star Solitaire", icon: "solitaire", category: "Games", size: "1 MB", w: 820, h: 640, minW: 360, minH: 460,
     desc: "The classic card game. Build the four suits from ace to king. Drag cards or click them, draw one card or three, and undo any move.",
     open(body, win) {
       body.classList.add("sol");
@@ -524,7 +524,7 @@
     for (const i of shuffle([...Array(81).keys()])) { if (g.filter(Boolean).length <= clues) break; const keep = g[i]; g[i] = 0; if (count(g.slice()) !== 1) g[i] = keep; }
     return { puzzle: g, sol };
   }
-  NX.apps.sudoku = { name: "Nova Sudoku", icon: "sudoku", category: "Games", rating: "4.8", size: "1 MB", w: 560, h: 700, minW: 340, minH: 480,
+  NX.apps.sudoku = { name: "Nova Sudoku", icon: "sudoku", category: "Games", size: "1 MB", w: 560, h: 700, minW: 340, minH: 480,
     desc: "Fill the grid so every row, column and box has the numbers 1 to 9. A new puzzle every game, with one answer, pencil notes and three levels.",
     open(body, win) {
       body.classList.add("sdk");
@@ -589,7 +589,7 @@
   ];
   const RN = ["", "A", "2", "3", "4", "5", "6", "7", "8", "9", "10", "J", "Q", "K"], SNAME = ["spades", "hearts", "diamonds", "clubs"], RNAME = ["", "ace", "2", "3", "4", "5", "6", "7", "8", "9", "10", "jack", "queen", "king"];
   const red = (c) => c.s === 1 || c.s === 2, suit = (s, cls) => `<svg class="${cls}" viewBox="0 0 20 20" aria-hidden="true"><path d="${SUIT[s]}"/></svg>`;
-  NX.apps.spider = { name: "Star Spider", icon: "spider", category: "Games", rating: "4.8", size: "1 MB", w: 980, h: 680, minW: 420, minH: 460,
+  NX.apps.spider = { name: "Star Spider", icon: "spider", category: "Games", size: "1 MB", w: 980, h: 680, minW: 420, minH: 460,
     desc: "The two-deck solitaire. Build runs from king down to ace in one suit to clear them. Play with one, two or four suits.",
     open(body, win) {
       body.classList.add("sol", "spd");
@@ -711,7 +711,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
   }
   NX.codeColor = color;
   const STARTER = `<!DOCTYPE html>\n<html>\n<head>\n  <title>My page</title>\n  <style>\n    body { font-family: sans-serif; background: #0f172a; color: #e2e8f0; display: grid; place-items: center; height: 100vh; margin: 0; }\n    button { font-size: 18px; padding: 10px 18px; border-radius: 10px; border: 0; background: #7c5cff; color: white; }\n  </style>\n</head>\n<body>\n  <div>\n    <h1>Hello from Nebulux Code</h1>\n    <button id="b">Click me</button> <span id="n">0</span>\n  </div>\n  <script>\n    let count = 0;\n    document.getElementById("b").onclick = () => {\n      count++;\n      document.getElementById("n").textContent = count;\n      console.log("clicked", count);\n    };\n  </script>\n</body>\n</html>\n`;
-  NX.apps.code = { name: "Nebulux Code", icon: "code", builtIn: true, category: "Developer tools", rating: "4.8", size: "1 MB", w: 1100, h: 700, minW: 420, minH: 380,
+  NX.apps.code = { name: "Nebulux Code", icon: "code", builtIn: true, category: "Developer tools", size: "1 MB", w: 1100, h: 700, minW: 420, minH: 380,
     desc: "Write web pages, JavaScript, Python and more with colors, tabs and line numbers. Run shows your page live, with its console.",
     open(body, win, opts) {
       body.classList.add("cd");
@@ -788,7 +788,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
   function makePass(n, sym) { const A = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789" + (sym ? "!@#$%^&*-_=+?" : ""), r = crypto.getRandomValues(new Uint32Array(n)); let s = ""; for (let i = 0; i < n; i++) s += A[r[i] % A.length]; return s; }
   function strength(p) { let sc = 0; if (p.length >= 8) sc++; if (p.length >= 12) sc++; if (p.length >= 16) sc++; if (/[a-z]/.test(p) && /[A-Z]/.test(p)) sc++; if (/\d/.test(p)) sc++; if (/[^\w]/.test(p)) sc++; return Math.min(4, Math.floor(sc * 4 / 6)); }
   const SW = ["Very weak", "Weak", "Okay", "Strong", "Very strong"];
-  NX.apps.vault = { name: "Nebulux Vault", icon: "vault", builtIn: true, category: "Utilities", rating: "4.8", size: "1 MB", w: 900, h: 600, minW: 380, minH: 420,
+  NX.apps.vault = { name: "Nebulux Vault", icon: "vault", builtIn: true, category: "Utilities", size: "1 MB", w: 900, h: 600, minW: 380, minH: 420,
     desc: "Keep your passwords locked with one master password. Make strong passwords, copy them with a click, and it locks by itself.",
     open(body, win) {
       body.classList.add("vt");

@@ -23,7 +23,7 @@
   // a scan that ends while the Scan window is closed: a note says where the pages went
   NX.scanEvent = (e) => { if (!e || !e.done || document.querySelector(".win[data-app=scan]")) return; if (e.error && e.error !== "Stopped.") NX.toast("Scan: " + e.error); else if (e.files && e.files.length) NX.toast((e.files.length === 1 ? "Your scan is" : e.files.length + " scanned pages are") + " in Pictures, in the Scans folder.", () => NX.openFile({ path: e.files[0], name: NX.fs.base(e.files[0]) })); };
 
-  NX.apps.scan = { name: "Scan", icon: "scan", builtIn: true, category: "Productivity", rating: "4.6", size: "1 MB", w: 1080, h: 720, minW: 360, minH: 460,
+  NX.apps.scan = { name: "Scan", icon: "scan", builtIn: true, category: "Productivity", size: "1 MB", w: 1080, h: 720, minW: 360, minH: 460,
     desc: "Scan paper with your scanner, all-in-one printer or camera. Save pages as pictures or as one PDF.",
     open(body, win) {
       const set = Object.assign({ source: "flatbed", mode: "color", dpi: 300, keep: true }, NX.data("scan-set", {}));

@@ -60,7 +60,7 @@
   async function whole(html) { const d = document.createElement("div"); d.innerHTML = html; for (const i of d.querySelectorAll("img[data-pic]")) { const b = await NX.bigData.get(keyOf(i.dataset.pic)).catch(() => null); if (!b) { i.remove(); continue; } i.src = await new Promise((ok) => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); }); i.removeAttribute("data-pic"); } d.querySelectorAll("a[data-note]").forEach((a) => { const s = document.createElement("u"); s.textContent = a.textContent; a.replaceWith(s); }); return d.innerHTML; }
   const SHEET = `body{font:15px/1.6 "Segoe UI","Noto Sans",sans-serif;color:#1b1530;max-width:760px;margin:28px auto;padding:0 20px}h1{font-size:26px}h2{font-size:20px}h3{font-size:16px}table{border-collapse:collapse;width:100%}td,th{border:1px solid #bbb;padding:6px 9px;text-align:left}blockquote{margin:0;padding-left:14px;border-left:3px solid #d97706;color:#555}pre{background:#f3f1f8;padding:10px;border-radius:6px;white-space:pre-wrap}img{max-width:100%}ul.nb-check{list-style:none;padding-left:4px}ul.nb-check>li::before{content:"\\2610  "}ul.nb-check>li.done::before{content:"\\2611  "}li.done{color:#777}`;
 
-  NX.apps.notebook = { name: "Nebulux Notes", icon: "notebook", builtIn: true, category: "Productivity", rating: "4.9", size: "1 MB", w: 1120, h: 700, minW: 380, minH: 420,
+  NX.apps.notebook = { name: "Nebulux Notes", icon: "notebook", builtIn: true, category: "Productivity", size: "1 MB", w: 1120, h: 700, minW: 380, minH: 420,
     desc: "Notes in folders with checklists, tables, pictures and drawings. Link notes together, find them by #tag, go back to an earlier version, and bring back notes you deleted.",
     open(body, win, o) {
       body.classList.add("nb");

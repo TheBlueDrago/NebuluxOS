@@ -4,7 +4,7 @@
 "use strict";
 (function () {
   const NL = "\n", FONTS = [["mono", "Typewriter", ""], ["sans", "Clean", '"Segoe UI", "Noto Sans", "DejaVu Sans", Arial, sans-serif'], ["serif", "Book", 'Georgia, "Noto Serif", "DejaVu Serif", "Times New Roman", serif']];
-  NX.apps.notepad = { name: "Notepad", icon: "notepad", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 900, h: 580, desc: "Write notes and lists, or open and change text files, each in its own tab. Everything saves by itself as you type.",
+  NX.apps.notepad = { name: "Notepad", icon: "notepad", builtIn: true, category: "Productivity", size: "1 MB", w: 900, h: 580, desc: "Write notes and lists, or open and change text files, each in its own tab. Everything saves by itself as you type.",
     open(body, win, opts) {
       body.classList.add("np"); const I = (n, s) => NX.icon(n, s || 16), esc = (s) => NX.esc(s);
       body.innerHTML = `<div class="np-tabs" role="tablist" aria-label="Notes"></div>

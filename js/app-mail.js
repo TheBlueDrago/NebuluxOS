@@ -96,7 +96,7 @@
     const toMon = ((8 - now.getDay()) % 7) || 7; if (toMon > 1) L.push(["Monday morning", at(toMon, 8)]); return L; };
   NX.mailLaterChoices = laterChoices;
 
-  NX.apps.mail = { name: "Mail", icon: "mail", builtIn: true, category: "Productivity", rating: "4.7", size: "2 MB", w: 1180, h: 720, minW: 360, minH: 420,
+  NX.apps.mail = { name: "Mail", icon: "mail", builtIn: true, category: "Productivity", size: "2 MB", w: 1180, h: 720, minW: 360, minH: 420,
     desc: "Your email from Gmail, Yahoo, iCloud and more, in one app. Pictures from the web wait until you say so, and drafts are kept as you type.",
     open(body, win, o) {
       body.classList.add("ml");

@@ -10,7 +10,7 @@
     : lv === "warning" ? `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M8 1.5l7 12.5H1z" fill="${LV[lv][1]}" stroke="${LV[lv][1]}" stroke-linejoin="round"/><path d="M8 6v3.6M8 11.6v.1" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>`
     : `<svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="${LV[lv][1]}"/><path d="M5.6 5.6l4.8 4.8M10.4 5.6l-4.8 4.8" stroke="#fff" stroke-width="1.7" stroke-linecap="round"/></svg>`;
   const when = (t) => { const d = new Date(t); return d.toLocaleDateString([], { month: "short", day: "numeric" }) + " " + d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" }); };
-  NX.apps.eventvwr = { name: "Event Viewer", icon: "eventvwr", builtIn: true, category: "Utilities", rating: "4.3", size: "1 MB", w: 980, h: 640, minW: 380, minH: 360,
+  NX.apps.eventvwr = { name: "Event Viewer", icon: "eventvwr", builtIn: true, category: "Utilities", size: "1 MB", w: 980, h: 640, minW: 380, minH: 360,
     desc: "See what the computer wrote down about itself: errors, warnings, sign-ins and drivers. Save a log to send to someone who helps you.",
     open(body, win) {
       let log = "system", level = "all", q = "", boot = 0, list = [], sel = null, busy = false, gen = 0;

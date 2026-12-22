@@ -65,7 +65,7 @@
     setInterval(() => { if (!NX.me) return; const T = L(); let ch = false; for (const t of T) if (t.on && left(t) <= 0) { t.on = false; t.rest = t.len; ch = true; if (NX.alarms && NX.alarms.ring) NX.alarms.ring({ name: (t.name === "Timer" ? "Timer" : t.name) + ": time's up", snooze: false }); } if (ch) save(T); }, 1000);
     return api;
   })();
-  A.calculator = { name: "Calculator", icon: "calculator", builtIn: true, category: "Utilities", rating: "4.8", size: "1 MB", w: 450, h: 660, minW: 300, minH: 440, desc: "Add, subtract, multiply and divide, with percent, square root and your keyboard.",
+  A.calculator = { name: "Calculator", icon: "calculator", builtIn: true, category: "Utilities", size: "1 MB", w: 450, h: 660, minW: 300, minH: 440, desc: "Add, subtract, multiply and divide, with percent, square root and your keyboard.",
     open(body, win) {
       body.classList.add("calc");
       const K = [["%", "pct"], ["CE", "ce"], ["C", "c"], ["⌫", "bs"], ["1/x", "inv"], ["x²", "sq"], ["√x", "sqrt"], ["÷", "/"], ["7"], ["8"], ["9"], ["×", "*"], ["4"], ["5"], ["6"], ["−", "-"], ["1"], ["2"], ["3"], ["+", "+"], ["±", "neg"], ["0"], [".", "."], ["=", "="]];
@@ -308,7 +308,7 @@
   setInterval(() => NX.alarms.check(), 15000);
 
   // ---------- Comet Snake: an original arcade game ----------
-  A.snake = { name: "Comet Snake", icon: "snake", category: "Games", rating: "4.9", size: "1 MB", w: 560, h: 620, minW: 360, minH: 420, desc: "Steer a comet through space, collect stardust to grow, and don't hit your own tail. Arrow keys or WASD, or swipe.",
+  A.snake = { name: "Comet Snake", icon: "snake", category: "Games", size: "1 MB", w: 560, h: 620, minW: 360, minH: 420, desc: "Steer a comet through space, collect stardust to grow, and don't hit your own tail. Arrow keys or WASD, or swipe.",
     open(body, win) {
       body.classList.add("snk");
       body.innerHTML = `<div class="snk-top"><span>Score <b class="snk-s">0</b></span><span>Best <b class="snk-b">${NX.data("snake-best", 0)}</b></span></div><div class="snk-wrap"><canvas></canvas><div class="snk-msg"><b>Comet Snake</b><span>Arrow keys or WASD to steer. Swipe on a touch screen.</span><button class="btn primary">Play</button></div></div>`;
@@ -341,6 +341,6 @@
 
   // ---------- web apps (a new tab in a browser; their own window on the real OS) ----------
   A.youtube = { name: "YouTube", icon: "youtube", builtIn: true, url: "https://www.youtube.com/", desc: "Watch videos on YouTube." };
-  A.nebuluxai = { name: "Nebulux AI", icon: "ai", category: "Web", rating: "4.8", size: "Online app", url: "https://nebuluxai.com", desc: "Chat with AI, make games and websites on nebuluxai.com." };
-  A.arcade = { name: "Nebulux Arcade", icon: "arcade", category: "Web", rating: "4.7", size: "Online app", url: "https://nebuluxai.com/arcade", desc: "Play Nebula Royale, Nebula Brawl and dozens of free games." };
+  A.nebuluxai = { name: "Nebulux AI", icon: "ai", category: "Web", size: "Online app", url: "https://nebuluxai.com", desc: "Chat with AI, make games and websites on nebuluxai.com." };
+  A.arcade = { name: "Nebulux Arcade", icon: "arcade", category: "Web", size: "Online app", url: "https://nebuluxai.com/arcade", desc: "Play Nebula Royale, Nebula Brawl and dozens of free games." };
 })();

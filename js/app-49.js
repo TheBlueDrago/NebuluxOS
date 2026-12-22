@@ -69,7 +69,7 @@
   };
   const speak = (text, lang) => { const SS = window.speechSynthesis; if (!SS || !text) return false; SS.cancel(); const u = new SpeechSynthesisUtterance(text.slice(0, 3000)); u.lang = lang; const v = SS.getVoices().find((x) => x.lang && x.lang.toLowerCase().startsWith(lang.slice(0, 2).toLowerCase())); if (v) u.voice = v; SS.speak(u); return true; };
 
-  NX.apps.translate = { name: "Nebulux Translate", icon: "translate", builtIn: true, category: "Utilities", rating: "4.7", size: "1 MB", w: 940, h: 620, minW: 360, minH: 440,
+  NX.apps.translate = { name: "Nebulux Translate", icon: "translate", builtIn: true, category: "Utilities", size: "1 MB", w: 940, h: 620, minW: 360, minH: 440,
     desc: "Translate words, sentences and whole pages between 35 languages. It finds the language you typed by itself, reads both sides out loud, keeps your recent translations, and looks up what English words mean.",
     open(body, win, opts) {
       body.classList.add("tr");
@@ -163,7 +163,7 @@
   };
   let audio = null, now = null; // one station plays at a time, for the whole OS
   NX.radioNow = () => now;
-  NX.apps.radio = { name: "Nebulux Radio", icon: "radio", builtIn: true, category: "Music", rating: "4.8", size: "1 MB", w: 900, h: 640, minW: 360, minH: 460,
+  NX.apps.radio = { name: "Nebulux Radio", icon: "radio", builtIn: true, category: "Music", size: "1 MB", w: 900, h: 640, minW: 360, minH: 460,
     desc: "Listen to thousands of real radio stations from around the world: music of every kind, news and talk. Search by name, pick a kind of music, and keep your favorites.",
     open(body, win) {
       body.classList.add("rd");
@@ -227,7 +227,7 @@
   // the daily reminder (when it's on): once a day at the hour picked, only if today's page is still empty
   NX.journalRemindCheck = (now) => { if (!NX.me) return false; const R = NX.data("journal-remind", null); now = now ? new Date(now) : new Date(); if (!R || !R.on || now.getHours() < (R.h || 20)) return false; const k = key(now); if (R.last === k || (all()[k] && (all()[k].text || "").trim())) return false; R.last = k; NX.setData("journal-remind", R); NX.toast("Time to write in Nebulux Journal: how was your day?"); return true; };
   setInterval(() => NX.journalRemindCheck(), 60000);
-  NX.apps.journal = { name: "Nebulux Journal", icon: "journal", builtIn: true, category: "Productivity", rating: "4.8", size: "1 MB", w: 980, h: 660, minW: 360, minH: 460,
+  NX.apps.journal = { name: "Nebulux Journal", icon: "journal", builtIn: true, category: "Productivity", size: "1 MB", w: 980, h: 660, minW: 360, minH: 460,
     desc: "Write a page for each day and pick how you felt. A calendar shows your days in color, prompts help when you don't know what to write, and it keeps your writing streak. Everything stays on this PC.",
     open(body, win) {
       body.classList.add("jr");
@@ -324,7 +324,7 @@
     H.slice().reverse().forEach((h) => { if (has.has(h.text.toLowerCase())) return; d.cards.push(mk(h.text, h.out)); has.add(h.text.toLowerCase()); n++; });
     NX.studySave(D); return { deck: d, added: n };
   };
-  NX.apps.study = { name: "Nebulux Study", icon: "study", builtIn: true, category: "Education", rating: "4.8", size: "1 MB", w: 900, h: 640, minW: 360, minH: 480,
+  NX.apps.study = { name: "Nebulux Study", icon: "study", builtIn: true, category: "Education", size: "1 MB", w: 900, h: 640, minW: 360, minH: 480,
     desc: "Flashcards for school. Make decks, or paste a whole list at once. Study shows the cards you need today and brings back the ones you miss sooner; Quiz checks the answers you type. It tracks how many cards you know.",
     open(body, win) {
       body.classList.add("sd");
@@ -404,7 +404,7 @@
   NX.typingScore = (typed, target, ms) => { let ok = 0; for (let i = 0; i < typed.length; i++) if (typed[i] === target[i]) ok++; const min = Math.max(ms, 1000) / 60000; return { wpm: Math.round(ok / 5 / min), acc: typed.length ? Math.round((ok / typed.length) * 100) : 100, ok }; };
   // pasted text made typeable: curly quotes and dashes become plain ones, spaces and lines become single spaces
   NX.typingClean = (t) => String(t || "").replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/…/g, "...").replace(/[^\x20-\x7e\s]/g, "").replace(/\s+/g, " ").trim().slice(0, 600);
-  NX.apps.typing = { name: "Nebulux Typing", icon: "typing", builtIn: true, category: "Education", rating: "4.7", size: "1 MB", w: 980, h: 660, minW: 360, minH: 480,
+  NX.apps.typing = { name: "Nebulux Typing", icon: "typing", builtIn: true, category: "Education", size: "1 MB", w: 980, h: 660, minW: 360, minH: 480,
     desc: "Learn to type with all ten fingers: lessons from the home row to capitals and numbers, a one-minute test, and a keyboard that lights up the next key. It shows your words per minute and accuracy, and keeps your best scores.",
     open(body, win) {
       body.classList.add("ty");
@@ -501,7 +501,7 @@
   const strip = (h) => { const t = document.createElement("div"); t.innerHTML = String(h || ""); return t.textContent.replace(/\s+/g, " ").trim(); };
   const thumb = (p) => (p && p.thumbnail && /^https:/.test(p.thumbnail.source) ? p.thumbnail.source : "");
   const link = (p) => (p && p.content_urls && p.content_urls.desktop && p.content_urls.desktop.page) || (p && p.title ? "https://en.wikipedia.org/wiki/" + encodeURIComponent(p.title) : "");
-  NX.apps.today = { name: "Nebulux Today", icon: "today", builtIn: true, category: "Education", rating: "4.7", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 460,
+  NX.apps.today = { name: "Nebulux Today", icon: "today", builtIn: true, category: "Education", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 460,
     desc: "What's happening today: news from around the world, the articles everyone is reading, what happened on this day in history, the picture of the day and a featured article. From Wikipedia, free and with no ads.",
     open(body, win) {
       body.classList.add("td");
@@ -606,7 +606,7 @@
     return true;
   };
   setInterval(() => NX.habitsRemindCheck(), 60000);
-  NX.apps.habits = { name: "Nebulux Habits", icon: "habits", builtIn: true, category: "Productivity", rating: "4.8", size: "1 MB", w: 820, h: 620, minW: 340, minH: 440,
+  NX.apps.habits = { name: "Nebulux Habits", icon: "habits", builtIn: true, category: "Productivity", size: "1 MB", w: 820, h: 620, minW: 340, minH: 440,
     desc: "Build good habits one day at a time: check off what you did today, see your streaks and the last weeks at a glance, and pick which days each habit is for.",
     open(body, win) {
       body.classList.add("hb");
@@ -724,7 +724,7 @@
   };
   NX.moneyAdd = (t) => { const D = NX.moneyLoad(), n = Object.assign({ id: uid(), day: key(new Date()), cat: "Other", note: "", kind: "out" }, t); n.amt = Math.round(Math.abs(+n.amt) * 100) / 100; D.tx.push(n); NX.moneySave(D); document.dispatchEvent(new CustomEvent("nx:money")); return n; };
 
-  NX.apps.money = { name: "Nebulux Money", icon: "money", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 960, h: 660, minW: 360, minH: 480,
+  NX.apps.money = { name: "Nebulux Money", icon: "money", builtIn: true, category: "Productivity", size: "1 MB", w: 960, h: 660, minW: 360, minH: 480,
     desc: "Keep track of your money: write down what you spend and get, see how much is left this month, spending by type, and budgets that warn you before you go over. Save it as a spreadsheet file any time.",
     open(body, win) {
       body.classList.add("mn");
@@ -842,7 +842,7 @@
   const CATS = ["Chicken", "Beef", "Pasta", "Seafood", "Vegetarian", "Dessert", "Breakfast", "Side", "Starter", "Vegan", "Pork", "Lamb", "Miscellaneous", "Goat"];
   const DAYS7 = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
-  NX.apps.recipes = { name: "Nebulux Recipes", icon: "recipes", builtIn: true, category: "Lifestyle", rating: "4.8", size: "1 MB", w: 1000, h: 700, minW: 360, minH: 480,
+  NX.apps.recipes = { name: "Nebulux Recipes", icon: "recipes", builtIn: true, category: "Lifestyle", size: "1 MB", w: 1000, h: 700, minW: 360, minH: 480,
     desc: "Find something to cook: search thousands of recipes by name or by what's in your kitchen, check off ingredients, follow a big step-by-step cook mode, keep your favorites and send what you need to buy to Reminders. Free, from TheMealDB.",
     open(body, win, opts) {
       body.classList.add("rc");
@@ -956,7 +956,7 @@
   const fmt = (s) => { s = Math.max(0, Math.floor(s || 0)); const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), x = s % 60; return (h ? h + ":" + String(m).padStart(2, "0") : m) + ":" + String(x).padStart(2, "0"); };
   const len = (ms) => { const m = Math.round(ms / 60000); return m >= 60 ? Math.floor(m / 60) + " hr " + (m % 60 ? (m % 60) + " min" : "") : m + " min"; };
 
-  NX.apps.podcasts = { name: "Nebulux Podcasts", icon: "podcasts", builtIn: true, category: "Music", rating: "4.7", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 480,
+  NX.apps.podcasts = { name: "Nebulux Podcasts", icon: "podcasts", builtIn: true, category: "Music", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 480,
     desc: "Listen to free podcasts: the top shows, news, comedy, science and more. Follow the ones you like, and the player remembers where you stopped, with skip back 15, skip ahead 30 and faster speeds.",
     open(body, win) {
       body.classList.add("pod");
@@ -1075,7 +1075,7 @@
   NX.spaceCount = (ms) => { const past = ms < 0; ms = Math.abs(ms); const s = Math.floor(ms / 1000), dd = Math.floor(s / 86400), h = Math.floor((s % 86400) / 3600), m = Math.floor((s % 3600) / 60), x = s % 60, p = (n) => String(n).padStart(2, "0"); return (past ? "T+ " : "T- ") + (dd ? dd + "d " : "") + p(h) + ":" + p(m) + ":" + p(x); };
   const PICS = ["Nebula", "Galaxy", "Saturn", "Mars", "Earth", "Moon", "Jupiter", "Astronaut", "Aurora", "Hubble"];
 
-  NX.apps.space = { name: "Nebulux Space", icon: "space", builtIn: true, category: "Education", rating: "4.9", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 480,
+  NX.apps.space = { name: "Nebulux Space", icon: "space", builtIn: true, category: "Education", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 480,
     desc: "Space, live: upcoming rocket launches from around the world with countdowns to the second, the moon tonight and its next full moon, and thousands of pictures from NASA you can make your background.",
     open(body, win) {
       body.classList.add("spc");
@@ -1167,7 +1167,7 @@
     return { stop };
   };
 
-  NX.apps.piano = { name: "Nebulux Piano", icon: "piano", builtIn: true, category: "Music", rating: "4.8", size: "1 MB", w: 940, h: 520, minW: 360, minH: 360,
+  NX.apps.piano = { name: "Nebulux Piano", icon: "piano", builtIn: true, category: "Music", size: "1 MB", w: 940, h: 520, minW: 360, minH: 360,
     desc: "Play the piano with the mouse, a finger or the keyboard (A to K are the white keys). Pick piano, organ, synth or bells, record what you play and play it back, or learn a song with the next key lighting up. It works without the internet.",
     open(body, win) {
       body.classList.add("pn");
@@ -1266,7 +1266,7 @@
   NX.triviaOwn = () => shuffle(OWN).slice(0, 10).map(([q, right, wrong]) => ({ q, right, opts: shuffle([right, ...wrong]), cat: "Nebulux questions", diff: "easy" }));
   NX.triviaPoints = (left, streak) => 100 + Math.round(Math.max(0, left) * 5) + Math.min(streak, 5) * 20; // faster answers and streaks earn more
 
-  NX.apps.trivia = { name: "Nebulux Trivia", icon: "trivia", builtIn: true, category: "Games", rating: "4.7", size: "1 MB", w: 760, h: 620, minW: 360, minH: 480,
+  NX.apps.trivia = { name: "Nebulux Trivia", icon: "trivia", builtIn: true, category: "Games", size: "1 MB", w: 760, h: 620, minW: 360, minH: 480,
     desc: "Ten trivia questions at a time about science, history, animals, movies, sports and more. Answer fast for more points, keep a streak going and beat your best score. Easy, medium or hard.",
     open(body, win) {
       body.classList.add("tv");
@@ -1357,7 +1357,7 @@
   NX.cdHolidays = async (cc) => { const r = await fetch("https://date.nager.at/api/v3/NextPublicHolidays/" + encodeURIComponent(cc)); if (!r.ok) throw new Error("no"); const j = await r.json(); const seen = new Set(); return (j || []).filter((h) => !seen.has(h.date + h.localName) && seen.add(h.date + h.localName)).map((h) => ({ name: h.localName || h.name, en: h.name, date: h.date })); };
   const COUNTRIES = [["US", "United States"], ["CA", "Canada"], ["GB", "United Kingdom"], ["AU", "Australia"], ["IN", "India"], ["DE", "Germany"], ["FR", "France"], ["ES", "Spain"], ["IT", "Italy"], ["MX", "Mexico"], ["BR", "Brazil"], ["JP", "Japan"], ["KR", "South Korea"], ["NL", "Netherlands"], ["SE", "Sweden"], ["NZ", "New Zealand"], ["ZA", "South Africa"], ["IE", "Ireland"], ["PL", "Poland"], ["PH", "Philippines"]];
 
-  NX.apps.countdowns = { name: "Nebulux Countdowns", icon: "countdowns", builtIn: true, category: "Productivity", rating: "4.8", size: "1 MB", w: 900, h: 640, minW: 360, minH: 460,
+  NX.apps.countdowns = { name: "Nebulux Countdowns", icon: "countdowns", builtIn: true, category: "Productivity", size: "1 MB", w: 900, h: 640, minW: 360, minH: 460,
     desc: "Count the days to birthdays, trips, holidays and the last day of school. Birthdays come back every year, public holidays can be added with one press, and the day itself gets a note.",
     open(body, win) {
       body.classList.add("cdn");
@@ -1478,7 +1478,7 @@
     return { q: "Which element is number " + e.z + "?", right: e.name, opts: shuffle([e, ...others].map((x) => x.name)), e };
   });
 
-  NX.apps.elements = { name: "Nebulux Elements", icon: "elements", builtIn: true, category: "Education", rating: "4.8", size: "1 MB", w: 1080, h: 680, minW: 360, minH: 460,
+  NX.apps.elements = { name: "Nebulux Elements", icon: "elements", builtIn: true, category: "Education", size: "1 MB", w: 1080, h: 680, minW: 360, minH: 460,
     desc: "The periodic table of the elements. Press any element to see its number, mass, what kind it is and whether it's a solid, liquid or gas, with facts from Wikipedia. Search by name or symbol, and test yourself with a quiz.",
     open(body, win, opts) {
       body.classList.add("ptb");
@@ -1596,7 +1596,7 @@
   NX.huntLine = (a, b) => { const dr = Math.sign(b[0] - a[0]), dc = Math.sign(b[1] - a[1]), lr = Math.abs(b[0] - a[0]), lc = Math.abs(b[1] - a[1]); if (lr && lc && lr !== lc) return null; const len = Math.max(lr, lc) + 1; return [...Array(len)].map((_, k) => [a[0] + dr * k, a[1] + dc * k]); };
   const fmt = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 
-  NX.apps.wordhunt = { name: "Nebulux Word Hunt", icon: "wordhunt", builtIn: true, category: "Games", rating: "4.7", size: "1 MB", w: 900, h: 660, minW: 360, minH: 500,
+  NX.apps.wordhunt = { name: "Nebulux Word Hunt", icon: "wordhunt", builtIn: true, category: "Games", size: "1 MB", w: 900, h: 660, minW: 360, minH: 500,
     desc: "Find the hidden words in a grid of letters. Pick a theme like Animals, Space or Food, or type your own words, like this week's spelling list. Easy, medium or hard, with words that go across, down, diagonal and backwards.",
     open(body, win) {
       body.classList.add("wh");
@@ -1693,7 +1693,7 @@
     const near = shuffle(NX.countries.filter((x) => x !== c && x.cont === c.cont && x.capital !== c.capital)).slice(0, 3), ans = (x) => (kind === "capital" ? x.capital : x.name);
     return { c, q: kind === "capital" ? "What is the capital of " + c.name + "?" : "Which country has this flag?", right: ans(c), opts: shuffle([c, ...near].map(ans)) }; }); };
 
-  NX.apps.atlas = { name: "Nebulux Atlas", icon: "atlas", builtIn: true, category: "Education", rating: "4.8", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 480,
+  NX.apps.atlas = { name: "Nebulux Atlas", icon: "atlas", builtIn: true, category: "Education", size: "1 MB", w: 1000, h: 680, minW: 360, minH: 480,
     desc: "Every country in the world with its flag, capital and continent. Read about each one from Wikipedia, see it on the map, and test yourself with flag and capital quizzes.",
     open(body, win, opts) {
       body.classList.add("atl");
@@ -1764,7 +1764,7 @@
     const pics = sh(PICS).slice(0, n); return { cols: S.cols, rows: S.rows, cards: sh([...pics, ...pics]) }; };
   const fmt = (s) => Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 
-  NX.apps.pairs = { name: "Nebulux Pairs", icon: "pairs", builtIn: true, category: "Games", rating: "4.6", size: "1 MB", w: 820, h: 680, minW: 360, minH: 500,
+  NX.apps.pairs = { name: "Nebulux Pairs", icon: "pairs", builtIn: true, category: "Games", size: "1 MB", w: 820, h: 680, minW: 360, minH: 500,
     desc: "A memory game. Turn over two cards at a time and find all the matching pairs in as few moves as you can. Small, medium or big, on your own, against the computer, or with two players taking turns.",
     open(body, win) {
       body.classList.add("prs");
@@ -1870,7 +1870,7 @@
     if (level === "easy" && Math.random() < .6) { for (const c of open) { const r = NX.fourDrop(W, c, me); const w = NX.fourWin(W, r, c); W[r][c] = 0; if (w) return c; } return open[Math.floor(Math.random() * open.length)]; }
     const m = minimax(W, level === "hard" ? 6 : level === "medium" ? 3 : 2, -Infinity, Infinity, me, me)[1]; return m >= 0 ? m : open[0]; };
 
-  NX.apps.four = { name: "Nebulux Four in a Row", icon: "four", builtIn: true, category: "Games", rating: "4.6", size: "1 MB", w: 760, h: 700, minW: 360, minH: 520,
+  NX.apps.four = { name: "Nebulux Four in a Row", icon: "four", builtIn: true, category: "Games", size: "1 MB", w: 760, h: 700, minW: 360, minH: 520,
     desc: "Drop your discs and get four in a row: across, down or diagonal. Play the computer on easy, medium or hard, or a friend on the same PC.",
     open(body, win) {
       body.classList.add("fiar");
@@ -1957,7 +1957,7 @@
     else { b = table || rnd(1, tmax); ans = rnd(1, level === "hard" ? 12 : 10); a = b * ans; sign = "÷"; }
     return { a, b, sign, ans, text: a + " " + sign + " " + b };
   };
-  NX.apps.math = { name: "Nebulux Math", icon: "math", builtIn: true, category: "Education", rating: "4.7", size: "1 MB", w: 720, h: 640, minW: 360, minH: 500,
+  NX.apps.math = { name: "Nebulux Math", icon: "math", builtIn: true, category: "Education", size: "1 MB", w: 720, h: 640, minW: 360, minH: 500,
     desc: "Practice math for school: adding, taking away, times tables and dividing. Easy, medium or hard, 20 questions or a one-minute challenge, with streaks and your best scores.",
     open(body, win, opts) {
       body.classList.add("mth");
@@ -2041,7 +2041,7 @@
   const dayKey = (d) => { d = d || new Date(); return d.getFullYear() + "-" + (d.getMonth() + 1) + "-" + d.getDate(); };
   NX.guessClean = (t) => String(t || "").toUpperCase().replace(/[^A-Z ]/g, "").replace(/\s+/g, " ").trim().slice(0, 20);
 
-  NX.apps.guess = { name: "Nebulux Guess the Word", icon: "guess", builtIn: true, category: "Games", rating: "4.6", size: "1 MB", w: 780, h: 660, minW: 360, minH: 520,
+  NX.apps.guess = { name: "Nebulux Guess the Word", icon: "guess", builtIn: true, category: "Games", size: "1 MB", w: 780, h: 660, minW: 360, minH: 520,
     desc: "Guess the hidden word one letter at a time before the rocket runs out of fuel. Ten themes, a hint when you are stuck, win streaks, and a two-player mode where a friend picks the word.",
     open(body, win, opts) {
       body.classList.add("gtw"); body.tabIndex = -1;

@@ -74,7 +74,7 @@
   });
   const today = () => new Date().toLocaleDateString([], { year: "numeric", month: "short", day: "numeric" });
 
-  A.pdf = { name: "PDF Viewer", icon: "pdfview", builtIn: true, category: "Productivity", rating: "4.7", size: "1 MB", w: 980, h: 740, minW: 360, minH: 320,
+  A.pdf = { name: "PDF Viewer", icon: "pdfview", builtIn: true, category: "Productivity", size: "1 MB", w: 980, h: 740, minW: 360, minH: 320,
     desc: "Read PDF files, write on them and sign them, highlight, put pages in order, join files, and make a PDF from pictures.",
     open(body, win, opts) {
       body.classList.add("pdfv"); const can = !!NX.native && !!K, $ = (s) => body.querySelector(s);

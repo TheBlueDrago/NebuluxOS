@@ -14,7 +14,7 @@
   // the looks of a page outside this window (printing)
   const pageCSS = () => { let s = ""; for (const sh of document.styleSheets) { try { for (const r of sh.cssRules) if (r.selectorText && /\.(slp|sle|slt|sltx|slg|slimg|slpic|sltab|sltw|slk|slul|slbox|slchart|slline|slnone|slph|sh-grid-l|sh-chsvg)\b/.test(r.selectorText)) s += r.cssText + "\n"; } catch (e) { /* not ours */ } } return s; };
 
-  NX.apps.slides = { name: "Nebulux Slides", icon: "slides", builtIn: true, category: "Productivity", rating: "4.8", size: "1 MB", w: 1180, h: 740, minW: 380, minH: 400,
+  NX.apps.slides = { name: "Nebulux Slides", icon: "slides", builtIn: true, category: "Productivity", size: "1 MB", w: 1180, h: 740, minW: 380, minH: 400,
     desc: "Make presentations with pictures, shapes, charts, tables, themes and animations, then show them full screen. Opens and saves PowerPoint files.",
     open(body, win, opts) {
       body.classList.add("sh", "slx");
