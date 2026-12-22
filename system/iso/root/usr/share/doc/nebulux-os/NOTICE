@@ -17,6 +17,9 @@ Source code
 - Debian packages: https://sources.debian.org, and every past version at
   https://snapshot.debian.org
 - Nebulux OS's own code: https://github.com/TheBlueDrago/NebuluxOS
+- The exact version of every package in each release: the file
+  Nebulux-OS-<version>-packages.txt next to that release's .iso at
+  https://github.com/TheBlueDrago/NebuluxOS/releases
 - For at least three years after each release, Nebulux LLC will also send
   anyone who asks a copy of the source code for the open-source software in
   that release, for no more than what it costs to send it. Ask through

@@ -148,6 +148,11 @@ for f in mediatek/WIFI_RAM_CODE_MT7922_1 mediatek/WIFI_RAM_CODE_MT7961_1 iwlwifi
   ls "$WORK/chroot/lib/firmware/$f"* >/dev/null 2>&1 && echo "ok  firmware $f" || echo "--  firmware $f not included"
 done
 [ -z "$miss" ] || { echo "Missing Wi-Fi drivers or firmware:$miss"; exit 1; }
+# every package in this release with its exact version and its source package, put next to the .iso in Releases, so the
+# source code the NOTICE promises for three years can always be found (snapshot.debian.org keeps every version)
+say "Package list"
+dpkg-query --admindir="$WORK/chroot/var/lib/dpkg" -W -f='${binary:Package} ${Version} ${source:Package} ${source:Version}\n' | sort > "$OUT/packages.txt" || echo "--  the package list couldn't be made"
+echo "$(wc -l < "$OUT/packages.txt") packages listed"
 mv "$ISO" "$OUT/nebulux-os.iso"
 # keep the downloaded packages for the next build
 if [ -d "$WORK/cache" ]; then rm -rf "$REPO/.lbcache"; mkdir -p "$REPO/.lbcache"; cp -a "$WORK/cache/." "$REPO/.lbcache/" 2>/dev/null || true; rm -rf "$REPO"/.lbcache/indices.* "$REPO/.lbcache/bootstrap" 2>/dev/null || true; fi
