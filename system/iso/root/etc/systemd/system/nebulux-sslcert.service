@@ -1,0 +1,15 @@
+# 5.0.9: the computer's own certificate (made for each computer, never shared between USBs) is made just after
+# Nebulux OS is on the screen. Debian's live start-up made it before anything else could start.
+[Unit]
+Description=Nebulux OS: this computer's own certificate
+ConditionPathExists=!/etc/ssl/private/ssl-cert-snakeoil.key
+ConditionPathExists=/usr/sbin/make-ssl-cert
+After=nebulux-screen.service
+
+[Service]
+Type=oneshot
+Nice=10
+ExecStart=/usr/sbin/make-ssl-cert generate-default-snakeoil --force-overwrite
+
+[Install]
+WantedBy=multi-user.target

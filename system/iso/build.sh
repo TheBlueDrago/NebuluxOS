@@ -30,7 +30,7 @@ lb config \
   --memtest none --security true --updates true --checksums sha256 --zsync false \
   --iso-application "Nebulux OS" --iso-publisher "Nebulux LLC" --iso-volume "NEBULUX_OS" \
   --image-name nebulux-os --bootappend-live-failsafe none \
-  --bootappend-live "boot=live components quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0 username=nebulux user-fullname=Nebulux hostname=nebulux-os locales=en_US.UTF-8 keyboard-layouts=us live-config.user-default-groups=audio,cdrom,dip,floppy,video,plugdev,netdev,powerdev,scanner,bluetooth,input,render,dialout,systemd-journal persistence persistence-media=removable-usb" \
+  --bootappend-live "boot=live components live-config.nocomponents=user-setup,locales,tzdata,keyboard-configuration,ssl-cert,gdm3,sddm,kdm,lightdm,lxdm,nodm,slim,gnome-panel-data,gnome-power-manager,gnome-screensaver,kaboom,kde-services,policykit,xfce4-panel,xscreensaver,openssh-server,broadcom-sta quiet splash loglevel=3 rd.udev.log_level=3 systemd.show_status=false vt.global_cursor_default=0 username=nebulux user-fullname=Nebulux hostname=nebulux-os locales=en_US.UTF-8 keyboard-layouts=us live-config.user-default-groups=audio,cdrom,dip,floppy,video,plugdev,netdev,powerdev,scanner,bluetooth,input,render,dialout,systemd-journal persistence persistence-media=removable-usb" \
   >/dev/null
 
 # The newer Linux kernel and firmware from Debian's backports (kernel 6.12 instead of 6.1): newer Wi-Fi chips have
@@ -118,7 +118,7 @@ for s in /usr/lib/live/build/binary_grub_cfg /usr/share/live/build/scripts/build
 done
 grep -rn "timeout\|menu label" config/bootloaders/isolinux config/bootloaders/syslinux_common config/bootloaders/grub-pc/config.cfg 2>/dev/null | grep -v stdmenu | head -12 || true
 # scripts made on Windows lose their "can run" mark
-chmod 644 config/includes.chroot/etc/systemd/system/nebulux-screen.service config/includes.chroot/etc/nebulux/openbox.xml
+chmod 644 config/includes.chroot/etc/systemd/system/nebulux-screen.service config/includes.chroot/etc/systemd/system/nebulux-sslcert.service config/includes.chroot/etc/nebulux/openbox.xml
 chmod 755 config/includes.chroot/usr/local/bin/nebulux-key config/includes.chroot/usr/local/bin/nebulux-session config/includes.chroot/etc/X11/xinit/xinitrc config/includes.chroot/etc/skel/.xinitrc config/hooks/normal/9000-nebulux.hook.chroot
 
 # packages downloaded by an earlier build (GitHub keeps them in .lbcache)

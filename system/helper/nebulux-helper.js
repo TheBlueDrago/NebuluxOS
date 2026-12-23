@@ -366,6 +366,26 @@ const api = {
       // 4.8.8: printing answers (cups), part of the memory is compressed (zram), and earlyoom watches over it
       try { const P = await api["GET /printers"](), ls = await run("lpstat", ["-r"], 8000), z = fs.readFileSync("/proc/swaps", "utf8"), e = await run("systemctl", ["is-active", "earlyoom", "avahi-daemon"], 5000);
         fs.appendFile("/dev/ttyS0", "NEBULUX-HW printing: " + (P.available && /is running/.test(ls.out) ? "ok, " + P.printers.length + " found" : "no (" + (ls.out + ls.err).trim().slice(0, 120) + ")") + "\nNEBULUX-HW zram: " + (/zram/.test(z) ? "ok" : "no") + "\nNEBULUX-HW earlyoom and avahi: " + e.out.trim().replace(/\s+/g, " ") + "\n", () => {}); } catch (er) { fs.appendFile("/dev/ttyS0", "NEBULUX-HW printing: error " + er.message + "\n", () => {}); }
+      // 5.0.9: what Debian's live start-up did at every start is now done while the .iso is built (the account and its
+      // groups, the language, the time zone, the keyboard), and the certificate is made just after start-up: all as before
+      setTimeout(async () => { const bad = [];
+        try {
+          const have = new Set(fs.readFileSync("/etc/group", "utf8").split("\n").map((l) => l.split(":")[0])), mine = (await run("id", ["-nG"], 3000)).out.trim().split(/\s+/);
+          for (const g of ["audio", "video", "input", "render", "plugdev", "netdev", "bluetooth", "dialout", "scanner", "systemd-journal", "sudo"]) if (have.has(g) && !mine.includes(g)) bad.push("group-" + g);
+          if (fs.statSync(os.homedir()).uid !== process.getuid()) bad.push("home-owner");
+          if (!fs.existsSync(path.join(os.homedir(), ".xinitrc"))) bad.push("home-skel");
+          if (process.env.LANG !== "en_US.UTF-8") bad.push("lang-" + (process.env.LANG || "none"));
+          if (!/^en_US\.utf8$/mi.test((await run("locale", ["-a"], 4000)).out)) bad.push("locale-missing");
+          if (!/^LANG=en_US\.UTF-8$/m.test((await run("systemctl", ["show-environment"], 4000)).out)) bad.push("services-lang");
+          if (!/^XKBLAYOUT="us"/m.test(fs.readFileSync("/etc/default/keyboard", "utf8"))) bad.push("keyboard");
+          if (!fs.existsSync("/etc/localtime")) bad.push("timezone");
+          const lc = fs.readFileSync("/var/log/live/config.log", "utf8");
+          for (const k of ["user-setup", "locales", "tzdata", "keyboard-configuration", "ssl-cert"]) if (new RegExp(" " + k + "\\b").test(lc)) bad.push("ran-" + k);
+          if (fs.existsSync("/usr/sbin/make-ssl-cert") && !fs.existsSync("/etc/ssl/certs/ssl-cert-snakeoil.pem")) bad.push("no-certificate");
+          if (bad.length) bad.push("log=" + lc.replace(/\s+/g, "_").slice(0, 160));
+        } catch (e) { bad.push("error-" + String(e.message).replace(/\s+/g, "-").slice(0, 60)); }
+        fs.appendFile("/dev/ttyS0", "NEBULUX-HW boot-setup: " + (bad.length ? bad.join(",") : "ok") + "\n", () => {});
+      }, 3000);
       // 4.9.8: Nebulux Security: the firewall is on and the virus scanner finds its made-up sample
       if (api["POST /drives/format-selftest"]) setTimeout(() => api["POST /drives/format-selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW drive-format: " + s + "\n", () => {})).catch((e) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW drive-format: error " + e.message + "\n", () => {})), 4000);
       if (api["POST /gestures/selftest"]) api["POST /gestures/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW gestures: " + s.result + "\n", () => {})).catch(() => {});

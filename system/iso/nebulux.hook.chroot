@@ -61,6 +61,28 @@ systemctl mask getty@tty1.service 2>/dev/null || true
 systemctl mask NetworkManager-wait-online.service 2>/dev/null || true
 for t in apt-daily.timer apt-daily-upgrade.timer man-db.timer e2scrub_all.timer e2scrub_reap.service fstrim.timer logrotate.timer dpkg-db-backup.timer; do systemctl mask "$t" 2>/dev/null || true; done
 systemctl enable NetworkManager.service bluetooth.service systemd-timesyncd.service udisks2.service 2>/dev/null || true
+# 5.0.9: a faster start. Debian's live start-up did these at every start of a fresh USB, before anything else could start
+# (about 3.5 of the 5.8 seconds on the test computer). They're done once here instead, the way it did them, and the
+# start-up skips them (live-config.nocomponents on the start-up line, build.sh). The boot test checks them (boot-setup).
+# - the language: American English is made ready here (compiling it at every start was the slowest part)
+if [ -f /etc/locale.gen ]; then sed -i "s/^# *\(en_US\.UTF-8 UTF-8\)$/\1/" /etc/locale.gen; fi
+locale-gen >/dev/null 2>&1 || true
+echo "LANG=en_US.UTF-8" > /etc/default/locale
+# (the start-up also gave every service the language; this does the same from the first moment)
+mkdir -p /etc/systemd/system.conf.d; printf "[Manager]\nDefaultEnvironment=LANG=en_US.UTF-8\n" > /etc/systemd/system.conf.d/nebulux-lang.conf
+# - the time zone: UTC until the person picks theirs, as before
+echo "Etc/UTC" > /etc/timezone; ln -sf /usr/share/zoneinfo/Etc/UTC /etc/localtime
+# - the keyboard: US, as the start-up line said (keyboard-layouts=us)
+if [ -f /etc/default/keyboard ]; then sed -i "s/^XKBLAYOUT=.*/XKBLAYOUT=\"us\"/" /etc/default/keyboard; fi
+echo "keyboard-configuration keyboard-configuration/layoutcode select us" | debconf-set-selections 2>/dev/null || true
+# - the person's account: the same name, number, groups, home folder (from /etc/skel) and password setup the start-up
+#   gave it (Debian's live password; Nebulux OS's own lock screen asks for the account's own password)
+id nebulux >/dev/null 2>&1 || adduser --disabled-password --gecos "Nebulux" --uid 1000 nebulux >/dev/null
+usermod --password="8Ab05sVQ4LLps" nebulux
+for g in audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth input render dialout systemd-journal; do adduser nebulux "$g" >/dev/null 2>&1 || true; done
+usermod --password="*" root
+# - the computer's own certificate: made just after start-up instead (nebulux-sslcert.service)
+systemctl enable nebulux-sslcert.service
 # game controllers work in Steam and other games (4.8.8)
 if apt-cache show steam-devices >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends steam-devices >/dev/null 2>&1 && echo "controllers: added" || echo "controllers: skipped"; fi
 # printing starts when something prints, and printers on the network and on USB are found (4.8.8)
