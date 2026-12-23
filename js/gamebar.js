@@ -128,8 +128,8 @@
   NX.gameBar = { open, close, toggle, pin, isOpen: () => !!bar, sample };
 
   // Nebulux + G (on the USB the window manager sends it, so it works over full-screen games and Windows programs too)
-  addEventListener("keydown", (e) => { if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^g$/i.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); if (NX.metaUsed) NX.metaUsed(); toggle(); } }, true);
-  document.addEventListener("nx:key", (e) => { if (e.detail === "gamebar") toggle(); });
+  addEventListener("keydown", (e) => { if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^g$/i.test(e.key)) { if (NX.metaUsed) NX.metaUsed(); if (NX.prefs().gbKey === false) return; e.preventDefault(); e.stopImmediatePropagation(); toggle(); } }, true);
+  document.addEventListener("nx:key", (e) => { if (e.detail === "gamebar" && NX.prefs().gbKey !== false) toggle(); });
   document.addEventListener("nx:signin", () => { if (st().pin && !pinned) pin(true); });
   // Start, search and the Store open it like an app
   NX.apps.gamebar = { name: "Game Bar", icon: "gamebar", builtIn: true, category: "Games", size: "1 MB", desc: "Screenshots, screen recording, volume and performance over any game. Press Nebulux + G.", open() { setTimeout(() => { if (NX.close) NX.close("gamebar", true); open(); }, 0); } };

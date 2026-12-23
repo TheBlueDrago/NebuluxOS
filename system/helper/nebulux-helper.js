@@ -20,6 +20,7 @@ const WWW = path.resolve(process.argv[2] || path.join(__dirname, "..", "..")), F
 // 5.0.9: the port opens first, and most of the helper (more.js and the 30-some parts it brings) loads right after.
 // Start-up waits for this port before it starts the browser engine, so the engine starts a few tenths of a second
 // sooner. Nothing is answered before everything has loaded: a request that comes in meanwhile waits its turn.
+const DBUS0 = process.env.DBUS_SESSION_BUS_ADDRESS || ""; // (the boot report shows it)
 let handle = null;
 const server = http.createServer((req, res) => handle(req, res));
 server.on("error", (e) => { console.error("Nebulux helper:", e.message); process.exit(1); });
@@ -58,7 +59,7 @@ async function chip(kind) {
 
 // ---------- made-up devices for tests ----------
 const fakeStart = () => ({ wifiOn: true, conn: "Home Wi-Fi", nets: [{ ssid: "Home Wi-Fi", signal: 82, secure: true }, { ssid: "Cafe Guest", signal: 55, secure: false }, { ssid: "Neighbor 5G", signal: 31, secure: true }, { ssid: "School Net", signal: 64, secure: true, enterprise: true }],
-  btOn: true, bt: [{ mac: "11:22:33:44:55:66", name: "Nebulux Earbuds", paired: false, connected: false }, { mac: "AA:BB:CC:DD:EE:01", name: "Wireless Mouse", paired: true, connected: true, battery: 64 }], vol: 60, bright: 80, power: null });
+  btOn: true, bt: [{ mac: "11:22:33:44:55:66", name: "Nebulux Earbuds", paired: false, connected: false }, { mac: "AA:BB:CC:DD:EE:01", name: "Wireless Mouse", paired: true, connected: true, battery: 64 }], vol: 60, bright: 80, power: null, ac: false });
 let fake = fakeStart();
 
 // ---------- the API ----------
@@ -305,8 +306,11 @@ const api = {
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-netfix", "lid", what], 10000); if (!r.ok) throw new Error(/usage|suspend, poweroff/.test(r.err || r.out || "") ? "This comes with the Nebulux OS 4.10.0 USB. Make a new USB to change it." : "That couldn't be changed on this computer."); return { ok: true };
   },
   async "GET /battery"() {
-    if (FAKE) return { present: true, percent: 76, charging: false, minutes: 205, health: 93 };
+    if (FAKE) return { present: true, percent: 76, charging: false, minutes: 205, health: 93, ac: !!fake.ac };
     let list = []; try { list = fs.readdirSync("/sys/class/power_supply"); } catch (e) { return { present: false }; }
+    // 5.0.9: is the charger plugged in (Game Mode uses best performance only then)? A wall charger, or a USB-C one
+    const sup = (d, f) => { try { return fs.readFileSync("/sys/class/power_supply/" + d + "/" + f, "utf8").trim(); } catch (e) { return ""; } };
+    const ac = list.some((d) => /^(Mains|USB)/.test(sup(d, "type")) && sup(d, "scope") !== "Device" && sup(d, "online") === "1");
     for (const d of list) {
       const base = "/sys/class/power_supply/" + d, rd = (f) => { try { return fs.readFileSync(base + "/" + f, "utf8").trim(); } catch (e) { return ""; } };
       if (rd("type") !== "Battery" || rd("scope") === "Device") continue;
@@ -318,7 +322,7 @@ const api = {
       if (rate > 0 && now > 0) minutes = Math.round(((status === "Charging" ? Math.max(0, full - now) : status === "Discharging" ? now : 0) / rate) * 60);
       // how much it still holds next to when it was new
       const design = +rd("energy_full_design") || +rd("charge_full_design");
-      return { present: true, percent: Math.min(100, cap), charging, minutes: minutes > 0 && minutes < 48 * 60 ? minutes : 0, health: design > 0 && full > 0 ? Math.min(100, Math.round((full / design) * 100)) : 0 };
+      return { present: true, ac: ac || charging, percent: Math.min(100, cap), charging, minutes: minutes > 0 && minutes < 48 * 60 ? minutes : 0, health: design > 0 && full > 0 ? Math.min(100, Math.round((full / design) * 100)) : 0 };
     }
     return { present: false };
   },
@@ -441,7 +445,10 @@ const api = {
       };
       let xl = ""; for (const f of [path.join(os.homedir(), ".local/share/xorg/Xorg.0.log"), "/var/log/Xorg.0.log"]) { try { xl = fs.readFileSync(f, "utf8"); break; } catch (e) { /* the other place */ } }
       const kj = await run("journalctl", ["-k", "-b", "-o", "short-monotonic", "--no-pager", "-q"], 8000);
-      let bl0 = ""; try { bl0 = fs.readFileSync(path.join(os.homedir(), ".nebulux-browser.log"), "utf8").split("\n").filter((l) => l.trim()).slice(0, 10).map((l) => "  " + l.replace(/[^\x20-\x7e]/g, "").slice(0, 160)).join("\n"); } catch (e) { bl0 = "none"; }
+      // the browser engine's own messages, each kind once: how many, the first one's clock time, the message
+      let bl0 = ""; try { const kinds = new Map(); for (const l of fs.readFileSync(path.join(os.homedir(), ".nebulux-browser.log"), "utf8").split("\n")) { const m = /^\[\d+:\d+:\d+\/(\d{6}\.\d+):[A-Z]+:([^\]]+)\]\s*(.*)$/.exec(l.trim()); if (!m) continue; const k = m[2] + " " + m[3].replace(/[^\x20-\x7e]/g, "").slice(0, 200); const o = kinds.get(k); if (o) o.n++; else kinds.set(k, { n: 1, at: m[1] }); }
+        bl0 = [...kinds].slice(0, 12).map(([k, o]) => "  " + o.n + "x from " + o.at + " " + k).join("\n") || "none"; } catch (e) { bl0 = "none"; }
+      bl0 += "\n  session-bus " + (DBUS0 ? DBUS0.replace(/[^\x20-\x7e]/g, "").slice(0, 120) : "unset") + " | socket " + (fs.existsSync("/run/user/" + (process.getuid ? process.getuid() : 1000) + "/bus") ? "yes" : "no");
       fs.appendFile("/dev/ttyS0", ("display-server " + gaps(xl, /^\[\s*([\d.]+)\]/, 6) + "\nkernel " + gaps(kj.out || "", /^\[\s*([\d.]+)\]\s+\S+\s+kernel:/, 8) + "\nbrowser-log\n" + bl0).split("\n").map((l) => "NEBULUX-BOOT " + l).join("\n") + "\n", () => {});
     }
     return { ok: true };
@@ -479,6 +486,7 @@ const api = {
   },
   async "POST /fake/key"(b) { if (!FAKE) throw new Error("Not found"); pushEvent({ key: String(b.key || "") }); return { ok: true }; },
   async "GET /fake"() { if (!FAKE) throw new Error("Not found"); return fake; },
+  async "POST /fake/ac"(b) { if (!FAKE) throw new Error("Not found"); fake.ac = !!b.on; return { ok: true }; },
   async "POST /fake/reset"() { if (!FAKE) throw new Error("Not found"); fake = fakeStart(); return { ok: true }; },
 };
 async function btList(pairedOnly) {

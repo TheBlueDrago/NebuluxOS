@@ -133,7 +133,7 @@
     el.querySelector(".wb-close").onclick = (e) => { e.stopPropagation(); NX.close(id); };
     el.addEventListener("pointerdown", () => { if (wins.get(id) === w) NX.focus(id); }, true);
     const tb = el.querySelector(".titlebar");
-    tb.addEventListener("dblclick", (e) => { if (!e.target.closest(".wb")) NX.toggleMax(id); });
+    tb.addEventListener("dblclick", (e) => { if (e.target.closest(".wb")) return; const a = NX.prefs().titleDbl; if (a === "min") NX.minimize(id); else if (a !== "none") NX.toggleMax(id); }); // 5.0.9: Settings > Personalization > Multitasking
     // right-click the title bar: minimize, maximize, keep this window above the others, close
     // (Alt + Space opens it too, at the top left of the window, with Move and Size for the arrow keys)
     w.sysMenu = (x, y) => {

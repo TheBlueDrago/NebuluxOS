@@ -182,7 +182,9 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   // is Alt still held? (Alt + Tab ends when it's let go, and Nebulux OS may not have the keyboard yet)
   api["GET /alt"] = async () => { if (FAKE) return { down: alt }; const p = await link.pointer(); return { down: !!(p && p.alt) }; };
   api["POST /windows/drag"] = async () => ({ ok: true });
-  if (FAKE) { api["POST /fake/windows"] = async (b) => { if (b.windows) fakeW = b.windows; if (b.shots) fakeShots = b.shots; if ("alt" in b) alt = !!b.alt; if (b.event) event(b.event); const l = fakeLog; if (b.clear) fakeLog = []; return { log: l }; }; }
+  if (FAKE) { api["POST /fake/windows"] = async (b) => { if (b.windows) fakeW = b.windows; if (b.shots) fakeShots = b.shots; if ("alt" in b) alt = !!b.alt; if (b.event) event(b.event); const l = fakeLog; if (b.clear) fakeLog = []; return { log: l }; };
+    // 5.0.9: a fresh start for each test clears the made-up windows too (a window left from another test was "in front")
+    const was = api["POST /fake/reset"]; api["POST /fake/reset"] = async (b) => { const r = was ? await was(b) : { ok: true }; fakeW = []; fakeShots = {}; fakeLog = []; alt = false; return r; }; }
   return { quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
 };
 Object.assign(module.exports, { nextZone, dropZone, ZONES });

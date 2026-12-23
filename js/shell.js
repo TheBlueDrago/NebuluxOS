@@ -10,7 +10,7 @@
   // (an outside window in front that is full screen: js/pops.js asks the helper before showing anything over it)
   // 5.0.9: Do not disturb also comes on by itself while you play a game (its window in front) and while the screen is
   // duplicated on a TV or projector, so a presentation isn't interrupted (each can be turned off in Settings)
-  NX.gameFront = () => { if (!NX.me || NX.xfront || !NX.topWin) return false; const w = NX.topWin(), id = w && w.el && w.el.dataset.app, a = id && NX.apps[id]; return !!a && w.el.classList.contains("active") && a.category === "Games" && id !== "gamebar"; };
+  NX.gameFront = () => { if (!NX.me) return false; if (NX.xfront) { const x = (NX.xwins || []).find((w) => w.id === NX.xfront), a = x && NX.apps[x.app]; return !!a && a.category === "Games"; } if (!NX.topWin) return false; const w = NX.topWin(), id = w && w.el && w.el.dataset.app, a = id && NX.apps[id]; return !!a && w.el.classList.contains("active") && a.category === "Games" && id !== "gamebar"; };
   NX.autoQuiet = () => !!NX.me && ((NX.prefs().dndFull !== false && !!document.fullscreenElement) || (NX.prefs().dndGame !== false && NX.gameFront()) || (NX.prefs().dndDup !== false && !!NX.dupNow));
   // rich (5.0.1): { head, title, body } shows like a Windows notification: who sent it small on top, the title in bold, then the message
   NX.richHtml = (R) => `<span class="nt-rich">${R.head ? `<small class="nt-head">${NX.esc(R.head)}</small>` : ""}<b class="nt-title">${NX.esc(R.title)}</b>${R.body ? `<span class="nt-body">${NX.esc(R.body)}</span>` : ""}</span>`;

@@ -303,6 +303,7 @@ async function part(b, name, fn) {
     await p.evaluate(() => { NX.closeAll(); NX.open("settings"); }); await until(() => !!document.querySelector(".win[data-app=settings] .s-recent"));
     const h = await p.evaluate(() => [...document.querySelectorAll(".win[data-app=settings] .s-recent")].map((x) => [x.querySelector("b").textContent, x.querySelector("small").textContent]));
     ok(h.length === 2 && h[0][0] === "Start layout" && /^Personalization \u00b7 Just now$/.test(h[0][1]) && h[1][0] === "Snap Assist", "Home shows Recently changed with the page and when", h);
+    ok(await p.evaluate(() => !document.querySelector(".win[data-app=settings] .s-side .s-pt")), "with Recently changed too, Home lists no parts in the sidebar (the arrow keys go page to page)");
     await p.evaluate(() => document.querySelectorAll(".win[data-app=settings] .s-recent")[1].click()); await wait(700);
     ok(await p.evaluate(() => { const m = document.querySelector(".win[data-app=settings] .s-main"), r = [...m.querySelectorAll(".s-row")].find((x) => (x.querySelector(".s-rt b") || {}).textContent === "Snap Assist"); if (!r || !/Personalization/.test(document.querySelector(".win[data-app=settings] .s-nav.on").textContent)) return false; const a = r.getBoundingClientRect(), b2 = m.getBoundingClientRect(); return a.top >= b2.top - 1 && a.bottom <= b2.bottom + 1; }), "clicking one goes to that setting, in view");
     await p.evaluate((k) => { NX.setPref("snapAssist", k.sa !== false); NX.setPref("startLayout", k.sl); NX.setData("set-recent", []); NX.closeAll(); }, keep);
@@ -360,11 +361,117 @@ async function part(b, name, fn) {
     ok(await until(() => { const g = document.querySelector(".win[data-app=settings] [data-pref=dndGame]"), d = document.querySelector(".win[data-app=settings] [data-pref=dndDup]"); return !!g && g.checked && !!d && d.checked; }), "Settings > Accessibility has both rules, on at first");
     await p.evaluate(() => document.querySelector(".win[data-app=settings] [data-pref=dndGame]").click()); await wait(200);
     ok(await p.evaluate(() => NX.prefs().dndGame === false), "and its switch turns the game rule off");
-    const f = await p.evaluate(() => { const P = NX.settingsPages.filter((x) => !x.under && x.id !== "home"); return [NX.settingsFind(P, "game mode")[0].id, NX.settingsFind(P, "presenting")[0].id]; });
-    ok(f[0] === "access" && f[1] === "access", "game mode and presenting find them", f);
+    const f = await p.evaluate(() => { const P = NX.settingsPages.filter((x) => !x.under && x.id !== "home"); return [NX.settingsFind(P, "do not disturb when playing a game")[0].id, NX.settingsFind(P, "presenting")[0].id]; });
+    ok(f[0] === "access" && f[1] === "access", "do not disturb when playing a game, and presenting, find them", f);
     await p.evaluate(() => { NX.setPref("dndGame", undefined); NX.closeAll(); NX.open("settings", { page: "system" }); });
     ok(await until(() => !!document.querySelector(".win[data-app=settings] .s-rel [data-p=access][data-find=Interaction]")), "System's Related settings lead to Notifications");
     await p.evaluate(() => NX.closeAll());
+  });
+  await part(b, "Gaming in Settings and Game Mode", async (p, H) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(100); } return false; };
+    const api = (path, body) => p.evaluate((H, path, body) => fetch("/api" + path, { method: "POST", headers: H, body: JSON.stringify(body || {}) }).then((r) => r.json()).catch(() => ({})), H, path, body);
+    const get = (path) => p.evaluate((H, path) => fetch("/api" + path, { headers: H }).then((r) => r.json()).catch(() => ({})), H, path);
+    const mode = async () => (await get("/power/mode")).mode;
+    const bat = () => p.evaluate(async () => { NX.battery = await NX.api("GET", "/battery"); document.dispatchEvent(new CustomEvent("nx:prefs", { detail: "battery" })); return NX.battery; });
+    const W = ".win[data-app=settings] ";
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "gaming" }); });
+    ok(await until((W) => /Gaming/.test((document.querySelector(W + ".s-main h1") || {}).textContent || ""), 6000, W), "Settings has a Gaming page");
+    const pg = await p.evaluate((W) => ({ h3: [...document.querySelectorAll(W + ".s-main h3")].map((x) => x.textContent), gb: (document.querySelector(W + "[data-pref=gbKey]") || {}).checked, gm: (document.querySelector(W + "[data-pref=gameMode]") || {}).checked, dg: (document.querySelector(W + "[data-pref=dndGame]") || {}).checked, fps: (document.querySelector(W + "[data-pref=recFps]") || {}).value, nav: [...document.querySelectorAll(W + ".s-nav span")].map((x) => x.textContent) }), W);
+    ok(["Game Bar", "Captures", "Game Mode"].every((x) => pg.h3.includes(x)), "with Game Bar, Captures and Game Mode", pg.h3);
+    ok(pg.gb === true && pg.gm === true && pg.dg === true && pg.fps === "15", "the Game Bar shortcut, Game Mode and Do not disturb while playing are on; recordings are 15 frames a second", pg);
+    ok(pg.nav.indexOf("Gaming") === pg.nav.indexOf("Time & language") + 1 && pg.nav.indexOf("Accessibility") === pg.nav.indexOf("Gaming") + 1, "it sits between Time & language and Accessibility", pg.nav);
+    const f = await p.evaluate(() => { const P = NX.settingsPages.filter((x) => !x.under && x.id !== "home"); return ["game mode", "game bar", "recording frame rate", "gaming", "fps"].map((q) => (NX.settingsFind(P, q)[0] || {}).id); });
+    ok(f.every((x) => x === "gaming"), "game mode, game bar, recording frame rate, gaming and fps find it", f);
+    // the Game Bar shortcut can be turned off
+    const key = () => p.evaluate(() => { dispatchEvent(new KeyboardEvent("keydown", { key: "g", metaKey: true, bubbles: true, cancelable: true })); return new Promise((r) => setTimeout(() => r(NX.gameBar.isOpen()), 300)); });
+    await p.evaluate((W) => document.querySelector(W + "[data-pref=gbKey]").click(), W); await wait(200);
+    ok(await p.evaluate(() => NX.prefs().gbKey === false), "the shortcut switch turns off");
+    ok(!(await key()), "then Nebulux + G doesn't open Game Bar");
+    ok(!(await p.evaluate(() => { document.dispatchEvent(new CustomEvent("nx:key", { detail: "gamebar" })); return new Promise((r) => setTimeout(() => r(NX.gameBar.isOpen()), 300)); })), "not over a full-screen game either (the key from the window manager)");
+    await until((W) => !!document.querySelector(W + "[data-pref=gbKey]"), 3000, W);
+    await p.evaluate((W) => document.querySelector(W + "[data-pref=gbKey]").click(), W); await wait(200);
+    ok(await key(), "switched on again: Nebulux + G opens it");
+    await p.evaluate(() => NX.gameBar.close()); await wait(200);
+    await p.evaluate(() => NX.focus("settings")); await until((W) => !!document.querySelector(W + "[data-gbopen]"), 3000, W);
+    await p.evaluate((W) => document.querySelector(W + "[data-gbopen]").click(), W);
+    ok(await until(() => NX.gameBar.isOpen(), 3000), "Open Game Bar opens it");
+    await p.evaluate(() => NX.gameBar.close()); await wait(200);
+    // where captures go
+    await p.evaluate(() => NX.focus("settings")); await until((W) => !!document.querySelector(W + "[data-capdir]"), 3000, W);
+    await p.evaluate((W) => document.querySelector(W + '[data-capdir="Pictures/Screenshots"]').click(), W);
+    ok(await until(() => { const c = document.querySelector(".win[data-app=files] .fx-crumbs"); return !!c && /Screenshots/.test(c.textContent) && /Pictures/.test(c.textContent); }, 8000), "Open folder shows Pictures > Screenshots in Files, made if it wasn't there yet");
+    await p.evaluate(() => NX.close && NX.close("files")); await wait(300);
+    await p.evaluate(() => NX.focus("settings")); await until((W) => !!document.querySelector(W + "[data-pref=recFps]"), 3000, W);
+    await p.select(W + "[data-pref=recFps]", "30"); await p.evaluate((W) => document.querySelector(W + "[data-pref=recFps]").dispatchEvent(new Event("input", { bubbles: true })), W); await wait(200);
+    ok(await p.evaluate(() => NX.prefs().recFps === 30), "recordings can be 30 frames a second");
+    await p.evaluate(() => NX.screenRec.start());
+    ok(await until(async () => (await (await fetch("/api/screenrec", { headers: { "x-nx": window.NX_NATIVE.token } })).json()).recording === true, 8000), "a recording starts");
+    ok((await get("/screenrec")).fps === 30, "at 30 frames a second", await get("/screenrec"));
+    await p.evaluate(() => NX.screenRec.stop()); await until(async () => !(await (await fetch("/api/screenrec", { headers: { "x-nx": window.NX_NATIVE.token } })).json()).recording, 8000);
+    await p.evaluate(() => NX.setPref("recFps", undefined));
+    // Game Mode: best performance while a game is in front and it's plugged in
+    await api("/fake/power", { modes: ["power-saver", "balanced", "performance"], mode: "balanced" }); await api("/fake/ac", { on: true }); await bat();
+    await p.evaluate(() => { NX.closeAll(); NX.set("gm-prev", null); NX.setPref("dndGame", false); });
+    await p.evaluate(() => NX.open("mines")); await until(() => !!document.querySelector(".win[data-app=mines].active"));
+    ok(await until(() => NX.gameMode.active(), 5000), "a game in front turns Game Mode on");
+    ok(await until(async () => (await (await fetch("/api/power/mode", { headers: { "x-nx": window.NX_NATIVE.token } })).json()).mode === "performance", 5000), "plugged in: the computer goes to best performance", await mode());
+    await p.evaluate(() => { NX.toast("ignore"); document.querySelectorAll("#toasts .toast").forEach((t) => t.remove()); NX.notes.length = 0; });
+    await p.evaluate(() => NX.update.consider()); await wait(4500);
+    ok(await p.evaluate(() => !NX.notes.some((n) => /update is ready/.test(n.text || "")) && !document.querySelector(".upd-pop")), "an update waits until the game is done (no message, no dialog)");
+    await p.evaluate(() => NX.open("notepad")); await until(() => !!document.querySelector(".win[data-app=notepad].active"));
+    ok(await until(() => !NX.gameMode.active(), 5000), "another app in front: Game Mode goes off");
+    ok(await until(async () => (await (await fetch("/api/power/mode", { headers: { "x-nx": window.NX_NATIVE.token } })).json()).mode === "balanced", 5000) && await p.evaluate(() => NX.get("gm-prev", null) === null), "and the power mode goes back to what it was", await mode());
+    await p.evaluate(() => NX.update.consider());
+    ok(await until(() => NX.notes.some((n) => /update is ready/.test(n.text || "")), 6000), "then the update is offered");
+    await until(() => !!document.querySelector(".upd-pop"), 5000); await p.evaluate(() => { const d = document.querySelector(".upd-pop"); if (d) d.remove(); });
+    // on battery: no best performance, so the battery lasts
+    await api("/fake/ac", { on: false }); await bat();
+    await p.evaluate(() => NX.focus("mines")); ok(await until(() => NX.gameMode.active(), 5000), "on battery Game Mode still comes on (updates wait)");
+    await wait(2500); ok((await mode()) === "balanced", "but the power mode stays", await mode());
+    await api("/fake/ac", { on: true }); await bat();
+    ok(await until(async () => (await (await fetch("/api/power/mode", { headers: { "x-nx": window.NX_NATIVE.token } })).json()).mode === "performance", 5000), "plugged in during the game: best performance", await mode());
+    await api("/fake/ac", { on: false }); await bat();
+    ok(await until(async () => (await (await fetch("/api/power/mode", { headers: { "x-nx": window.NX_NATIVE.token } })).json()).mode === "balanced", 5000), "unplugged during the game: back to the mode from before", await mode());
+    // someone picks a mode during the game: theirs stays
+    await api("/fake/ac", { on: true }); await bat(); await until(async () => (await (await fetch("/api/power/mode", { headers: { "x-nx": window.NX_NATIVE.token } })).json()).mode === "performance", 5000);
+    await api("/power/mode", { mode: "power-saver" });
+    await p.evaluate(() => NX.focus("notepad")); await until(() => !NX.gameMode.active(), 5000); await wait(600);
+    ok((await mode()) === "power-saver" && await p.evaluate(() => NX.get("gm-prev", null) === null), "a mode picked during the game stays afterwards", await mode());
+    // off, and computers without a best performance mode
+    await api("/fake/power", { mode: "balanced" });
+    await p.evaluate(() => NX.setPref("gameMode", false)); await p.evaluate(() => NX.focus("mines")); await wait(2600);
+    ok(!(await p.evaluate(() => NX.gameMode.active())) && (await mode()) === "balanced", "Game Mode off: nothing changes during games");
+    await p.evaluate(() => { NX.setPref("gameMode", undefined); NX.focus("notepad"); }); await until(() => !NX.gameMode.active(), 5000);
+    await api("/fake/power", { modes: ["power-saver", "balanced"], mode: "balanced" });
+    await p.evaluate(() => NX.focus("mines")); ok(await until(() => NX.gameMode.active(), 5000), "a computer without best performance still gets Game Mode");
+    await wait(600); ok((await mode()) === "balanced" && await p.evaluate(() => NX.get("gm-prev", null) === null), "and its power mode isn't touched", await mode());
+    await p.evaluate(() => NX.focus("notepad")); await until(() => !NX.gameMode.active(), 5000);
+    // the computer went off in the middle of a game
+    await api("/fake/power", { modes: ["power-saver", "balanced", "performance"], mode: "performance" });
+    await p.evaluate(() => NX.set("gm-prev", "balanced"));
+    ok(await until(async () => (await (await fetch("/api/power/mode", { headers: { "x-nx": window.NX_NATIVE.token } })).json()).mode === "balanced", 6000), "a mode left over from a game that didn't finish goes back", await mode());
+    // a real game window (an installed game) counts as a game too
+    const nat = await p.evaluate(() => { const id = Object.keys(NX.apps).find((k) => NX.apps[k].category === "Games" && NX.apps[k].native), keep = [NX.xwins, NX.xfront]; NX.xwins = [{ id: 4242, app: id, title: "Game" }]; NX.xfront = 4242; const g = NX.gameFront(); NX.xwins = [{ id: 4243, app: "google", title: "Web" }]; NX.xfront = 4243; const w = NX.gameFront(); [NX.xwins, NX.xfront] = keep; return { id, g, w }; });
+    ok(!!nat.id && nat.g === true && nat.w === false, "an installed game in front counts as a game, the web browser doesn't", nat);
+    await p.evaluate(() => { NX.setPref("dndGame", undefined); NX.closeAll(); NX.open("settings", { page: "gaming" }); });
+    ok(await until((W) => !!document.querySelector(W + ".s-rel [data-p=system][data-find=Power]"), 6000, W), "Gaming's Related settings lead to the power mode");
+    await p.evaluate(() => NX.closeAll());
+  });
+  await part(b, "Double-click a title bar", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(100); } return false; };
+    const dbl = () => p.evaluate(() => { const t = document.querySelector(".win[data-app=notepad] .titlebar"); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); return new Promise((r) => setTimeout(() => { const w = NX.wins.get("notepad"); r({ max: !!(w && w.max), min: !!(w && w.min) }); }, 400)); });
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("titleDbl", undefined); NX.open("notepad"); }); await until(() => !!document.querySelector(".win[data-app=notepad] .titlebar"));
+    let s = await dbl(); ok(s.max && !s.min, "at first a double-click maximizes", s);
+    s = await dbl(); ok(!s.max, "and again restores", s);
+    await p.evaluate(() => NX.open("settings", { page: "personal" }));
+    ok(await until(() => !!document.querySelector(".win[data-app=settings] [data-titledbl]"), 8000), "Settings, Personalization, Multitasking has Double-click a title bar to");
+    await p.select(".win[data-app=settings] [data-titledbl]", "min"); await wait(200);
+    ok(await p.evaluate(() => NX.prefs().titleDbl === "min"), "Minimize can be picked");
+    await p.evaluate(() => NX.focus("notepad")); await wait(200); s = await dbl(); ok(s.min, "then a double-click minimizes", s);
+    await p.evaluate(() => { NX.setPref("titleDbl", "none"); NX.focus("notepad"); }); await wait(300); s = await dbl(); ok(!s.max && !s.min, "Do nothing: nothing happens", s);
+    const f = await p.evaluate(() => { const P = NX.settingsPages.filter((x) => !x.under && x.id !== "home"); return (NX.settingsFind(P, "double-click title bar")[0] || {}).id; });
+    ok(f === "personal", "finding it opens Personalization", f);
+    await p.evaluate(() => { NX.setPref("titleDbl", undefined); NX.closeAll(); });
   });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

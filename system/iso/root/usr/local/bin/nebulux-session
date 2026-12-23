@@ -2,7 +2,7 @@
 # The Nebulux OS session: the system helper, then Nebulux OS full screen in the built-in browser engine.
 # If the browser engine ever closes, or the OS page doesn't load within 45 seconds, it starts again by itself.
 # start-up timing for the boot test (the serial port is only there on virtual computers)
-mark() { [ -w /dev/ttyS0 ] && echo "NEBULUX-BOOT $1 at $(cut -d" " -f1 /proc/uptime)s" > /dev/ttyS0; }
+mark() { [ -w /dev/ttyS0 ] && echo "NEBULUX-BOOT $1 at $(cut -d" " -f1 /proc/uptime)s clock $(date +%H%M%S.%N | cut -c1-10)" > /dev/ttyS0; }
 mark session-start
 # the window manager: Nebulux OS underneath, real web browser windows above it (above the taskbar). 5.0.9: it starts
 # first, so it gets ready while everything else does (it used to start later, followed by a 0.3 second wait of its own)

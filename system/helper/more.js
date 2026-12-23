@@ -1587,14 +1587,15 @@ module.exports = function more({ api, run, FAKE, event }) {
   let rec = null, fakeRec = null;
   const recName = () => { const d = new Date(), pad = (n) => String(n).padStart(2, "0"); return `Screen recording ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.webm`; };
   const gstOK = () => FAKE || (fs.existsSync("/usr/bin/gst-launch-1.0") && !!process.env.DISPLAY);
-  api["GET /screenrec"] = async () => ({ available: gstOK(), recording: FAKE ? !!fakeRec : !!(rec && rec.p.exitCode == null), since: FAKE ? fakeRec && fakeRec.at : rec && rec.at });
-  api["POST /screenrec/start"] = async () => {
+  api["GET /screenrec"] = async () => ({ available: gstOK(), recording: FAKE ? !!fakeRec : !!(rec && rec.p.exitCode == null), since: FAKE ? fakeRec && fakeRec.at : rec && rec.at, fps: FAKE ? fakeRec && fakeRec.fps : rec && rec.fps });
+  api["POST /screenrec/start"] = async (b) => {
+    const fps = +(b && b.fps) === 30 ? 30 : 15; // 5.0.9: Settings > Gaming picks 15 or 30 frames a second
     if (!gstOK()) throw new Error("Screen recording needs the newest Nebulux OS USB.");
     const out = unique(path.join(real(HOME), "Videos"), recName());
-    if (FAKE) { fakeRec = { out, at: Date.now() }; return { ok: true }; }
+    if (FAKE) { fakeRec = { out, at: Date.now(), fps }; return { ok: true }; }
     if (rec && rec.p.exitCode == null) return { ok: true };
-    const p = spawn("gst-launch-1.0", ["-e", "ximagesrc", "use-damage=false", "!", "video/x-raw,framerate=15/1", "!", "videoconvert", "!", "vp8enc", "deadline=1", "cpu-used=8", "threads=2", "!", "webmmux", "!", "filesink", "location=" + out], { stdio: "ignore" });
-    p.on("error", () => {}); rec = { p, out, at: Date.now() };
+    const p = spawn("gst-launch-1.0", ["-e", "ximagesrc", "use-damage=false", "!", "video/x-raw,framerate=" + fps + "/1", "!", "videoconvert", "!", "vp8enc", "deadline=1", "cpu-used=8", "threads=" + (fps === 30 ? 4 : 2), "!", "webmmux", "!", "filesink", "location=" + out], { stdio: "ignore" });
+    p.on("error", () => {}); rec = { p, out, at: Date.now(), fps };
     return { ok: true };
   };
   api["POST /screenrec/stop"] = async () => {

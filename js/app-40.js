@@ -1036,7 +1036,7 @@ NX.holidayGreeting = () => {
     async start() {
       try { if (NX.shell) NX.shell.closeFlyouts(); NX.minimize && NX.wins.has("snip") && NX.minimize("snip"); const c = document.createElement("div"); c.id = "nx-count"; c.setAttribute("role", "status"); document.body.appendChild(c); for (let k = 3; k > 0; k--) { c.innerHTML = `<b>${k}</b><span>Recording starts</span>`; if (NX.popEl) NX.popEl(c, 850); await new Promise((r) => setTimeout(r, 1000)); } c.remove(); await new Promise((r) => setTimeout(r, 120)); // (gone before the first picture)
 
-        await NX.api("POST", "/screenrec/start"); t0 = Date.now(); show(); }
+        await NX.api("POST", "/screenrec/start", { fps: +NX.prefs().recFps === 30 ? 30 : 15 }); t0 = Date.now(); show(); }
       catch (e) { NX.toast(e.message); }
     },
     async stop() {

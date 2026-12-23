@@ -93,7 +93,7 @@
   function night() {
     clearInterval(nightT);
     nightT = setInterval(async () => {
-      const h = new Date().getHours(); if (paused() || !nightOK(h) || Date.now() - lastUse < 20 * 60000) return;
+      const h = new Date().getHours(); if (paused() || !nightOK(h) || Date.now() - lastUse < 20 * 60000 || (NX.gameMode && NX.gameMode.active())) return;
       const u = await check(); if (!u || !u.available || NX.get("upd-skip", null) === u.latest) return;
       if (await metered()) return;
       clearInterval(nightT); install().catch(() => night());
@@ -113,8 +113,10 @@
     const u = await check(); if (!u || !u.available) return;
     if (NX.get("upd-skip", null) === u.latest) return; // Never
     const r = NX.get("upd-remind", 0); if (r > Date.now()) { clearTimeout(remindT); remindT = setTimeout(consider, r - Date.now() + 500); return; }
+    const later = () => { clearTimeout(remindT); remindT = setTimeout(consider, 5 * 60000); }; // 5.0.9: Game Mode: not in the middle of a game
+    if (NX.gameMode && NX.gameMode.active()) return later();
     NX.toast("A Nebulux OS update is ready: " + u.latest + ".");
-    setTimeout(() => NX.me && ask(u), 3500);
+    setTimeout(() => { if (!NX.me) return; if (NX.gameMode && NX.gameMode.active()) return later(); ask(u); }, 3500);
   }
 
   // What's new: once for each person after an update (new accounts start on this version, so they don't see it)
