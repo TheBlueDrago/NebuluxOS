@@ -113,9 +113,6 @@ boot() { # BIOS or UEFI
   AU=$(grep -ao "NEBULUX-DIAG appuse=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$AU" in ok) echo "ok   ($MODE): App history counts how much of the processor Nebulux OS used" ;; *) echo "note ($MODE): App history didn't count anything (${AU:-no answer})" ;; esac
   for _ in $(seq 1 20); do grep -aq "NEBULUX-DIAG cleanrec=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
-  # 5.0.9: where the start-up time went (for making it faster), printed as notes
-  for _ in $(seq 1 15); do grep -aq "NEBULUX-HW boot-chain" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
-  grep -a "NEBULUX-HW boot-\(times\|slowest\|chain\)" "$SHOTS/$MODE-serial.log" | tr -d '\r' | sed "s/^/note ($MODE): /" | head -3
   KR=$(grep -ao "NEBULUX-DIAG keyrep=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$KR" in ok) echo "ok   ($MODE): Keyboard repeat delay and rate change on the real keyboard" ;; *) echo "note ($MODE): Keyboard repeat didn't change (${KR:-no answer})" ;; esac
   CR=$(grep -ao "NEBULUX-DIAG cleanrec=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
