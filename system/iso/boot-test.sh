@@ -158,6 +158,9 @@ boot() { # BIOS or UEFI
   # a web address typed in Start opens that website (in Google's full browser window, with its address bar)
   keys meta_l; sleep 2; typeword "nebuluxai.com"; sleep 2; keys ret; sleep 25; shot 5e-weburl
   if python3 "$(dirname "$0")/ppm2png.py" --browser /tmp/nx.ppm; then echo "ok   ($MODE): nebuluxai.com typed in Start opens the website"; else echo "FAIL ($MODE): nebuluxai.com typed in Start didn't open the website"; FAILS=$((FAILS + 1)); fi
+  # 5.0.9: and that browser window is closed again (Alt + F4), so the desktop is free for the steps after it (it covered the
+  # Settings icon that step 8b clicks, which is why the Settings line never arrived)
+  keys alt-f4; sleep 3
   keys meta_l; sleep 2; typeword "settings"; sleep 1; keys ret; sleep 6; shot 6-settings
   keys meta_l; sleep 2; typeword "file explorer"; sleep 1; keys ret; sleep 5; shot 7-files
   # Ctrl + W closes the window in front (File Explorer, then Settings) and never the whole Nebulux OS screen:
