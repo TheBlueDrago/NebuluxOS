@@ -9,13 +9,14 @@ const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undef
   const g = R.find((r) => r.action.type === "redirect" && r.action.redirect.transform && r.action.redirect.transform.queryTransform.addOrReplaceParams[0].key === "safe");
   const ga = R.find((r) => r.action.type === "allow" && /google/.test(r.condition.regexFilter));
   const ads = R.filter((r) => r.action.type === "redirect" && r.action.redirect.url && r.condition.regexFilter), ad = { condition: { regexFilter: ads.map((r) => "(?:" + r.condition.regexFilter + ")").join("|") } };
-  ok(R.length === 12 && R.every((r, i) => r.id === 900 + i), "the website rules: 12 of them, numbered 900 and up", R.map((r) => r.id));
+  ok(R.length === 11 && R.every((r, i) => r.id === 900 + i), "the website rules: 11 of them, numbered 900 and up", R.map((r) => r.id));
+  ok(R.some((r) => r.condition.requestDomains && r.condition.requestDomains.join() === "duckduckgo.com" && r.action.redirect.url === "http://127.0.0.1:7777/blocked.html") && !R.some((r) => /duckduckgo/.test(r.condition.regexFilter || "")), "DuckDuckGo doesn't open for a child (Nebulux OS searches with Google)");
   ok(re(g).test("https://www.google.com/search?q=cats") && re(g).test("https://google.co.uk/search?q=x") && !re(g).test("https://www.google.com/maps?q=x"), "Google searches get SafeSearch");
   ok(re(ga).test("https://www.google.com/search?q=cats&safe=active") && ga.priority > g.priority, "and a search that has it already goes through");
   ok(re(ad).test("https://www.pornhub.com/") && re(ad).test("http://xnxx.com") && !re(ad).test("https://www.essex.ac.uk/") && !re(ad).test("https://example.com/porn-facts") && !re(ad).test("https://www.wikipedia.org/"), "grown-up sites are caught by name, but not Essex or a page that only mentions it");
   ok(R.some((r) => r.action.type === "modifyHeaders" && r.action.requestHeaders[0].header === "YouTube-Restrict" && r.condition.requestDomains.includes("youtube.com")), "YouTube gets Restricted Mode");
   ok(R.some((r) => r.condition.requestDomains && r.condition.requestDomains.length === 1 && r.condition.requestDomains[0] === "example.com" && r.action.redirect.url === "http://127.0.0.1:7777/blocked.html"), "the sites a grown-up blocked go to the blocked page (and a bad name is left out)");
-  ok(require("../system/helper/family.js").rules({ yt: false, block: [] }).length === 10, "without YouTube or blocked sites there are just the 10 search and grown-up rules");
+  ok(require("../system/helper/family.js").rules({ yt: false, block: [] }).length === 9, "without YouTube or blocked sites there are just the 9 search and grown-up rules");
   ok(ads.length === 4 && R.every((r) => !r.condition.regexFilter || r.condition.regexFilter.length < 110), "the grown-up site names are split over 4 short rules (the browser refuses a pattern that is too big, and then none go in)", ads.map((r) => r.condition.regexFilter.length));
 }
 
