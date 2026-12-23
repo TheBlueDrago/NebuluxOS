@@ -17,6 +17,13 @@ const { execFile } = require("child_process");
 
 const PORT = +(process.env.NX_PORT || 7777), HOST = "127.0.0.1";
 const WWW = path.resolve(process.argv[2] || path.join(__dirname, "..", "..")), FAKE = process.env.NX_FAKE === "1";
+// 5.0.9: the port opens first, and most of the helper (more.js and the 30-some parts it brings) loads right after.
+// Start-up waits for this port before it starts the browser engine, so the engine starts a few tenths of a second
+// sooner. Nothing is answered before everything has loaded: a request that comes in meanwhile waits its turn.
+let handle = null;
+const server = http.createServer((req, res) => handle(req, res));
+server.on("error", (e) => { console.error("Nebulux helper:", e.message); process.exit(1); });
+server.listen(PORT, HOST, () => { console.log("Nebulux helper on http://" + HOST + ":" + PORT + " serving " + WWW + (FAKE ? " (made-up devices)" : "")); loadRest(); });
 const TOKEN = crypto.randomBytes(24).toString("hex");
 // a second key, in a file only this person can read, for the window manager's shortcut script (nebulux-key)
 const LOCALKEY = crypto.randomBytes(24).toString("hex");
@@ -425,6 +432,17 @@ const api = {
       try { lc += "\nNEBULUX-BOOT live-config-parts " + fs.readdirSync("/lib/live/config").join(" "); } catch (e) { /* not a live system */ }
       try { lc += "\nNEBULUX-BOOT live-config-unit " + fs.readFileSync("/lib/systemd/system/live-config.service", "utf8").split("\n").filter((l) => /^(Before|After|Requires|Wants|DefaultDependencies)=/.test(l)).join(" | "); } catch (e) { /* not there */ }
       fs.appendFile("/dev/ttyS0", cc.out.split("\n").filter((l) => l.trim() && !/^The time/.test(l)).slice(0, 16).map((l) => "NEBULUX-BOOT chain " + l.replace(/[└├─│]/g, "").trim()).join("\n") + "\nNEBULUX-BOOT live-config " + lc + "\n", () => {});
+      // 5.0.9: where the rest of the time goes. The display server's log and the kernel's messages give each line a time
+      // since power-on; a big jump between two lines is time spent on the first one. The browser engine's first lines too.
+      const gaps = (txt, re, n) => {
+        const pts = []; for (const l of txt.split("\n")) { const m = re.exec(l); if (m) pts.push([+m[1], l.slice(m[0].length).replace(/[^\x20-\x7e]/g, "").trim().slice(0, 90)]); }
+        const g = []; for (let i = 1; i < pts.length; i++) g.push([pts[i][0] - pts[i - 1][0], pts[i - 1][0], pts[i - 1][1]]);
+        return pts.length ? pts[0][0].toFixed(2) + " to " + pts[pts.length - 1][0].toFixed(2) + "\n" + g.sort((a, b) => b[0] - a[0]).slice(0, n).map((x) => "  " + x[0].toFixed(3) + "s after " + x[1].toFixed(2) + " " + x[2]).join("\n") : "none";
+      };
+      let xl = ""; for (const f of [path.join(os.homedir(), ".local/share/xorg/Xorg.0.log"), "/var/log/Xorg.0.log"]) { try { xl = fs.readFileSync(f, "utf8"); break; } catch (e) { /* the other place */ } }
+      const kj = await run("journalctl", ["-k", "-b", "-o", "short-monotonic", "--no-pager", "-q"], 8000);
+      let bl0 = ""; try { bl0 = fs.readFileSync(path.join(os.homedir(), ".nebulux-browser.log"), "utf8").split("\n").filter((l) => l.trim()).slice(0, 10).map((l) => "  " + l.replace(/[^\x20-\x7e]/g, "").slice(0, 160)).join("\n"); } catch (e) { bl0 = "none"; }
+      fs.appendFile("/dev/ttyS0", ("display-server " + gaps(xl, /^\[\s*([\d.]+)\]/, 6) + "\nkernel " + gaps(kj.out || "", /^\[\s*([\d.]+)\]\s+\S+\s+kernel:/, 8) + "\nbrowser-log\n" + bl0).split("\n").map((l) => "NEBULUX-BOOT " + l).join("\n") + "\n", () => {});
     }
     return { ok: true };
   },
@@ -474,7 +492,12 @@ async function btList(pairedOnly) {
 }
 
 // ---------- files, USB drives, displays and TV, sound output, casting, screenshots ----------
-const extra = require("./more.js")({ api, run, FAKE, event: pushEvent });
+// (loaded as soon as the port is open, see the top. If it can't load, the helper stops, as it always did, so an update
+// that can't start is still noticed and Nebulux OS goes back to its built-in copy.)
+let extra = null;
+function loadRest() {
+  try { extra = require("./more.js")({ api, run, FAKE, event: pushEvent }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); process.exit(1); }
+}
 
 // ---------- the server ----------
 function send(res, code, body, type, extra) { res.writeHead(code, Object.assign({ "Content-Type": type || "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }, extra || {})); res.end(body); }
@@ -485,7 +508,7 @@ const alive = () => { if (FAKE || Date.now() - lastAlive < 5000) return; lastAli
 const prints = new Map(), print = (data) => crypto.createHash("sha1").update(data).digest("hex").slice(0, 12);
 const printOf = (rel) => { try { const f = path.join(WWW, rel), st = fs.statSync(f), k = st.size + ":" + st.mtimeMs, o = prints.get(rel); if (o && o.k === k) return o.v; const v = print(fs.readFileSync(f)); prints.set(rel, { k, v }); return v; } catch (e) { return ""; } };
 const withPrints = (html) => html.replace(/(src|href)="((?:js|css)\/[\w./-]+\.(?:js|css))"/g, (m, a, f) => { const v = printOf(f); return v ? `${a}="${f}?v=${v}"` : m; });
-const server = http.createServer((req, res) => {
+handle = (req, res) => {
   if (req.headers.host !== HOST + ":" + PORT && req.headers.host !== "localhost:" + PORT) return send(res, 403, '{"error":"Forbidden"}');
   const url = new URL(req.url, "http://" + HOST + ":" + PORT);
   if (url.pathname === "/health") return send(res, 200, '{"ok":true}');
@@ -537,13 +560,11 @@ const server = http.createServer((req, res) => {
     const tag = rel === "/index.html" ? "" : '"' + print(data) + '"'; if (tag && req.headers["if-none-match"] === tag) return send(res, 304, "", TYPES[ext], { "Cache-Control": "no-cache", ETag: tag });
     send(res, 200, data, TYPES[ext] || "application/octet-stream", Object.assign({ "Cache-Control": "no-cache" }, tag ? { ETag: tag } : {}));
   });
-});
-server.on("error", (e) => { console.error("Nebulux helper:", e.message); process.exit(1); });
+};
 // never go down over one bad request: log it and keep serving (Wi-Fi, files and the rest keep working)
 process.on("uncaughtException", (e) => console.error("Nebulux helper kept going after:", e && e.stack || e));
 process.on("unhandledRejection", (e) => console.error("Nebulux helper kept going after:", e && e.stack || e));
 if (!FAKE) setImmediate(() => { try { withPrints(String(fs.readFileSync(path.join(WWW, "index.html")))); } catch (e) { /* made when the page asks */ } }); // ready (and read from the drive) before the browser starts
-server.listen(PORT, HOST, () => console.log("Nebulux helper on http://" + HOST + ":" + PORT + " serving " + WWW + (FAKE ? " (made-up devices)" : "")));
 
 // waking up from sleep: the clock jumps ahead while the computer sleeps, so the OS is told and shows the lock screen
 let lastTick = Date.now();

@@ -39,10 +39,11 @@ helper_up() { (echo >/dev/tcp/127.0.0.1/7777) 2>/dev/null; }
 start_helper() {
   pkill -u "$(id -u)" -f nebulux-helper.js 2>/dev/null
   node "$NXROOT/helper/nebulux-helper.js" "$NXROOT/www" >"$HOME/.nebulux-helper.log" 2>&1 &
-  for _ in $(seq 1 200); do helper_up && return 0; sleep 0.1; done
+  for _ in $(seq 1 400); do helper_up && return 0; sleep 0.05; done
   return 1
 }
 start_helper
+mark helper-up
 
 # Bluetooth pairing: an agent that accepts pairing requests (without one, many devices refused to pair)
 pkill -u "$(id -u)" -x bt-agent 2>/dev/null
