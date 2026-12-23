@@ -15,6 +15,7 @@ async function part(b, name, fn) {
 (async () => {
   const b = await puppeteer.connect({ browserURL: "http://127.0.0.1:9333", protocolTimeout: 120000 });
   await part(b, "Settings: Back, page parts, single settings", async (p) => {
+    if (await p.evaluate(() => innerWidth < 700)) return; // (on a phone the list of pages is a screen of its own, with no sidebar beside the page)
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(100); } return false; };
     const W = ".win[data-app=settings] ", inp = W + ".s-search input";
     const st = () => p.evaluate((W) => ({ on: (document.querySelector(W + ".s-nav.on") || {}).textContent, back: !!document.querySelector(W + ".s-back"), pts: [...document.querySelectorAll(W + ".s-pt")].map((x) => x.textContent), ptOn: (document.querySelector(W + ".s-pt.on") || {}).textContent, q: document.querySelector(W + ".s-search input").value }), W);
@@ -135,7 +136,7 @@ async function part(b, name, fn) {
     await p.evaluate(() => { (document.querySelector("#start").hidden || NX.shell.toggleStart()); NX.open("settings", { page: "personal" }); }); await wait(300);
     await p.click(".win[data-app=settings] [data-slayout=recs]"); await wait(200);
     await openStart(); s = await look();
-    ok(s.rec === 8 && s.rows === "2" && (W < 700 || s.tiles === 12) && s.recIn, "More recommendations: two rows of pinned apps, eight recommended, all in view", s);
+    ok(s.rec === 8 && s.rows === "2" && (W < 700 || (s.tiles === 12 && s.recIn)), "More recommendations: two rows of pinned apps, eight recommended, all in view (on a phone, in one column that scrolls)", s);
     // the page dots still turn the pages of pinned apps
     const dots = await p.evaluate(() => document.querySelectorAll("#start .sm-dot").length);
     ok(dots >= 2, "and the pinned apps that don't fit are on the next pages", dots);
@@ -303,7 +304,7 @@ async function part(b, name, fn) {
     await p.evaluate(() => { NX.closeAll(); NX.open("settings"); }); await until(() => !!document.querySelector(".win[data-app=settings] .s-recent"));
     const h = await p.evaluate(() => [...document.querySelectorAll(".win[data-app=settings] .s-recent")].map((x) => [x.querySelector("b").textContent, x.querySelector("small").textContent]));
     ok(h.length === 2 && h[0][0] === "Start layout" && /^Personalization \u00b7 Just now$/.test(h[0][1]) && h[1][0] === "Snap Assist", "Home shows Recently changed with the page and when", h);
-    ok(await p.evaluate(() => !document.querySelector(".win[data-app=settings] .s-side .s-pt")), "with Recently changed too, Home lists no parts in the sidebar (the arrow keys go page to page)");
+    ok(await p.evaluate(() => !document.querySelector(".win[data-app=settings]:not(.closing) .s-side .s-pt")), "with Recently changed too, Home lists no parts in the sidebar (the arrow keys go page to page)", await p.evaluate(() => [...document.querySelectorAll(".win[data-app=settings] .s-side .s-pt")].map((x) => x.textContent + (x.closest(".win").classList.contains("closing") ? " (closing)" : ""))));
     await p.evaluate(() => document.querySelectorAll(".win[data-app=settings] .s-recent")[1].click()); await wait(700);
     ok(await p.evaluate(() => { const m = document.querySelector(".win[data-app=settings] .s-main"), r = [...m.querySelectorAll(".s-row")].find((x) => (x.querySelector(".s-rt b") || {}).textContent === "Snap Assist"); if (!r || !/Personalization/.test(document.querySelector(".win[data-app=settings] .s-nav.on").textContent)) return false; const a = r.getBoundingClientRect(), b2 = m.getBoundingClientRect(); return a.top >= b2.top - 1 && a.bottom <= b2.bottom + 1; }), "clicking one goes to that setting, in view");
     await p.evaluate((k) => { NX.setPref("snapAssist", k.sa !== false); NX.setPref("startLayout", k.sl); NX.setData("set-recent", []); NX.closeAll(); }, keep);
@@ -376,7 +377,7 @@ async function part(b, name, fn) {
     const W = ".win[data-app=settings] ";
     await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "gaming" }); });
     ok(await until((W) => /Gaming/.test((document.querySelector(W + ".s-main h1") || {}).textContent || ""), 6000, W), "Settings has a Gaming page");
-    const pg = await p.evaluate((W) => ({ h3: [...document.querySelectorAll(W + ".s-main h3")].map((x) => x.textContent), gb: (document.querySelector(W + "[data-pref=gbKey]") || {}).checked, gm: (document.querySelector(W + "[data-pref=gameMode]") || {}).checked, dg: (document.querySelector(W + "[data-pref=dndGame]") || {}).checked, fps: (document.querySelector(W + "[data-pref=recFps]") || {}).value, nav: [...document.querySelectorAll(W + ".s-nav span")].map((x) => x.textContent) }), W);
+    const pg = await p.evaluate((W) => ({ h3: [...document.querySelectorAll(W + ".s-main h3")].map((x) => x.textContent), gb: (document.querySelector(W + "[data-pref=gbKey]") || {}).checked, gm: (document.querySelector(W + "[data-pref=gameMode]") || {}).checked, dg: (document.querySelector(W + "[data-pref=dndGame]") || {}).checked, fps: (document.querySelector(W + "[data-pref=recFps]") || {}).value, nav: [...document.querySelectorAll(W + ".s-nav span")].map((x) => x.textContent.trim()).filter(Boolean) }), W);
     ok(["Game Bar", "Captures", "Game Mode"].every((x) => pg.h3.includes(x)), "with Game Bar, Captures and Game Mode", pg.h3);
     ok(pg.gb === true && pg.gm === true && pg.dg === true && pg.fps === "15", "the Game Bar shortcut, Game Mode and Do not disturb while playing are on; recordings are 15 frames a second", pg);
     ok(pg.nav.indexOf("Gaming") === pg.nav.indexOf("Time & language") + 1 && pg.nav.indexOf("Accessibility") === pg.nav.indexOf("Gaming") + 1, "it sits between Time & language and Accessibility", pg.nav);
@@ -459,19 +460,96 @@ async function part(b, name, fn) {
   });
   await part(b, "Double-click a title bar", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(100); } return false; };
-    const dbl = () => p.evaluate(() => { const t = document.querySelector(".win[data-app=notepad] .titlebar"); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); return new Promise((r) => setTimeout(() => { const w = NX.wins.get("notepad"); r({ max: !!(w && w.max), min: !!(w && w.min) }); }, 400)); });
-    await p.evaluate(() => { NX.closeAll(); NX.setPref("titleDbl", undefined); NX.open("notepad"); }); await until(() => !!document.querySelector(".win[data-app=notepad] .titlebar"));
-    let s = await dbl(); ok(s.max && !s.min, "at first a double-click maximizes", s);
-    s = await dbl(); ok(!s.max, "and again restores", s);
+    const now = () => p.evaluate(() => { const w = NX.wins.get("notepad"); return { max: !!(w && w.max), min: !!(w && w.min) }; });
+    const dbl = () => p.evaluate(() => { const t = document.querySelector(".win[data-app=notepad]:not(.closing) .titlebar"); t.dispatchEvent(new MouseEvent("dblclick", { bubbles: true })); return new Promise((r) => setTimeout(() => { const w = NX.wins.get("notepad"); r({ max: !!(w && w.max), min: !!(w && w.min) }); }, 400)); });
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("titleDbl", undefined); }); await wait(500); await p.evaluate(() => NX.open("notepad")); await until(() => !!document.querySelector(".win[data-app=notepad]:not(.closing) .titlebar")); await wait(300);
+    const s0 = await now(); // (a phone opens windows maximized)
+    let s = await dbl(); ok(s.max !== s0.max && !s.min, "at first a double-click maximizes (or restores a maximized window)", [s0, s]);
+    s = await dbl(); ok(s.max === s0.max, "and again goes back", s);
     await p.evaluate(() => NX.open("settings", { page: "personal" }));
     ok(await until(() => !!document.querySelector(".win[data-app=settings] [data-titledbl]"), 8000), "Settings, Personalization, Multitasking has Double-click a title bar to");
     await p.select(".win[data-app=settings] [data-titledbl]", "min"); await wait(200);
     ok(await p.evaluate(() => NX.prefs().titleDbl === "min"), "Minimize can be picked");
     await p.evaluate(() => NX.focus("notepad")); await wait(200); s = await dbl(); ok(s.min, "then a double-click minimizes", s);
-    await p.evaluate(() => { NX.setPref("titleDbl", "none"); NX.focus("notepad"); }); await wait(300); s = await dbl(); ok(!s.max && !s.min, "Do nothing: nothing happens", s);
+    await p.evaluate(() => { NX.setPref("titleDbl", "none"); NX.focus("notepad"); }); await wait(300); const s1 = await now(); s = await dbl(); ok(!s.min && s.max === s1.max, "Do nothing: nothing happens", [s1, s]);
     const f = await p.evaluate(() => { const P = NX.settingsPages.filter((x) => !x.under && x.id !== "home"); return (NX.settingsFind(P, "double-click title bar")[0] || {}).id; });
     ok(f === "personal", "finding it opens Personalization", f);
     await p.evaluate(() => { NX.setPref("titleDbl", undefined); NX.closeAll(); });
+  });
+  await part(b, "Fonts in Personalization, and a sound when the volume changes", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(100); } return false; };
+    await p.evaluate(() => { NX.closeAll(); NX.open("settings", { page: "personal" }); });
+    ok(await until(() => !!document.querySelector(".win[data-app=settings] [data-fontsopen]"), 8000), "Personalization has Fonts, with Open Fonts");
+    await p.click(".win[data-app=settings] [data-fontsopen]");
+    ok(await until(() => NX.wins.has("fonts") && !!document.querySelector(".win[data-app=fonts] .fnt-list"), 8000), "Open Fonts opens the Fonts app");
+    const fp = await p.evaluate(() => { const P = NX.settingsPages.filter((x) => !x.under && x.id !== "home"); return ["fonts", "install fonts"].map((q) => (NX.settingsFind(P, q)[0] || {}).id); });
+    ok(fp[0] === "personal" && fp[1] === "personal", "finding fonts or install fonts opens Personalization", fp);
+    // the volume click: off at first, then one click when the volume stops changing
+    await p.evaluate(() => { NX.closeAll(); window.__vc = 0; NX.sounds.vol = () => { window.__vc++; }; NX.setPref("volFeedback", undefined); });
+    await p.evaluate(() => NX.open("settings", { page: "system" }));
+    ok(await until(() => !!document.querySelector('.win[data-app=settings] input[data-pref="volFeedback"]'), 8000), "System, Sound has Play a sound when the volume changes");
+    ok(await p.evaluate(() => !document.querySelector('.win[data-app=settings] input[data-pref="volFeedback"]').checked), "it starts off");
+    await p.evaluate(() => NX.setPref("volume", 40)); await wait(500);
+    ok(await p.evaluate(() => window.__vc === 0), "while it is off, changing the volume makes no sound", await p.evaluate(() => window.__vc));
+    await p.evaluate(() => { const c = document.querySelector('.win[data-app=settings] input[data-pref="volFeedback"]'); c.click(); }); await wait(200);
+    ok(await p.evaluate(() => NX.prefs().volFeedback === true), "the switch turns it on");
+    await p.evaluate(async () => { for (const v of [42, 44, 46, 48, 50]) { NX.setPref("volume", v); await new Promise((r) => setTimeout(r, 40)); } }); await wait(500);
+    ok(await p.evaluate(() => window.__vc === 1), "dragging the volume clicks once, when it stops", await p.evaluate(() => window.__vc));
+    await p.evaluate(() => NX.setPref("brightness", 60)); await wait(400);
+    ok(await p.evaluate(() => window.__vc === 1), "other settings make no click");
+    const vf = await p.evaluate(() => { const P = NX.settingsPages.filter((x) => !x.under && x.id !== "home"); return (NX.settingsFind(P, "volume feedback")[0] || {}).id; });
+    ok(vf === "system", "finding volume feedback opens System", vf);
+    await p.evaluate(() => { NX.setPref("volFeedback", undefined); NX.setPref("volume", 50); NX.closeAll(); });
+  });
+  await part(b, "Battery saver turns on at a level you pick", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(100); } return false; };
+    const set = (pc, ch) => p.evaluate((pc, ch) => { NX.battery = { present: true, percent: pc, charging: !!ch, minutes: 90 }; document.dispatchEvent(new CustomEvent("nx:prefs", { detail: "battery" })); }, pc, ch);
+    const SEL = '.win[data-app=settings]:not(.closing) select[data-pref="saverAt"]';
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("saver", false); NX.setPref("saverAuto", undefined); NX.setPref("saverAt", undefined); });
+    await set(25);
+    ok(await p.evaluate(() => NX.saverAt() === 20 && !NX.saverOn()), "at first it turns on at 20%, so not at 25%");
+    await p.evaluate(() => NX.open("settings", { page: "system" }));
+    ok(await until((S) => !!document.querySelector(S), 8000, SEL), "System, Power & battery has the level next to Turn on Battery saver by itself");
+    ok(await p.evaluate((S) => document.querySelector(S).value === "20" && !document.querySelector(S).disabled, SEL), "showing 20%");
+    await p.select(SEL, "30"); await wait(300);
+    ok(await p.evaluate(() => NX.prefs().saverAt === 30 && NX.saverOn()), "picking 30% turns it on at 25%", await p.evaluate(() => NX.prefs().saverAt));
+    await set(25, true); ok(await p.evaluate(() => !NX.saverOn()), "but never while charging");
+    await p.evaluate(() => NX.setPref("saverAt", 100)); await set(90);
+    ok(await p.evaluate(() => NX.saverOn()), "Always: on whenever the computer runs on battery");
+    await p.evaluate(() => NX.setPref("saverAt", 10)); await set(15);
+    ok(await p.evaluate(() => !NX.saverOn()), "10%: not yet at 15%");
+    // the warning at 20% tells the truth about Battery saver
+    await p.evaluate(() => { window.__t = []; const t0 = NX.toast; NX.toast = (x, ...a) => { window.__t.push(String(x)); return t0(x, ...a); }; }); await set(60); await set(19);
+    const tw = await p.evaluate(() => window.__t.find((x) => /Battery is at/.test(x)) || "");
+    ok(/Turn on Battery saver/.test(tw) && !/Battery saver is on/.test(tw), "at 19% with the level at 10%, the warning doesn't say Battery saver is on", tw);
+    await p.evaluate(() => NX.setPref("saverAuto", false)); await p.evaluate(() => { NX.closeAll(); }); await wait(500); await p.evaluate(() => NX.open("settings", { page: "system" }));
+    ok(await until((S) => !!document.querySelector(S) && document.querySelector(S).disabled, 8000, SEL), "with the switch off, the level can't be changed");
+    const fz = await p.evaluate(() => { const P = NX.settingsPages.filter((x) => !x.under && x.id !== "home"); return (NX.settingsFind(P, "energy saver")[0] || {}).id; });
+    ok(fz === "system", "finding energy saver opens System", fz);
+    await p.evaluate(() => { NX.setPref("saverAuto", undefined); NX.setPref("saverAt", undefined); NX.setPref("saver", false); NX.closeAll(); }); await set(76); await wait(600);
+  });
+  await part(b, "The background never goes blank when a new picture is slow or fails to arrive", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
+    const cdp = await p.target().createCDPSession(), tag = "t" + Date.now(); let n = 0, mode = "hang";
+    cdp.on("Fetch.requestPaused", (e) => { n++; if (n === 1 && mode === "hang") return; if (n === 1) return cdp.send("Fetch.failRequest", { requestId: e.requestId, errorReason: "Failed" }).catch(() => {}); cdp.send("Fetch.continueRequest", { requestId: e.requestId }).catch(() => {}); });
+    await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*img/wall-1[35].jpg?" + tag + "*", requestStage: "Request" }] });
+    const W = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--wall").trim());
+    await p.evaluate(() => { NX.closeAll(); window.__wu = NX.wallpaperURL; }); await wait(400);
+    const before = await W();
+    // the new picture's download hangs (never answered)
+    await p.evaluate((tag) => { NX.wallpaperURL = () => new URL("img/wall-13.jpg?" + tag, location.href).href; document.dispatchEvent(new CustomEvent("nx:prefs", { detail: "wallpaper-time" })); }, tag);
+    await wait(2500);
+    ok((await W()) === before, "while the new picture hangs, the desktop keeps the picture it has, not a plain dark color", await W());
+    ok(await until((tag) => getComputedStyle(document.documentElement).getPropertyValue("--wall").includes("wall-13.jpg?" + tag + "&nxr=1"), 16000, tag), "10 seconds later it asks again, and the new picture goes up", n);
+    // the next picture's download fails
+    n = 0; mode = "fail"; const mid = await W();
+    await p.evaluate((tag) => { NX.wallpaperURL = () => new URL("img/wall-15.jpg?" + tag, location.href).href; document.dispatchEvent(new CustomEvent("nx:prefs", { detail: "wallpaper-time" })); }, tag);
+    await wait(500);
+    ok((await W()) === mid, "when a download fails, the picture before stays", await W());
+    ok(await until((tag) => getComputedStyle(document.documentElement).getPropertyValue("--wall").includes("wall-15.jpg?" + tag + "&nxr=1"), 6000, tag), "and it tries again a second later and shows the new one", n);
+    await cdp.send("Fetch.disable"); await cdp.detach();
+    await p.evaluate(() => { NX.wallpaperURL = window.__wu; document.dispatchEvent(new CustomEvent("nx:prefs", { detail: "wallpaper-time" })); }); await wait(800);
+    ok(/img\/wall-\d+\.jpg\)?$/.test(await W()), "and the normal background comes back afterwards", await W());
   });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });

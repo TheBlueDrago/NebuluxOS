@@ -38,7 +38,16 @@
   NX.beep = (f) => { try { const v = NX.prefs().volume / 100; if (!v) return; actx = NX.audio(); if (!actx) return; const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = f || 880; o.type = "sine"; g.gain.setValueAtTime(0.0001, actx.currentTime); g.gain.exponentialRampToValueAtTime(0.18 * v, actx.currentTime + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, actx.currentTime + 0.35); o.connect(g).connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.4); } catch (e) { /* no sound */ } };
 
   // ---------- look: theme, accent, wallpaper, brightness, night light ----------
-  let lastWall = null;
+  let lastWall = null, shownWall = null;
+  // a picture loads, or is tried again a little later with a fresh address (a failed one isn't fetched again by itself)
+  const wallLoad = (u, n, done) => {
+    const i = new Image(); let over = false; i.decoding = "async";
+    const fail = () => { if (over) return; over = true; clearTimeout(slow); if (n >= 5) return; setTimeout(() => { const base = String(u).replace(/[?&]nxr=\d+$/, ""), again = /^(data|blob):/.test(base) || !base.startsWith(location.origin + "/") ? base : base + (base.includes("?") ? "&" : "?") + "nxr=" + (n + 1); wallLoad(again, n + 1, done); }, [1000, 3000, 8000, 20000, 60000][n]); };
+    const slow = setTimeout(fail, 10000); // nothing came in 10 seconds (a request that hangs): asked for again
+    i.onload = () => { if (over) return; over = true; clearTimeout(slow); done(u); };
+    i.onerror = fail;
+    i.src = u;
+  };
   function applyLook() {
     const p = NX.prefs(), root = document.documentElement;
     root.dataset.theme = NX.me ? p.theme : "dark"; root.style.setProperty("--accent", p.accent === "auto" && NX.autoAccent ? NX.autoAccent() : p.accent);
@@ -59,13 +68,21 @@
     if (NX.me && p.lockPic !== "show") { const own = p.lockPic === "own" || ((p.lockPic == null || p.lockPic === "match") && p.wallpaper === "custom"), lp = own && NX.get("lock-own", "") ? "own" : p.lockPic === "potd" ? "potd" : p.lockPic == null || p.lockPic === "match" || p.lockPic === "own" ? (typeof p.wallpaper === "number" ? p.wallpaper : NX.defaultWall) : +p.lockPic; if (NX.get("lock-wall", 0) !== lp) NX.set("lock-wall", lp); }
     const lw = NX.get("lock-wall", NX.defaultWall), potd = !NX.me && lw === "potd" && NX.get("lock-potd", null), own = !NX.me && lw === "own" && NX.get("lock-own", ""), wall = own ? own : potd && potd.url ? potd.url : NX.wallpaperURL(NX.me ? p.wallpaper : (typeof lw === "number" && NX.wallpapers[lw] ? lw : NX.defaultWall), innerWidth * Math.min(2, devicePixelRatio || 1), innerHeight * Math.min(2, devicePixelRatio || 1));
     if (wall !== lastWall) {
+      const was = lastWall; lastWall = wall;
       // a new background fades in over the old one (not when signing in, and not with animations off)
-      const D = $("#desktop"), was = lastWall;
-      if (was && NX.me && D && !D.hidden && !root.classList.contains("noanim") && !root.classList.contains("nx-lite") && !D.style.getPropertyValue("--wall")) {
-        const f = document.createElement("div"); f.className = "wall-fade"; f.style.backgroundImage = `url(${was})`; D.insertBefore(f, D.firstChild);
-        requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add("go"))); setTimeout(() => f.remove(), 900);
-      }
-      lastWall = wall; root.style.setProperty("--wall", `url(${wall})`);
+      const put = (u) => {
+        const D = $("#desktop"), now = shownWall;
+        if (now && NX.me && D && !D.hidden && !root.classList.contains("noanim") && !root.classList.contains("nx-lite") && !D.style.getPropertyValue("--wall")) {
+          const f = document.createElement("div"); f.className = "wall-fade"; f.style.backgroundImage = `url(${now})`; D.insertBefore(f, D.firstChild);
+          requestAnimationFrame(() => requestAnimationFrame(() => f.classList.add("go"))); setTimeout(() => f.remove(), 900);
+        }
+        shownWall = u; root.style.setProperty("--wall", `url(${u})`);
+      };
+      // 5.0.9: the new picture is loaded before it replaces the old one. If loading it fails (the network changing
+      // cancels it, or a very busy moment), the old picture stays and it tries again, instead of a plain dark desktop.
+      // The first picture goes up at once (so starting isn't slower) and is put up again if it didn't load.
+      if (!was) put(wall);
+      wallLoad(wall, 0, (u) => { if (lastWall === wall && u !== shownWall) put(u); });
     }
     $("#dim").style.opacity = NX.me && !NX.hw.brightness ? ((100 - p.brightness) / 100) * 0.75 : 0; $("#night").classList.toggle("on", !!(NX.me && p.night)); $("#night").style.setProperty("--ns", ((NX.me && p.nightStr) || 50) / 100);
     $("#desktop").classList.toggle("tb-left", p.align === "left");
@@ -385,7 +402,9 @@
   // yellow while Battery saver is on.
   const batt = () => NX.battery ? (NX.battery.present ? NX.battery : null) : NX.native ? null : { percent: 100, charging: false };
   NX.batt = batt;
-  NX.saverOn = () => { const b = batt(), p = NX.prefs(); return !!b && !b.charging && (!!p.saver || (p.saverAuto !== false && b.percent <= 20)); };
+  // 5.0.9: the level Battery saver turns itself on at (Settings, System, Power & battery): 10% to 50%, or Always on battery
+  NX.saverAt = () => { const v = +NX.prefs().saverAt; return [10, 20, 30, 40, 50, 100].includes(v) ? v : 20; };
+  NX.saverOn = () => { const b = batt(), p = NX.prefs(); return !!b && !b.charging && (!!p.saver || (p.saverAuto !== false && b.percent <= NX.saverAt())); };
   NX.battIcon = (size) => {
     const b = batt(); if (!b) return "";
     const pc = Math.max(0, Math.min(100, b.percent)), w = Math.max(pc > 0 ? 1.5 : 0, 22 * pc / 100);
@@ -402,7 +421,7 @@
     if (e.detail !== "battery" || !NX.me) return; const b = batt(); if (!b) return;
     if (b.charging || b.percent > 20) { lowTold = 101; return; }
     const lvl = b.percent <= 10 ? 10 : 20; if (lvl >= lowTold) return; lowTold = lvl;
-    NX.toast(lvl === 10 ? "Battery is very low (" + b.percent + "%). Plug in your computer soon." : "Battery is at " + b.percent + "%." + (NX.prefs().saverAuto !== false ? " Battery saver is on." : " Turn on Battery saver to make it last longer."));
+    NX.toast(lvl === 10 ? "Battery is very low (" + b.percent + "%). Plug in your computer soon." : "Battery is at " + b.percent + "%." + (NX.saverOn() ? " Battery saver is on." : " Turn on Battery saver to make it last longer."));
   });
   // 5.0.6: additional clocks (Settings > Time & language): up to two more time zones, in the calendar and the clock's tooltip
   NX.extraClocks = () => { const v = NX.prefs().extraClocks; return (Array.isArray(v) ? v : []).filter((z) => { try { new Intl.DateTimeFormat(undefined, { timeZone: z }); return true; } catch (e) { return false; } }).slice(0, 2); };

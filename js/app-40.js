@@ -545,7 +545,12 @@ NX.lookOn40 = (t) => { const p = NX.prefs(); return p.wallpaper === t.wall && p.
     play,
     signin: () => play([[523.25, 0, 1.1, 0.10], [659.25, 0.09, 1.1, 0.09], [783.99, 0.18, 1.2, 0.08], [1046.5, 0.3, 1.4, 0.06]]),
     note: () => play([[880, 0, 0.35, 0.07], [1318.5, 0.07, 0.45, 0.05]]),
+    // 5.0.9: the click when the volume changes (Settings, System, Sound)
+    vol: () => play([[1174.7, 0, 0.12, 0.09]]),
   };
+  // one click when the volume stops changing (a slider being dragged clicks once, at the end), at the new volume
+  let volT = null;
+  document.addEventListener("nx:prefs", (e) => { if (e.detail !== "volume" || !NX.me || !NX.prefs().volFeedback) return; clearTimeout(volT); volT = setTimeout(() => NX.sounds.vol(), 180); });
   document.addEventListener("nx:signin", (e) => { if (NX.me && NX.prefs().signinSound !== false && !(e.detail && e.detail.back)) setTimeout(NX.sounds.signin, 250); });
   let lastNote = 0;
   NX.onToast = () => { if (NX.me && NX.prefs().noteSound && Date.now() - lastNote > 2500) { lastNote = Date.now(); NX.sounds.note(); } };
