@@ -99,8 +99,6 @@ set default=0
 set timeout=0
 set timeout_style=hidden
 
-loadfont $prefix/dejavu-bold-16.pf2
-loadfont $prefix/dejavu-bold-14.pf2
 loadfont $prefix/unicode.pf2
 set gfxmode=auto
 insmod all_video

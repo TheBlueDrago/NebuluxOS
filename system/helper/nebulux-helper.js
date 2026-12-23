@@ -385,6 +385,17 @@ const api = {
       // how long start-up took, and its slowest parts (to make it faster)
       const t = await run("systemd-analyze", ["time"], 8000), bl = await run("systemd-analyze", ["blame", "--no-pager"], 8000);
       fs.appendFile("/dev/ttyS0", "NEBULUX-BOOT " + t.out.replace(/\n/g, " ") + "\n" + bl.out.split("\n").slice(0, 15).map((l) => "NEBULUX-BOOT " + l.trim()).join("\n") + "\nNEBULUX-BOOT page-ready-after " + Math.round(os.uptime()) + "s\n", () => {});
+      // 5.0.9: what the screen waited for (the chain of start-up steps before it), and how long each part of the live
+      // system's own set-up took (each part leaves a marker file when it's done; the gaps between them are its time)
+      const cc = await run("systemd-analyze", ["critical-chain", "nebulux-screen.service", "--no-pager"], 8000);
+      let lc = "";
+      try {
+        const dir = "/var/lib/live/config", boot = Date.now() - os.uptime() * 1000;
+        lc = fs.readdirSync(dir).map((n) => ({ n, at: fs.statSync(path.join(dir, n)).mtimeMs })).sort((a, b) => a.at - b.at).map((x) => x.n + "@" + ((x.at - boot) / 1000).toFixed(2)).join(" ");
+      } catch (e) { lc = "unreadable"; }
+      try { lc += "\nNEBULUX-BOOT live-config-parts " + fs.readdirSync("/lib/live/config").join(" "); } catch (e) { /* not a live system */ }
+      try { lc += "\nNEBULUX-BOOT live-config-unit " + fs.readFileSync("/lib/systemd/system/live-config.service", "utf8").split("\n").filter((l) => /^(Before|After|Requires|Wants|DefaultDependencies)=/.test(l)).join(" | "); } catch (e) { /* not there */ }
+      fs.appendFile("/dev/ttyS0", cc.out.split("\n").filter((l) => l.trim() && !/^The time/.test(l)).slice(0, 16).map((l) => "NEBULUX-BOOT chain " + l.replace(/[└├─│]/g, "").trim()).join("\n") + "\nNEBULUX-BOOT live-config " + lc + "\n", () => {});
     }
     return { ok: true };
   },

@@ -4,6 +4,10 @@
 # start-up timing for the boot test (the serial port is only there on virtual computers)
 mark() { [ -w /dev/ttyS0 ] && echo "NEBULUX-BOOT $1 at $(cut -d" " -f1 /proc/uptime)s" > /dev/ttyS0; }
 mark session-start
+# the window manager: Nebulux OS underneath, real web browser windows above it (above the taskbar). 5.0.9: it starts
+# first, so it gets ready while everything else does (it used to start later, followed by a 0.3 second wait of its own)
+pkill -u "$(id -u)" -x openbox 2>/dev/null
+openbox --config-file /etc/nebulux/openbox.xml >/dev/null 2>&1 &
 xset s off -dpms s noblank 2>/dev/null
 mkdir -p "$HOME/Downloads"
 P="$HOME/.config/nebulux-browser"
@@ -29,11 +33,6 @@ GPU="--disable-gpu --disable-gpu-compositing"
 [ -f /etc/nebulux/use-gpu ] && GPU="--ignore-gpu-blocklist"
 export NX_BROWSER_FLAGS="$GPU"
 GPU0="$GPU"
-
-# the window manager: Nebulux OS underneath, real web browser windows above it (above the taskbar)
-pkill -u "$(id -u)" -x openbox 2>/dev/null
-openbox --config-file /etc/nebulux/openbox.xml >/dev/null 2>&1 &
-sleep 0.3
 
 # the system helper (Wi-Fi, Bluetooth, files, screens, sound, power) on 127.0.0.1:7777
 helper_up() { (echo >/dev/tcp/127.0.0.1/7777) 2>/dev/null; }
