@@ -3438,3 +3438,21 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .tm-eff{display:inline-flex;margin-left:6px;color:#22c55e;vertical-align:-1px}
 /* 5.0.8 Pointer trails: small pointers that fade behind the real one */
 .nx-trail{position:fixed;left:0;top:0;z-index:999997;pointer-events:none;width:12px;height:19px;opacity:0;background:#fff;clip-path:polygon(0 0,0 100%,28% 79%,46% 100%,60% 93%,43% 72%,78% 72%);filter:drop-shadow(0 0 1px #000);transition:opacity .12s linear;will-change:transform,opacity}
+/* 5.0.9 Settings: Back next to the page's name, the parts of the open page in the sidebar, and the settings that match a search */
+.s-main h1{display:flex;align-items:center;flex-wrap:wrap}
+.s-back{display:inline-grid;place-items:center;width:34px;height:34px;margin:0 10px 0 -6px;border-radius:8px;color:var(--txt);flex:none;transition:background .12s}
+.s-back:hover{background:var(--hover)}.s-back:active{transform:scale(.94)}
+.s-pts{margin:2px 0 6px}
+.s-pt{display:block;width:calc(100% - 40px);margin:0 0 1px 40px;padding:6px 12px;border-radius:6px;font-size:13px;text-align:left;color:var(--sub);position:relative;transition:background .12s,color .12s}
+.s-pt:hover{background:var(--hover);color:var(--txt)}
+.s-pt.on{color:var(--txt);font-weight:600}
+.s-pt.on::before{content:"";position:absolute;left:-2px;top:8px;bottom:8px;width:2px;border-radius:2px;background:var(--accent)}
+.s-sugg{margin-top:8px;padding-top:8px;border-top:1px solid var(--line)}
+.s-sgh{font-size:12px;font-weight:600;color:var(--sub);margin:0 12px 4px}
+.s-sg{display:flex;align-items:center;gap:12px;width:100%;padding:7px 12px;border-radius:6px;text-align:left;margin-bottom:1px}
+.s-sg:hover,.s-sg:focus-visible{background:var(--hover)}
+.s-sg>span:last-child{min-width:0}
+.s-sg b{display:block;font-weight:500;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-sg small{display:block;color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.s-sg mark{background:none;color:var(--accent);font-weight:700}
+@media (max-width:520px){.s-pts{display:none}.s-sugg{display:none}}

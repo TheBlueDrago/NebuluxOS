@@ -105,16 +105,97 @@
       // Ctrl + F or Ctrl + E: straight to "Find a setting"
       body.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && /^[fe]$/i.test(e.key)) { const s = body.querySelector(".s-search input"); if (s) { e.preventDefault(); e.stopPropagation(); s.focus(); s.select(); } } });
       let drawnPage = null; // 5.0.0: redrawing the same page keeps its scroll place (Apply, Reset, Clear...)
+      // 5.0.9: Back and Forward, like Settings on Windows and macOS: the arrow next to the page's name, Alt + Left and
+      // Alt + Right, and the mouse's side buttons
+      const hist = [], fwd = [];
+      const go = (to) => { if (!to || to === page) return; hist.push(page); if (hist.length > 40) hist.shift(); fwd.length = 0; page = to; };
+      const step = (back) => { const from = back ? hist : fwd, to = back ? fwd : hist; if (!from.length) return false; to.push(page); page = from.pop(); q = ""; qRaw = ""; draw(); const m = body.querySelector(".s-main"); if (m) m.scrollTop = 0; return true; };
+      win.goBack = () => step(true); win.goForward = () => step(false); // Alt + Left / Right and the keyboard's Back key (keys.js)
+      body.addEventListener("mouseup", (e) => { if (e.button === 3 || e.button === 4) step(e.button === 3); });
+      // 5.0.9: Find a setting finds the settings themselves too, not only their pages: every setting on every page with
+      // its name, what it says and the part of the page it's in (made the first time you search in this window)
+      let rowIndex = null;
+      const settingsIndex = () => {
+        if (rowIndex) return rowIndex;
+        const p = NX.prefs(), me = NX.me, out = [], tpl = document.createElement("template");
+        for (const pg of PAGES) {
+          if (pg.id === "home") continue;
+          try { tpl.innerHTML = pageHTML(pg.id, p, me); } catch (e) { continue; }
+          let sec = "";
+          tpl.content.querySelectorAll("h3, .s-row:not(.s-link), .s-hwt, .s-card > .s-rt, .s-card > button.btn[id], #s-res, #s-shellgpu, #s-appgpu, #s-mic").forEach((el) => {
+            if (el.tagName === "H3") { sec = el.textContent.trim(); return; }
+            if (el.tagName === "BUTTON") { const title = el.textContent.trim().replace(/\s+/g, " "); if (title && title.length < 40 && !out.some((x) => x.page === pg.id && x.title === title)) out.push({ page: pg.id, title, sub: "", sec, icon: (PAGES.find((x) => x.id === pg.id) || {}).icon || "settings" }); return; }
+            if (el.id) { for (const [title, sub] of LATE[el.id] || []) if (!out.some((x) => x.page === pg.id && x.title === title)) out.push({ page: pg.id, title, sub, sec, icon: el.id === "s-mic" ? "mic" : "display" }); return; }
+            const t = el.querySelector(".s-rt b, b"), title = t ? t.textContent.trim().replace(/\s+/g, " ") : "";
+            if (!title || title.length > 60 || out.some((x) => x.page === pg.id && x.title === title)) return;
+            const sm = el.querySelector(".s-rt small"), ri = el.querySelector("[data-ri]");
+            out.push({ page: pg.id, title, sub: sm ? sm.textContent.trim().replace(/\s+/g, " ") : "", sec, icon: ri ? ri.dataset.ri : (PAGES.find((x) => x.id === pg.id) || {}).icon || "settings" });
+          });
+        }
+        tpl.innerHTML = "";
+        return (rowIndex = out);
+      };
+      // settings that are filled in a moment after the page opens (they ask the computer first), so they can be found too
+      const LATE = {
+        "s-res": [["Display resolution", "How sharp things look. The recommended size fits this screen best"], ["Refresh rate", "How many times a second the picture changes. Higher is smoother"], ["Display orientation", "Turn the picture, for a screen standing on its side"]],
+        "s-shellgpu": [["Use the graphics chip for Nebulux OS", "Smoother windows, menus and see-through effects"]],
+        "s-appgpu": [["Use the graphics chip for apps", "Makes videos and games in apps smooth"]],
+        "s-mic": [["Microphone", "Which microphone to use"], ["Input volume", "How loud the microphone is"], ["Mute the microphone", ""], ["Test your microphone", "Speak and watch the bar move"]],
+      };
+      // other words people use for the same thing (font size finds Text size, mouse speed finds Mouse pointer speed)
+      const SYN = { font: "text", text: "font", fonts: "text", mouse: "pointer", pointer: "mouse cursor", cursor: "pointer", wallpaper: "background", wallpapers: "background", background: "wallpaper", gpu: "graphics", graphics: "gpu", wifi: "wi-fi", sound: "volume audio", volume: "sound", audio: "sound", screen: "display", display: "screen", monitor: "display screen", password: "pin", keyboard: "keys key", battery: "power", power: "battery", storage: "space disk", disk: "storage drive", colour: "color", colours: "color", alerts: "notifications", notifications: "alerts", mic: "microphone", microphone: "mic", bigger: "size", larger: "size", speed: "fast slow" };
+      const wordAt = (txt, x) => new RegExp("(^|[^a-z])" + x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).test(txt); // a whole word (or the start of one), so pin doesn't find typing
+      const has = (txt, w) => txt.includes(w) || (w.length > 3 && w.endsWith("s") && wordAt(txt, w.slice(0, -1))) || (SYN[w] || "").split(" ").some((x) => x && wordAt(txt, x));
+      const findSettings = (qq) => {
+        const ql = String(qq || "").trim().toLowerCase(), words = ql.split(/\s+/).filter((w) => w && !STOP.has(w));
+        if (ql.length < 2 || !words.length) return [];
+        return settingsIndex().map((r) => {
+          const t = r.title.toLowerCase(), all = (r.title + " " + r.sub + " " + r.sec).toLowerCase();
+          const s = t.startsWith(ql) ? 0 : t.includes(ql) ? 1 : words.every((w) => has(t, w)) ? 2 : all.includes(ql) ? 3 : words.every((w) => has(all, w)) ? 4 : 9;
+          return [r, s, words.filter((w) => has(t, w)).length];
+        }).filter((x) => x[1] < 9).sort((a, b) => a[1] - b[1] || b[2] - a[2]).map((x) => x[0]);
+      };
+      let hits = [];
+      const mark = (s, ql) => { const i = ql ? s.toLowerCase().indexOf(ql) : -1; return i < 0 ? NX.esc(s) : NX.esc(s.slice(0, i)) + "<mark>" + NX.esc(s.slice(i, i + ql.length)) + "</mark>" + NX.esc(s.slice(i + ql.length)); };
       const draw = () => {
         if (!PAGES.some((x) => x.id === page)) page = "home";
         const was = body.querySelector(".s-main"), keepY = was && drawnPage === page ? was.scrollTop : 0; // a page that doesn't exist (an old link, a typo) opens Home instead of failing
         const p = NX.prefs(), me = NX.me;
+        hits = q ? findSettings(q).slice(0, 8) : [];
         const nav = (q ? NX.settingsFind(PAGES.filter((x) => !x.under), q) : PAGES.filter((x) => !x.under)).map((x) => `<button class="s-nav ${x.id === page || (PAGES.find((y) => y.id === page) || {}).under === x.id ? "on" : ""}" data-p="${x.id}"><span class="s-ri s-ni" data-ri="${x.icon}">${NX.icon(x.icon, 15)}</span><span>${x.name}</span></button>`).join("");
         body.innerHTML = `<aside class="s-side"><div class="s-me" data-p="accounts">${NX.avatar(me, "av")}<span><b>${NX.esc(me.name)}</b><small>Local account</small></span></div>
-          <label class="s-search">${NX.icon("search", 16)}<input placeholder="Find a setting" value="${NX.esc(qRaw)}" aria-label="Find a setting"></label><nav>${nav || `<p class="s-none">No settings match.</p>`}</nav></aside>
-          <section class="s-main"><h1>${(() => { const pg = PAGES.find((x) => x.id === page); return pg.under ? `<button class="s-crumb" data-p="${pg.under}">${PAGES.find((x) => x.id === pg.under).name}</button><span class="s-crumbsep">${NX.icon("chevron", 14)}</span>${pg.name}` : pg.name; })()}</h1>${pageHTML(page, p, me)}</section>`;
-        if (keepY) body.querySelector(".s-main").scrollTop = keepY; drawnPage = page; wire();
+          <label class="s-search">${NX.icon("search", 16)}<input placeholder="Find a setting" value="${NX.esc(qRaw)}" aria-label="Find a setting"></label><nav>${nav || (hits.length ? "" : `<p class="s-none">No settings match.</p>`)}</nav>${hits.length ? `<div class="s-sugg" role="group" aria-label="Settings that match"><p class="s-sgh">Settings</p>${hits.map((r, i) => `<button class="s-sg" data-sg="${i}"><span class="s-ri s-ni" data-ri="${r.icon}">${NX.icon(r.icon, 15)}</span><span><b>${mark(r.title, q)}</b><small>${NX.esc((PAGES.find((x) => x.id === r.page) || {}).name || "")}${r.sec && r.sec !== r.title ? " \u203a " + NX.esc(r.sec) : ""}</small></span></button>`).join("")}</div>` : ""}</aside>
+          <section class="s-main"><h1>${hist.length ? `<button class="s-back" data-back aria-label="Back" title="Back (Alt + Left)"><svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path d="M13 8H3.6M7.6 3.4 3 8l4.6 4.6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ""}${(() => { const pg = PAGES.find((x) => x.id === page); return pg.under ? `<button class="s-crumb" data-p="${pg.under}">${PAGES.find((x) => x.id === pg.under).name}</button><span class="s-crumbsep">${NX.icon("chevron", 14)}</span>${pg.name}` : pg.name; })()}</h1>${pageHTML(page, p, me)}${related(page)}</section>`;
+        if (keepY) body.querySelector(".s-main").scrollTop = keepY; drawnPage = page; wire(); parts();
       };
+      // 5.0.9: the parts of a long page (System has Display, Sound, Power, Storage...) are listed under its name in the
+      // sidebar: click one to go straight there, and the one you're reading is marked as you scroll
+      // 5.0.9: Related settings at the bottom of a page, like Windows: other pages (and the part of them) that go with this one
+      const RELATED = {
+        system: [["brush", "Background and colors", "Wallpaper, dark or light, accent color", "personal", "Colors"], ["access", "Accessibility", "Text size, contrast and Narrator", "access", "Vision"], ["bt", "Bluetooth & devices", "Mouse, keyboard and printers", "devices"], ["info", "About", "Device specifications and the name of this PC", "about"]],
+        devices: [["sound", "Sound", "Volume, and which speakers or headphones play", "system", "Sound"], ["keyboard", "Accessibility keyboard", "Sticky keys, Filter keys and more", "access", "Keyboard"], ["time", "What keys do", "Caps Lock and other keys", "time", "What keys do"]],
+        network: [["bt", "Bluetooth", "Phones, headphones and other devices", "devices", "Bluetooth"], ["shield", "Privacy & security", "App permissions and security", "privacy"], ["restart", "Nebulux Update", "Updates come over the internet", "update"]],
+        personal: [["sun", "Display", "Brightness, night light and scale", "system", "Display"], ["access", "Contrast and text size", "Make things easier to see", "access", "Vision"], ["apps", "Default apps", "Which app opens each kind of file", "apps", "Default apps"]],
+        apps: [["display", "Storage", "Free up space", "system", "Storage"], ["shield", "App permissions", "Camera, microphone and location", "privacy", "App permissions"], ["restart", "Nebulux Update", "Updates for Nebulux OS and its apps", "update"]],
+        accounts: [["shield", "Privacy & security", "App permissions and activity", "privacy"], ["backup", "Back up", "Copy your files to a USB drive", "system", "Back up"]],
+        time: [["keyboard", "Keyboard", "Typing and keyboard settings", "devices", "Keyboard"], ["access", "Voice typing", "Speak instead of typing", "access", "Voice typing"]],
+        access: [["sun", "Display", "Brightness, night light and scale", "system", "Display"], ["mouse", "Mouse", "Pointer speed and buttons", "devices", "Mouse"], ["brush", "Colors", "Dark or light, accent color", "personal", "Colors"]],
+        privacy: [["user", "Sign-in options", "Your password", "accounts", "Sign-in options"], ["apps", "Installed apps", "What is on this computer", "apps", "Installed apps"], ["restart", "Nebulux Update", "Security updates", "update"]],
+        update: [["restart", "Recovery", "Reset settings and restore points", "system", "Recovery"], ["backup", "Back up", "Copy your files to a USB drive", "system", "Back up"], ["info", "About", "Which version this is", "about"]],
+        about: [["restart", "Nebulux Update", "Check for updates", "update"], ["display", "Storage", "How much space is left", "system", "Storage"]],
+      };
+      const related = (pg) => { const L = RELATED[pg]; if (!L) return ""; return `<h3 class="s-relh">Related settings</h3><div class="s-rel">${L.map(([ic, t, s, to, f]) => `<button class="s-row s-link" data-p="${to}"${f ? ` data-find="${NX.esc(f)}"` : ""}><span class="s-ri" data-ri="${ic}">${NX.icon(ic, 18)}</span><span class="s-rt"><b>${NX.esc(t)}</b>${s ? `<small>${NX.esc(s)}</small>` : ""}</span><span class="s-rc">${NX.icon("chevron", 14)}</span></button>`).join("")}</div>`; };
+      function parts() {
+        const on = body.querySelector(".s-side .s-nav.on"), main = body.querySelector(".s-main"); if (!on || !main || q) return;
+        const seen = new Set(), hs = [...main.querySelectorAll("h3:not(.s-relh)")].filter((h) => { const t = h.textContent.trim(); if (!t || seen.has(t) || !h.offsetParent) return false; seen.add(t); return true; });
+        if (hs.length < 3) return;
+        on.insertAdjacentHTML("afterend", `<div class="s-pts" role="group" aria-label="On this page">${hs.map((h, i) => `<button class="s-pt" data-sec="${i}">${NX.esc(h.textContent.trim())}</button>`).join("")}</div>`);
+        const subs = [...body.querySelectorAll(".s-side .s-pt")];
+        subs.forEach((b) => (b.onclick = () => { const h = hs[+b.dataset.sec]; if (!h) return; main.scrollTop += h.getBoundingClientRect().top - main.getBoundingClientRect().top - 12; spy(); }));
+        let raf = 0;
+        const spy = () => { raf = 0; const top = main.getBoundingClientRect().top; let cur = 0; hs.forEach((h, i) => { if (h.getBoundingClientRect().top - top <= 96) cur = i; }); if (main.scrollTop + main.clientHeight >= main.scrollHeight - 4) cur = hs.length - 1; subs.forEach((b, i) => b.classList.toggle("on", i === cur)); };
+        main.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(spy); }, { passive: true }); spy();
+      }
       function pageHTML(pg, p, me) {
         if (pg === "home") {
           const net = NX.online(), bt = p.bt && !p.airplane;
@@ -512,7 +593,7 @@
       async function fillMic() {
         const box = q$("#s-mic"); if (!box) return; let m;
         try { m = await NX.api("GET", "/mic"); } catch (e) { box.innerHTML = `<p class="s-note">${NX.esc(e.message)}</p>`; return; }
-        if (!q$("#s-mic")) return;
+        if (q$("#s-mic") !== box) return; // 5.0.9: the page was drawn again while waiting (typing in Find a setting): that drawing fills its own
         if (!m.inputs.length) { box.innerHTML = `<p class="s-note">No microphone found. Plug one in, or use a headset with a microphone.</p>`; return; }
         box.innerHTML = `${m.inputs.length > 1 ? `<div class="s-microw"><span>Microphone</span><select class="s-sel" id="s-micsel" aria-label="Microphone">${m.inputs.map((i) => `<option value="${NX.esc(i.id)}" ${i.active ? "selected" : ""}>${NX.esc(i.label)}</option>`).join("")}</select></div>` : `<div class="s-microw"><span>Microphone</span><b>${NX.esc(m.inputs[0].label)}</b></div>`}
           <div class="s-microw"><span>Input volume</span><input type="range" class="sl" id="s-micvol" min="0" max="150" step="5" value="${m.volume}" aria-label="Input volume"><b class="s-micv">${m.volume}%</b></div>
@@ -664,10 +745,21 @@
         if (NX.native) wireHW();
         const scb = body.querySelector("#s-security"); if (scb) scb.onclick = () => NX.open("security");
         const cr = body.querySelector("#s-clearrecent"); if (cr) cr.onclick = () => { NX.setData("recent-files", []); NX.toast("Recently opened files cleared."); draw(); };
-        body.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { page = b.dataset.p; draw(); body.querySelector(".s-main").scrollTop = 0; }));
+        body.querySelectorAll("[data-p]").forEach((b) => (b.onclick = () => { const to = b.dataset.p, f = b.dataset.find; go(to); draw(); body.querySelector(".s-main").scrollTop = 0; if (f) setTimeout(() => flashRow({ title: f, page: to }), 40); }));
         const si = body.querySelector(".s-search input"); si.oninput = () => { qRaw = si.value; q = si.value.trim().toLowerCase(); const pos = si.selectionStart; draw(); const n = body.querySelector(".s-search input"); n.focus(); n.setSelectionRange(pos, pos); };
         // Enter: go to the first page that matches, pointing at the setting
-        si.onkeydown = (e) => { if (e.key !== "Enter" || !q) return; const b = body.querySelector(".s-side nav [data-p]"); if (!b) return; e.preventDefault(); const found = q; page = b.dataset.p; q = ""; qRaw = ""; draw(); setTimeout(() => flashFind && flashFind(found), 40); };
+        si.onkeydown = (e) => {
+          // the Down arrow goes into the list of matches
+          if (e.key === "ArrowDown") { const f = body.querySelector(".s-side nav [data-p], .s-sg"); if (f) { e.preventDefault(); e.stopPropagation(); f.focus(); } return; } // (stopped here, so the OS-wide arrow keys do not move it again)
+          if (e.key === "Escape" && q) { e.preventDefault(); e.stopPropagation(); q = ""; qRaw = ""; draw(); body.querySelector(".s-search input").focus(); return; }
+          if (e.key !== "Enter" || !q) return; const b = body.querySelector(".s-side nav [data-p]"); if (!b) { const s0 = body.querySelector(".s-sg"); if (s0) { e.preventDefault(); s0.click(); } return; } e.preventDefault(); const found = q; go(b.dataset.p); q = ""; qRaw = ""; draw(); setTimeout(() => flashFind && flashFind(found), 40); };
+        body.querySelectorAll(".s-sg").forEach((b) => (b.onclick = () => { const r = hits[+b.dataset.sg]; if (!r) return; go(r.page); q = ""; qRaw = ""; draw(); body.querySelector(".s-main").scrollTop = 0; setTimeout(() => flashRow(r), 40); }));
+        { const bk = body.querySelector("[data-back]"); if (bk) bk.onclick = () => step(true); }
+        // Up and Down move along the sidebar, like a list
+        body.querySelector(".s-side").onkeydown = (e) => {
+          if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return; const L = [...body.querySelectorAll(".s-side nav [data-p], .s-side .s-pt, .s-side .s-sg")], i = L.indexOf(e.target); if (i < 0) return; // (not the search box: it has its own Down)
+          e.preventDefault(); e.stopPropagation(); if (e.key === "ArrowUp" && i === 0) { body.querySelector(".s-search input").focus(); return; } const n = L[i + (e.key === "ArrowDown" ? 1 : -1)]; if (n) n.focus();
+        };
         // switches and lists say which setting they are (for the keyboard and Narrator)
         body.querySelectorAll(".s-row").forEach((r) => { const t = r.querySelector(".s-rt b"); if (!t) return; r.querySelectorAll(".s-rc input[type=checkbox], .s-rc select").forEach((c) => { if (!c.getAttribute("aria-label")) c.setAttribute("aria-label", t.textContent); if (c.type === "checkbox") c.setAttribute("role", "switch"); }); });
         body.querySelectorAll("[data-pref]").forEach((inp) => {
@@ -839,7 +931,17 @@
         if (!hit) return; hit.scrollIntoView({ block: "center" }); hit.classList.remove("s-found"); void hit.offsetWidth; hit.classList.add("s-found"); setTimeout(() => hit.classList.remove("s-found"), 2600);
         const c = hit.querySelector("input, select, button"); if (c) try { c.focus({ preventScroll: true }); } catch (e) { /* fine */ }
       };
-      win.onopts = (o) => { if (o.page) { page = o.page; draw(); } if (o.find) setTimeout(() => flashFind(o.find), 60); };
+      // a setting picked from the matches: that exact setting, by its name (or the part of the page with that name)
+      const flashRow = (r, tries = 0) => {
+        const m = body.querySelector(".s-main"); if (!m) return; const same = (el) => el && el.textContent.trim().replace(/\s+/g, " ") === r.title;
+        const hit = [...m.querySelectorAll(".s-row")].find((x) => same(x.querySelector(".s-rt b"))) || [...m.querySelectorAll(".s-card > .s-rt")].map((x) => x.parentElement).find((x) => same(x.querySelector(".s-rt b")))
+          || [...m.querySelectorAll(".s-hwt")].map((x) => x.closest(".s-card") || x).find((x) => same(x.querySelector(".s-hwt b"))) || [...m.querySelectorAll(".s-microw")].find((x) => same(x.querySelector("span")) || same(x.querySelector("button"))) || ((b) => b && b.closest(".s-card"))([...m.querySelectorAll(".s-card > button.btn")].find(same)) || [...m.querySelectorAll("h3")].find(same);
+        if (!hit) { if (tries < 12 && page === r.page) setTimeout(() => flashRow(r, tries + 1), 150); else flashFind(r.title); return; } // a setting that is still being filled in gets a moment
+        if (hit.tagName === "H3") { m.scrollTop += hit.getBoundingClientRect().top - m.getBoundingClientRect().top - 12; return; } // a part of the page: it goes to the top
+        hit.scrollIntoView({ block: "center" }); hit.classList.remove("s-found"); void hit.offsetWidth; hit.classList.add("s-found"); setTimeout(() => hit.classList.remove("s-found"), 2600);
+        const c = hit.querySelector && hit.querySelector("input, select, button"); if (c) try { c.focus({ preventScroll: true }); } catch (e) { /* fine */ }
+      };
+      win.onopts = (o) => { if (o.page) { go(o.page); draw(); } if (o.find) setTimeout(() => flashFind(o.find), 60); };
       if (opts.find) setTimeout(() => flashFind(opts.find), 120);
       const onDisp = () => { if (page === "system") { fillScreens(); fillAudio(); } }; document.addEventListener("nx:display", onDisp);
       const onPref = () => { if (document.activeElement && document.activeElement.type === "range" && body.contains(document.activeElement)) return; };

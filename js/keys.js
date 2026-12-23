@@ -307,7 +307,12 @@
     if (e.defaultPrevented) return;
     const key = e.key, low = key.toLowerCase(), c = e.ctrlKey && !e.metaKey && !e.altKey, t = e.target, ed = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
     if (key === "F5" || (c && low === "r")) { e.preventDefault(); const w = active(); if (w && w.refresh) w.refresh(); return; }
-    if (key === "F11" || key === "F7" || key === "BrowserBack" || key === "BrowserForward" || key === "BrowserRefresh" || (e.altKey && !e.ctrlKey && (key === "ArrowLeft" || key === "ArrowRight" || key === "Home"))) { e.preventDefault(); return; }
+    if (key === "F11" || key === "F7" || key === "BrowserBack" || key === "BrowserForward" || key === "BrowserRefresh" || (e.altKey && !e.ctrlKey && (key === "ArrowLeft" || key === "ArrowRight" || key === "Home"))) {
+      e.preventDefault(); // 5.0.9: an app with pages (Settings) goes back and forward with these, wherever you are in its window
+      const w = active(), b = key === "BrowserBack" || (e.altKey && key === "ArrowLeft"), f = key === "BrowserForward" || (e.altKey && key === "ArrowRight");
+      if (w && !e.metaKey && (b || f) && (b ? w.goBack : w.goForward)) (b ? w.goBack : w.goForward)();
+      return;
+    }
     if (c && low === "s") { e.preventDefault(); const w = active(); if (w && w.save) w.save(); return; } // Ctrl + S saves in Notepad and Paint
     if (c && low === "p") { e.preventDefault(); const w = active(); if (w && w.print) w.print(); return; } // Ctrl + P prints in Notepad and Photos
     if (c && ["o", "j", "h", "d", "e", "k", "l"].includes(low)) { e.preventDefault(); return; }
