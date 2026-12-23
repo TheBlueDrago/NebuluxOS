@@ -1,5 +1,5 @@
-// Google is the search engine in every web window of Nebulux OS. The browser engine comes from Debian with DuckDuckGo
-// chosen; a newly written USB has a rule for it (/etc/chromium/policies/managed/nebulux.json), but a USB that updated
+// Google is the search engine in every web window of Nebulux OS. The browser engine comes from Debian with another
+// search engine chosen; a newly written USB has a rule for it (/etc/chromium/policies/managed/nebulux.json), but a USB that updated
 // itself keeps its old system files, so the choice is also written into each browser profile before it opens.
 "use strict";
 const fs = require("fs"), path = require("path");
