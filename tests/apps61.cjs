@@ -532,7 +532,7 @@ async function part(b, name, fn) {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
     const cdp = await p.target().createCDPSession(), tag = "t" + Date.now(); let n = 0, mode = "hang";
     cdp.on("Fetch.requestPaused", (e) => { n++; if (n === 1 && mode === "hang") return; if (n === 1) return cdp.send("Fetch.failRequest", { requestId: e.requestId, errorReason: "Failed" }).catch(() => {}); cdp.send("Fetch.continueRequest", { requestId: e.requestId }).catch(() => {}); });
-    await cdp.send("Fetch.enable", { patterns: [{ urlPattern: "*img/wall-1[35].jpg?" + tag + "*", requestStage: "Request" }] });
+    await cdp.send("Fetch.enable", { patterns: ["13", "15"].map((i) => ({ urlPattern: "*img/wall-" + i + ".jpg*" + tag + "*", requestStage: "Request" })) }); // (in these patterns * is any text, ? is one letter, and there are no [ ] sets)
     const W = () => p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--wall").trim());
     await p.evaluate(() => { NX.closeAll(); window.__wu = NX.wallpaperURL; }); await wait(400);
     const before = await W();
