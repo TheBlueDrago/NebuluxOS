@@ -212,6 +212,11 @@
   });
   // settings changes reach the hardware (a short wait so dragging a slider doesn't flood the system)
   const later = {}; const soon = (k, fn) => { clearTimeout(later[k]); later[k] = setTimeout(fn, 120); };
+  // 5.0.9: Battery saver lowers the screen's brightness by a third while it's on (Settings, System, Power & battery, on unless
+  // turned off) and puts it back when it goes off. The brightness you set (the slider) stays what it was.
+  NX.saverDims = () => !!(NX.me && NX.saverOn && NX.saverOn() && NX.prefs().saverDim !== false);
+  NX.screenBright = () => { const b = +NX.prefs().brightness, v = b >= 0 ? b : 100; return NX.saverDims() ? Math.max(10, Math.round(v * 0.7)) : v; };
+  let sentBright = null; const sendBright = (always) => { const v = NX.screenBright(); if (!always && v === sentBright) return; sentBright = v; NX.api("POST", "/brightness", { brightness: v }).catch(() => {}); };
   let syncing = false;
   document.addEventListener("nx:prefs", (e) => {
     if (!NX.me || syncing) return; const k = e.detail, p = NX.prefs();
@@ -220,7 +225,8 @@
     if (k === "kbDelay" || k === "kbRate") soon("keyrep", () => NX.api("POST", "/keyrepeat", { delay: p.kbDelay != null ? p.kbDelay : 2, rate: p.kbRate != null ? p.kbRate : 8 }).catch(() => {}));
     if (k === "tpTap" || k === "tpNatural") soon("touchpad", () => NX.api("POST", "/touchpad", { tap: p.tpTap !== false, natural: p.tpNatural !== false }).catch(() => {}));
     if (k === "volume") soon(k, () => NX.api("POST", "/volume", { volume: p.volume }).catch(() => {}));
-    if (k === "brightness" && NX.hw.brightness) soon(k, () => NX.api("POST", "/brightness", { brightness: p.brightness }).catch(() => {}));
+    if (k === "brightness" && NX.hw.brightness) soon(k, () => sendBright(true));
+    if (["battery", "saver", "saverAuto", "saverAt", "saverDim"].includes(k) && NX.hw.brightness) soon("brightness", () => sendBright(false));
     if (k === "wifi") soon(k, () => NX.api("POST", "/wifi/radio", { on: p.wifi }).catch((er) => NX.toast(er.message)));
     if (k === "bt") soon(k, () => NX.api("POST", "/bt/power", { on: p.bt }).catch((er) => NX.toast(er.message)));
   });
@@ -249,7 +255,7 @@
   if (NX.native) { document.addEventListener("nx:signin", () => setTimeout(NX.spaceCheck, 20000)); setInterval(NX.spaceCheck, 30 * 60000); }
   // at sign-in: your volume goes to the speakers, and the Wi-Fi and Bluetooth switches show the real state
   document.addEventListener("nx:signin", async () => {
-    try { const b = await NX.api("GET", "/brightness"); NX.hw.brightness = b.brightness != null; if (NX.hw.brightness) NX.api("POST", "/brightness", { brightness: NX.prefs().brightness }).catch(() => {}); } catch (e) { NX.hw.brightness = false; }
+    try { const b = await NX.api("GET", "/brightness"); NX.hw.brightness = b.brightness != null; if (NX.hw.brightness) sendBright(true); } catch (e) { NX.hw.brightness = false; }
     NX.api("POST", "/volume", { volume: NX.prefs().volume }).catch(() => {});
     // (5.0.9: the keyboard goes first: setting a keyboard puts key repeat, Mouse keys and Filter keys back to how they start)
     const kbDone = (async () => { try { if (NX.kbLang) await NX.kbLang.apply(); else if (NX.prefs().keyboard) await NX.api("POST", "/keyboard", { layout: NX.prefs().keyboard }); } catch (e) { /* it shows its own message */ } })(); // (4.10.1: all of this person's keyboards)

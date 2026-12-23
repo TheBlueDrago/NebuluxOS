@@ -528,6 +528,32 @@ async function part(b, name, fn) {
     ok(fz === "system", "finding energy saver opens System", fz);
     await p.evaluate(() => { NX.setPref("saverAuto", undefined); NX.setPref("saverAt", undefined); NX.setPref("saver", false); NX.closeAll(); }); await set(76); await wait(600);
   });
+  await part(b, "Battery saver lowers the screen brightness, and puts it back", async (p) => {
+    const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(100); } return false; };
+    const set = (pc, ch) => p.evaluate((pc, ch) => { NX.battery = { present: true, percent: pc, charging: !!ch, minutes: 90 }; document.dispatchEvent(new CustomEvent("nx:prefs", { detail: "battery" })); }, pc, ch);
+    const screen = (v) => until((v) => NX.api("GET", "/brightness").then((r) => r.brightness === v), 4000, v);
+    const shown = () => p.evaluate(() => NX.api("GET", "/brightness").then((r) => r.brightness));
+    await p.evaluate(() => { NX.closeAll(); NX.setPref("saver", false); NX.setPref("saverAuto", undefined); NX.setPref("saverAt", undefined); NX.setPref("saverDim", undefined); NX.setPref("brightness", 80); });
+    await set(76);
+    ok(await p.evaluate(() => NX.hw.brightness === true) && await screen(80), "the screen's brightness can be changed here, and it is 80%", await shown());
+    await set(15);
+    ok(await p.evaluate(() => NX.saverOn()) && await screen(56), "at 15% Battery saver comes on and the screen goes a third darker (80% to 56%)", await shown());
+    ok(await p.evaluate(() => NX.prefs().brightness === 80), "while the brightness you set stays 80%");
+    await p.evaluate(() => NX.open("settings", { page: "system" }));
+    const T = '.win[data-app=settings]:not(.closing) input[data-pref="saverDim"]';
+    ok(await until((S) => { const t = document.querySelector(S); return !!t && t.checked && /Lower the screen brightness with Battery saver/.test(t.closest(".s-row, .row, div").parentElement.textContent); }, 8000, T), "Power & battery has Lower the screen brightness with Battery saver, on at first");
+    await p.evaluate((S) => document.querySelector(S).click(), T);
+    ok(await p.evaluate(() => NX.prefs().saverDim === false) && await screen(80), "turned off, the screen goes back to 80% though Battery saver stays on", await shown());
+    await p.evaluate(() => NX.setPref("saverDim", true));
+    ok(await screen(56), "turned on again, it is darker again", await shown());
+    await p.evaluate(() => NX.setPref("brightness", 50));
+    ok(await screen(35), "moving the brightness slider while Battery saver is on: a third below the new level (50% to 35%)", await shown());
+    await set(15, true);
+    ok(await p.evaluate(() => !NX.saverOn()) && await screen(50), "plugged in, Battery saver goes off and the brightness is back to 50%", await shown());
+    const fz = await p.evaluate(() => { const P = NX.settingsPages.filter((x) => !x.under && x.id !== "home"); return (NX.settingsFind(P, "dim the screen with battery saver")[0] || {}).id; });
+    ok(fz === "system", "finding dim the screen with battery saver opens System", fz);
+    await p.evaluate(() => { NX.setPref("saverDim", undefined); NX.setPref("saverAuto", undefined); NX.setPref("saverAt", undefined); NX.setPref("saver", false); NX.setPref("brightness", 80); NX.closeAll(); }); await set(76); await wait(600);
+  });
   await part(b, "The background never goes blank when a new picture is slow or fails to arrive", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(150); } return false; };
     const cdp = await p.target().createCDPSession(), tag = "t" + Date.now(); let n = 0, mode = "hang";
