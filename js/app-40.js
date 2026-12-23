@@ -704,7 +704,7 @@ NX.lookOn40 = (t) => { const p = NX.prefs(); return p.wallpaper === t.wall && p.
   };
   addEventListener("pointermove", (e) => {
     const dw = document.documentElement.classList.contains("nx-drag") && document.querySelector(".win.dragging");
-    if (!dw || innerWidth < 700) { if (bar) bar.classList.remove("show", "near"); hot = null; return; }
+    if (!dw || innerWidth < 700 || (NX.me && (NX.prefs().snapOn === false || NX.prefs().snapTop === false))) { if (bar) bar.classList.remove("show", "near"); hot = null; return; }
     id = dw.dataset.app; if (!bar) make();
     bar.classList.toggle("show", e.clientY < 120); bar.classList.toggle("near", e.clientY < 70);
     hot = null; bar.querySelectorAll("i").forEach((z) => { const r = z.getBoundingClientRect(), on = bar.classList.contains("near") && e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom; z.classList.toggle("hot", on); if (on) hot = z; });

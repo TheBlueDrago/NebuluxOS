@@ -687,6 +687,8 @@ module.exports = function more({ api, run, FAKE, event }) {
     "eDP-1": { cur: "1920x1080@60", rot: "normal", list: [["1920x1080", [60, 48], true], ["1680x1050", [60]], ["1600x900", [60]], ["1366x768", [60]], ["1280x720", [60]], ["1024x768", [60]]] },
     "HDMI-1": { cur: "3840x2160@60", rot: "normal", list: [["3840x2160", [60, 30], true], ["2560x1440", [60]], ["1920x1080", [120, 60, 50]], ["1280x720", [60]]] },
   };
+  // (tests) "start over" puts the made-up screens back as they came, so a test run that stopped partway can't spoil the next one
+  if (FAKE) { const first = JSON.stringify(fakeModes), was = api["POST /fake/reset"]; api["POST /fake/reset"] = async (b) => { const r = was ? await was(b) : { ok: true }; Object.assign(fakeModes, JSON.parse(first)); try { fs.rmSync(DISPF, { force: true }); } catch (e) { /* not there */ } return r; }; }
   function modesOf(out) {
     const L = []; let cur = null, rot = "normal";
     const head = new RegExp("^" + out.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + " connected(?: primary)?(?: \\d+x\\d+\\+\\d+\\+\\d+)? ?(left|right|inverted|normal)? ?\\(");

@@ -167,11 +167,11 @@
       if (lastDl === null) lastDl = dls.reduce((m, x) => Math.max(m, x.seq), 0);
       else for (const x of dls) if (x.seq > lastDl) { lastDl = x.seq; const f = { name: x.name, path: x.path, dir: false }; NX.toast("Downloaded " + x.name + ". Click here to open it.", () => (/\.(zip|tar|gz|tgz|xz|bz2|7z|rar|deb|rpm|appimage|iso|img|bin|dmg|apk|jar)$/i.test(x.name) ? NX.open("files", { path: x.path.slice(0, x.path.length - x.name.length - 1) }) : NX.openFile(f))); document.dispatchEvent(new CustomEvent("nx:download", { detail: f })); }
       const d = await NX.api("POST", "/display/get", { probe: false });
-      const ext = d.ext || null;
+      const ext = d.ext || null; NX.dupNow = !!ext && d.mode === "mirror"; // (5.0.9: the screen is duplicated: notifications wait)
       if (lastExt !== null || ext) {
         if (ext && ext !== lastExt && d.mode === "internal") { // your last choice, or the same picture on both (like Windows)
           const m = NX.data("tv-mode", "mirror");
-          try { await NX.api("POST", "/display/set", { mode: m, side: NX.data("tv-side", "right") }); NX.toast(m === "extend" ? "A TV or monitor is connected and gives you extra room. Nebulux + Shift + Left or Right moves an app there." : m === "external" ? "A TV or monitor is connected, and Nebulux OS shows on it only." : "A TV or monitor is connected and shows the same picture. Change it in Settings > System."); } catch (e) { NX.toast(e.message); }
+          try { const dr = await NX.api("POST", "/display/set", { mode: m, side: NX.data("tv-side", "right") }); NX.toast(m === "extend" ? "A TV or monitor is connected and gives you extra room. Nebulux + Shift + Left or Right moves an app there." : m === "external" ? "A TV or monitor is connected, and Nebulux OS shows on it only." : "A TV or monitor is connected and shows the same picture. Change it in Settings > System."); NX.dupNow = !!(dr && dr.ext) && dr.mode === "mirror"; } catch (e) { NX.toast(e.message); }
         } else if (ext && ext !== lastExt) NX.toast("A TV or monitor is connected. Choose how to use it in Settings > System.");
         if (!ext && lastExt) { NX.toast("The TV or monitor was unplugged."); NX.api("POST", "/display/set", { mode: "internal" }).catch(() => {}); }
         if (ext !== lastExt) document.dispatchEvent(new CustomEvent("nx:display"));
@@ -251,14 +251,17 @@
   document.addEventListener("nx:signin", async () => {
     try { const b = await NX.api("GET", "/brightness"); NX.hw.brightness = b.brightness != null; if (NX.hw.brightness) NX.api("POST", "/brightness", { brightness: NX.prefs().brightness }).catch(() => {}); } catch (e) { NX.hw.brightness = false; }
     NX.api("POST", "/volume", { volume: NX.prefs().volume }).catch(() => {});
-    if (NX.kbLang) NX.kbLang.apply(); else if (NX.prefs().keyboard) NX.api("POST", "/keyboard", { layout: NX.prefs().keyboard }).catch(() => {}); // (4.10.1: all of this person's keyboards)
+    // (5.0.9: the keyboard goes first: setting a keyboard puts key repeat, Mouse keys and Filter keys back to how they start)
+    const kbDone = (async () => { try { if (NX.kbLang) await NX.kbLang.apply(); else if (NX.prefs().keyboard) await NX.api("POST", "/keyboard", { layout: NX.prefs().keyboard }); } catch (e) { /* it shows its own message */ } })(); // (4.10.1: all of this person's keyboards)
     // the time zone, looked up once each start when Set time zone automatically is on
     if (NX.prefs().tzAuto !== false && !tzDone) { tzDone = true; setTimeout(() => NX.api("POST", "/timezone", { detect: true }).catch(() => { tzDone = false; }), 3000); }
     NX.api("POST", "/mouse", { speed: NX.prefs().mouse, left: !!NX.prefs().mouseLeft }).catch(() => {});
     NX.api("POST", "/touchpad", { tap: NX.prefs().tpTap !== false, natural: NX.prefs().tpNatural !== false }).catch(() => {});
-    if (NX.prefs().kbDelay != null || NX.prefs().kbRate != null) NX.api("POST", "/keyrepeat", { delay: NX.prefs().kbDelay != null ? NX.prefs().kbDelay : 2, rate: NX.prefs().kbRate != null ? NX.prefs().kbRate : 8 }).catch(() => {}); // 5.0.2: only once someone changed it
-    NX.api("POST", "/mousekeys", { on: !!NX.prefs().mouseKeys }).catch(() => {}); // 4.10.1: each account has its own
-    { const q = NX.prefs(); if (q.filterKeys || NX.get("fk-was", false)) NX.api("POST", "/filterkeys", { on: !!q.filterKeys, hold: q.filterHold != null ? +q.filterHold : 500, bounce: q.filterBounce !== false }).then(() => NX.set("fk-was", !!q.filterKeys)).catch(() => {}); } // (and Filter keys)
+    kbDone.then(() => {
+      if (NX.prefs().kbDelay != null || NX.prefs().kbRate != null) NX.api("POST", "/keyrepeat", { delay: NX.prefs().kbDelay != null ? NX.prefs().kbDelay : 2, rate: NX.prefs().kbRate != null ? NX.prefs().kbRate : 8 }).catch(() => {}); // 5.0.2: only once someone changed it
+      NX.api("POST", "/mousekeys", { on: !!NX.prefs().mouseKeys }).catch(() => {}); // 4.10.1: each account has its own
+      { const q = NX.prefs(); if (q.filterKeys || NX.get("fk-was", false)) NX.api("POST", "/filterkeys", { on: !!q.filterKeys, hold: q.filterHold != null ? +q.filterHold : 500, bounce: q.filterBounce !== false }).then(() => NX.set("fk-was", !!q.filterKeys)).catch(() => {}); } // (and Filter keys)
+    });
     try {
       const [w, b] = await Promise.all([NX.api("GET", "/wifi").catch(() => null), NX.api("GET", "/bt").catch(() => null)]);
       syncing = true;

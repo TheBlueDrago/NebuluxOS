@@ -49,6 +49,8 @@ module.exports = function ({ api, run, FAKE, event }) {
   const pyFile = () => { const f = path.join(os.tmpdir(), "nebulux-voicetype.py"); fs.writeFileSync(f, PY); return f; };
   const S = { vt: null, cap: null, va: null }; const NAME = { vt: "Voice typing", cap: "Live captions", va: "Voice access" }; let typing = Promise.resolve();
   const stop = (k) => { const c = S[k]; if (!c) return; S[k] = null; for (const p of [c.mic, c.py]) try { p.kill("SIGTERM"); } catch (e) { /* gone */ } clearTimeout(c.quiet); clearTimeout(c.fakeT); event({ [k]: { on: false } }); };
+  // (tests) "start over" stops voice typing, Live captions and voice access, so a test run that stopped partway can't leave one listening
+  if (FAKE) { const was = api["POST /fake/reset"]; api["POST /fake/reset"] = async (b) => { const r = was ? await was(b) : { ok: true }; for (const k of Object.keys(S)) stop(k); return r; }; }
   // turns the engine's lower-case words into a sentence: a capital at the start, and "period", "comma"... as marks
   const shape = (t, first, words, tidy) => {
     t = String(t || "").trim(); if (!t) return "";

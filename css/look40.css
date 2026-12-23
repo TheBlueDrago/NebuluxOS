@@ -3456,3 +3456,12 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .s-sg small{display:block;color:var(--sub);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .s-sg mark{background:none;color:var(--accent);font-weight:700}
 @media (max-width:520px){.s-pts{display:none}.s-sugg{display:none}}
+/* 5.0.9: Start layout (Settings > Personalization > Start): Pinned is 4, 3 or 2 rows tall */
+#start .sm-pins .sm-grid{min-height:calc(90px * var(--sm-rows, 3) + 8px)}
+@media (max-width:700px){#start .sm-pins .sm-grid{min-height:0}}
+
+/* 5.0.9: the message on the lock screen, and the text box for it in Settings */
+#lock .lk-msg{position:absolute;left:50%;bottom:92px;transform:translateX(-50%);max-width:min(560px,86vw);padding:8px 16px;border-radius:12px;background:rgba(0,0,0,.4);color:#fff;font-size:15px;line-height:1.35;text-align:center;text-shadow:0 1px 2px rgba(0,0,0,.5);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);overflow-wrap:anywhere;z-index:3;pointer-events:none}
+#lock .lk-msg[hidden]{display:none}
+.s-txt{width:260px;max-width:100%;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:13px;outline:0}
+.s-txt:focus{border-color:var(--accent,#3b82f6)}

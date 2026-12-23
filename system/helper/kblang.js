@@ -50,6 +50,22 @@ module.exports = ({ api, run, FAKE, event }) => {
     p.stdout.on("data", (c) => { buf += c; let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); try { const o = JSON.parse(l); if (o.error) why = "no " + o.error; if (typeof o.group === "number") { heard = true; group = o.group; event({ kb: { group, layouts } }); } } catch (e) { /* not a line */ } } });
     p.on("exit", () => { if (w !== p) return; w = null; if (layouts.length > 1 && tries++ < 5) setTimeout(watch, 3000); });
   }
+  // 5.0.9: setting a keyboard (setxkbmap) puts the X keyboard's own settings back to how they start, so Mouse keys,
+  // Filter keys and the key repeat delay and speed went off each time a keyboard was added. Read them first, put them back after.
+  const keepKeys = async () => {
+    const q = await run("xkbset", ["q"], 4000), x = await run("xset", ["q"], 4000), s = q.ok ? q.out : "", t = x.ok ? x.out : "";
+    const mk = /Mouse-Keys = On/i.test(s), sl = /Slow-Keys = On/i.test(s), bo = /Bounce-Keys = On/i.test(s);
+    const num = (re, d) => { const m = re.exec(s); return m && +m[1] > 0 && +m[1] <= 5000 ? m[1] : d; };
+    const slD = num(/Slow-Keys Delay = (\d+)/i, "500"), boD = num(/Debounce Delay = (\d+)/i, "500");
+    const rep = /auto repeat delay:\s*(\d+)\s+repeat rate:\s*(\d+)/i.exec(t);
+    return async () => {
+      if (mk) { await run("xkbset", ["m"], 4000); await run("xkbset", ["exp", "-m"], 4000); await run("xkbset", ["ma", "60", "16", "40", "30", "0"], 4000); }
+      if (sl) await run("xkbset", ["sl", slD], 4000);
+      if (bo) await run("xkbset", ["bo", boD], 4000);
+      if (sl || bo) await run("xkbset", ["exp", ...(sl ? ["-sl"] : []), ...(bo ? ["-bo"] : [])], 4000);
+      if (rep) await run("xset", ["r", "rate", rep[1], rep[2]], 4000);
+    };
+  };
   // one keyboard, or several: the first is the main one; Alt + Shift goes round them
   const base = api["POST /keyboard"];
   api["POST /keyboard"] = async (b) => {
@@ -59,7 +75,7 @@ module.exports = ({ api, run, FAKE, event }) => {
     if (FAKE) { if (base) await base.call(api, { layout: L[0] }); event({ kb: { group, layouts } }); return { ok: true, layouts }; } // (the pretend computer keeps the main one, as before)
     const lay = L.map((k) => k.split("-")[0]).join(","), vars = L.map((k) => k.split("-")[1] || "").join(",");
     const args = ["-layout", lay, ...(vars.replace(/,/g, "") ? ["-variant", vars] : []), "-option", "", ...(L.length > 1 ? ["-option", "grp:alt_shift_toggle"] : []), ...opts.flatMap((o) => ["-option", o])];
-    const r = await run("setxkbmap", args, 6000); if (!r.ok) throw new Error("That keyboard layout couldn't be set.");
+    const back = await keepKeys(), r = await run("setxkbmap", args, 6000); await back(); if (!r.ok) throw new Error("That keyboard layout couldn't be set.");
     stopWatch(); watch(); event({ kb: { group, layouts } });
     return { ok: true, layouts };
   };
@@ -68,7 +84,7 @@ module.exports = ({ api, run, FAKE, event }) => {
     opts = o; if (Array.isArray(b.layouts)) { const L = b.layouts.map(String).filter(ok).slice(0, 4); if (L.length) layouts = L; }
     if (FAKE) { event({ kb: { group, layouts, options: opts } }); return { ok: true, options: opts }; }
     const lay = layouts.map((k) => k.split("-")[0]).join(","), vars = layouts.map((k) => k.split("-")[1] || "").join(",");
-    const r = await run("setxkbmap", ["-layout", lay, ...(vars.replace(/,/g, "") ? ["-variant", vars] : []), "-option", "", ...(layouts.length > 1 ? ["-option", "grp:alt_shift_toggle"] : []), ...opts.flatMap((x) => ["-option", x])], 6000);
+    const back = await keepKeys(), r = await run("setxkbmap", ["-layout", lay, ...(vars.replace(/,/g, "") ? ["-variant", vars] : []), "-option", "", ...(layouts.length > 1 ? ["-option", "grp:alt_shift_toggle"] : []), ...opts.flatMap((x) => ["-option", x])], 6000); await back();
     if (!r.ok) throw new Error("The keys couldn't be changed.");
     stopWatch(); watch(); return { ok: true, options: opts };
   };

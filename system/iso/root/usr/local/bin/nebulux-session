@@ -49,9 +49,11 @@ pkill -u "$(id -u)" -x bt-agent 2>/dev/null
 ( while true; do bt-agent --capability=NoInputNoOutput >/dev/null 2>&1; sleep 5; done ) &
 
 
+FIRST=1
 while true; do
   # an update was installed (the helper stops itself after switching) or one failed: start on the right copy
-  OLDROOT="$NXROOT"; pick_root; [ "$NXROOT" != "$OLDROOT" ] && start_helper
+  # (5.0.9: not on the first round, which was picked a moment ago: copying the add-on twice made the start slower)
+  if [ -z "$FIRST" ]; then OLDROOT="$NXROOT"; pick_root; [ "$NXROOT" != "$OLDROOT" ] && start_helper; fi; FIRST=""
   helper_up || start_helper
   # the whole screen: there is no window manager, so the browser is told the screen size itself
   read -r W H < <(xrandr 2>/dev/null | awk '/\*/{split($1,a,"x"); print a[1], a[2]; exit}')

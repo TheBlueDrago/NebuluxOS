@@ -8,7 +8,10 @@
   NX.notes = [];
   // Do not disturb comes on by itself while a video, game or app is full screen (Settings > Accessibility, 5.0.1);
   // (an outside window in front that is full screen: js/pops.js asks the helper before showing anything over it)
-  NX.autoQuiet = () => !!NX.me && NX.prefs().dndFull !== false && !!document.fullscreenElement;
+  // 5.0.9: Do not disturb also comes on by itself while you play a game (its window in front) and while the screen is
+  // duplicated on a TV or projector, so a presentation isn't interrupted (each can be turned off in Settings)
+  NX.gameFront = () => { if (!NX.me || NX.xfront || !NX.topWin) return false; const w = NX.topWin(), id = w && w.el && w.el.dataset.app, a = id && NX.apps[id]; return !!a && w.el.classList.contains("active") && a.category === "Games" && id !== "gamebar"; };
+  NX.autoQuiet = () => !!NX.me && ((NX.prefs().dndFull !== false && !!document.fullscreenElement) || (NX.prefs().dndGame !== false && NX.gameFront()) || (NX.prefs().dndDup !== false && !!NX.dupNow));
   // rich (5.0.1): { head, title, body } shows like a Windows notification: who sent it small on top, the title in bold, then the message
   NX.richHtml = (R) => `<span class="nt-rich">${R.head ? `<small class="nt-head">${NX.esc(R.head)}</small>` : ""}<b class="nt-title">${NX.esc(R.title)}</b>${R.body ? `<span class="nt-body">${NX.esc(R.body)}</span>` : ""}</span>`;
   NX.toast = (text, act, pic, rich) => { const prio = !!(rich && rich.prio); pic = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic || "") ? pic : ""; rich = rich && typeof rich === "object" && rich.title ? { head: String(rich.head || "").slice(0, 60), title: String(rich.title).slice(0, 200), body: String(rich.body || "").slice(0, 400) } : null; // pic: a website's or app's own picture (5.0.1) // act: optional, what clicking the message does (4.8.3), here or later in the notification center (5.0.0)
@@ -117,9 +120,11 @@
     const html = fresh ? NX.wxInfo.icon(w.code, 30) + "<span>" + w.now + "°" + w.unit + "  " + NX.esc(NX.wxInfo.name(w.code)) + "</span>" : "";
     if (el.innerHTML !== html) el.innerHTML = html; el.hidden = !fresh;
   }
+  // 5.0.9: a message on the lock screen (Settings > Personalization), for everyone who sees this computer locked
+  function lkMsg() { const t = String(NX.get("lock-msg", "") || "").slice(0, 120); let m = $("#lk-msg"); if (!m) { if (!t) return; m = document.createElement("div"); m.id = "lk-msg"; m.className = "lk-msg"; m.setAttribute("role", "note"); $("#lock").appendChild(m); } if (m.textContent !== t) m.textContent = t; m.hidden = !t; }
   function lock(clockFirst) {
     NX.me = null; applyLook(); const L = $("#lock"); L.hidden = false; L.className = clockFirst ? "locked" : "signin"; $("#desktop").hidden = true;
-    const tick = () => { const d = new Date(); L.dataset.time = NX.fmtTime ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""; $("#lk-time").textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, ""); $("#lk-date").textContent = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); lkStatus(); lkWeather(); };
+    const tick = () => { const d = new Date(); L.dataset.time = NX.fmtTime ? d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : ""; $("#lk-time").textContent = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }).replace(/\s?[AP]M$/i, ""); $("#lk-date").textContent = d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" }); lkStatus(); lkWeather(); lkMsg(); };
     tick(); clearInterval(lockT); lockT = setInterval(tick, 1000);
     const users = NX.users(); chosen = (users.find((u) => u.id === NX.get("lastUser")) || users[0] || null); mode = users.length ? "signin" : "setup";
     if (!users.length && NX.oobe) { L.hidden = true; clearInterval(lockT); NX.oobe((u) => { L.hidden = false; enter(u); }); return; }
@@ -476,7 +481,10 @@
     return ids.map((id) => `<button class="sm-res" data-sapp="${id}">${NX.icon(NX.apps[id].icon || id, 32)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>Get it from the Nebulux Store</small></span></button>`).join(""); };
   // 4.8.6: Pinned shows one page at a time (3 rows), with dots to move between pages, so Start opens quicker and Recommended stays in view
   var smPage = 0;
-  const smPer = () => (matchMedia("(max-width:700px)").matches ? 4 : 6) * 3;
+  // 5.0.9: the layout of Start (Settings > Personalization > Start): More pins is four rows of pinned apps and one of
+  // recommended, Default three and three, More recommendations two rows of pinned apps and four of recommended
+  const smRows = () => ({ pins: 4, recs: 2 })[NX.prefs().startLayout] || 3, smRecs = () => ({ pins: 2, recs: 8 })[NX.prefs().startLayout] || 6;
+  const smPer = () => (matchMedia("(max-width:700px)").matches ? 4 : 6) * smRows();
   function startDraw(q, view) {
     const p = NX.prefs(), all = visibleApps(), me = NX.me;
     if (view === "all" && !q) return allAppsDraw(all, me);
@@ -488,8 +496,8 @@
     const qs = q ? q.trim().toLowerCase() : "", list = q ? all.map((id) => [id, appScore(id, qs)]).filter((x) => x[1] < 9).sort((a, b) => a[1] - b[1]).map((x) => x[0]) : [...all.filter((id) => !inFold.has(id)), ...FOLD.map((fo) => "fld:" + fo.id)].sort((a, b) => rank(a) - rank(b));
     const tileHTML = (id) => { if (id.startsWith("fld:")) { const fo = FOLD.find((x) => "fld:" + x.id === id); return `<button class="sm-tile sm-fold" data-fold="${fo.id}" aria-label="Folder ${NX.esc(fo.name)}, ${fo.apps.length} apps"><span class="sm-fic">${fo.apps.slice(0, 4).map((a) => NX.icon(NX.apps[a].icon || a, 16)).join("")}</span><span>${NX.esc(fo.name)}</span></button>`; }
       return `<button class="sm-tile" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 36)}<span>${NX.esc(NX.apps[id].name)}</span></button>`; };
-    const rec = p.recent.filter((id) => all.includes(id)).slice(0, 4);
-    $("#start").innerHTML = `<label class="sm-search">${NX.icon("search", 16)}<input placeholder="Search for apps, settings and the web" aria-label="Search" value="${NX.esc(q || "")}"></label>
+    const rec = p.recent.filter((id) => all.includes(id)).slice(0, Math.max(4, smRecs()));
+    $("#start").style.setProperty("--sm-rows", smRows()); $("#start").innerHTML = `<label class="sm-search">${NX.icon("search", 16)}<input placeholder="Search for apps, settings and the web" aria-label="Search" value="${NX.esc(q || "")}"></label>
       <div class="sm-body ${q ? "sm-searching" : ""}">${q ? `<div class="sm-split"><div class="sm-left"><h4>Best match</h4><div class="sm-results">${webAddr(q) ? `<button class="sm-res" data-url="${NX.esc(webAddr(q))}">${NX.icon("google", 32)}<span><b>Open ${NX.esc(q.trim())}</b><small>Go to this website</small></span></button>` : ""}${list.map((id) => `<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 32)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>App</small></span></button>`).join("")}${storeHits(q, list.filter((id) => ![0.5, 2.5].includes(appScore(id, qs))))}<button class="sm-res" data-web="1">${NX.icon("google", 32)}<span><b>${NX.esc(q)}</b><small>Search the web with Google</small></span></button></div></div><aside class="sm-detail" aria-label="Details"></aside></div>` :
       `<div class="sm-h"><h4>Pinned</h4><button class="sm-all" data-allapps="1">All apps ${NX.icon("chevron", 12)}</button></div>${(() => { const per = smPer(), pages = Math.max(1, Math.ceil(list.length / per)); smPage = Math.min(Math.max(0, smPage), pages - 1); return `<div class="sm-pins"><div class="sm-grid">${list.slice(smPage * per, smPage * per + per).map(tileHTML).join("")}</div>${pages > 1 ? `<div class="sm-dots" role="tablist" aria-label="Pinned pages">${Array.from({ length: pages }, (x, i) => `<button class="sm-dot ${i === smPage ? "on" : ""}" data-pg="${i}" role="tab" aria-selected="${i === smPage}" aria-label="Page ${i + 1} of ${pages}"></button>`).join("")}</div>` : ""}</div>`; })()}
       <div class="sm-h"><h4>Recommended</h4>${NX.prefs().showrecent !== false && NX.data("recent-files", []).length ? `<button class="sm-all" data-recmore="1">More ${NX.icon("chevron", 11)}</button>` : ""}</div><div class="sm-rec">${recHTML(rec)}</div>`}</div>
@@ -528,12 +536,12 @@
   const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "Just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : new Date(t).toLocaleDateString(); };
   const FICON = { image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf" };
   function recHTML(rec) {
-    const files = NX.prefs().showrecent === false ? [] : NX.data("recent-files", []).slice(0, 4), out = [];
+    const N = smRecs(), nf = Math.ceil(N * 2 / 3), files = NX.prefs().showrecent === false ? [] : NX.data("recent-files", []).slice(0, nf), out = []; // (6 places: up to 4 files)
     // 5.0.3, like Windows: apps added in the last 3 days come first, marked Recently added, until they have been opened
-    const added = NX.prefs().showadded === false ? [] : Object.entries(NX.data("app-added", {})).filter(([id, t]) => NX.apps[id] && Date.now() - t < 3 * 864e5 && NX.prefs().installed.includes(id) && !(NX.prefs().recent || []).includes(id)).sort((a, b) => b[1] - a[1]).slice(0, 2).map(([id]) => id);
+    const added = NX.prefs().showadded === false ? [] : Object.entries(NX.data("app-added", {})).filter(([id, t]) => NX.apps[id] && Date.now() - t < 3 * 864e5 && NX.prefs().installed.includes(id) && !(NX.prefs().recent || []).includes(id)).sort((a, b) => b[1] - a[1]).slice(0, Math.min(2, N)).map(([id]) => id);
     added.forEach((id) => out.push(`<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 30)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>Recently added</small></span></button>`));
-    files.slice(0, 4 - added.length).forEach((f, i) => out.push(`<button class="sm-res" data-rfile="${i}">${NX.icon(FICON[f.kind] || "file", 30)}<span><b>${NX.esc(f.name)}</b><small>${ago(f.at)}</small></span></button>`));
-    rec = rec.filter((id) => !added.includes(id)); rec.slice(0, 6 - out.length).forEach((id) => out.push(`<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 30)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>Recently opened</small></span></button>`));
+    files.slice(0, Math.max(0, nf - added.length)).forEach((f, i) => out.push(`<button class="sm-res" data-rfile="${i}">${NX.icon(FICON[f.kind] || "file", 30)}<span><b>${NX.esc(f.name)}</b><small>${ago(f.at)}</small></span></button>`));
+    rec = rec.filter((id) => !added.includes(id)); rec.slice(0, Math.max(0, N - out.length)).forEach((id) => out.push(`<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 30)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>Recently opened</small></span></button>`));
     return out.length ? out.join("") : `<p class="sm-empty">The apps and files you open will show up here.</p>`;
   }
   // the bottom of Start: you, the folder shortcuts and the power button (both Start views)
@@ -993,6 +1001,6 @@
     closeFlyouts(); NX.open("settings", { page: "network" });
     let n = 0; const t = setInterval(() => { const b = document.querySelector(".win[data-app=settings] #s-diag"); if (b) { clearInterval(t); b.scrollIntoView({ block: "center" }); b.click(); } else if (++n > 40) clearInterval(t); }, 100);
   }
-  NX.shell = { qsRedraw: () => { if (qsMain()) qsDraw(); }, sleep, troubleshoot, nightTick, nightHours: inHours, openWifi, closeFlyouts, toggleStart, icons, lockKeep, taskbar, refresh: () => { icons(); taskbar(); if (!$("#start").hidden) startDraw($(".sm-search input") ? $(".sm-search input").value : ""); }, recent: (id) => { if (!NX.me) return; NX.setPref("recent", [id, ...NX.prefs().recent.filter((x) => x !== id)].slice(0, 6)); }, signOut, power, lock };
+  NX.shell = { qsRedraw: () => { if (qsMain()) qsDraw(); }, sleep, troubleshoot, nightTick, nightHours: inHours, openWifi, closeFlyouts, toggleStart, icons, lockKeep, taskbar, refresh: () => { icons(); taskbar(); if (!$("#start").hidden) startDraw($(".sm-search input") ? $(".sm-search input").value : ""); }, recent: (id) => { if (!NX.me) return; NX.setPref("recent", [id, ...NX.prefs().recent.filter((x) => x !== id)].slice(0, 8)); } /* (5.0.9: 8, enough for More recommendations) */, signOut, power, lock };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

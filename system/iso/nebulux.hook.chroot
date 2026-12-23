@@ -83,6 +83,13 @@ for g in audio cdrom dip floppy video plugdev netdev powerdev scanner bluetooth 
 usermod --password="*" root
 # - the computer's own certificate: made just after start-up instead (nebulux-sslcert.service)
 systemctl enable nebulux-sslcert.service
+# - the clock: Debian's clock sync starts beside the rest instead of before everything else (it held up the start by 0.9 s
+#   on the test computer, and it can't set the time before the network is up anyway). Debian's own unit with only that
+#   one ordering taken out; an ordering can't be taken out with a drop-in, so it's a full copy (the boot test checks it)
+if [ -f /lib/systemd/system/systemd-timesyncd.service ]; then
+  sed -e '/^Before=/s/ sysinit\.target//' /lib/systemd/system/systemd-timesyncd.service > /etc/systemd/system/systemd-timesyncd.service
+  systemctl reenable systemd-timesyncd.service 2>/dev/null || systemctl enable systemd-timesyncd.service 2>/dev/null || true
+fi
 # game controllers work in Steam and other games (4.8.8)
 if apt-cache show steam-devices >/dev/null 2>&1; then DEBIAN_FRONTEND=noninteractive apt-get install -y -q --no-install-recommends steam-devices >/dev/null 2>&1 && echo "controllers: added" || echo "controllers: skipped"; fi
 # printing starts when something prints, and printers on the network and on USB are found (4.8.8)

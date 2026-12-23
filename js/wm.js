@@ -158,6 +158,7 @@
         const r = desk.getBoundingClientRect(), px = ev.clientX - r.left, py = ev.clientY - r.top;
         const edgeL = px < 6, edgeR = px > A2.w - 6, nearT = py < 60, nearB = py > A2.h - 60;
         zone = (edgeL || edgeR) && (nearT || nearB) ? (nearT ? "t" : "b") + (edgeL ? "l" : "r") : py < 6 ? "max" : edgeL ? "left" : edgeR ? "right" : null; // corners snap to a quarter
+        if (NX.me && NX.prefs().snapOn === false) zone = null; // 5.0.9: Snap windows off (Settings > Personalization): a window goes where you drop it
         if (hint) { hint.className = zone ? "show " + zone : ""; }
       };
       const up = () => {

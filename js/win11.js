@@ -131,7 +131,7 @@
   const hideFly = () => { clearTimeout(hoverT); const s = $("#snapfly"); if (s) s.hidden = true; fly = null; };
   document.addEventListener("pointerover", (e) => {
     const b = e.target.closest && e.target.closest(".wb-max"); if (!b || e.pointerType === "touch") return;
-    const win = b.closest(".win"); if (!win || innerWidth < 700) return;
+    const win = b.closest(".win"); if (!win || innerWidth < 700 || (NX.me && (NX.prefs().snapOn === false || NX.prefs().snapHover === false))) return; // (Snap windows or Layouts on the maximize button off)
     clearTimeout(hoverT);
     hoverT = setTimeout(() => showFly(b, win), 550);
   });

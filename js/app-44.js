@@ -186,6 +186,73 @@
   }, true);
 })();
 
+// ---------- 5.0.9: typing helpers (Settings > Bluetooth & devices > Keyboard, all off at first): a capital letter at the
+// start of each sentence, a period when you press Space twice quickly, and smart quotes and dashes (" becomes a curly
+// quote, -- a long dash). Only where you write: text boxes with more than one line, documents, notes and mail. Never in
+// Terminal, Nebulux Code, Sheets or a box that asks not to (autocapitalize="off"). Ctrl + Z takes a change back. ----------
+(function () {
+  const SKIP = "[data-norepl],[autocapitalize=off],[autocapitalize=none],.win[data-app=terminal],.win[data-app=code],.win[data-app=sheets]";
+  const ABBR = /(^|[\s(])(e\.g|i\.e|etc|vs|mr|mrs|ms|dr|st|no|approx|fig|cf)\.\s+$/i; // a sentence hasn't ended after these
+  const kindOf = (t) => !t || !t.closest || t.closest(SKIP) ? "" : t.tagName === "TEXTAREA" ? "ta" : t.isContentEditable ? "ce" : "";
+  // the text just before the cursor (in a document, from the start of its paragraph), or null when text is selected
+  const before = (t, kind) => {
+    if (kind === "ta") { const a = t.selectionStart; return a == null || a !== t.selectionEnd ? null : t.value.slice(Math.max(0, a - 40), a); }
+    const s = getSelection(); if (!s.rangeCount || !s.isCollapsed || !s.anchorNode) return null;
+    let blk = s.anchorNode.nodeType === 3 ? s.anchorNode.parentElement : s.anchorNode;
+    while (blk && blk !== t && blk.parentElement && /^inline/.test(getComputedStyle(blk).display)) blk = blk.parentElement;
+    try { const r = document.createRange(); r.setStart(blk || t, 0); r.setEnd(s.anchorNode, s.anchorOffset); return r.toString().slice(-40); } catch (e) { return null; }
+  };
+  let spaceAt = 0, spaceIn = null;
+  NX.typeFix = (ch, b, p, quick) => { // what to type instead, and how many letters before it it replaces
+    if (ch === " ") return p.typePeriod && quick && /[A-Za-z0-9\u00C0-\u024F)\u2019\u201D"'] $/.test(b) && !/\s $|[.!?,;:] $/.test(b) ? [". ", 1] : null;
+    if (p.typeSmart && (ch === "\"" || ch === "'")) { const open = !b || /[\s(\[{\u2014\u2013\u201C\u2018-]$/.test(b); return [ch === "\"" ? (open ? "\u201C" : "\u201D") : (open ? "\u2018" : "\u2019"), 0]; }
+    if (p.typeSmart && ch === "-" && /(^|[^-])-$/.test(b)) return ["\u2014", 1];
+    if (p.typeCaps && /^[a-z]$/.test(ch) && /(^|[.!?][)\u2019\u201D"']?\s+|\n\s*)$/.test(b) && !ABBR.test(b)) return [ch.toUpperCase(), 0];
+    return null;
+  };
+  document.addEventListener("beforeinput", (e) => {
+    if (e.inputType !== "insertText" || !e.data || e.data.length !== 1 || e.isComposing || !NX.me) return;
+    const p = NX.prefs(); if (!p.typeCaps && !p.typePeriod && !p.typeSmart) return;
+    const t = e.target, kind = kindOf(t); if (!kind) return;
+    const b = before(t, kind); if (b == null) return;
+    let quick = false; if (e.data === " ") { const now = Date.now(); quick = spaceIn === t && now - spaceAt < 700; spaceAt = now; spaceIn = t; }
+    const fix = NX.typeFix(e.data, b, p, quick); if (!fix) return;
+    e.preventDefault(); if (e.data === " ") spaceAt = 0; // (a third space is just a space)
+    if (fix[1]) { if (kind === "ta") { const a = t.selectionStart; t.setSelectionRange(a - fix[1], a); } else { const s = getSelection(); for (let i = 0; i < fix[1]; i++) s.modify("extend", "backward", "character"); } }
+    document.execCommand("insertText", false, fix[0]);
+  }, true);
+})();
+
+// ---------- 5.0.9: Click the background to show the desktop (Settings > Personalization > Desktop extras, off at first):
+// a click on an empty part of the background moves every window out of the way, and another click brings them back.
+// A click that only closes a menu or Start, or a drag, does nothing more. ----------
+(function () {
+  let down = null;
+  const empty = (t) => !!t && (t.id === "desktop" || t.id === "icons" || t.id === "nx-living");
+  const busy = () => !!document.querySelector("#desktop > .flyout:not([hidden]), #taskview:not([hidden]), #snapfly:not([hidden]), .ctx:not([hidden]), .nx-ask, #nx-stack");
+  addEventListener("pointerdown", (e) => { down = NX.me && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && empty(e.target) && NX.prefs().clickDesk && !busy() ? { x: e.clientX, y: e.clientY, t: Date.now() } : null; }, true);
+  addEventListener("pointerup", (e) => {
+    const d = down; down = null; if (!d || !empty(e.target) || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5 || Date.now() - d.t > 600 || !NX.wins.size) return;
+    NX.showDesktop();
+  }, true);
+})();
+
+// ---------- 5.0.9: Announce the time (Settings > Time & language > Date & time, off at first): Nebulux OS says the time
+// out loud on the hour, the half hour or the quarter hour, but not while Do not disturb is on ----------
+(function () {
+  let said = "";
+  NX.timeWords = (d) => { const h = d.getHours(), m = d.getMinutes(), mm = String(m).padStart(2, "0");
+    return NX.prefs().clock24 ? "It's " + h + ":" + mm : "It's " + (h % 12 || 12) + (m ? ":" + mm : " o'clock"); };
+  const say = (text) => { NX.timeSaid = [...(NX.timeSaid || []), text].slice(-5); try { if (window.speechSynthesis && typeof SpeechSynthesisUtterance !== "undefined") speechSynthesis.speak(new SpeechSynthesisUtterance(text)); } catch (e) { /* no voice */ } return text; };
+  NX.sayTime = () => say(NX.timeWords(new Date()));
+  NX.announceTick = (now) => {
+    const p = NX.me ? NX.prefs() : null, every = p ? +p.announceEvery || 0 : 0; if (!every) return null;
+    const d = now || new Date(), m = d.getMinutes(), key = d.getHours() + ":" + m; if (m % every || key === said) return null; said = key;
+    return p.dnd || (NX.autoQuiet && NX.autoQuiet()) ? null : say(NX.timeWords(d)); // (not during a game, a presentation or full screen either)
+  };
+  setInterval(() => NX.announceTick(), 15000);
+})();
+
 // ---------- Power > Screen and sleep: turn the screen off, or sleep, after a while with nobody using the computer ----------
 (function () {
   let last = Date.now(), offAt = 0, slept = false;
@@ -290,7 +357,7 @@
       list.innerHTML = MODES.map(([k, l, ic]) => `<button class="nx-proj-m ${d.mode === k ? "on" : ""}" data-m="${k}" type="button" aria-pressed="${d.mode === k}">${NX.icon(ic, 22)}<span>${l}</span></button>`).join("");
       list.querySelectorAll("[data-m]").forEach((b) => (b.onclick = async () => {
         list.querySelectorAll("button").forEach((x) => (x.disabled = true));
-        try { const r = await NX.api("POST", "/display/set", { mode: b.dataset.m, side: NX.data("tv-side", "right") }); NX.setData("tv-mode", b.dataset.m); close(); NX.toast(b.dataset.m === "extend" ? "The second screen gives you extra room. Nebulux + Shift + Left or Right moves an app there." : b.dataset.m === "mirror" ? "The TV shows the same picture." : b.dataset.m === "external" ? "Nebulux OS shows on the TV only." : "Nebulux OS shows on this screen only."); return r; }
+        try { const r = await NX.api("POST", "/display/set", { mode: b.dataset.m, side: NX.data("tv-side", "right") }); NX.setData("tv-mode", b.dataset.m); NX.dupNow = !!(r && r.ext) && r.mode === "mirror"; close(); NX.toast(b.dataset.m === "extend" ? "The second screen gives you extra room. Nebulux + Shift + Left or Right moves an app there." : b.dataset.m === "mirror" ? "The TV shows the same picture." : b.dataset.m === "external" ? "Nebulux OS shows on the TV only." : "Nebulux OS shows on this screen only."); return r; }
         catch (e) { NX.toast(e.message); list.querySelectorAll("button").forEach((x) => (x.disabled = false)); }
       }));
       (list.querySelector(".on") || list.querySelector("button")).focus();

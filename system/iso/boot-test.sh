@@ -95,11 +95,15 @@ boot() { # BIOS or UEFI
   # 4.10.1 (notes): Display resolution reads the screen's sizes, and Mouse keys turn on and off
   DM=$(grep -ao "NEBULUX-DIAG modes=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$DM" in [1-9]*) echo "ok   ($MODE): Display resolution reads the screen's sizes ($DM)" ;; *) echo "note ($MODE): Display resolution didn't read the screen (${DM:-no answer})" ;; esac
+  for _ in $(seq 1 20); do grep -aq "NEBULUX-DIAG mousekeys=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   MK=$(grep -ao "NEBULUX-DIAG mousekeys=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   if [ "$MK" = ok ]; then echo "ok   ($MODE): Mouse keys turn on and off"; else echo "note ($MODE): Mouse keys didn't switch (${MK:-no answer})"; fi
   for _ in $(seq 1 30); do grep -aq "NEBULUX-DIAG kblang=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   KL=$(grep -ao "NEBULUX-DIAG kblang=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   if [ "$KL" = ok ]; then echo "ok   ($MODE): Two keyboards, and the next one is chosen"; else echo "note ($MODE): Keyboard languages didn't switch (${KL:-no answer})"; fi
+  # 5.0.9: adding a second keyboard leaves Mouse keys on (setting a keyboard used to turn them off)
+  KK=$(grep -ao "NEBULUX-DIAG kbkeep=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
+  if [ "$KK" = ok ]; then echo "ok   ($MODE): Mouse keys stay on when a second keyboard is added"; else echo "note ($MODE): Mouse keys went off when a keyboard was added (${KK:-no answer})"; fi
   NC=$(grep -ao "NEBULUX-DIAG netconn=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$NC" in ok-*) echo "ok   ($MODE): Metered connection turns on and off ($NC)" ;; *) echo "note ($MODE): Metered connection didn't switch (${NC:-no answer})" ;; esac
   for _ in $(seq 1 30); do grep -aq "NEBULUX-DIAG media=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
