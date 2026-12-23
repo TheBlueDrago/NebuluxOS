@@ -4,6 +4,7 @@ const fs = require("fs"), os = require("os"), path = require("path"), crypto = r
 const w = +process.argv[2] || 1366, h = +process.argv[3] || 768, theme = process.argv[4] || "dark"; let failed = 0;
 const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x)); } else console.log("ok  ", m); };
 async function part(b, name, fn) {
+  if (process.env.ONLY && !name.includes(process.env.ONLY)) return; // ONLY="part name" runs just that part
   console.log("-- " + name); const c = await b.createBrowserContext(), p = await c.newPage(), errs = []; p.on("pageerror", (e) => errs.push(e.message));
   await p.setViewport({ width: w, height: h }); await p.goto(OS + "?fast", { waitUntil: "load" }); await wait(700);
   const H = await p.evaluate(() => ({ "x-nx": window.NX_NATIVE.token, "Content-Type": "application/json" })); await p.evaluate((q) => fetch("/api/fake/reset", { method: "POST", headers: q }), H); await require("./setup.cjs")(p, "Ada", "nebula1"); await wait(700);
@@ -1674,6 +1675,7 @@ async function part(b, name, fn) {
     const until = async (f, ms = 8000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(120); } return false; };
     await p.evaluate(() => { NX.closeAll(); NX.setPref("clickToDo", true); }); await until(() => !document.querySelector(".win[data-app=notepad]"));
     await p.evaluate(() => NX.open("notepad")); await until(() => !!document.querySelector(".win[data-app=notepad] textarea"));
+    await until(() => { const x = document.querySelector(".win[data-app=notepad]"); return x && !x.classList.contains("opening") && !x.getAnimations().length; }); // the window has finished sliding in
     // a line of text, a link and a picture inside a window
     await p.evaluate(() => { const body = document.querySelector(".win[data-app=notepad] .np-main") || document.querySelector(".win[data-app=notepad] .wbody") || document.querySelector(".win[data-app=notepad]"); const d = document.createElement("div"); d.id = "ctdt"; d.style.cssText = "position:absolute;left:20px;top:60px;z-index:50;background:var(--bg2);padding:10px;font-size:15px";
       const c = document.createElement("canvas"); c.width = 80; c.height = 60; const g = c.getContext("2d"); g.fillStyle = "#7c5cff"; g.fillRect(0, 0, 80, 60);
@@ -2397,14 +2399,17 @@ async function part(b, name, fn) {
     ok(await p.evaluate(() => document.querySelectorAll(".nx-trail").length === 0), "while it's off there is no trail");
     await p.evaluate(() => document.querySelector('.win[data-app=settings] input[data-pref="ptrTrails"]').click());
     ok(await until(() => NX.prefs().ptrTrails === true), "turning it on is saved");
-    for (let i = 0; i < 10; i++) { await p.mouse.move(320 + i * 25, 330 + i * 6); await wait(16); }
+    const X0 = Math.min(320, w - 260); // inside the screen at every size
+    for (let i = 0; i < 10; i++) { await p.mouse.move(X0 + i * 25, 330 + i * 6); await wait(16); }
     const on = await p.evaluate(() => { const d = [...document.querySelectorAll(".nx-trail")]; return { n: d.length, shown: d.filter((x) => +x.style.opacity > 0).length, first: d[0] && d[0].style.transform, z: d[0] && getComputedStyle(d[0]).pointerEvents }; });
     ok(on.n === 7 && on.shown >= 5 && on.z === "none", "moving the mouse leaves a fading trail that can't be clicked", on);
-    ok(/translate\((5[0-9]{2}|4[5-9][0-9])px/.test(on.first || ""), "the trail is just behind the pointer", on.first);
+    { const fx = +((/translate\(([\d.]+)px/.exec(on.first || "") || [])[1]); ok(fx >= X0 + 130 && fx <= X0 + 225, "the trail is just behind the pointer", on.first); }
     await wait(500);
     ok(await p.evaluate(() => [...document.querySelectorAll(".nx-trail")].every((x) => +x.style.opacity === 0)), "when the mouse stops, the trail goes away");
-    await p.evaluate(() => NX.setPref("ptrTrails", false)); await p.mouse.move(400, 400); await wait(100);
-    ok(await p.evaluate(() => document.querySelectorAll(".nx-trail").length === 0), "turning it off takes the trail away");
+    await p.evaluate(() => NX.setPref("ptrTrails", false)); await wait(100);
+    ok(await p.evaluate(() => document.querySelectorAll(".nx-trail").length === 0), "turning it off takes the trail away at once");
+    await p.mouse.move(Math.min(400, w - 20), 400); await wait(100);
+    ok(await p.evaluate(() => document.querySelectorAll(".nx-trail").length === 0), "and moving the mouse doesn't bring it back");
     await p.evaluate(() => NX.closeAll());
   });
 

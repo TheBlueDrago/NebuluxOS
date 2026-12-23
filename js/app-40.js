@@ -459,6 +459,8 @@
   const drawTrail = () => {
     trail.forEach((d, i) => { const p = trailPts[trailPts.length - 2 - i]; if (!p) { d.style.opacity = 0; return; } d.style.transform = "translate(" + p[0] + "px," + p[1] + "px)"; d.style.opacity = String(.55 * (1 - i / TRAIL)); });
   };
+  const trailOff = () => { if (trail) { trail.forEach((d) => d.remove()); trail = null; trailPts = []; } };
+  document.addEventListener("nx:prefs", (e) => { if ((e.detail === "ptrTrails" || !e.detail) && !(NX.me && NX.prefs().ptrTrails)) trailOff(); });
   addEventListener("pointermove", (e) => {
     if (e.pointerType !== "mouse" || !(NX.me && NX.prefs().ptrTrails)) { if (trail) { trail.forEach((d) => d.remove()); trail = null; trailPts = []; } return; }
     if (!trail) trail = Array.from({ length: TRAIL }, () => { const d = document.createElement("div"); d.className = "nx-trail"; d.setAttribute("aria-hidden", "true"); document.body.appendChild(d); return d; });
