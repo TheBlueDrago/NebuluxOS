@@ -53,7 +53,7 @@ CMD="$(grep -rhoE 'boot=live .*' iso/boot/grub/grub.cfg | head -1 | sed 's/ find
 vm() { # IMAGE PHASE [device]
   local dev="-device qemu-xhci -device usb-storage,drive=u,${3:-removable=on}"; [ "${3:-}" = sata ] && dev="-device ahci,id=ah -device ide-hd,bus=ah.0,drive=u"
   timeout 280 qemu-system-x86_64 $ACCEL -m 3072 -smp 2 -display none -no-reboot -kernel vmlinuz -initrd initrd \
-    -append "$CMD console=ttyS0 loglevel=4 nxphase=$2 systemd.unit=graphical.target systemd.wants=kernel-command-line.service systemd.run=\"/bin/sh -c 'mount /dev/vda /mnt && bash /mnt/t.sh'\" systemd.run_success_action=none systemd.run_failure_action=none" \
+    -append "$CMD console=ttyS0 loglevel=4 systemd.mask=serial-getty@ttyS0.service nxphase=$2 systemd.unit=graphical.target systemd.wants=kernel-command-line.service systemd.run=\"/bin/sh -c 'mount /dev/vda /mnt && bash /mnt/t.sh'\" systemd.run_success_action=none systemd.run_failure_action=none" \
     -drive if=none,id=u,format=raw,file="$1" $dev -drive if=virtio,format=raw,file=tools.img,readonly=on -nic none -serial file:"$1.$2.log" >"$1.$2.qemu" 2>&1; echo "qemu $?" >>"$1.$2.qemu"; }
 one() { local K=$1; vm $K.img 1 "${2:-}"; vm $K.img 2 "${2:-}"; vm $K.img 3 "${2:-}"; }
 one a & one b & wait; one c & one d removable=off & wait; vm n.img 9 sata
