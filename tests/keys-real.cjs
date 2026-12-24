@@ -1,0 +1,37 @@
+// The checks of keys-real.sh: each shortcut is pressed while a real program (a text window that writes down what's typed) is in front.
+const puppeteer = require(process.env.PUPPETEER), fs = require("fs"), { execFileSync, spawn } = require("child_process"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+let failed = 0; const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x)); } else console.log("ok  ", m); return c; };
+const sh = (c) => { try { return execFileSync("bash", ["-c", c], { timeout: 15000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };
+const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < (ms || 5000)) { try { if (await f()) return true; } catch (e) { /* not yet */ } await wait(40); } return false; };
+setTimeout(() => { console.log("FAIL it took too long"); process.exit(1); }, 1500000).unref();
+const active = () => +sh("xdotool getactivewindow") || 0, key = (k) => sh("xdotool key " + k), at = (x, y) => { sh(`xdotool mousemove ${x} ${y}`); return +(/window:(\d+)/.exec(sh("xdotool getmouselocation")) || [])[1]; };
+(async () => {
+  const b = await puppeteer.connect({ browserURL: "http://127.0.0.1:9333", defaultViewport: null }), p = (await b.pages()).find((x) => /7777/.test(x.url())), ev = (f, ...a) => p.evaluate(f, ...a), errs = []; p.on("pageerror", (e) => errs.push(e.message));
+  await until(() => ev(() => !!document.querySelector("#oobe .ob-guestset, #oobe input[name=n]")), 15000); await ev(() => { const g = document.querySelector("#oobe .ob-guestset"); if (g) g.click(); }); await wait(300); await require("./setup.cjs")(p, "Ada", "nebula1"); await wait(3000); await ev(() => { NX.setPref("dndDup", false); });
+  const S = +sh("xdotool search --onlyvisible --class NebuluxShell | tail -1"), T = "/tmp/typed"; const shot = (n) => sh(`scrot -o "$OUT/${n}.png"`);
+  fs.writeFileSync(T, ""); const program = async (name) => { spawn("xterm", ["-title", name, "-geometry", "90x24+330+140", "-e", "bash", "-c", "stty -icanon -echo min 1 time 0; cat >> " + T], { detached: true, stdio: "ignore" }).unref(); await until(() => sh(`wmctrl -l | grep ' ${name}$'`), 9000); await wait(700); return parseInt(sh(`wmctrl -l | grep ' ${name}$' | cut -d' ' -f1`), 16); };
+  const app = await program("PROGRAM"); ok(app > 0, "a program is open"); const front = async () => { sh(`wmctrl -i -a ${app}`); await until(() => active() === app, 2500); await wait(250); };
+  const typed = () => fs.readFileSync(T, "utf8"), types = async (ms) => until(async () => { const n = typed().length; sh("xdotool type q"); return until(() => typed().length > n, 300); }, ms || 2500);
+  await front(); ok(await types(), "typing goes to the program");
+  const look = () => ev(() => {
+    const vis = (e) => { const r = e.getBoundingClientRect(), c = getComputedStyle(e); return r.width > 20 && r.height > 20 && c.visibility !== "hidden" && c.display !== "none" && +c.opacity > .05 && r.right > 4 && r.bottom > 4 && r.left < innerWidth - 4 && r.top < innerHeight - 4; };
+    const a = document.activeElement, L = [...document.querySelectorAll("body > *, #desktop > *, #flyouts > *")].filter(vis).map((e) => { const r = e.getBoundingClientRect(); return [e.id ? "#" + e.id : "." + [...e.classList].join("."), Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2), Math.round(r.width), Math.round(r.height)]; });
+    return { els: L, wins: [...NX.wins.values()].filter((w) => !w.min).map((w) => w.id), focus: a && a !== document.body ? a.tagName.toLowerCase() + (a.id ? "#" + a.id : "") + (a.className && a.className.split ? "." + a.className.split(" ")[0] : "") : "", has: document.hasFocus() };
+  });
+  const clean = async () => { await ev(() => { NX.closeAll(true); if (NX.shell && NX.shell.closeFlyouts) NX.shell.closeFlyouts(); }); await wait(350); };
+  // shortcut, what it is, and what must be there: a part of the page (#id or .class), a window (win:id), or "" to only say what happened. typed: keys go into it. stay: Esc isn't what ends it
+  const K = JSON.parse(process.env.KEYS || "null") || [
+    ["super+space", "Search"], ["super+a", "Quick settings"], ["super+n", "Notifications"], ["super+w", "Widgets"], ["super+x", "The menu for experts"], ["super+r", "Run"], ["super+p", "Project"], ["super+k", "Cast"], ["super+z", "Snap layouts"], ["super+v", "Clipboard history"], ["super+period", "Symbols"], ["super+semicolon", "Symbols, the other key"], ["super+g", "Game bar"], ["super+shift+g", "All apps"], ["super+slash", "The list of shortcuts"], ["super+Tab", "Task View"], ["ctrl+alt+Delete", "The security screen"], ["super+shift+s", "Snip"], ["super+shift+c", "Color picker"], ["super+shift+v", "The latest notification"], ["super+t", "The taskbar's apps"], ["super+b", "The corner of the taskbar"],
+    ["super+e", "File Explorer"], ["super+i", "Settings"], ["super+u", "Accessibility"], ["super+Pause", "About this computer"], ["ctrl+shift+Escape", "Task Manager"], ["super+1", "The first app on the taskbar"], ["super+2", "The second app"],
+  ];
+  const all = [];
+  for (const [k, what] of K) {
+    await clean(); await front(); const a = await look(), n0 = typed().length; key(k); let c = null, news = [], wins = [];
+    await until(async () => { c = await look(); news = c.els.filter((x) => !a.els.some((y) => y[0] === x[0])); wins = c.wins.filter((x) => !a.wins.includes(x)); return news.length || wins.length || (c.focus && c.focus !== a.focus && c.has); }, 3000); await wait(600); c = await look(); news = c.els.filter((x) => !a.els.some((y) => y[0] === x[0])); wins = c.wins.filter((x) => !a.wins.includes(x));
+    const has = active() === S, big = news.filter((x) => x[3] > 60).sort((x, y) => y[3] * y[4] - x[3] * x[4])[0], w = wins.length ? await ev((id) => { const r = NX.wins.get(id).el.getBoundingClientRect(); return [Math.round(r.left + r.width / 2), Math.round(r.top + r.height / 2)]; }, wins[0]) : null, spot = w || (big ? [big[1], big[2]] : null), over = spot ? at(...spot) === S : null, leak = typed().length - n0; shot("key-" + k.replace(/[^a-zA-Z0-9]+/g, "-"));
+    key("Escape"); await wait(200); const gone = await until(async () => { const d = await look(); return !news.some((x) => d.els.some((y) => y[0] === x[0])); }, 1500); if (wins.length) await ev((L) => { for (const id of L) NX.close(id); }, wins); const back = await until(() => active() === app, 2500), t = await types(1500);
+    const r = { key: k, what, shows: news.map((x) => x[0]).join(" "), wins: wins.join(), front: over, keys: has, focus: c.focus, leak, esc: gone, back, typing: t }; all.push(r); console.log("     " + JSON.stringify(r)); if (!back) await clean();
+  }
+  for (const r of all) { ok(r.shows || r.wins || r.focus, r.what + " (" + r.key + "): something happens"); if (r.shows || r.wins) { ok(r.front !== false, r.what + ": it's in front of the program"); ok(r.keys, r.what + ": it has the keyboard"); ok(r.esc, r.what + ": Esc puts it away"); } ok(!r.leak, r.what + ": the program gets none of it", r.leak); ok(r.back && r.typing, r.what + ": afterwards typing goes to the program again", [r.back, r.typing]); }
+  ok(!errs.length, "no script errors", errs.slice(0, 4)); console.log(failed ? "FAIL " + failed + " failed" : "all good"); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log("FAIL", e.stack || e.message); process.exit(1); });
