@@ -47,7 +47,7 @@
           ${card("moon", "Night light", "Warmer colors in the evening, on a schedule if you like.", "Display settings", "system")}
           ${card("mouse", "Mouse speed", "From Slower to Faster.", "Mouse settings", "devices")}
           ${card("user", "Accounts", "Add people who share this computer, each with a password.", "Accounts", "accounts")}
-          ${card("restart", "Updates", "Update now, Remind me later or Never. An update you don't skip installs by itself the next time the computer starts.", "Nebulux Update", "update")}
+          ${card("restart", "Updates", "Update now, Remind me later (asks again in 30 minutes) or Never. Unless you pick Never or pause updates, an update installs by itself the next time the computer starts, or overnight.", "Nebulux Update", "update")}
           ${card("taskbar", "Your taskbar", "Search for an app and press Pin to taskbar, or right-click it on the desktop.", "Open Start", "start")}</div>`;
       };
       const draw = () => {

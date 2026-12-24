@@ -1,10 +1,11 @@
 // Nebulux Update: Nebulux OS updates itself, and says what's new after an update.
 // It checks for an update after you sign in and every few hours. When there is one, it asks:
 //   Update now        installs it right away
-//   Remind me later   asks again in 30 minutes
+//   Remind me later   closes the question and asks again in 30 minutes; it doesn't put the update off
 //   Never             skips that update; Settings > Nebulux Update can still install it any time
-// Unless it was skipped, an update also installs by itself when the computer isn't being used: the next time the
-// computer starts (before anyone signs in), or between 2 and 4 in the morning if it was left on.
+// Unless it was skipped or updates are paused, an update also installs by itself when the computer isn't being used: the
+// next time the computer starts (before anyone signs in), or between 2 and 4 in the morning if it was left on. The
+// window, Settings, Tips, the website and the Terms all say so (tests/legal.cjs).
 // The choice is for the whole computer, not each account. After an update, everyone sees What's new once.
 "use strict";
 (function () {
@@ -62,7 +63,7 @@
         ${NX.persistent === false ? `<p class="nx-pnote">This USB doesn't save changes, so the update lasts until the computer restarts.</p>` : ""}
         <div class="upd-prog" hidden><div class="upd-bar"><i></i></div><small>Getting ready...</small></div>
         <div class="upd-acts"><button class="btn primary upd-go" data-u="now">${NX.icon("download", 16)}Update now</button><div class="upd-more"><button class="btn" data-u="remind">Remind me later</button><button class="btn" data-u="never">Never</button></div></div>
-        <small class="upd-foot">Remind me later asks again in 30 minutes. If you don't update, it installs by itself the next time the computer starts. Never skips this update.</small>
+        <small class="upd-foot">Remind me later only asks again in 30 minutes: the update still installs by itself the next time the computer starts, or overnight if it's left on. To wait longer, pause updates in Settings > Nebulux Update. Never skips this update.</small>
       </div></div>`;
     document.body.appendChild(d);
     const close = () => { d.classList.add("out"); setTimeout(() => d.remove(), 220); asked = false; };
@@ -75,7 +76,7 @@
         catch (e) { d.classList.remove("working"); pg.classList.add("failed"); msg.textContent = e.message || "The update didn't install."; acts.hidden = false; b.lastChild.textContent = "Try again"; }
         return;
       }
-      if (k === "remind") { NX.set("upd-remind", Date.now() + REMIND); NX.toast("You'll be reminded in 30 minutes."); clearTimeout(remindT); remindT = setTimeout(consider, REMIND + 500); }
+      if (k === "remind") { NX.set("upd-remind", Date.now() + REMIND); NX.toast("Nebulux OS will ask again in 30 minutes. The update can still install by itself overnight or at the next start."); clearTimeout(remindT); remindT = setTimeout(consider, REMIND + 500); }
       if (k === "never") { NX.set("upd-skip", u.latest); NX.toast("Skipped. Settings > Nebulux Update can still install it."); }
       d.remove(); asked = false;
     }));
@@ -166,7 +167,7 @@
       else if (!u.available) { now.textContent = "You're up to date. Last checked just now."; c.innerHTML = `<button class="btn" id="s-updcheck">Check for updates</button>`; }
       else {
         const sk = NX.get("upd-skip", null) === u.latest;
-        now.textContent = "Nebulux OS " + u.latest + " is ready" + (sk ? ". You skipped it." : paused() ? ". Updates are paused, so it waits until you update." : ". It installs by itself the next time the computer starts.");
+        now.textContent = "Nebulux OS " + u.latest + " is ready" + (sk ? ". You skipped it." : paused() ? ". Updates are paused, so it waits until you update." : ". It installs by itself the next time the computer starts, or overnight if it's left on.");
         c.innerHTML = `<button class="btn primary" id="s-updgo">Update now</button>`;
         if (box) box.innerHTML = (u.notes || []).length ? `<h3>In ${NX.esc(u.latest)}</h3><div class="s-card">${u.notes.map((n) => `<p class="s-note">${NX.esc(n)}</p>`).join("")}</div>` : "";
       }
@@ -192,7 +193,7 @@
     if (af) af.onchange = () => { if (af.value === "") NX.set("upd-active", null); else { const f = +af.value, t = a ? a.to : (f + 9) % 24; NX.set("upd-active", { from: f, to: t === f ? (f + 1) % 24 : t }); } opts(q$); };
     if (at) at.onchange = () => { const t = +at.value; NX.set("upd-active", { from: a.from, to: t === a.from ? (t + 1) % 24 : t }); opts(q$); };
   }
-  const fillNow = (q$) => { const now = q$("#s-updnow"); if (now && info && info.available && NX.get("upd-skip", null) !== info.latest) now.textContent = "Nebulux OS " + info.latest + " is ready" + (paused() ? ". Updates are paused, so it waits until you update." : ". It installs by itself the next time the computer starts."); };
+  const fillNow = (q$) => { const now = q$("#s-updnow"); if (now && info && info.available && NX.get("upd-skip", null) !== info.latest) now.textContent = "Nebulux OS " + info.latest + " is ready" + (paused() ? ". Updates are paused, so it waits until you update." : ". It installs by itself the next time the computer starts, or overnight if it's left on."); };
 
   // 4.10.1: Update history. Every version so far with what it brought, newest first, and which ones this computer has had.
   const cmp = (a, b) => { const x = String(a).split(".").map(Number), y = String(b).split(".").map(Number); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };

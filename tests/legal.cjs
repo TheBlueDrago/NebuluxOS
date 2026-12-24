@@ -82,8 +82,18 @@ ok(!/The repo is private/.test(readme) && !/SanDisk Cruzer/.test(readme), "READM
 
 // ---- updates, as the OS does them ----
 const upd = read("js/update.js");
-if (/installs by itself/.test(upd)) ok(/Unless you skipped it, an update also installs by itself when the computer isn't being used/.test(terms), "Terms: an update installs by itself unless skipped");
-ok(/Pause updates for 1 to 5 weeks/.test(upd) ? /pause updates for up to 5 weeks/.test(terms) : true, "Terms: pausing is up to 5 weeks");
+ok(/async function atStart\(\)/.test(upd) && /function night\(\)/.test(upd) && /Unless you picked Never or paused updates, an update installs by itself when the computer isn't being used: the next time it starts, before anyone signs in, or overnight/.test(terms), "Terms: an update installs by itself unless skipped or paused");
+ok(/Pause updates for 1 to 5 weeks/.test(upd) && /pause updates for 1 to 5 weeks/.test(terms), "Terms: pausing is 1 to 5 weeks");
+ok(/if \(await metered\(\)\) return;\s+installing/.test(upd) && /metered, updates don't install by themselves/.test(terms), "Terms: a metered connection is the other thing that stops it");
+// "Remind me later" closes the question for 30 minutes and nothing more (Vidish 2026-12-23), so nothing says it waits longer
+{
+  const REMIND = /REMIND = 30 \* 60000/.test(upd), body = upd.slice(upd.indexOf("async function atStart()"), upd.indexOf("async function consider()"));
+  ok(REMIND && !/upd-remind/.test(body) && !/upd-remind/.test(upd.slice(upd.indexOf("function night()"), upd.indexOf("async function atStart()"))), "the code: Remind me later doesn't stop an update from installing by itself");
+  ok(/Remind me later only closes the question, and asks again in 30 minutes\. It doesn't put the update off\./.test(terms), "Terms: they say so");
+  ok(/Remind me later only asks again in 30 minutes: the update still installs by itself the next time the computer starts, or overnight if it's left on\. To wait longer, pause updates in Settings > Nebulux Update\. Never skips this update\./.test(upd) && /The update can still install by itself overnight or at the next start/.test(upd), "the update window and its message say so");
+  const pages = [read("site/pages/features.html"), read("js/app-tips.js")].map(plain);
+  ok(pages.every((t) => /Unless you pick Never or pause updates, an update installs by itself/.test(t)), "the website and Tips say an update still installs by itself");
+}
 
 // ---- dates ----
 for (const [name, t] of [["Privacy", privacy], ["Terms", terms]]) {
