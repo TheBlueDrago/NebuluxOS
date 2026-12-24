@@ -14,16 +14,18 @@
   NX.autoQuiet = () => !!NX.me && ((NX.prefs().dndFull !== false && !!document.fullscreenElement) || (NX.prefs().dndGame !== false && NX.gameFront()) || (NX.prefs().dndDup !== false && !!NX.dupNow));
   // rich (5.0.1): { head, title, body } shows like a Windows notification: who sent it small on top, the title in bold, then the message
   NX.richHtml = (R) => `<span class="nt-rich">${R.head ? `<small class="nt-head">${NX.esc(R.head)}</small>` : ""}<b class="nt-title">${NX.esc(R.title)}</b>${R.body ? `<span class="nt-body">${NX.esc(R.body)}</span>` : ""}</span>`;
-  NX.toast = (text, act, pic, rich) => { const prio = !!(rich && rich.prio); pic = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic || "") ? pic : ""; rich = rich && typeof rich === "object" && rich.title ? { head: String(rich.head || "").slice(0, 60), title: String(rich.title).slice(0, 200), body: String(rich.body || "").slice(0, 400) } : null; // pic: a website's or app's own picture (5.0.1) // act: optional, what clicking the message does (4.8.3), here or later in the notification center (5.0.0)
+  // a message can have a button: NX.toast(text, { label, go, ms }) (ms: how long it stays, at least)
+  NX.toastBtn = (a) => (a && typeof a === "object" && typeof a.go === "function" && a.label ? a : null);
+  NX.toast = (text, act, pic, rich) => { const prio = !!(rich && rich.prio), btn = NX.toastBtn(act); if (btn) act = btn.go; pic = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic || "") ? pic : ""; rich = rich && typeof rich === "object" && rich.title ? { head: String(rich.head || "").slice(0, 60), title: String(rich.title).slice(0, 200), body: String(rich.body || "").slice(0, 400) } : null; // pic: a website's or app's own picture (5.0.1) // act: optional, what clicking the message does (4.8.3), here or later in the notification center (5.0.0)
     NX.notes.unshift({ text: String(text), at: Date.now(), act: typeof act === "function" ? act : null, pic, rich }); NX.notes.length = Math.min(NX.notes.length, 30); NX.unread = (NX.unread || 0) + 1;
     if (NX.me) { const c = document.getElementById("tb-badge"); if (c) { c.textContent = NX.unread > 9 ? "9+" : NX.unread; c.hidden = false; } }
     if (NX.me && ((NX.prefs().dnd && !prio) || NX.autoQuiet())) return; // Do not disturb (5.0.8: priority apps still show) (or something full screen): kept in the notification center, not shown
     if (NX.onToast) NX.onToast(text);
-    const box = $("#toasts"), t = document.createElement("div"); t.className = "toast"; t.innerHTML = `${pic ? `<img class="nt-pic" src="${pic}" alt="">` : NX.icon(NX.noteIcon ? NX.noteIcon(text) : "logo", 18)}<span>${rich ? NX.richHtml(rich) : NX.esc(text)}</span>`; if (rich) t.classList.add("rich");
+    const box = $("#toasts"), t = document.createElement("div"); t.className = "toast"; t.innerHTML = `${pic ? `<img class="nt-pic" src="${pic}" alt="">` : NX.icon(NX.noteIcon ? NX.noteIcon(text) : "logo", 18)}<span>${rich ? NX.richHtml(rich) : NX.esc(text)}</span>${btn ? `<button type="button" class="btn sm toast-b">${NX.esc(btn.label)}</button>` : ""}`; if (rich) t.classList.add("rich");
     box.appendChild(t); while (box.children.length > 3) box.firstChild.remove();
     t.title = typeof act === "function" ? "Click to open" : "Click to close"; t.onclick = () => { if (typeof act === "function") { try { act(); } catch (e) { /* fine */ } } t.classList.add("out"); setTimeout(() => t.remove(), 350); };
     // how long it stays: Settings > Accessibility > Show messages for (and never while the pointer is on it)
-    const stay = Math.max(3.2, +(NX.me && NX.prefs().toastSecs) || 3.2) * 1000; let gone = 0;
+    const stay = Math.max(Math.max(3.2, +(NX.me && NX.prefs().toastSecs) || 3.2) * 1000, (btn && +btn.ms) || 0); let gone = 0; t.style.setProperty("--ts", stay + "ms");
     const later = (ms) => { clearTimeout(gone); gone = setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, ms); };
     t.addEventListener("mouseenter", () => clearTimeout(gone)); t.addEventListener("mouseleave", () => later(1500));
     later(stay);

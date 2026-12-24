@@ -10,7 +10,7 @@
     const c = el.cloneNode(true); c.classList.remove("out"); c.hidden = false; ch.postMessage({ html: c.outerHTML, id, look: { theme: root.dataset.theme, cls: root.className, css: root.style.cssText.replace(/--wall:[^;]*;?/, "") } });
     const w = Math.ceil((el.offsetWidth || r.width) * k), h = Math.ceil((el.offsetHeight || r.height) * k), key = kind + w + "x" + h; if (on !== key) { on = key; api("/pop", { on: true, kind, w, h }); } clearTimeout(off); off = setTimeout(hide, ms);
   }
-  const toast = NX.toast; NX.toast = (text, act, pic, rich) => { toast(text, act, pic, rich); if (!NX.me || (NX.prefs().dnd && !(rich && rich.prio)) || !NX.xfront || NX.autoQuiet()) return; const go = typeof act === "function" ? act : null, el = document.querySelector("#toasts .toast:last-child"), ms = Math.max(3.2, +NX.prefs().toastSecs || 3.2) * 1000;
+  const toast = NX.toast; NX.toast = (text, act, pic, rich) => { toast(text, act, pic, rich); if (!NX.me || (NX.prefs().dnd && !(rich && rich.prio)) || !NX.xfront || NX.autoQuiet()) return; const B = NX.toastBtn(act), go = B ? B.go : typeof act === "function" ? act : null, el = document.querySelector("#toasts .toast:last-child"), ms = Math.max(Math.max(3.2, +NX.prefs().toastSecs || 3.2) * 1000, (B && +B.ms) || 0);
     // over a full-screen video or game it waits in the notification center instead (5.0.1)
     if (NX.prefs().dndFull === false) { show(el, "msg", ms, go); return; } NX.api("GET", "/windows/fullfront").catch(() => ({})).then((r) => { if (!r.full && el && el.isConnected) show(el, "msg", ms, go); }); };
   NX.popEl = (el, ms, act) => show(el, "msg", ms, act);

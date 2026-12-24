@@ -289,7 +289,7 @@ body:has(#lock:not([hidden]):not(.out)) #toasts{display:none}
 
 /* ---------- toasts: a thin bar shows how long they stay; click one to close it ---------- */
 .toast{position:relative;overflow:hidden;cursor:pointer}
-.toast::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:100%;background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 40%,#fff));transform-origin:left;animation:toastbar 3.2s linear forwards;opacity:.8}
+.toast::after{content:"";position:absolute;left:0;bottom:0;height:2px;width:100%;background:linear-gradient(90deg,var(--accent),color-mix(in srgb,var(--accent) 40%,#fff));transform-origin:left;animation:toastbar var(--ts,3.2s) linear forwards;opacity:.8}
 @keyframes toastbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
 .noanim .toast::after{animation:none;display:none}
 .dbin svg{filter:drop-shadow(0 4px 8px #0006)}
@@ -3582,8 +3582,10 @@ body.nx-going #toasts,body.nx-going #nx-leave{display:none}
 .al-card{border-radius:14px;padding:16px;cursor:default}.al-btns{width:100%}.al-btns .btn{flex:1;min-height:34px;justify-content:center}.al-card.soft .al-ring{animation:none}.al-txt{min-width:0;cursor:pointer}.al-txt b{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
 #nx-alarm{max-height:calc(100vh - 90px);overflow-y:auto;overflow-x:hidden;border-radius:14px;scrollbar-width:none}
 @media (max-width:760px),(pointer:coarse){.al-btns .btn{min-height:44px}}
-/* on a phone, messages come up at the top, where they don't cover an app's buttons */
-@media (max-width:760px){#toasts{left:4px;right:4px!important;bottom:4px;align-items:stretch}#toasts .toast{max-width:none;box-sizing:border-box;width:100%;min-height:40px;padding-top:7px;padding-bottom:7px;box-shadow:0 2px 14px #0009}}/* (on a phone they're over the taskbar for a moment: at the top they covered an app's bar, above the taskbar its buttons) */
+/* on a phone, messages are smaller. They stay above the taskbar: over it they covered Start and Quick Settings, at the top an app's bar */
+@media (max-width:760px){#toasts{bottom:calc(var(--tb) + 8px + var(--ag,0px));align-items:flex-end}#toasts .toast{box-sizing:border-box;max-width:calc(100vw - 28px);min-height:40px;padding-top:7px;padding-bottom:7px}}
+/* a message with a button (Show it, Play it) */
+#toasts .toast .toast-b{flex:none;margin-left:auto;align-self:center}@media (max-width:760px),(pointer:coarse){#toasts .toast .toast-b{min-height:40px}}
 /* 5.1: several windows of one app: a second plate behind its taskbar button, and a tab on its way out of the row */
 .tb-app.many::before{content:"";position:absolute;top:4px;bottom:4px;right:-3px;width:5px;border:1px solid var(--line);border-left:0;border-radius:0 7px 7px 0;background:var(--hover);pointer-events:none}.tb-app.many i{width:14px}.tb-app.many.act i{width:20px}
 .pk-one.on{background:var(--hover)}.pk-many.own{flex-wrap:wrap;max-height:calc(100vh - 90px);overflow-y:auto}.pk-many.own .pk-shot{height:136px}@media (max-width:760px){.pk-many.own .pk-one{width:calc(50% - 4px)}.pk-many.own .pk-shot{height:150px}#tb-peek:has(.pk-many.own){width:calc(100vw - 16px)}}.wt-tabs .moving.leaving{opacity:.35}
