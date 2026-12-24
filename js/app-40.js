@@ -106,7 +106,7 @@
         }).catch(() => {});
       }
       if (ql.length < 2 || !NX.fs) return;
-      let found = []; try { const pl = await NX.fs.places(); for (const f of pl.folders) { const r = await NX.fs.list(f.path).catch(() => null); if (r) found.push(...r.entries.filter((e) => e.name.toLowerCase().includes(ql)).map((e) => Object.assign({ where: f.name }, e))); if (found.length > 12) break; } } catch (e) { return; }
+      await new Promise((r) => setTimeout(r, 90)); if (gen !== qsGen) return; let found = []; try { found = await NX.findFiles(q); } catch (e) { return; }
       if (gen !== qsGen || !document.body.contains(o)) return;
       if (found.length) { const fi = found.slice(0, 5).map((e, k) => ({ head: k ? "" : "Files", icon: NX.icon(FI[e.kind] || "file", 30), name: e.name, sub: e.where, go: () => (e.dir ? NX.open("files", { path: e.path }) : NX.openFile(e)) }));
         items.splice(items.indexOf(web), 0, ...fi); paint(); }

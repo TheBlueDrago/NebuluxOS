@@ -297,7 +297,8 @@
     const a = document.activeElement, start = document.getElementById("start");
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!dir || !a || !a.closest) return;
     // Start: down from the search box goes to the apps (or what was found), up from the first row goes back to it
-    if (e.key === "ArrowDown" && start && !start.hidden && a.matches(".sm-search input") && start.contains(a)) { const f = start.querySelector(".sm-results .sm-res, .sm-grid .sm-tile, .sm-body button:not(.sm-all)"); if (f) { e.preventDefault(); f.focus(); } return; }
+    if (e.key === "ArrowDown" && start && !start.hidden && a.matches(".sm-search input") && start.contains(a)) { const L = [...start.querySelectorAll(".sm-results .sm-res")], on = L.findIndex((x) => x.classList.contains("on")); // (the first one is picked already: down goes to the second)
+      const f = L[Math.min(on + 1, L.length - 1)] || start.querySelector(".sm-grid .sm-tile, .sm-body button:not(.sm-all)"); if (f) { e.preventDefault(); f.focus(); } return; }
     if (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable) return;
     const sel = NAV.find((s) => a.closest(s)); if (!sel) return; const box = a.closest(sel);
     const r0 = a.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2; let best = null, bestD = Infinity;

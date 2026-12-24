@@ -3573,3 +3573,8 @@ body.nx-going #toasts,body.nx-going #nx-leave{display:none}
 #tb-showdesk{width:18px;margin-right:-8px}
 @media (max-width:700px){#tb-showdesk{margin-right:-4px}}
 #desktop:not(.macl) #tb-apps{align-self:stretch;align-items:center}#taskbar .tb-searchbox::before{inset:-8px -2px}
+
+/* ---------- Start's search: what a found file looks like and where it is (5.1) ---------- */
+.sm-dpic{max-width:150px;max-height:110px;border-radius:8px;object-fit:contain}.sm-dt b{overflow-wrap:anywhere}.sm-dwhere{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.sm-res small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sm-res>span{min-width:0;flex:1}.sm-res b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sm-res .sm-thumb{width:28px;height:28px;object-fit:cover;border-radius:5px;flex:none}

@@ -316,8 +316,8 @@
     if (focus) { const f = sub.querySelector(":scope > button, :scope > .ctx-subw > button"); if (f) f.focus({ preventScroll: true }); }
   }
   const subClose = (sub) => { if (!sub || sub.hidden) return; sub.hidden = true; sub.querySelectorAll(".ctx-sub").forEach((x) => (x.hidden = true)); const b = sub.previousElementSibling; b.setAttribute("aria-expanded", "false"); b.classList.remove("open"); };
-  function menu(x, y, items) {
-    closeFlyouts(); const m = $("#ctx"); m.innerHTML = menuItems(items, ""); m.style.maxHeight = ""; m.hidden = false;
+  function menu(x, y, items, over) { // over: "start" keeps Start open under its own menu, like Windows
+    closeFlyouts(over); const m = $("#ctx"); m.innerHTML = menuItems(items, ""); m.style.maxHeight = ""; m.hidden = false;
     // below the pointer when it fits, otherwise above it (never under the taskbar); a very long menu scrolls
     const floor = menuFloor(), r = m.getBoundingClientRect(); if (r.height > floor - 12) m.style.maxHeight = (floor - 12) + "px";
     const h = m.getBoundingClientRect().height; m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + "px"; m.style.top = Math.max(6, y + h <= floor - 6 ? y : y - h >= 6 ? y - h : floor - 6 - h) + "px";
@@ -548,7 +548,7 @@
     const S = $("#start"), si = $(".sm-search input", S);
     si.oninput = () => { const pos = si.selectionStart; startDraw(si.value); const n = $(".sm-search input"); n.focus(); n.setSelectionRange(pos, pos); };
     si.onkeydown = (e) => { if (e.key === "Enter") { const f = $(".sm-res", S); if (f) f.click(); } };
-    if (q) { startExtras(q, S); wireDetail(S); }
+    if (q) { wireDetail(S); startExtras(q, S); }
     S.querySelectorAll("[data-app]").forEach((b) => { smApp(b); });
     const web = $("[data-web]", S); if (web) web.onclick = () => { closeFlyouts(); NX.searchWeb(q); };
     S.querySelectorAll("[data-sapp]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.open("store", { app: b.dataset.sapp }); }));
@@ -556,6 +556,8 @@
     const st = $("[data-store]", S); if (st) st.onclick = () => { closeFlyouts(); NX.open("store"); };
     const aa = $("[data-allapps]", S); if (aa) aa.onclick = (e) => { e.stopPropagation(); startDraw("", "all"); };
     S.querySelectorAll("[data-rfile]").forEach((b) => (b.onclick = () => { const f = NX.data("recent-files", [])[+b.dataset.rfile]; closeFlyouts(); if (f) NX.openFile(f); }));
+    S.querySelectorAll("[data-rfile]").forEach((b) => (b.oncontextmenu = (e) => { const f = NX.data("recent-files", [])[+b.dataset.rfile]; if (!f) return; e.preventDefault(); e.stopPropagation();
+      NX.menu(e.clientX, e.clientY, [["Open", () => { closeFlyouts(); NX.openFile(f); }, "fwd"], ["Open file location", () => { closeFlyouts(); NX.open("files", { path: NX.fs.parent(f.path), select: f.path }); }, "folder"], ["Remove from list", () => { NX.setData("recent-files", NX.data("recent-files", []).filter((x) => x.path !== f.path)); if (!S.hidden) startDraw(""); }, "close"]], "start"); }));
     S.querySelectorAll("[data-rfile]").forEach((b) => { const f = NX.data("recent-files", [])[+b.dataset.rfile]; if (f && f.kind === "image" && NX.fs && NX.fs.url) NX.fs.url(f.path).then((u) => { const i = b.querySelector("svg"); if (i) i.outerHTML = `<img class="sm-thumb" src="${NX.esc(u)}" alt="">`; }).catch(() => {}); });
     S.querySelectorAll("[data-tip]").forEach((b) => (b.onclick = () => { const t = TIPS.find((x) => x.id === b.dataset.tip); closeFlyouts(); if (t.go) t.go(); else NX.open(t.app); }));
     $("[data-me]", S).onclick = (e) => { e.stopPropagation(); acctCard(S); };
@@ -638,7 +640,7 @@
   // an app in Start: click opens it, right-click has its menu, and it can be dragged to the desktop or the taskbar (5.1: in All apps too)
   function smApp(b) {
     b.draggable = true; b.onclick = () => { closeFlyouts(); NX.open(b.dataset.app); };
-    b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const id = b.dataset.app, a = NX.apps[id], p = NX.prefs(); menu(e.clientX, e.clientY, [["Open", () => NX.open(id)], [p.pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)], [p.desktop.includes(id) ? "Remove from desktop" : "Add to desktop", () => NX.setPref("desktop", p.desktop.includes(id) ? p.desktop.filter((x) => x !== id) : [...p.desktop, id])], ...(a.builtIn ? [] : [["Uninstall", () => NX.uninstall(id)]])]); };
+    b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const id = b.dataset.app, a = NX.apps[id], p = NX.prefs(); menu(e.clientX, e.clientY, [["Open", () => { closeFlyouts(); NX.open(id); }], [p.pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)], [p.desktop.includes(id) ? "Remove from desktop" : "Add to desktop", () => NX.setPref("desktop", p.desktop.includes(id) ? p.desktop.filter((x) => x !== id) : [...p.desktop, id])], ...(a.builtIn ? [] : [["Uninstall", () => { closeFlyouts(); NX.uninstall(id); }]])], "start"); };
   }
   function allAppsDraw(all, me) {
     const S = $("#start"), list = [...all].sort((a, b) => NX.apps[a].name.localeCompare(NX.apps[b].name)), view = NX.prefs().allView === "cat" ? "cat" : "list";
@@ -685,12 +687,21 @@
         }));
         return;
       }
-      const t = b.querySelector("b"), sm = b.querySelector("small");
+      const t = b.querySelector("b"), sm = b.querySelector("small"), f = b.nxFile;
+      if (f) { // a file: what it looks like, where it is, and what you can do with it
+        const im = b.querySelector("img.sm-thumb"), sv = b.querySelector("svg");
+        pane.innerHTML = `<div class="sm-dt">${im ? `<img class="sm-dpic" src="${NX.esc(im.src)}" alt="">` : sv ? sv.outerHTML.replace(/width="\d+" height="\d+"/, 'width="72" height="72"') : ""}<b>${NX.esc(f.name)}</b><small>${f.dir ? "Folder" : "File"}${f.mtime ? ", changed " + new Date(f.mtime).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : ""}</small><small class="sm-dwhere">${NX.esc(f.snippet ? f.where : "In " + f.where)}</small></div>
+          <div class="sm-dacts"><button data-da="open">${NX.icon("fwd", 16)}Open</button><button data-da="loc">${NX.icon("folder", 16)}Open file location</button><button data-da="path">${NX.icon("copy", 16)}Copy as path</button></div>`;
+        pane.querySelector("[data-da=open]").onclick = (e) => { e.stopPropagation(); b.click(); }; pane.querySelector("[data-da=loc]").onclick = (e) => { e.stopPropagation(); closeFlyouts(); NX.open("files", { path: f.dirPath, select: f.path }); };
+        pane.querySelector("[data-da=path]").onclick = (e) => { e.stopPropagation(); if (navigator.clipboard) navigator.clipboard.writeText('"' + f.path + '"').catch(() => {}); if (NX.clip) NX.clip.add('"' + f.path + '"'); closeFlyouts(); NX.toast("The path is copied."); }; return;
+      }
       pane.innerHTML = `<div class="sm-dt">${b.querySelector("svg") ? b.querySelector("svg").outerHTML.replace(/width="\d+" height="\d+"/, 'width="72" height="72"') : ""}<b>${t ? NX.esc(t.textContent) : ""}</b><small>${sm ? NX.esc(sm.textContent) : ""}</small></div><div class="sm-dacts"><button data-da="open">${NX.icon("fwd", 16)}Open</button></div>`;
       pane.querySelector("[data-da=open]").onclick = (e) => { e.stopPropagation(); b.click(); };
     };
-    box.addEventListener("pointerover", (e) => { const b = e.target.closest(".sm-res"); if (b && !b.classList.contains("on")) show(b); });
-    show(box.querySelector(".sm-res"));
+    // (a result that comes up under a pointer that isn't moving doesn't take the place of the best match)
+    box.addEventListener("pointermove", (e) => { if (!e.movementX && !e.movementY) return; const b = e.target.closest(".sm-res"); if (b && !b.classList.contains("on")) { box.dataset.mine = 1; show(b); } });
+    box.addEventListener("focusin", (e) => { const b = e.target.closest(".sm-res"); if (b) { box.dataset.mine = 1; if (!b.classList.contains("on")) show(b); } });
+    box.nxShow = show; show(box.querySelector(".sm-res"));
   }
   // Settings pages and files that match a Start search (files are looked up in your main folders)
   let searchGen = 0;
@@ -723,13 +734,24 @@
     const pages = NX.settingsFind ? NX.settingsFind((NX.settingsPages || []).filter((pg) => pg.id !== "home"), ql).slice(0, 3) : [];
     if (pages.length) { web.insertAdjacentHTML("beforebegin", `<h4 class="sm-sub">Settings</h4>` + pages.map((pg) => `<button class="sm-res" data-spage="${pg.id}"><span class="s-ri sr-sri" data-ri="${pg.icon}">${NX.icon(pg.icon, 18)}</span><span><b>${NX.esc(pg.name)}</b><small>Settings</small></span></button>`).join(""));
       box.querySelectorAll("[data-spage]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.open("settings", { page: b.dataset.spage, find: ql }); })); }
-    if (!NX.fs || ql.length < 2) return;
-    let found = [];
-    try { const pl = await NX.fs.places(); for (const f of pl.folders) { const r = await NX.fs.list(f.path).catch(() => null); if (r) found.push(...r.entries.filter((e) => e.name.toLowerCase().includes(ql)).map((e) => Object.assign({ where: f.name }, e))); if (found.length > 12) break; } } catch (e) { return; }
-    if (gen !== searchGen || !found.length || !document.body.contains(web)) return;
-    found = found.slice(0, 5); const FI = { folder: "folder", image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf" };
-    web.insertAdjacentHTML("beforebegin", `<h4 class="sm-sub">Files</h4>` + found.map((e, i) => `<button class="sm-res" data-sfile="${i}">${NX.icon(FI[e.kind] || "file", 28)}<span><b>${NX.esc(e.name)}</b><small>${NX.esc(e.where)}</small></span></button>`).join(""));
-    box.querySelectorAll("[data-sfile]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.openFile(found[+b.dataset.sfile]); }));
+    bestMatch(S); if (!NX.fs || ql.length < 2) return;
+    // 5.1: files in any of your folders, also deep inside them, and then the words in them
+    await new Promise((r) => setTimeout(r, 90)); if (gen !== searchGen) return; let found = []; try { found = await NX.findFiles(q); } catch (e) { /* no files */ }
+    if (gen !== searchGen || !document.body.contains(web)) return; if (found.length) files(found, "Files"); bestMatch(S);
+    if (ql.length < 3 || !NX.fs.searchText) return; const hits = await NX.fs.searchText(q).catch(() => []); if (gen !== searchGen || !document.body.contains(web)) return;
+    const more = hits.filter((h) => !found.some((e) => e.path === h.path)).slice(0, 3).map((h) => ({ ...h, kind: NX.fs.kindOf ? NX.fs.kindOf(h.name) : "text", dirPath: NX.fs.parent(h.path), where: "..." + h.snippet + "..." })); if (more.length) { files(more, "Inside your files"); bestMatch(S); }
+    function files(L, title) {
+    const FI = { folder: "folder", image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf" };
+    web.insertAdjacentHTML("beforebegin", `<h4 class="sm-sub">${title}</h4>` + L.map((e, i) => `<button class="sm-res" data-sfile="${i}" data-new>${NX.icon(FI[e.dir ? "folder" : e.kind] || "file", 28)}<span><b>${NX.esc(e.name)}</b><small>${NX.esc(e.where)}</small></span></button>`).join(""));
+    box.querySelectorAll("[data-sfile][data-new]").forEach((b) => { const e = L[+b.dataset.sfile]; b.removeAttribute("data-new"); b.nxFile = e; b.onclick = () => { closeFlyouts(); if (e.dir) NX.open("files", { path: e.path }); else NX.openFile(e); };
+      if (e.kind === "image" && NX.fs.url) NX.fs.url(e.path).then((u) => { const i = b.querySelector("svg"); if (i) i.outerHTML = `<img class="sm-thumb" src="${NX.esc(u)}" alt="">`; }).catch(() => {}); });
+    }
+  }
+  // the best match is on top, whatever kind it is; it's the one that's picked and the one Enter opens
+  function bestMatch(S) {
+    const box = $(".sm-results", S), top = box && box.parentElement.querySelector(":scope > h4"), first = box && box.firstElementChild; if (!first || !top) return; let doNow = false;
+    if (first.matches("h4.sm-sub")) { doNow = first.textContent === "Do it now"; if (!doNow) { const b = first.nextElementSibling; box.prepend(b); const n = first.nextElementSibling; if (!n || n.matches("h4,[data-web]")) first.remove(); } }
+    top.hidden = doNow; if (box.nxShow && !box.dataset.mine) box.nxShow($(".sm-res", box));
   }
   function toggleStart(focus) { if (NX.browserHide) NX.browserHide(); if (NX.nativeHideActive) NX.nativeHideActive(); const S = $("#start"); if (!S.hidden) { closeFlyouts(); return; } closeFlyouts("start"); smPage = 0; startDraw(""); S.hidden = false; if (focus) setTimeout(() => $(".sm-search input").focus(), 30); }
   var qsEdit = false; // Edit mode: tap tiles to show or hide them
@@ -986,7 +1008,7 @@
       const ch = e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.altKey && !e.metaKey ? e.key : "";
       if (!$("#lock").hidden && $("#lock").className === "locked") { if (ch) e.preventDefault(); reveal(ch); return; }
       if (early !== null && !$("#lock").hidden) { if (ch) { e.preventDefault(); early += ch; } else if (e.key === "Backspace") early = early.slice(0, -1); return; }
-      if (e.key === "Escape") closeFlyouts();
+      if (e.key === "Escape") { if (!$("#ctx").hidden && !$("#start").hidden) { $("#ctx").hidden = true; menuBack(); } else closeFlyouts(); } // (a menu over Start closes first)
       if (e.key === "Meta" || e.key === "OS") { winAlone = true; e.preventDefault(); return; }
       if (e.metaKey || e.getModifierState && e.getModifierState("OS")) winAlone = false;
       if (!NX.me) return;
@@ -1032,7 +1054,7 @@
     $("#tb-clock").onclick = (e) => { e.stopPropagation(); const c = $("#cal"); if (!c.hidden) { closeFlyouts(); return; } closeFlyouts("cal"); calM = null; calDraw(); c.hidden = false; };
     for (const id of ["start", "qs", "cal", "ctx", "widgets", "snapfly", "clip"]) $("#" + id).addEventListener("pointerdown", (e) => e.stopPropagation());
     // (the capture phase, so a click on a window edge that stops the event still closes flyouts)
-    document.addEventListener("pointerdown", (e) => { if (!e.target.closest("#taskbar,#start,#qs,#cal,#ctx,#widgets,#snapfly,.nx-ask")) closeFlyouts(); }, true);
+    document.addEventListener("pointerdown", (e) => { if (!$("#ctx").hidden && e.target.closest("#start")) $("#ctx").hidden = true; if (!e.target.closest("#taskbar,#start,#qs,#cal,#ctx,#widgets,#snapfly,.nx-ask")) closeFlyouts(); }, true);
     document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".dicon")) { document.querySelectorAll(".dicon.sel").forEach((x) => x.classList.remove("sel")); sel = null; } });
     $("#desktop").addEventListener("contextmenu", (e) => {
       if (e.target.closest(".win") || e.target.closest("#taskbar") || e.target.closest(".dicon") || e.target.closest("#start,#qs,#cal")) return;
