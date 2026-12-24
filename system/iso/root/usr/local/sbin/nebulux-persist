@@ -1,0 +1,104 @@
+#!/usr/bin/node
+// Nebulux OS 5.1: turns on saving on the USB Nebulux OS started from (Settings > System > Storage, or the first setup).
+//   nebulux-persist check         what's possible here, as one line of JSON
+//   nebulux-persist make all|MB   makes the room for saving and copies what you did so far into it
+// It only ever changes the removable USB drive this very system started from, and only its empty space:
+//   add      the .iso was written as an image (balenaEtcher, or Rufus's DD mode): the rest of the USB is unused
+//   shrink   the .iso was written as files (Rufus's ISO mode): that partition fills the USB, so its empty end is given to
+//            saving. No file moves: the partition only ends after its last file (and some room to spare).
+//   finish   the room was made, but the power went before it was ready
+// Each step leaves a USB that still starts: first the file system says it's smaller, then the partition table (one write).
+"use strict";
+const fs = require("fs"), { spawnSync } = require("child_process");
+process.env.PATH = "/usr/sbin:/usr/bin:/sbin:/bin";
+const S = 512, MB = 2048, GB = 1024 * MB; // in 512-byte sectors
+const run = (c, a, o) => { const r = spawnSync(c, a, Object.assign({ encoding: "utf8", maxBuffer: 1 << 26 }, o || {})); return { ok: r.status === 0, code: r.status, out: r.stdout || "", err: ((r.stderr || "") + (r.error ? r.error.message : "")).trim() }; };
+const read = (f) => { try { return fs.readFileSync(f, "utf8").trim(); } catch (e) { return ""; } }, up = (n, a) => Math.ceil(n / a) * a, down = (n, a) => Math.floor(n / a) * a;
+const say = (o) => fs.writeSync(1, JSON.stringify(o) + "\n"), step = (s) => say({ step: s });
+const at = (fd, sector, n) => { const b = Buffer.alloc(n * S); let k = 0; while (k < b.length) { const r = fs.readSync(fd, b, k, Math.min(1 << 22, b.length - k), sector * S + k); if (!r) throw new Error("The USB couldn't be read."); k += r; } return b; };
+
+function look() {
+  const no = (why) => ({ state: "no", why });
+  try { if (fs.readdirSync("/run/live/persistence").length) return { state: "on" }; } catch (e) { /* not on */ }
+  const line = " " + read("/proc/cmdline") + " "; if (!/ boot=live /.test(line) || !/ persistence /.test(line) || / (nopersistence|toram) /.test(line)) return no("boot");
+  const [src, fstype] = run("findmnt", ["-n", "-o", "SOURCE,FSTYPE", "/run/live/medium"]).out.trim().split(/\s+/);
+  if (!/^\/dev\/sd[a-z]{1,2}\d{0,2}$/.test(src || "")) return no("medium"); // a CD, a card reader, Ventoy, the network
+  const name = src.slice(5), D = name.replace(/\d+$/, ""), nr = +name.slice(D.length) || 0, sys = "/sys/block/" + D, disk = "/dev/" + D;
+  let real = ""; try { real = fs.realpathSync(sys); } catch (e) { return no("medium"); }
+  if (read(sys + "/removable") !== "1" || !/\/usb\d/.test(real)) return no("drive"); // the start-up system only looks for saved things on removable USB drives
+  if (read(sys + "/ro") !== "0") return no("readonly"); if (read(sys + "/queue/logical_block_size") !== "512") return no("drive");
+  const total = +read(sys + "/size"), parts = fs.readdirSync(sys).filter((n) => n.startsWith(D)).map((n) => ({ n: +n.slice(D.length), start: +read(sys + "/" + n + "/start"), size: +read(sys + "/" + n + "/size") }));
+  for (const p of parts) { p.end = p.start + p.size; const b = run("blkid", ["-p", "-o", "export", disk + p.n]).out; p.fs = (/^TYPE=(.*)$/m.exec(b) || [])[1] || ""; p.label = (/^LABEL=(.*)$/m.exec(b) || [])[1] || ""; }
+  if (parts.some((p) => p.fs === "ext4" && p.label === "persistence")) return { state: "restart" }; // made a moment ago
+  const fd = fs.openSync(disk, "r"); try {
+    const mbr = at(fd, 0, 1); if (mbr.readUInt16LE(510) !== 0xaa55) return no("format"); const E = [0, 1, 2, 3].map((i) => { const o = 446 + 16 * i; return { i, type: mbr[o + 4], start: mbr.readUInt32LE(o + 8), size: mbr.readUInt32LE(o + 12) }; });
+    const gpt = E.some((e) => e.type === 0xee), free = E.find((e) => !e.size), last = total - (gpt ? 34 : 0), me = parts.find((p) => p.n === nr) || null, R = { disk, D, gpt, nr, total };
+    if (!gpt && E.some((e) => [5, 0xf, 0x85].includes(e.type))) return no("format"); if (!gpt && last > 0xffffffff) return no("drive");
+    const half = parts.find((p) => p !== me && !p.fs && p.size >= GB && (gpt || (E[p.n - 1] && E[p.n - 1].type === 0x83 && E[p.n - 1].start === p.start && E[p.n - 1].size === p.size)));
+    if (half) return Object.assign(R, { state: "can", how: "finish", part: half.n, begin: half.start, end: half.end, bytes: half.size * S });
+    if (!gpt && !free) return no("full"); R.part = gpt ? Math.max(0, ...parts.map((p) => p.n)) + 1 : free.i + 1;
+    if (fstype === "iso9660") { const begin = up(Math.max(0, ...parts.map((p) => p.end)) + MB, MB), end = down(last, MB); return end - begin < GB ? no("full") : Object.assign(R, { state: "can", how: "add", begin, end, bytes: (end - begin) * S }); }
+    if (fstype !== "vfat" || !me) return no("format");
+    // FAT32: where the last file ends
+    const b = at(fd, me.start, 1), bps = b.readUInt16LE(11), spc = b[13], rsv = b.readUInt16LE(14), nf = b[16], tot = b.readUInt32LE(32), fat = b.readUInt32LE(36), inf = b.readUInt16LE(48), bk = b.readUInt16LE(50);
+    if (b.readUInt16LE(510) !== 0xaa55 || bps !== 512 || !spc || nf !== 2 || b.readUInt16LE(17) || b.readUInt16LE(19) || b.readUInt16LE(22) || !fat || tot > me.size || b.toString("latin1", 82, 87) !== "FAT32") return no("format");
+    const data = rsv + nf * fat, clusters = Math.floor((tot - data) / spc), n = Math.ceil(((clusters + 2) * 4) / S); if (n > fat) return no("errors");
+    const F = at(fd, me.start + rsv, n), F2 = at(fd, me.start + rsv + fat, n); if (!F.equals(F2)) return no("errors"); if (!(F.readUInt32LE(4) & 0x04000000)) return no("errors"); // the drive says it had read errors
+    let top = clusters + 1; while (top > 1 && !(F.readUInt32LE(top * 4) & 0x0fffffff)) top--;
+    const keep = Math.max(top - 1 + Math.ceil((256 * MB) / spc), 65700), next = Math.min(last, ...parts.filter((p) => p !== me && p.start >= me.end).map((p) => p.start)); // (FAT32 needs at least 65525 clusters)
+    const begin = up(me.start + data + keep * spc, MB), end = down(next, MB); if (end - begin < GB) return no("full");
+    return Object.assign(R, { state: "can", how: "shrink", begin, end, bytes: (end - begin) * S, fat32: { start: me.start, data, spc, rsv, inf, bk, F, clusters } });
+  } finally { fs.closeSync(fd); }
+}
+
+function make(size) {
+  const r = look(); if (r.state !== "can") throw new Error(r.state === "on" || r.state === "restart" ? "Saving is on already." : "This USB can't be changed here (" + r.why + ").");
+  const want = size === "all" ? Infinity : up(Math.max(1024, Math.floor(+size) || 0) * MB, MB);
+  if (r.how === "shrink" && want < r.end - r.begin) r.begin = r.end - want; // the rest stays room for files
+  const len = r.end - r.begin, dev = "/dev/" + r.D + r.part;
+  if (r.how !== "finish") {
+    step("room"); const fd = fs.openSync(r.disk, "r+"); try {
+      const put = (sector, b) => { if (fs.writeSync(fd, b, 0, b.length, sector * S) !== b.length) throw new Error("The USB couldn't be written."); fs.fsyncSync(fd); };
+      const mbr = at(fd, 0, 1); let grow = 0;
+      if (r.how === "shrink") {
+        const f = r.fat32; grow = r.begin - f.start; const cl = Math.floor((grow - f.data) / f.spc); let free = 0, hint = 0xffffffff; for (let c = 2; c < cl + 2; c++) if (!(f.F.readUInt32LE(c * 4) & 0x0fffffff)) { free++; if (hint === 0xffffffff) hint = c; }
+        for (const base of f.bk && f.bk < f.rsv ? [f.bk, 0] : [0]) { // the spare copy first, then the one in use
+          if (f.inf && f.inf < 32) { const q = at(fd, f.start + base + f.inf, 1); if (q.readUInt32LE(0) === 0x41615252) { q.writeUInt32LE(free, 488); q.writeUInt32LE(hint, 492); put(f.start + base + f.inf, q); } }
+          const b = at(fd, f.start + base, 1); if (b.readUInt16LE(510) !== 0xaa55) continue; b.writeUInt32LE(grow, 32); put(f.start + base, b);
+        }
+      }
+      if (!r.gpt) { // the partition table: one sector, one write
+        const entry = (i, type, start, n) => { const o = 446 + 16 * i; mbr[o + 4] = type; for (const k of [1, 5]) { mbr[o + k] = 0xfe; mbr[o + k + 1] = 0xff; mbr[o + k + 2] = 0xff; } mbr.writeUInt32LE(start, o + 8); mbr.writeUInt32LE(n, o + 12); };
+        if (grow) { const o = 446 + 16 * (r.nr - 1); mbr.writeUInt32LE(grow, o + 12); mbr[o + 5] = 0xfe; mbr[o + 6] = 0xff; mbr[o + 7] = 0xff; } entry(r.part - 1, 0x83, r.begin, len); put(0, mbr);
+      }
+    } finally { fs.closeSync(fd); }
+    if (r.gpt) {
+      const sf = (a, input) => { const x = run("sfdisk", ["--force", "--no-reread", "--no-tell-kernel", "--wipe", "never", "--wipe-partitions", "never", ...a, r.disk], { input }); if (!x.ok) throw new Error("The USB's partition table couldn't be changed. " + x.err.slice(-160)); };
+      if (r.how === "shrink") sf(["-N", String(r.nr)], "," + (r.begin - r.fat32.start) + "\n"); sf(["-N", String(r.part)], r.begin + "," + len + ",L\n");
+    }
+    run("sync", []); if (r.how === "shrink") run("resizepart", [r.disk, String(r.nr), String(r.begin - r.fat32.start)]);
+    const a = run("addpart", [r.disk, String(r.part), String(r.begin), String(len)]); if (!a.ok) throw new Error("The new room isn't there yet. Restart the computer and turn on saving again. " + a.err.slice(-160));
+  }
+  run("udevadm", ["settle", "-t", "10"]); for (let k = 0; k < 40 && !fs.existsSync(dev); k++) run("sleep", ["0.25"]);
+  // the last look before anything is erased: this partition, on this USB, exactly where the room was made, and nothing in it is in use
+  const sp = "/sys/block/" + r.D + "/" + r.D + r.part; if (+read(sp + "/start") !== r.begin || +read(sp + "/size") !== len || run("findmnt", ["-n", "--source", dev]).out.trim()) throw new Error("The new room on the USB isn't where it should be. Nothing was erased.");
+  step("prepare"); const fmt = run("mkfs.ext4", ["-q", "-F", "-L", "persistence", "-m", "1", "-E", "nodiscard,lazy_itable_init=1,lazy_journal_init=1", dev]); if (!fmt.ok) throw new Error("The room on the USB couldn't be prepared. " + fmt.err.slice(-160));
+  const M = "/run/nebulux-persist"; fs.mkdirSync(M, { recursive: true, mode: 0o700 }); const mnt = run("mount", ["-t", "ext4", "-o", "noatime", dev, M]); if (!mnt.ok) throw new Error("The room on the USB couldn't be opened. " + mnt.err.slice(-160));
+  try {
+    // what you did so far (it's in the computer's memory) goes along, when it fits
+    step("copy"); const O = "/run/live/overlay/rw", skip = ["./tmp/*", "./var/tmp/*", "./run/*", "./var/cache/apt/*", "./home/*/.cache/*", "./home/*/.local/share/Trash/*"]; let copied = false;
+    if (fs.existsSync(O)) {
+      const used = +((/^(\d+)/.exec(run("du", ["-sk", O]).out) || [])[1] || 0) * 2; fs.mkdirSync(M + "/rw", { mode: 0o755 }); fs.mkdirSync(M + "/work", { mode: 0o755 });
+      if (used < len * 0.85) { const t = run("bash", ["-c", `set -o pipefail; tar -C ${O} --xattrs --xattrs-include='*' --acls --numeric-owner --sparse ${skip.map((x) => "--exclude='" + x + "'").join(" ")} -cf - . | tar -C ${M}/rw --xattrs --xattrs-include='*' --acls --numeric-owner -xpf -`]); copied = t.code === 0 || t.code === 1; if (!copied) { fs.rmSync(M + "/rw", { recursive: true, force: true }); fs.mkdirSync(M + "/rw", { mode: 0o755 }); } }
+    }
+    fs.writeFileSync(M + "/persistence.conf", "/ union\n"); step("finish"); run("sync", []); const u = run("umount", [M]); if (!u.ok) run("umount", ["-l", M]); run("sync", []); say({ step: "done", copied, bytes: len * S });
+  } catch (e) { run("umount", [M]); throw e; }
+}
+
+const [cmd, arg] = process.argv.slice(2);
+try {
+  if (process.getuid() !== 0) throw new Error("Only the system can do this.");
+  if (cmd === "check") { const r = look(); say({ state: r.state, why: r.why, how: r.how, bytes: r.bytes }); }
+  else if (cmd === "make" && /^(all|\d{4,8})$/.test(arg || "")) make(arg);
+  else throw new Error("nebulux-persist check | make all|MB");
+} catch (e) { say({ error: e.message || String(e) }); process.exit(1); }

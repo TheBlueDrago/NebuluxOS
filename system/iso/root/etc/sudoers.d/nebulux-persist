@@ -1,0 +1,2 @@
+# Nebulux OS: turning on saving on the USB it started from (the script refuses every other drive)
+nebulux ALL=(root) NOPASSWD: /usr/local/sbin/nebulux-persist
