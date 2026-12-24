@@ -13,6 +13,7 @@ cat > /tmp/nxbus.conf <<'X'
 X
 dbus-daemon --config-file=/tmp/nxbus.conf --fork; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/nxbus
 /usr/bin/python3 tests/last-real.py >/tmp/logind.log 2>&1 & sleep 2; cat /tmp/logind.log
-SES=system/iso/root/usr/local/bin/nebulux-session; export CHROME_ENV="$(grep -o 'DBUS_SYSTEM_BUS_ADDRESS=[^ ]*' $SES | tail -1)"; [ -n "$NX_BEFORE" ] && CHROME_ENV="" # (NX_BEFORE=1: like a USB made before 5.1)
-grep -q '^export NX_LASTCALL=1' $SES && export NX_LASTCALL=1; echo "the browser engine gets: $CHROME_ENV, the helper: NX_LASTCALL=$NX_LASTCALL"
+SES=system/iso/root/usr/local/bin/nebulux-session; export CHROME_ENV="$(grep -o 'DBUS_SYSTEM_BUS_ADDRESS=[^ ]*' $SES | tail -1)"; 
+if [ -n "$NX_BEFORE" ]; then CHROME_ENV=""; else grep -q '^export NX_LASTCALL=1' $SES && export NX_LASTCALL=1; fi # (NX_BEFORE=1: a USB made before 5.1 that got this as an update, last-update.sh)
+ echo "the browser engine gets: $CHROME_ENV, the helper: NX_LASTCALL=$NX_LASTCALL"
 NX_CJS=tests/last-real.cjs bash tests/windows-real.sh; R=$?; grep -a lastcall out/helper.log; cat /tmp/logind.log; exit $R
