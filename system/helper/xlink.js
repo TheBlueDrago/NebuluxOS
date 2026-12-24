@@ -8,14 +8,14 @@ const fs = require("fs"), net = require("net"), path = require("path"), os = req
 const cookieOf = (b, num) => { let i = 0, any = null; const take = () => { const n = b.readUInt16BE(i); const v = b.subarray(i + 2, i + 2 + n); i += 2 + n; return v; };
   try { while (i < b.length) { i += 2; take(); const d = take().toString(), name = take().toString(), data = take(); if (name === "MIT-MAGIC-COOKIE-1") { if (d === num) return data; any = any || data; } } } catch (e) { /* cut short */ } return any; };
 module.exports = function xlink({ onWindows, onMove, onWm, hide }) {
-  const num = (/:(\d+)/.exec(process.env.DISPLAY || "") || [])[1]; let sock = null, root = 0, shapeOp = 0, testOp = 0, buf = Buffer.alloc(0), ready = false, waiting = [], tries = 0;
+  const num = (/:(\d+)/.exec(process.env.DISPLAY || "") || [])[1]; let sock = null, root = 0, mask = 0, shapeOp = 0, shapeEv = 0, testOp = 0, buf = Buffer.alloc(0), ready = false, waiting = [], tries = 0;
   const watched = new Map(), frames = new Map(), pad = (b) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
   // 5.1: how often a window's picture changes (frames a second in Game Bar): the display server says so once, and again after it's
   // told that this was noticed. What's in the picture is never read.
   let dmgOp = 0, dmgEv = 0, base = 0, dmgN = 0, drawn = null;
   const dmg = (minor, id, a, b) => { if (!ready || !dmgOp) return; const r = Buffer.alloc(minor === 2 ? 8 : 16); r[0] = dmgOp; r[1] = minor; r.writeUInt16LE(r.length / 4, 2); r.writeUInt32LE(id, 4); if (minor !== 2) { r.writeUInt32LE(a || 0, 8); r.writeUInt32LE(b || 0, 12); } sock.write(r); };
   const drawnEnd = () => { if (!drawn) return; clearTimeout(drawn.off); dmg(2, drawn.id); drawn = null; };
-  const fail = () => { ready = false; drawn = null; wmWin = 0; dmgOp = dmgEv = 0; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); fresh.clear(); pages.clear(); for (const t of bare.values()) clearTimeout(t); bare.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
+  const fail = () => { ready = false; drawn = null; wmWin = shellOf = 0; dmgOp = dmgEv = shapeEv = 0; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); fresh.clear(); pages.clear(); for (const t of bare.values()) clearTimeout(t); bare.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
   // events this link wants: 0x400000 (the window list lives in the root window's properties), 0x20000 (a window moved)
   const want = (win, mask) => { const r = Buffer.alloc(16); r[0] = 2; r.writeUInt16LE(4, 2); r.writeUInt32LE(win, 4); r.writeUInt32LE(0x800, 8); r.writeUInt32LE(mask, 12); sock.write(r); };
   function open() {
@@ -26,8 +26,8 @@ module.exports = function xlink({ onWindows, onMove, onWm, hide }) {
   function read() {
     if (!ready) {
       if (buf.length < 8) return; const n = 8 + buf.readUInt16LE(6) * 4; if (buf.length < n) return; if (buf[0] !== 1) return fail();
-      const v = buf.readUInt16LE(24), formats = buf[29]; base = buf.readUInt32LE(12); keyMin = buf[34]; keyMax = buf[35]; metaKey = 0; root = buf.readUInt32LE(40 + v + ((4 - (v % 4)) % 4) + formats * 8); buf = buf.subarray(n); ready = true; tries = 0; want(root, hide ? 0x480000 : 0x400000);
-      { const n = Buffer.from("SHAPE"), r = Buffer.alloc(8); r[0] = 98; r.writeUInt16LE(4, 2); r.writeUInt16LE(5, 4); ask(Buffer.concat([r, pad(n)]), (m) => { shapeOp = m[8] ? m[9] : 0; }); const n2 = Buffer.from("XTEST"), r2 = Buffer.from(r); ask(Buffer.concat([r2, pad(n2)]), (m) => { testOp = m[8] ? m[9] : 0; }); if (hide) { const n3 = Buffer.from("DAMAGE"), r3 = Buffer.from(r); r3.writeUInt16LE(6, 4); ask(Buffer.concat([r3, pad(n3)]), (m) => (m[8] ? [m[9], m[10]] : null)).then((d) => { if (!d || !ready) return; const q = Buffer.alloc(12); q[0] = d[0]; q.writeUInt16LE(3, 2); q.writeUInt32LE(1, 4); q.writeUInt32LE(1, 8); ask(q, () => true).then((y) => { if (y) [dmgOp, dmgEv] = d; }); }); } if (hide) for (const a of ATOMS) { const n = Buffer.from(a), r = Buffer.alloc(8); r[0] = 16; r.writeUInt16LE(2 + Math.ceil(n.length / 4), 2); r.writeUInt16LE(n.length, 4); ask(Buffer.concat([r, pad(n)]), (m) => { A[a] = m.readUInt32LE(8); if (a === "WM_PROTOCOLS") known(); }); } }
+      const v = buf.readUInt16LE(24), formats = buf[29]; base = buf.readUInt32LE(12); mask = buf.readUInt32LE(16); keyMin = buf[34]; keyMax = buf[35]; metaKey = 0; root = buf.readUInt32LE(40 + v + ((4 - (v % 4)) % 4) + formats * 8); buf = buf.subarray(n); ready = true; tries = 0; want(root, hide ? 0x480000 : 0x400000);
+      { const n = Buffer.from("SHAPE"), r = Buffer.alloc(8); r[0] = 98; r.writeUInt16LE(4, 2); r.writeUInt16LE(5, 4); ask(Buffer.concat([r, pad(n)]), (m) => { shapeOp = m[8] ? m[9] : 0; shapeEv = m[8] ? m[10] : 0; }); const n2 = Buffer.from("XTEST"), r2 = Buffer.from(r); ask(Buffer.concat([r2, pad(n2)]), (m) => { testOp = m[8] ? m[9] : 0; }); if (hide) { const n3 = Buffer.from("DAMAGE"), r3 = Buffer.from(r); r3.writeUInt16LE(6, 4); ask(Buffer.concat([r3, pad(n3)]), (m) => (m[8] ? [m[9], m[10]] : null)).then((d) => { if (!d || !ready) return; const q = Buffer.alloc(12); q[0] = d[0]; q.writeUInt16LE(3, 2); q.writeUInt32LE(1, 4); q.writeUInt32LE(1, 8); ask(q, () => true).then((y) => { if (y) [dmgOp, dmgEv] = d; }); }); } if (hide) for (const a of ATOMS) { const n = Buffer.from(a), r = Buffer.alloc(8); r[0] = 16; r.writeUInt16LE(2 + Math.ceil(n.length / 4), 2); r.writeUInt16LE(n.length, 4); ask(Buffer.concat([r, pad(n)]), (m) => { A[a] = m.readUInt32LE(8); if (a === "WM_PROTOCOLS") known(); }); } }
     }
     while (buf.length >= 32) {
       const k = buf[0] & 127, n = k === 1 ? 32 + buf.readUInt32LE(4) * 4 : 32; if (buf.length < n) return; const m = buf.subarray(0, n); buf = buf.subarray(n);
@@ -35,10 +35,11 @@ module.exports = function xlink({ onWindows, onMove, onWm, hide }) {
       else if (k === 0 && m[10] === 33) denied = true; // (somebody has that key already)
       else if (k === 34) metaKey = 0; // the keyboard has another layout now
       else if (k === 0) { if ([3, 14, 15, 20, 73, 98].includes(m[10])) { const w = waiting.shift(); if (w) w(null); } } // (a window that's already gone)
+      else if (shapeEv && k === shapeEv) { const w = m.readUInt32LE(4); if (!m[1] && (!m[20] || m.readUInt16LE(12)) && bare.has(w)) set.shape(w, []); } // (the browser wants all of it drawn: not yet)
       else if (dmgEv && k === dmgEv) { const d = drawn; if (d && m.readUInt32LE(8) === d.id) { d.n++; setTimeout(() => { if (drawn === d) dmg(3, d.id); }, 1); } } // (everything drawn within a moment is one picture)
       else if (k === 28 && m.readUInt32LE(4) === root) onWindows && onWindows();
       else if (k === 28) { if (m.readUInt32LE(8) === 67 && fresh.has(m.readUInt32LE(4))) look(m.readUInt32LE(4)); }
-      else if (k === 16) { const w = m.readUInt32LE(8); if (m.readUInt32LE(4) === root && !m[22]) { fresh.add(w); want(w, 0x400000); look(w); } } // a new window (menus and tips are left alone)
+      else if (k === 16) { const w = m.readUInt32LE(8); if (m.readUInt32LE(4) === root && !m[22]) { if (shellOf && owner(w) === shellOf && m.readUInt16LE(16) > 9) nothing(w, 1500); fresh.add(w); want(w, 0x400000); look(w); } } // a new window (menus and tips are left alone)
       else if (k === 21) { const w = m.readUInt32LE(8); if (m.readUInt32LE(4) === w && m.readUInt32LE(12) !== root) tame(w); } // the window manager has it now
       else if (k === 22) { const id = m.readUInt32LE(4) === root ? 0 : frames.get(m.readUInt32LE(8)); if (id && onMove) onMove(id, m.readUInt16LE(20), m.readUInt16LE(22)); }
       else if (k === 17) { const f = m.readUInt32LE(8), id = frames.get(f); if (f === wmWin) { wmWin = 0; if (onWm) onWm(); } frames.delete(f); fresh.delete(f); pages.delete(f); if (bare.has(f)) { clearTimeout(bare.get(f)); bare.delete(f); } if (id && watched.get(id) === f) watched.delete(id); } // the window is gone
@@ -58,12 +59,15 @@ module.exports = function xlink({ onWindows, onMove, onWm, hide }) {
   const text = (id, p) => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(64, 20); return ask(r, (m) => m.subarray(32, 32 + m.readUInt32LE(16)).toString("utf8")); }, which = (t) => (/NebuluxShell/.test(t || "") && /(pop|osk|second)\.html/.exec(t) || [])[1];
   // Until it's small and in its place nothing of it is drawn, however long the window manager and the browser take for that (bare takes that
   // off again: when it's ready, and in any case after a while).
-  const bare = new Map(), show = (id) => { const t = bare.get(id); if (!t) return; clearTimeout(t); bare.delete(id); set.shape(id, null); };
+  // The browser also asks for all of it to be drawn, so the display says when that happens (hears). And a window says whose it is before it
+  // says what it is: its number starts with the number of the program. So nothing of a new one of the desktop's browser is drawn until that's known.
+  const bare = new Map(), hears = (id, on) => { const r = Buffer.alloc(12); r[0] = shapeOp; r[1] = 6; r.writeUInt16LE(3, 2); r.writeUInt32LE(id, 4); r[8] = on ? 1 : 0; sock.write(r); }, show = (id) => { const t = bare.get(id); if (!t) return; clearTimeout(t); bare.delete(id); if (ready && shapeOp) hears(id, false); set.shape(id, null); };
+  let shellOf = 0; const owner = (id) => (id & ~mask) >>> 0, nothing = (id, ms) => { if (!ready || !shapeOp) return; if (bare.has(id)) clearTimeout(bare.get(id)); else hears(id, true); set.shape(id, []); const t = setTimeout(() => show(id), ms); if (t.unref) t.unref(); bare.set(id, t); };
   const known = async () => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(root, 4); r.writeUInt32LE(A._NET_CLIENT_LIST, 8); r.writeUInt32LE(1024, 20); const L = await ask(r, (m) => { const n = m.readUInt32LE(16), l = []; for (let i = 0; i < n && 36 + i * 4 <= m.length; i++) l.push(m.readUInt32LE(32 + i * 4)); return l; });
-    for (const id of L || []) { const n = pages.has(id) || frames.has(id) ? "" : which(await text(id, 67)); if (n && ready && !pages.has(id)) { pages.set(id, n); want(id, 0x20000); if (n !== "second") set.shape(id, null); } } };
+    for (const id of L || []) { const t = await text(id, 67), n = pages.has(id) || frames.has(id) ? "" : which(t); if (/NebuluxShell/.test(t || "")) shellOf = owner(id); if (n && ready && !pages.has(id)) { pages.set(id, n); want(id, 0x20000); if (n !== "second") set.shape(id, null); } } };
   const look = async (id) => { const t = await text(id, 67); if (!t || !fresh.delete(id)) return;
-    const p = which(t); if (!p) { if (!frames.has(id)) want(id, 0); return; }
-    pages.set(id, p); want(id, 0x20000); if (p !== "second" && set.shape(id, [])) { const t = setTimeout(() => show(id), 25000); if (t.unref) t.unref(); bare.set(id, t); } tame(id); const f = await frameOf(id); if (f && f !== id) tame(id); else if (f && A._NET_WM_STATE_BELOW) prop(id, A._NET_WM_STATE, 4, [A._NET_WM_STATE_BELOW]); }; // (again when the window manager was quicker)
+    const p = which(t); if (/NebuluxShell/.test(t)) shellOf = owner(id); if (!p) { show(id); if (!frames.has(id)) want(id, 0); return; }
+    pages.set(id, p); want(id, 0x20000); if (p === "second") show(id); else nothing(id, 25000); tame(id); const f = await frameOf(id); if (f && f !== id) tame(id); else if (f && A._NET_WM_STATE_BELOW) prop(id, A._NET_WM_STATE, 4, [A._NET_WM_STATE_BELOW]); }; // (again when the window manager was quicker)
   const ask = (r, f) => new Promise((ok) => { if (!ready) return ok(null); const t = setTimeout(() => ok(null), 800); waiting.push((m) => { clearTimeout(t); ok(m && f(m)); }); sock.write(r); });
   // 5.1: the window manager says who it is on a window of its own; when it's gone, that's gone too. And only one program can have
   // a shortcut: when this one gets the Nebulux key, the window manager doesn't have its shortcuts. (It's given back right away.)

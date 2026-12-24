@@ -94,9 +94,9 @@
   };
   // (while one waits behind a program, the taskbar isn't darkened with the rest of the desktop)
   const aside = (e, on) => { if (on) away.add(e); else away.delete(e); e.classList.toggle("nx-away", on); };
-  let had = []; const check = () => {
+  let had = [], clickT = 0; const check = () => {
     for (const b of document.querySelectorAll(BOX)) if (!known.has(b)) { known.add(b); if (NX.xfront && !open) aside(b, true); }
-    const L = NX.me ? shown() : [], now = !!NX.me && (barNav || holds.size > 0 || L.length > 0), more = now && open && !!NX.xfront && L.some((e) => !had.includes(e)); had = L; // (more: something new, while a program came in front of what was open)
+    const L = NX.me ? shown() : [], now = !!NX.me && (barNav || holds.size > 0 || L.length > 0), more = now && open && !!NX.xfront && L.some((e) => !had.includes(e)); if (more && clickT) { clearTimeout(clickT); clickT = 0; if (Date.now() - since >= 600) for (const e of had) if (e.isConnected && e.matches(BOX)) aside(e, true); } /* (the program was clicked just before this opened: what was open until then waits behind it) */ had = L; // (more: something new, while a program came in front of what was open)
     if (now === open && !more) return; open = now;
     if (open) { since = Date.now(); const just = since - stayAt < 250; fromStay = stay && !just; was = fromStay ? 0 : stay ? base : frontNow() || (float ? was : 0); if (stay && just) stay = false; if (NX.native && (was || NX.paired || fromStay)) begin(true); NX.shellUp(true); tell2(); }
     else { tell2(); setTimeout(settle, 140); }
@@ -175,7 +175,7 @@
 
   // what the helper tells
   document.addEventListener("nx:sys", (e) => { const d = e.detail || {};
-    if (d.windows) { if (NX.me) { const id = d.active || 0; if (id !== NX.xfront) { front(id); if (id) touch("x:" + id); } NX.realRefresh(); NX.nativeCheck && NX.nativeCheck(); if (id) { if (open) setTimeout(clicked, 60); else if (float && Date.now() - Math.max(since, stay ? stayAt : 0) > 300) finish(); } } }
+    if (d.windows) { if (NX.me) { const id = d.active || 0; if (id !== NX.xfront) { front(id); if (id) touch("x:" + id); } NX.realRefresh(); NX.nativeCheck && NX.nativeCheck(); if (id) { if (open) { clearTimeout(clickT); clickT = setTimeout(() => { clickT = 0; clicked(); }, 60); } else if (float && Date.now() - Math.max(since, stay ? stayAt : 0) > 300) finish(); } } }
     if ("paired" in d) { NX.paired = !!d.paired; if (NX.paired && stay) finish(); }
     if ("hint" in d) { const h = $("snaphint"); if (h) h.className = d.hint && NX.me ? "show " + d.hint : ""; }
     if (d.snapped && NX.me) document.dispatchEvent(new CustomEvent("nx:snapped", { detail: { id: "x:" + NX.xfront, real: NX.xfront, side: d.snapped } }));
