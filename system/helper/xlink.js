@@ -26,12 +26,14 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
   function read() {
     if (!ready) {
       if (buf.length < 8) return; const n = 8 + buf.readUInt16LE(6) * 4; if (buf.length < n) return; if (buf[0] !== 1) return fail();
-      const v = buf.readUInt16LE(24), formats = buf[29]; base = buf.readUInt32LE(12); root = buf.readUInt32LE(40 + v + ((4 - (v % 4)) % 4) + formats * 8); buf = buf.subarray(n); ready = true; tries = 0; want(root, hide ? 0x480000 : 0x400000);
+      const v = buf.readUInt16LE(24), formats = buf[29]; base = buf.readUInt32LE(12); keyMin = buf[34]; keyMax = buf[35]; metaKey = 0; root = buf.readUInt32LE(40 + v + ((4 - (v % 4)) % 4) + formats * 8); buf = buf.subarray(n); ready = true; tries = 0; want(root, hide ? 0x480000 : 0x400000);
       { const n = Buffer.from("SHAPE"), r = Buffer.alloc(8); r[0] = 98; r.writeUInt16LE(4, 2); r.writeUInt16LE(5, 4); ask(Buffer.concat([r, pad(n)]), (m) => { shapeOp = m[8] ? m[9] : 0; }); const n2 = Buffer.from("XTEST"), r2 = Buffer.from(r); ask(Buffer.concat([r2, pad(n2)]), (m) => { testOp = m[8] ? m[9] : 0; }); if (hide) { const n3 = Buffer.from("DAMAGE"), r3 = Buffer.from(r); r3.writeUInt16LE(6, 4); ask(Buffer.concat([r3, pad(n3)]), (m) => (m[8] ? [m[9], m[10]] : null)).then((d) => { if (!d || !ready) return; const q = Buffer.alloc(12); q[0] = d[0]; q.writeUInt16LE(3, 2); q.writeUInt32LE(1, 4); q.writeUInt32LE(1, 8); ask(q, () => true).then((y) => { if (y) [dmgOp, dmgEv] = d; }); }); } if (hide) for (const a of ATOMS) { const n = Buffer.from(a), r = Buffer.alloc(8); r[0] = 16; r.writeUInt16LE(2 + Math.ceil(n.length / 4), 2); r.writeUInt16LE(n.length, 4); ask(Buffer.concat([r, pad(n)]), (m) => { A[a] = m.readUInt32LE(8); if (a === "WM_PROTOCOLS") known(); }); } }
     }
     while (buf.length >= 32) {
       const k = buf[0] & 127, n = k === 1 ? 32 + buf.readUInt32LE(4) * 4 : 32; if (buf.length < n) return; const m = buf.subarray(0, n); buf = buf.subarray(n);
       if (k === 1) { const w = waiting.shift(); if (w) w(m); }
+      else if (k === 0 && m[10] === 33) denied = true; // (somebody has that key already)
+      else if (k === 34) metaKey = 0; // the keyboard has another layout now
       else if (k === 0) { if ([3, 14, 15, 20, 73, 98].includes(m[10])) { const w = waiting.shift(); if (w) w(null); } } // (a window that's already gone)
       else if (dmgEv && k === dmgEv) { const d = drawn; if (d && m.readUInt32LE(8) === d.id) { d.n++; setTimeout(() => { if (drawn === d) dmg(3, d.id); }, 1); } } // (everything drawn within a moment is one picture)
       else if (k === 28 && m.readUInt32LE(4) === root) onWindows && onWindows();
@@ -47,7 +49,7 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
   // the empty message window covered the screen when it woke up. So as soon as one exists it becomes a kind of window that can't
   // fill the screen and never gets the keyboard, and it goes behind everything, to its place (second: only that last part).
   const fresh = new Set(), pages = new Map(), spot = {}, A = {}; // new windows that didn't say yet what they are; id -> pop, osk or second; where each goes
-  const ATOMS = ["_NET_WM_STATE", "_NET_WM_STATE_FULLSCREEN", "_NET_WM_STATE_BELOW", "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_UTILITY", "_NET_MOVERESIZE_WINDOW", "_NET_CLIENT_LIST", "WM_PROTOCOLS"];
+  const ATOMS = ["_NET_WM_STATE", "_NET_WM_STATE_FULLSCREEN", "_NET_WM_STATE_BELOW", "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_UTILITY", "_NET_MOVERESIZE_WINDOW", "_NET_CLIENT_LIST", "_NET_SUPPORTING_WM_CHECK", "WM_PROTOCOLS"];
   const prop = (id, p, type, L) => { const r = Buffer.alloc(24 + L.length * 4); r[0] = 18; r.writeUInt16LE(6 + L.length, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(type, 12); r[16] = 32; r.writeUInt32LE(L.length, 20); L.forEach((v, i) => r.writeUInt32LE(v, 24 + i * 4)); sock.write(r); };
   const tell = (id, type, L) => { const r = Buffer.alloc(44); r[0] = 25; r.writeUInt16LE(11, 2); r.writeUInt32LE(root, 4); r.writeUInt32LE(0x180000, 8); r[12] = 33; r[13] = 32; r.writeUInt32LE(id, 16); r.writeUInt32LE(type, 20); L.forEach((v, i) => r.writeInt32LE(v, 24 + i * 4)); sock.write(r); };
   const tame = (id) => { const n = pages.get(id); if (!n || !ready || !A.WM_PROTOCOLS) return;
@@ -63,11 +65,20 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
     const p = which(t); if (!p) { if (!frames.has(id)) want(id, 0); return; }
     pages.set(id, p); want(id, 0x20000); if (p !== "second" && set.shape(id, [])) { const t = setTimeout(() => show(id), 25000); if (t.unref) t.unref(); bare.set(id, t); } tame(id); const f = await frameOf(id); if (f && f !== id) tame(id); else if (f && A._NET_WM_STATE_BELOW) prop(id, A._NET_WM_STATE, 4, [A._NET_WM_STATE_BELOW]); }; // (again when the window manager was quicker)
   const ask = (r, f) => new Promise((ok) => { if (!ready) return ok(null); const t = setTimeout(() => ok(null), 800); waiting.push((m) => { clearTimeout(t); ok(m && f(m)); }); sock.write(r); });
+  // 5.1: the window manager says who it is on a window of its own; when it's gone, that's gone too. And only one program can have
+  // a shortcut: when this one gets the Nebulux key, the window manager doesn't have its shortcuts. (It's given back right away.)
+  const first = (id, p) => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(1, 20); return ask(r, (m) => (m.readUInt32LE(16) ? m.readUInt32LE(32) : 0)); }, ping = () => { const r = Buffer.alloc(4); r[0] = 43; r.writeUInt16LE(1, 2); return ask(r, () => true); };
+  let keyMin = 8, keyMax = 255, metaKey = 0, denied = false; const META = 0xffeb;
+  const keyOf = (sym) => { const n = keyMax - keyMin + 1, r = Buffer.alloc(8); r[0] = 101; r.writeUInt16LE(2, 2); r[4] = keyMin; r[5] = n; return ask(r, (m) => { const per = m[1]; for (let c = 0; c < per; c++) for (let i = 0; i < n; i++) { const o = 32 + (i * per + c) * 4; if (o + 4 <= m.length && m.readUInt32LE(o) === sym) return keyMin + i; } return 0; }); };
   const req = (op, win) => { const r = Buffer.alloc(8); r[0] = op; r.writeUInt16LE(2, 2); r.writeUInt32LE(win, 4); return r; };
   const frameOf = async (id) => { let f = id; for (let i = 0; i < 5; i++) { const up = await ask(req(15, f), (m) => m.readUInt32LE(12)); if (!up) return 0; if (up === root) return f; f = up; } return 0; };
   open();
   const where = async (f) => { const [a, g] = await Promise.all([ask(req(3, f), (m) => m[26] === 2 && m.readUInt16LE(12) === 1), ask(req(14, f), (m) => { const b = m.readUInt16LE(20); return { x: m.readInt16LE(12), y: m.readInt16LE(14), w: m.readUInt16LE(16) + 2 * b, h: m.readUInt16LE(18) + 2 * b }; })]); return g && a !== null ? Object.assign(g, { seen: a }) : null; };
-  const set = { ok: () => ready, canShape: () => ready && !!shapeOp, frameOf, where, screen: () => where(root),
+  const set = { ok: () => ready,
+    // the window manager's own window (0: there's none, null: this can't be known here); does it have the Nebulux key?
+    wm: async () => { const a = A._NET_SUPPORTING_WM_CHECK; if (!ready || !a) return null; const w = await first(root, a); if (w && (await first(w, a)) === w) return w; return (await ping()) ? 0 : null; },
+    metaTaken: async () => { if (!ready) return null; const k = metaKey || (metaKey = (await keyOf(META)) || 0); if (!k || !ready) return null; denied = false; const g = Buffer.alloc(16), u = Buffer.alloc(12); g[0] = 33; g.writeUInt16LE(4, 2); g.writeUInt32LE(root, 4); g[10] = k; g[11] = 1; g[12] = 1; u[0] = 34; u[1] = k; u.writeUInt16LE(3, 2); u.writeUInt32LE(root, 4); sock.write(Buffer.concat([g, u])); return (await ping()) ? denied : null; },
+     canShape: () => ready && !!shapeOp, frameOf, where, screen: () => where(root),
     // one of those windows, as soon as it exists (0: not there yet; null: this can't be known here); where the next one goes
     page: (name) => { if (!hide || !ready || !A.WM_PROTOCOLS) return null; for (const [id, n] of pages) if (n === name) return id; return 0; }, isPage: (id) => pages.has(id), title: (id) => text(id, 39), bare: (id) => show(id), goes: (name, r) => { spot[name] = r.map(Math.round); },
     // still as big as the screen it's on

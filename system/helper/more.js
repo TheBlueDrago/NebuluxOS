@@ -1654,32 +1654,11 @@ module.exports = function more({ api, run, FAKE, event }) {
   // Alt + F4: close the window in front, unless that is Nebulux OS itself (then the OS closes its own top window)
   const closeActive = async () => { if (FAKE) return false; const id = await activeId(); if (!id) return false; const cls = await clsOf(id); if (!cls || /NebuluxShell/i.test(cls)) return false; await run("wmctrl", ["-i", "-c", "0x" + id.toString(16).padStart(8, "0")], 4000);
     setTimeout(async () => { try { const open = (await windows()).some((w) => parseInt(w.id, 16) === id); fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG altf4=" + (open ? "asked " : "closed ") + cls + "\n", () => {}); } catch (e) { /* only for the start-up log */ } }, 2000).unref(); return true; };
-  // An update brings its own window-manager setup (the keyboard shortcuts that work over every app), so a USB made with an
-  // older Nebulux OS gets new shortcuts too: the window manager is started again with the update's copy.
-  // And the room kept free for the taskbar: 48 pixels were set for every screen, so at 150 or 200 percent a maximized app
-  // covered part of the taskbar. Nebulux OS says how much its bars take up (4.8.9).
+  // how much room the window manager keeps free for the taskbar (wm.js looks after the window manager)
   const MARGF = path.join(HOME, ".config", "nebulux-margins.json"), okPx = (v) => Number.isInteger(v) && v >= 0 && v <= 400; let margins = { top: 0, bottom: 48 };
   try { const m = JSON.parse(fs.readFileSync(MARGF, "utf8")); if (okPx(m.top) && okPx(m.bottom)) margins = { top: m.top, bottom: m.bottom }; } catch (e) { /* the usual taskbar */ } wins.setMargins(margins);
   api["POST /windows/margins"] = async (b) => { const m = { top: Math.round(+b.top), bottom: Math.round(+b.bottom) }; if (!okPx(m.top) || !okPx(m.bottom)) throw new Error("That size doesn't look right."); if (m.top === margins.top && m.bottom === margins.bottom) return { ok: true, margins }; margins = m; wins.setMargins(m); if (!FAKE) { fs.mkdirSync(path.dirname(MARGF), { recursive: true }); fs.writeFileSync(MARGF, JSON.stringify(m)); await applyWm(); } return { ok: true, changed: true, margins }; };
-  if (!FAKE) setTimeout(() => applyWm(), 4000);
-  async function applyWm() {
-    try {
-      const base = path.resolve(__dirname, ".."), upd = /nebulux-update/.test(base), usual = margins.top === 0 && margins.bottom === 48, src = upd ? path.join(base, "wm", "openbox.xml") : process.env.NX_WM || "/etc/nebulux/openbox.xml", key = upd ? path.join(base, "wm", "nebulux-key") : "/usr/local/bin/nebulux-key";
-      const cfg = path.join(HOME, ".config", "nebulux-openbox.xml"); if (!fs.existsSync(src) || (upd && !fs.existsSync(key)) || (!upd && usual && !(await run("pgrep", ["-af", "openbox"], 3000)).out.includes(cfg))) return;
-      if (upd) fs.chmodSync(key, 0o755);
-      const xml = fs.readFileSync(src, "utf8").split("/usr/local/bin/nebulux-key").join(key).replace(/<margins><top>0<\/top><bottom>48<\/bottom>/, "<margins><top>" + margins.top + "</top><bottom>" + margins.bottom + "</bottom>");
-      if (!/<openbox_config/.test(xml)) return;
-      // the update's title bar look goes in ~/.themes (found before the USB's own copy)
-      let themeNew = false; const tsrc = path.join(base, "wm", "themes", "Nebulux", "openbox-3");
-      if (fs.existsSync(path.join(tsrc, "themerc"))) { const tdst = path.join(HOME, ".themes", "Nebulux", "openbox-3"); fs.mkdirSync(tdst, { recursive: true });
-        for (const n of fs.readdirSync(tsrc)) { const from = fs.readFileSync(path.join(tsrc, n)), to = path.join(tdst, n); if (!fs.existsSync(to) || !fs.readFileSync(to).equals(from)) { fs.writeFileSync(to, from); themeNew = true; } } }
-      const same = !themeNew && fs.existsSync(cfg) && fs.readFileSync(cfg, "utf8") === xml;
-      fs.mkdirSync(path.dirname(cfg), { recursive: true }); fs.writeFileSync(cfg, xml);
-      const ps = await run("pgrep", ["-af", "openbox"], 3000);
-      if (ps.out.includes(cfg)) { if (!same) await run("pkill", ["-USR2", "-x", "openbox"], 3000); return; } // it reads its settings again
-      const p = spawn("openbox", ["--replace", "--config-file", cfg], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
-    } catch (e) { /* the USB's own setup stays */ }
-  }
+  const wm = FAKE ? null : require("./wm.js")({ run, HOME, wins, margins: () => margins, activeId }), applyWm = () => wm && wm.apply(); if (!FAKE) setTimeout(applyWm, 4000);
   const fonts = require("./fonts.js")({ api, run, FAKE, HOME, safe }); require("./share.js")({ api, FAKE, HOME, safe, act: wins.act, event: event || (() => {}) });
   return { busy: () => [...(copyJob ? [{ text: (copyJob.move ? "Moving " : "Copying ") + (copyJob.name || "files") }] : []), ...Object.entries(jobs).filter(([, j]) => j.state === "installing").map(([app]) => ({ app }))], wins, fonts, rawFile, upload, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
 };
