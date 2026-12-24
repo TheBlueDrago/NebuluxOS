@@ -8,7 +8,7 @@ const fs = require("fs"), path = require("path"), os = require("os");
 const { spawn } = require("child_process");
 const drivekind = require("./drivekind.js");
 
-module.exports = function more({ api, run: start, FAKE, event }) {
+module.exports = function more({ api, run: start, FAKE, event, words }) {
   // 5.1: what four small programs did with the windows goes over the direct link to the display (quick.js), without starting them
   let quick = null; const run = async (cmd, args, ms) => (quick && (cmd === "wmctrl" || cmd === "xdotool" || cmd === "xprop" || cmd === "xwininfo") && (await quick(cmd, args, ms))) || start(cmd, args, ms);
   // ---------- where files may live ----------
@@ -20,6 +20,17 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   if (FAKE) seedFake();
 
   const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return null; } };
+  // 5.1: a USB drive that's slow or failing must not hold up the taskbar, the sound and saving. So every place a job is about is looked
+  // up here first, without blocking. After that it's in the computer's memory, and the job itself can ask again in no time.
+  // Jobs about the same place start in the order they came in (a text that's saved twice must end as the second one), and while one
+  // still waits for a drive, the next one about that place doesn't ask the drive as well.
+  const fsp = fs.promises, peek = (p) => fsp.realpath(p).then((r) => fsp.stat(r)).catch(() => null), turn = new Map();
+  const ahead = (b) => {
+    const P = (x) => typeof x === "string" && x.length < 4097 && path.isAbsolute(x) && !x.includes("\0"), many = [b.paths, b.files].filter(Array.isArray).flatMap((L) => L.slice(0, 500)).filter(P), one = [b.path, b.dir, b.to].filter(P); if (!one.length && !many.length) return null;
+    const L = new Set([...one, ...many]), n = typeof b.name === "string" && b.name && !/[\\/\0]/.test(b.name) ? b.name : ""; if (P(b.path)) { L.add(path.dirname(b.path)); if (n) L.add(path.join(path.dirname(b.path), n)); } if (P(b.dir) && n) L.add(path.join(b.dir, n)); if (P(b.to)) for (const x of many) L.add(path.join(b.to, path.basename(x)));
+    const mine = [...one, ...many], before = [...new Set(mine.map((x) => turn.get(x)).filter(Boolean))], look = () => Promise.all([...L].map(peek)), ready = before.length ? Promise.all(before).then(look) : look();
+    for (const x of mine) turn.set(x, ready); ready.then(() => { for (const x of mine) if (turn.get(x) === ready) turn.delete(x); }); return ready;
+  };
   // 4.8.3: a USB drive is trusted wherever it is mounted (a drive the system had already opened, or the folder a stick made
   // with Ventoy is opened at, used to say "Nebulux OS only opens your own folders and USB drives")
   const driveRoots = new Set();
@@ -47,11 +58,31 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   const isTop = (r) => ROOTS().includes(r) || driveRoots.has(r) || path.dirname(r) === real(MEDIA) || (path.dirname(r) === real(HOME) && FOLDERS.includes(path.basename(r)));
   const okName = (n) => typeof n === "string" && n.trim() === n && n.length > 0 && n.length <= 200 && !/[\\/\0\x00-\x1f]/.test(n) && n !== "." && n !== ".." && !n.startsWith(".");
   const nameErr = "Names can't be empty, start with a dot, or have / or \\ in them.";
+  // 5.1: a name that was given to a job counts as taken until the job is done, so two at once never get the same one. (Moving a file
+  // onto another one replaces it: two files with the same name, deleted at the same moment from two folders, became one in the Recycle Bin.)
+  const given = new Set(), low = (p) => p.toLowerCase(), there = (p) => given.has(low(p)) || fs.existsSync(p);
   function unique(dir, name) {
-    if (!fs.existsSync(path.join(dir, name))) return path.join(dir, name);
+    if (!there(path.join(dir, name))) return path.join(dir, name);
     const ext = path.extname(name), base = ext && ext !== name ? name.slice(0, -ext.length) : name;
-    for (let i = 2; i < 1000; i++) { const t = path.join(dir, `${base} (${i})${ext}`); if (!fs.existsSync(t)) return t; }
+    for (let i = 2; i < 1000; i++) { const t = path.join(dir, `${base} (${i})${ext}`); if (!there(t)) return t; }
     throw new Error("Too many files with that name.");
+  }
+  const hold = async (p, job) => { given.add(low(p)); try { return await job(p); } finally { given.delete(low(p)); } };
+  const withName = async (dir, name, job) => { await peek(path.join(dir, name)); return hold(unique(dir, name), job); }; // (looked up without blocking first)
+  // something new is made there: when that fails half way (the drive is full, or was pulled out), the half isn't left behind
+  const make = (dir, name, job) => withName(dir, name, async (p) => { try { return await job(p); } catch (e) { if (e.code !== "EEXIST") await fsp.rm(p, { recursive: true, force: true }).catch(() => {}); throw e; } });
+  const onUsb = (p) => inside(p, real(MEDIA) || "\0") || [...driveRoots].some((d) => inside(p, d));
+  // A text that's saved again is written next to the old one, and takes its place when all of it is there. When the drive is full or
+  // the power goes at that moment, the old one is still whole. (Before 5.1 it was written over the old one: on a full drive both were
+  // gone.) Two saves of the same file wait for each other.
+  const writing = new Map();
+  const put = (p, data) => { const mine = (writing.get(p) || Promise.resolve()).then(() => putNow(p, data)), quiet = mine.catch(() => {}); writing.set(p, quiet); quiet.then(() => { if (writing.get(p) === quiet) writing.delete(p); }); return mine; };
+  async function putNow(p, data) {
+    const st = await fsp.lstat(p).catch(() => null), straight = () => fsp.writeFile(p, data); if (!st) return straight().catch(async (e) => { if (e.code === "ENOSPC" || e.code === "EIO") await fsp.rm(p, { force: true }).catch(() => {}); throw e; });
+    if (!st.isFile() || st.nlink > 1 || (process.getuid && st.uid !== process.getuid())) return straight(); // (a link, or somebody else's: it stays the same file)
+    const t = path.join(path.dirname(p), "." + path.basename(p).slice(0, 120) + ".nxpart"); let h; try { h = await fsp.open(t, "w"); } catch (e) { if (/ENOSPC|EDQUOT|EIO|EROFS/.test(e.code)) throw e; return straight(); } // (nothing new can be made in that folder)
+    try { try { await h.writeFile(data); await h.chmod(st.mode & 0o777).catch(() => {}); if (onUsb(p)) await h.sync(); /* (people pull those out) */ } finally { await h.close(); } } catch (e) { await fsp.rm(t, { force: true }).catch(() => {}); throw e; }
+    try { await fsp.rename(t, p); } catch (e) { await fsp.rm(t, { force: true }).catch(() => {}); return straight(); }
   }
   const KINDS = { image: /\.(png|jpe?g|gif|webp|bmp|svg|avif|ico|heic|heif)$/i, video: /\.(mp4|webm|mkv|mov|m4v|ogv)$/i, audio: /\.(mp3|wav|ogg|oga|m4a|flac|aac|opus|weba)$/i, text: /\.(txt|md|csv|json|log|ini|cfg|conf|xml|html?|css|js|py|sh|yml|yaml|srt|vtt)$/i, pdf: /\.pdf$/i };
   const kindOf = (n, dir) => dir ? "folder" : Object.keys(KINDS).find((k) => KINDS[k].test(n)) || "file";
@@ -126,57 +157,56 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     if (typeof b.text !== "string" || b.text.length > 5 * 1048576) throw new Error("That's too much text to save.");
     const p = safe(b.path, { new: true }); if (!okName(path.basename(p))) throw new Error(nameErr);
     if (fs.existsSync(p) && fs.statSync(p).isDirectory()) throw new Error("There's a folder with that name.");
-    const e = encodeText(b.text, b.enc); fs.writeFileSync(p, e.buf); return { path: p, lost: e.lost };
+    const e = encodeText(b.text, b.enc); await put(p, e.buf); return { path: p, lost: e.lost };
   };
   api["POST /files/new"] = async (b) => {
     const dir = safe(b.dir); if (!okName(b.name)) throw new Error(nameErr);
-    const p = unique(dir, b.name); if (b.folder) fs.mkdirSync(p); else fs.writeFileSync(p, "", { flag: "wx" }); return { path: p, name: path.basename(p) };
+    return withName(dir, b.name, async (p) => { if (b.folder) await fsp.mkdir(p); else await fsp.writeFile(p, "", { flag: "wx" }); return { path: p, name: path.basename(p) }; });
   };
   api["POST /files/rename"] = async (b) => {
     // 5.0.5: a hidden item (shown with Hidden items) can keep or get a name that starts with a dot
     const p = safe(b.path, { notRoot: true }); if (!okName(b.name) && !(/^\.[^.]/.test(b.name || "") && okName(b.name.slice(1)))) throw new Error(nameErr);
     const t = path.join(path.dirname(p), b.name); if (t === p) return { path: p };
-    if (fs.existsSync(t) && t.toLowerCase() !== p.toLowerCase()) throw new Error("There's already something called " + b.name + " here.");
-    fs.renameSync(p, t); return { path: t };
+    // (only big and small letters change: that's the same file on a USB drive, but "Notes.txt" and "notes.txt" can both be in your folders, and one replaced the other)
+    const same = () => { if (low(t) !== low(p)) return false; try { const x = fs.statSync(p, { bigint: true }), y = fs.statSync(t, { bigint: true }); return x.ino === y.ino && x.dev === y.dev; } catch (e) { return false; } };
+    if (there(t) && !same()) throw new Error("There's already something called " + b.name + " here."); return hold(t, async () => { await fsp.rename(p, t); return { path: t }; });
   };
   const list = (ps) => { if (!Array.isArray(ps) || !ps.length || ps.length > 500) throw new Error("Pick some files first."); return ps.map((p) => safe(p, { notRoot: true })); };
-  function moveTo(src, dest) { try { fs.renameSync(src, dest); } catch (e) { if (e.code !== "EXDEV") throw e; fs.cpSync(src, dest, { recursive: true, errorOnExist: true, force: false }); fs.rmSync(src, { recursive: true, force: true }); } }
   api["POST /files/delete"] = async (b) => {
     const ps = list(b.paths); let n = 0;
     for (const p of ps) {
-      const onDrive = inside(p, real(MEDIA) || "\0") || [...driveRoots].some((d) => inside(p, d));
-      if (b.permanent || onDrive) { await fs.promises.rm(p, { recursive: true, force: true }); n++; continue; } // USB drives have no Recycle Bin, like Windows (4.8.4: without freezing the helper)
-      const id = path.basename(unique(TFILES, path.basename(p)));
-      fs.writeFileSync(path.join(TINFO, id + ".trashinfo"), `[Trash Info]\nPath=${encodeURI(p)}\nDeletionDate=${new Date().toISOString().slice(0, 19)}\n`);
-      await moveAsync(p, path.join(TFILES, id), { done: 0 }); n++;
+      if (b.permanent || onUsb(p)) { await fs.promises.rm(p, { recursive: true, force: true }); n++; continue; } // USB drives have no Recycle Bin, like Windows (4.8.4: without freezing the helper)
+      await withName(TFILES, path.basename(p), async (to) => {
+        const info = path.join(TINFO, path.basename(to) + ".trashinfo"); await fsp.writeFile(info, `[Trash Info]\nPath=${encodeURI(p)}\nDeletionDate=${new Date().toISOString().slice(0, 19)}\n`);
+        try { await moveAsync(p, to, { done: 0 }); } catch (e) { await fsp.rm(info, { force: true }).catch(() => {}); throw e; }
+      }); n++;
     }
     return { deleted: n };
   };
+  const wasAt = (info) => { const p = (/^Path=(.*)$/m.exec(info) || [])[1] || ""; try { return decodeURI(p); } catch (e) { return p; } }; // (another program may write its names differently: one of those doesn't stop the list)
   api["GET /files/trash"] = async () => {
-    const out = [];
-    for (const id of fs.readdirSync(TFILES)) {
-      let info = ""; try { info = fs.readFileSync(path.join(TINFO, id + ".trashinfo"), "utf8"); } catch (e) { /* no info */ }
-      const from = decodeURI((/^Path=(.*)$/m.exec(info) || [])[1] || ""), when = (/^DeletionDate=(.*)$/m.exec(info) || [])[1] || "";
-      const e = entry(TFILES, id); if (e) out.push(Object.assign(e, { id, path: null, from, deleted: when, name: path.basename(from) || id }));
-    }
+    const out = [], ids = await fsp.readdir(TFILES);
+    for (let i = 0; i < ids.length; i += 64) for (const x of await Promise.all(ids.slice(i, i + 64).map(async (id) => {
+      const [info, st] = await Promise.all([fsp.readFile(path.join(TINFO, id + ".trashinfo"), "utf8").catch(() => ""), fsp.stat(path.join(TFILES, id)).catch(() => null)]); if (!st) return null;
+      const from = wasAt(info), when = (/^DeletionDate=(.*)$/m.exec(info) || [])[1] || "", dir = st.isDirectory(); return { name: path.basename(from) || id, path: null, dir, size: dir ? null : st.size, mtime: st.mtimeMs, kind: kindOf(id, dir), id, from, deleted: when };
+    }))) if (x) out.push(x);
     return { entries: out.sort((a, b) => String(b.deleted).localeCompare(String(a.deleted))) };
   };
-  const tid = (id) => { if (typeof id !== "string" || !id || id.includes("/") || id.includes("\\") || id.startsWith(".")) throw new Error("That item isn't in the Recycle Bin."); const p = path.join(TFILES, id); if (!fs.existsSync(p)) throw new Error("That item isn't in the Recycle Bin."); return p; };
+  const tid = (id) => { if (typeof id !== "string" || !id || id.includes("/") || id.includes("\\") || id === "." || id === "..") throw new Error("That item isn't in the Recycle Bin."); /* (5.1: a hidden file, one with a dot in front, can be put back too) */ const p = path.join(TFILES, id); if (!fs.existsSync(p)) throw new Error("That item isn't in the Recycle Bin."); return p; };
   api["POST /files/restore"] = async (b) => {
     let n = 0;
     for (const id of b.ids || []) {
-      const p = tid(id); let info = ""; try { info = fs.readFileSync(path.join(TINFO, id + ".trashinfo"), "utf8"); } catch (e) { /* none */ }
-      let from = decodeURI((/^Path=(.*)$/m.exec(info) || [])[1] || ""); let dir;
+      const p = tid(id), from = wasAt(await fsp.readFile(path.join(TINFO, id + ".trashinfo"), "utf8").catch(() => "")); let dir; if (from) await peek(path.dirname(from));
       try { dir = safe(path.dirname(from)); } catch (e) { dir = path.join(real(HOME), "Documents"); }
-      moveTo(p, unique(dir, path.basename(from) || id)); try { fs.rmSync(path.join(TINFO, id + ".trashinfo")); } catch (e) { /* none */ } n++;
+      await withName(dir, path.basename(from) || id, (to) => moveAsync(p, to, { done: 0 })); await fsp.rm(path.join(TINFO, id + ".trashinfo"), { force: true }).catch(() => {}); n++;
     }
     return { restored: n };
   };
-  api["POST /files/purge"] = async (b) => { for (const id of b.ids || []) { fs.rmSync(tid(id), { recursive: true, force: true }); fs.rmSync(path.join(TINFO, id + ".trashinfo"), { force: true }); } return { ok: true }; };
+  api["POST /files/purge"] = async (b) => { for (const id of b.ids || []) { await fsp.rm(tid(id), { recursive: true, force: true }); await fsp.rm(path.join(TINFO, id + ".trashinfo"), { force: true }); } return { ok: true }; };
   api["POST /files/empty-trash"] = async () => { for (const d of [TFILES, TINFO]) for (const n of await fs.promises.readdir(d)) await fs.promises.rm(path.join(d, n), { recursive: true, force: true }); return { ok: true }; };
   // 4.8.4: copying runs without blocking the helper (a big movie from a USB stick used to freeze Wi-Fi, sound and every
   // folder until it finished), and counts its bytes so File Explorer can show how far along it is
-  const fsp = fs.promises; let copyJob = null;
+  let copyJob = null;
   async function sizeOf(p) { const st = await fsp.lstat(p); if (st.isSymbolicLink()) return 0; if (!st.isDirectory()) return st.size; let n = 0; for (const x of await fsp.readdir(p)) n += await sizeOf(path.join(p, x)); return n; }
   async function copyTree(src, dest, job) {
     const st = await fsp.lstat(src);
@@ -208,8 +238,8 @@ module.exports = function more({ api, run: start, FAKE, event }) {
           if (inside(p, same)) throw new Error("A folder can't be replaced by something inside it.");
           await fsp.rm(same, { recursive: true, force: true });
         }
-        try { if (b.move) { if (dest !== p) await moveAsync(p, dest, job); } else await copyTree(p, dest, job); }
-        catch (e) { if (!b.move || dest !== p) await fsp.rm(dest, { recursive: true, force: true }).catch(() => {}); throw e.code === "ENOSPC" ? new Error("There isn't enough space there.") : e; }
+        try { await hold(dest, async () => { if (b.move) { if (dest !== p) await moveAsync(p, dest, job); } else await copyTree(p, dest, job); }); }
+        catch (e) { if (!b.move || dest !== p) await fsp.rm(dest, { recursive: true, force: true }).catch(() => {}); throw e; }
         out.push(dest); from.push(p);
       }
     } finally { copyJob = null; }
@@ -227,8 +257,7 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     };
     for (const p of ps) await add(p, path.basename(p));
     const first = path.basename(ps[0]), stem = ps.length === 1 && fs.statSync(ps[0]).isFile() ? first.replace(/\.[^.]+$/, "") || first : first;
-    const dest = unique(path.dirname(ps[0]), stem + ".zip");
-    await fsp.writeFile(dest, Z.makeZip(entries), { flag: "wx" }); return { path: dest, name: path.basename(dest) };
+    return make(path.dirname(ps[0]), stem + ".zip", async (dest) => { await fsp.writeFile(dest, Z.makeZip(entries), { flag: "wx" }); return { path: dest, name: path.basename(dest) }; });
   };
   // 5.0.6: Compress to 7z file or TAR file (like Windows 11), made by bsdtar, which the USB already has for Extract all.
   // (The test helper on Windows uses Windows' own tar, which is the same program.)
@@ -239,10 +268,10 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     if (process.platform !== "win32" && !fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't make that kind of file.");
     let total = 0; for (const p of ps) { const st = fs.lstatSync(p); if (st.isFile()) total += st.size; } if (total > 4 * 1073741824) throw new Error("That's too much to put in one file (over 4 GB).");
     const first = path.basename(ps[0]), stem = ps.length === 1 && fs.statSync(ps[0]).isFile() ? first.replace(/\.[^.]+$/, "") || first : first;
-    const dest = unique(dir, stem + (kind === "7z" ? ".7z" : ".tar.gz"));
+    return make(dir, stem + (kind === "7z" ? ".7z" : ".tar.gz"), async (dest) => {
     const r = await run(TARTOOL(), ["-a", "-c", "-f", dest, "-C", dir, ...ps.map((p) => "./" + path.basename(p))], 1800000);
-    if (!r.ok || !fs.existsSync(dest)) { try { fs.rmSync(dest, { force: true }); } catch (e) { /* not made */ } throw new Error("The " + (kind === "7z" ? "7z" : "TAR") + " file couldn't be made."); }
-    return { path: dest, name: path.basename(dest) };
+    if (!r.ok || !(await peek(dest))) throw new Error("The " + (kind === "7z" ? "7z" : "TAR") + " file couldn't be made.");
+    return { path: dest, name: path.basename(dest) }; });
   };
   // 4.8.3: RAR, 7-Zip and TAR files are extracted by bsdtar, which never writes outside the new folder
   const ARCH = /\.(rar|7z|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz|zst)|cab|iso)$/i;
@@ -250,42 +279,44 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     if (ARCH.test(String(b.path || "")) && !/\.zip$/i.test(String(b.path || ""))) {
       const p = safe(b.path); if (FAKE && process.platform !== "win32" && !fs.existsSync("/usr/bin/bsdtar")) throw new Error("Extracting this kind of file works on the real Nebulux OS.");
       if (!FAKE && !fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't extract that kind of file.");
-      const dest = unique(path.dirname(p), path.basename(p).replace(ARCH, "") || "Extracted"); fs.mkdirSync(dest);
+      return make(path.dirname(p), path.basename(p).replace(ARCH, "") || "Extracted", async (dest) => { await fsp.mkdir(dest);
       const r = await run(TARTOOL(), ["-x", "-f", p, "-C", dest, ...(FAKE ? [] : ["--no-same-owner", "--no-same-permissions"])], 600000);
-      let n = 0; (function walk(d) { for (const x of fs.readdirSync(d, { withFileTypes: true })) { if (x.isSymbolicLink()) { fs.rmSync(path.join(d, x.name), { force: true }); continue; } if (x.isDirectory()) walk(path.join(d, x.name)); else n++; } })(dest);
-      if (!r.ok && !n) { fs.rmSync(dest, { recursive: true, force: true }); throw new Error(/passphrase|password|encrypt/i.test(r.err) ? "That file has a password. Nebulux OS can't open those yet." : "That file couldn't be extracted. It may be damaged."); }
-      return { path: dest, name: path.basename(dest), files: n };
+      let n = 0; const walk = async (d) => { for (const x of await fsp.readdir(d, { withFileTypes: true })) { if (x.isSymbolicLink()) { await fsp.rm(path.join(d, x.name), { force: true }); continue; } if (x.isDirectory()) await walk(path.join(d, x.name)); else n++; } }; await walk(dest);
+      if (!r.ok && !n) { throw new Error(/passphrase|password|encrypt/i.test(r.err) ? "That file has a password. Nebulux OS can't open those yet." : "That file couldn't be extracted. It may be damaged."); }
+      return { path: dest, name: path.basename(dest), files: n }; });
     }
     const p = safe(b.path), Z = zipLib(); if (fs.statSync(p).size > 500 * 1048576) throw new Error("That ZIP file is too big to extract here.");
     const items = Z.readZip(await fsp.readFile(p), 2048 * 1048576);
-    const dest = unique(path.dirname(p), path.basename(p).replace(/\.zip$/i, "") || "Extracted"); fs.mkdirSync(dest);
+    return make(path.dirname(p), path.basename(p).replace(/\.zip$/i, "") || "Extracted", async (dest) => { await fsp.mkdir(dest);
     for (const it of items) {
       const to = path.join(dest, ...it.name.split("/")); if (!inside(to, dest)) continue;
       if (it.dir) { await fsp.mkdir(to, { recursive: true }); continue; }
       await fsp.mkdir(path.dirname(to), { recursive: true }); await fsp.writeFile(to, it.data);
     }
-    return { path: dest, name: path.basename(dest), files: items.filter((x) => !x.dir).length };
+    return { path: dest, name: path.basename(dest), files: items.filter((x) => !x.dir).length }; });
   };
   // words inside text files in your folders (Quick Search): small text files only, hidden folders skipped, at most 10 hits
+  let textAsk = 0;
   api["POST /files/search-text"] = async (b) => {
-    const q = String((b && b.q) || "").toLowerCase().slice(0, 100); if (q.length < 3) return { hits: [] };
+    const q = String((b && b.q) || "").toLowerCase().slice(0, 100), me = ++textAsk; if (q.length < 3) return { hits: [] }; // (5.1: without blocking, and it stops when the next search comes)
     const hits = [], root = real(HOME); let seen = 0;
-    const walk = (dir, depth) => {
-      if (hits.length >= 10 || seen > 3000 || depth > 6) return; let list; try { list = fs.readdirSync(dir, { withFileTypes: true }); } catch (e) { return; }
+    const look = async (n, p) => { let t; try { if ((await fsp.stat(p)).size > 1e6) return; t = await fsp.readFile(p, "utf8"); } catch (e) { return; } const i = t.toLowerCase().indexOf(q); if (i >= 0 && hits.length < 10) hits.push({ name: n, path: p, snippet: t.slice(Math.max(0, i - 30), i + q.length + 40).replace(/\s+/g, " ").trim() }); };
+    const walk = async (dir, depth) => {
+      if (hits.length >= 10 || seen > 3000 || depth > 6 || me !== textAsk) return; let list, now = []; try { list = await fsp.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
+      const flush = async () => { const L = now; now = []; await Promise.all(L); };
       for (const d of list) {
-        if (hits.length >= 10 || seen > 3000) return; if (d.name.startsWith(".")) continue; const p = path.join(dir, d.name);
-        if (d.isDirectory()) { walk(p, depth + 1); continue; } if (!d.isFile()) continue;
+        if (hits.length >= 10 || seen > 3000 || me !== textAsk) break; if (d.name.startsWith(".")) continue; const p = path.join(dir, d.name);
+        if (d.isDirectory()) { await flush(); await walk(p, depth + 1); continue; } if (!d.isFile()) continue;
         // 5.0.6: Word, Excel, PowerPoint and OpenDocument files are searched too (their words, not their markup); PDFs after
         if (DOCS.test(d.name)) { if (docs.length < 200) docs.push(p); continue; } if (/\.pdf$/i.test(d.name)) { if (pdfs.length < 40) pdfs.push(p); continue; }
-        if (!KINDS.text.test(d.name)) continue; seen++;
-        let t; try { if (fs.statSync(p).size > 1e6) continue; t = fs.readFileSync(p, "utf8"); } catch (e) { continue; }
-        const i = t.toLowerCase().indexOf(q); if (i >= 0) hits.push({ name: d.name, path: p, snippet: t.slice(Math.max(0, i - 30), i + q.length + 40).replace(/\s+/g, " ").trim() });
+        if (!KINDS.text.test(d.name)) continue; seen++; now.push(look(d.name, p)); if (now.length >= 8) await flush();
       }
+      await flush();
     };
     const docs = [], pdfs = [], t0 = Date.now(), hit = (p, t) => { const i = t.toLowerCase().indexOf(q); if (i >= 0) hits.push({ name: path.basename(p), path: p, snippet: t.slice(Math.max(0, i - 30), i + q.length + 40).replace(/\s+/g, " ").trim() }); };
-    walk(root, 0);
-    for (const p of docs) { if (hits.length >= 10 || Date.now() - t0 > 4000) break; try { if (fs.statSync(p).size > 8e6) continue; hit(p, docText(await fsp.readFile(p))); } catch (e) { /* not a document after all */ } }
-    if (!FAKE && fs.existsSync("/usr/bin/pdftotext")) for (const p of pdfs) { if (hits.length >= 10 || Date.now() - t0 > 6000) break; try { if (fs.statSync(p).size > 30e6) continue; const r = await run("pdftotext", ["-l", "30", "-q", p, "-"], 5000); if (r.ok) hit(p, r.out); } catch (e) { /* skip it */ } }
+    await walk(root, 0);
+    for (const p of docs) { if (hits.length >= 10 || Date.now() - t0 > 4000 || me !== textAsk) break; try { if ((await fsp.stat(p)).size > 8e6) continue; hit(p, docText(await fsp.readFile(p))); } catch (e) { /* not a document after all */ } }
+    if (!FAKE && fs.existsSync("/usr/bin/pdftotext")) for (const p of pdfs) { if (hits.length >= 10 || Date.now() - t0 > 6000 || me !== textAsk) break; try { if ((await fsp.stat(p)).size > 30e6) continue; const r = await run("pdftotext", ["-l", "30", "-q", p, "-"], 5000); if (r.ok) hit(p, r.out); } catch (e) { /* skip it */ } }
     return { hits };
   };
   // the words in a .docx, .xlsx, .pptx, .odt, .ods or .odp file: its text parts, with the markup taken out
@@ -300,14 +331,15 @@ module.exports = function more({ api, run: start, FAKE, event }) {
       if (out.length >= 200 || seen > 20000 || depth > 8) return; let list; try { list = await fs.promises.readdir(dir, { withFileTypes: true }); } catch (e) { return; }
       for (const d of list) {
         if (out.length >= 200 || seen > 20000) return; seen++; if (d.name.startsWith(".")) continue;
-        if (depth > 0 && d.name.toLowerCase().includes(q)) { try { out.push(entry(dir, d.name)); } catch (e) { /* gone */ } }
+        if (depth > 0 && d.name.toLowerCase().includes(q)) { await peek(path.join(dir, d.name)); const e = entry(dir, d.name); if (e) out.push(e); } // (null: gone again)
         if (d.isDirectory() && !d.isSymbolicLink()) await walk(path.join(dir, d.name), depth + 1);
       }
     };
     await walk(root, 0); return { entries: out, more: out.length >= 200 };
   };
-  api["POST /files/info"] = async (b) => { const p = safe(b.path); const e = entry(path.dirname(p), path.basename(p)); return Object.assign(e, { free: diskFree(p) }); };
-  function diskFree(p) { try { const s = fs.statfsSync(p); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize, used: (s.blocks - s.bfree) * s.bsize }; } catch (e) { return null; } }
+  api["POST /files/info"] = async (b) => { const p = safe(b.path); const e = entry(path.dirname(p), path.basename(p)); if (!e) throw new Error("That file or folder isn't there any more."); return Object.assign(e, { free: await fsp.statfs(p).then(spaceOf, () => null) }); };
+  const spaceOf = (s) => ({ free: s.bavail * s.bsize, total: s.blocks * s.bsize, used: (s.blocks - s.bfree) * s.bsize }); // (a big USB drive can need a second or two to count its free space the first time)
+  function diskFree(p) { try { return spaceOf(fs.statfsSync(p)); } catch (e) { return null; } }
 
   // ---------- raw files (pictures, music and videos play straight from here) ----------
   // Served with a sandbox policy, and web pages are shown as plain text, so a file can never run as part of the OS.
@@ -336,7 +368,8 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     if (FAKE) { const s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}"><rect width="100%" height="100%" fill="#fff"/><text x="${w * 0.1}" y="${h * 0.1}" font-family="sans-serif" font-size="${w * 0.04}" font-weight="700" fill="#222">Page ${n}</text>${Array.from({ length: 14 }, (_, i) => `<rect x="${w * 0.1}" y="${h * (0.15 + i * 0.05)}" width="${w * (i % 4 === 3 ? 0.5 : 0.8)}" height="${h * 0.012}" fill="#c9ccd3"/>`).join("")}</svg>`; res.writeHead(200, Object.assign(H, { "Content-Type": "image/svg+xml" })); return res.end(req.method === "HEAD" ? "" : s); }
     return pdfPage(p, st, n, r).then((jp) => { const z = fs.statSync(jp).size; res.writeHead(200, Object.assign(H, { "Content-Type": "image/jpeg", "Content-Length": z })); if (req.method === "HEAD") return res.end(); fs.createReadStream(jp).on("error", () => res.destroy()).pipe(res); }).catch(() => { if (!res.headersSent) res.writeHead(415); res.end(); });
   }
-  function rawFile(req, res, url) {
+  const rawFile = (req, res, url) => Promise.resolve(ahead({ path: url.searchParams.get("path") })).then(() => { if (!res.destroyed) rawNow(req, res, url); }).catch(() => { if (!res.headersSent) res.writeHead(500); res.end(); });
+  function rawNow(req, res, url) {
     let p; try { p = safe(url.searchParams.get("path") || ""); } catch (e) { res.writeHead(404); return res.end(); }
     let st; try { st = fs.statSync(p); } catch (e) { res.writeHead(404); return res.end(); }
     if (st.isDirectory()) { res.writeHead(404); return res.end(); }
@@ -358,15 +391,18 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     fs.createReadStream(p).on("error", () => res.destroy()).pipe(res);
   }
   // saving a picture (Paint, screenshots) or any file the OS makes: POST /api/files/upload?dir=..&name=.. with the bytes
-  function upload(req, res, url, send) {
+  const upload = (req, res, url, send) => Promise.resolve(ahead({ dir: url.searchParams.get("dir"), name: url.searchParams.get("name") })).then(() => { if (!req.destroyed) uploadNow(req, res, url, send); }).catch((e) => { if (!res.headersSent) send(res, 500, JSON.stringify({ error: words(e) })); });
+  let upN = 0;
+  function uploadNow(req, res, url, send) {
     let dir, name = url.searchParams.get("name") || "";
     try { dir = safe(url.searchParams.get("dir") || ""); if (!okName(name)) throw new Error(nameErr); } catch (e) { return send(res, 400, JSON.stringify({ error: e.message })); }
-    const dest = url.searchParams.get("replace") === "1" ? path.join(dir, name) : unique(dir, name), tmp = dest + ".nxpart", w = fs.createWriteStream(tmp); let size = 0, failed = false;
-    req.on("data", (c) => { size += c.length; if (size > 500 * 1048576) { failed = true; req.destroy(); w.destroy(); fs.rm(tmp, () => {}); send(res, 413, '{"error":"That file is too big (over 500 MB)."}'); } });
-    try { if (fs.statSync(dest).isDirectory()) { req.destroy(); w.destroy(); fs.rm(tmp, () => {}); return send(res, 400, '{"error":"There is a folder with that name."}'); } } catch (e) { /* new */ }
+    const dest = url.searchParams.get("replace") === "1" ? path.join(dir, name) : unique(dir, name);
+    try { if (fs.statSync(dest).isDirectory()) return send(res, 400, '{"error":"There is a folder with that name."}'); } catch (e) { /* new */ }
+    const tmp = path.join(dir, "." + name.slice(0, 120) + "." + (++upN) + ".nxpart"), w = fs.createWriteStream(tmp); let size = 0, over = false; given.add(low(dest)); // (each one has its own half, and its name is taken until it's there)
+    const end = (code, what) => { if (over) return; over = true; given.delete(low(dest)); if (code !== 200) { req.unpipe(w); w.destroy(); const rm = () => fs.rm(tmp, { force: true }, () => {}); if (w.closed) rm(); else w.once("close", rm); } if (!res.headersSent && !res.destroyed) send(res, code, JSON.stringify(what)); };
+    req.on("data", (c) => { size += c.length; if (size > 500 * 1048576 && !over) { end(413, { error: "That file is too big (over 500 MB)." }); req.destroy(); } }); req.on("close", () => { if (!req.complete) end(400, { error: "The file didn't arrive." }); });
+    w.on("finish", () => { if (!over) fsp.rename(tmp, dest).then(() => end(200, { path: dest, name: path.basename(dest) }), (e) => end(400, { error: words(e) })); }); w.on("error", (e) => end(400, { error: words(e) }));
     req.pipe(w);
-    w.on("finish", () => { if (failed) return; try { fs.renameSync(tmp, dest); send(res, 200, JSON.stringify({ path: dest, name: path.basename(dest) })); } catch (e) { send(res, 400, JSON.stringify({ error: e.message })); } });
-    w.on("error", (e) => { if (!failed) send(res, 400, JSON.stringify({ error: e.message })); });
   }
 
   // ---------- USB drives ----------
@@ -1387,7 +1423,7 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   api["POST /storage/clean"] = async () => {
     if (FAKE) { const freed = fakeCache; fakeCache = 0; return { ok: true, freed }; }
     const dfFree = () => (diskFree(HOME) || { free: 0 }).free, before = dfFree();
-    for (const d of await cacheDirs()) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* in use: skip it */ } }
+    for (const d of await cacheDirs()) await fsp.rm(d, { recursive: true, force: true }).catch(() => {}); // (in use: skip it. 5.1: without blocking, a cache has thousands of files)
     await run("flatpak", ["uninstall", "--user", "--unused", "-y", "--noninteractive"], 120000);
     return { ok: true, freed: Math.max(0, dfFree() - before) };
   };
@@ -1551,14 +1587,14 @@ module.exports = function more({ api, run: start, FAKE, event }) {
         if (require("crypto").createHash("sha256").update(buf).digest("hex") !== f.sha256.toLowerCase()) throw new Error("The update didn't match its fingerprint, so it wasn't installed.");
         updJob.msg = "Installing...";
         const dir = path.join(UPD, "v" + String(f.version).replace(/[^0-9.]/g, "")), tmp = dir + ".part", file = path.join(UPD, "bundle.tar.gz");
-        fs.mkdirSync(UPD, { recursive: true }); fs.rmSync(tmp, { recursive: true, force: true }); fs.mkdirSync(tmp, { recursive: true }); fs.writeFileSync(file, buf);
-        const x = await run("tar", ["-xzf", file, "-C", tmp, "--no-same-owner"], 60000); fs.rmSync(file, { force: true });
+        await fsp.mkdir(UPD, { recursive: true }); await fsp.rm(tmp, { recursive: true, force: true }); await fsp.mkdir(tmp, { recursive: true }); await fsp.writeFile(file, buf); // (5.1: without blocking)
+        const x = await run("tar", ["-xzf", file, "-C", tmp, "--no-same-owner"], 60000); await fsp.rm(file, { force: true });
         if (!x.ok) throw new Error("The update couldn't be unpacked.");
         if (readTxt(path.join(tmp, "VERSION")) !== String(f.version) || !fs.existsSync(path.join(tmp, "www", "index.html")) || !fs.existsSync(path.join(tmp, "helper", "nebulux-helper.js"))) throw new Error("The update is incomplete, so it wasn't installed.");
-        fs.rmSync(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir);
+        await fsp.rm(dir, { recursive: true, force: true }); fs.renameSync(tmp, dir);
         const link = path.join(UPD, "current"), tl = link + ".new"; let prev = null; try { prev = fs.realpathSync(link); } catch (e) { /* first update */ }
         fs.rmSync(tl, { force: true }); fs.symlinkSync(dir, tl); fs.renameSync(tl, link);
-        fs.rmSync(path.join(UPD, "went-back"), { force: true }); try { prune(dir, prev); } catch (e) { /* old copies stay */ }
+        fs.rmSync(path.join(UPD, "went-back"), { force: true }); try { await prune(dir, prev); } catch (e) { /* old copies stay */ }
         updJob = { state: "done", version: f.version, restart: true };
         // start again on the new version: the session restarts the helper and the screen
         setTimeout(() => { run("pkill", ["-f", "class=NebuluxShell"]); setTimeout(() => process.exit(0), 600); }, 1500);
@@ -1594,9 +1630,9 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     return { ok: true, version: b.to, restart: true };
   };
   // after an update: keep the new version and the one before it, and remove older copies
-  function prune(keepDir, prevDir) {
+  async function prune(keepDir, prevDir) {
     let L = []; try { L = fs.readdirSync(UPD).filter((n) => /^v\d+(\.\d+)+(\.part)?$/.test(n)); } catch (e) { return; }
-    for (const n of L) { const d = path.join(UPD, n); if (d !== keepDir && d !== prevDir) fs.rmSync(d, { recursive: true, force: true }); }
+    for (const n of L) { const d = path.join(UPD, n); if (d !== keepDir && d !== prevDir) await fsp.rm(d, { recursive: true, force: true }); }
   }
 
   // ---------- screenshots ----------
@@ -1678,5 +1714,5 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   api["POST /windows/margins"] = async (b) => { const m = { top: Math.round(+b.top), bottom: Math.round(+b.bottom) }; if (!okPx(m.top) || !okPx(m.bottom)) throw new Error("That size doesn't look right."); if (m.top === margins.top && m.bottom === margins.bottom) return { ok: true, margins }; margins = m; wins.setMargins(m); if (!FAKE) { fs.mkdirSync(path.dirname(MARGF), { recursive: true }); fs.writeFileSync(MARGF, JSON.stringify(m)); await applyWm(); } return { ok: true, changed: true, margins }; };
   const wm = FAKE ? null : require("./wm.js")({ run, HOME, wins, margins: () => margins, activeId, shellFocus: () => shellFocus() }), applyWm = () => wm && wm.apply(); if (!FAKE) setTimeout(applyWm, 4000);
   const fonts = require("./fonts.js")({ api, run, FAKE, HOME, safe }); require("./share.js")({ api, FAKE, HOME, safe, act: wins.act, event: event || (() => {}) });
-  return { busy: () => [...(copyJob ? [{ text: (copyJob.move ? "Moving " : "Copying ") + (copyJob.name || "files") }] : []), ...Object.entries(jobs).filter(([, j]) => j.state === "installing").map(([app]) => ({ app }))], wins, fonts, rawFile, upload, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
+  return { busy: () => [...(copyJob ? [{ text: (copyJob.move ? "Moving " : "Copying ") + (copyJob.name || "files") }] : []), ...Object.entries(jobs).filter(([, j]) => j.state === "installing").map(([app]) => ({ app }))], wins, fonts, rawFile, upload, ahead, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
 };

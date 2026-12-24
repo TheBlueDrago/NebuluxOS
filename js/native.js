@@ -10,11 +10,17 @@
   // Lite glass: when the screen is drawn without the graphics chip (the USB's safe default), blurring what's behind every
   // window, menu and the taskbar is done by the processor and makes everything feel slow. Then the glass is solid instead.
   if (N) { const soft = (() => { try { const g = document.createElement("canvas").getContext("webgl"); if (!g) return true; const d = g.getExtension("WEBGL_debug_renderer_info"); return /swiftshader|llvmpipe|softpipe|software/i.test(d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ""); } catch (e) { return true; } })(); NX.liteGlass = soft; if (soft) document.documentElement.classList.add("nx-lite"); }
+  // What the page asks the system goes over one line (5.1, system/helper/line.js), so a slow answer holds up nothing else. While
+  // there's no line (the page is still loading, or the helper is starting again) a question is a connection of its own, like before.
+  let ws = null, nth = 0; const asked = new Map();
+  NX.tellHelper = (method, path, text) => { // [code, text]
+    if (ws && ws.readyState === 1 && (!text || text.length < 2e7)) return new Promise((ok, no) => { const n = String(++nth); asked.set(n, [ok, no]); ws.send(n + " " + method + " " + path + (text ? " " + text : "")); });
+    return fetch("/api" + path, { method, headers: { "x-nx": N.token, "Content-Type": "application/json" }, body: text || undefined, cache: "no-store" }).then(async (r) => [r.status, await r.text()]);
+  };
   NX.api = async (method, path, body) => {
     if (!N) throw new Error("Only on the real Nebulux OS.");
-    const r = await fetch("/api" + path, { method, headers: { "x-nx": N.token, "Content-Type": "application/json" }, body: body ? JSON.stringify(body) : undefined, cache: "no-store" });
-    let j = {}; try { j = await r.json(); } catch (e) { j = {}; }
-    if (!r.ok) throw new Error(j.error || "The system didn't answer.");
+    const [code, text] = await NX.tellHelper(method, path, body ? JSON.stringify(body) : ""); let j = {}; try { j = JSON.parse(text); } catch (e) { j = {}; }
+    if (code !== 200) throw new Error((j && j.error) || "The system didn't answer.");
     return j;
   };
 
@@ -149,10 +155,17 @@
     setTimeout(nativeRunning, 1500);
   };
   // shortcuts caught by the window manager (so they work over the web browser too) come in here
-  // (5.1: the line closes with the page. The browser engine keeps a page you left for a while, its line too, and it only allows six
-  // connections at a time: after six page loads in a short time the next one waited half a minute)
-  let es = null; const line = () => { if (!es) try { es = new EventSource("/api/events?k=" + encodeURIComponent(N.token)); es.onmessage = heard; } catch (e) { /* no event stream */ } };
-  addEventListener("pagehide", () => { if (es) es.close(); es = null; }); addEventListener("pageshow", (e) => { if (e.persisted) line(); });
+  // (The line closes with the page: the browser engine keeps a page you left for a while, and its connections with it. Before that,
+  // after six page loads in a short time the next one waited half a minute.)
+  let left = false, was = false, misses = 0, es = null;
+  const line = () => {
+    if (left) return; let w; try { w = new WebSocket("ws://" + location.host + "/api/line?k=" + encodeURIComponent(N.token)); } catch (e) { return older(); }
+    w.onopen = () => { ws = w; was = true; };
+    w.onmessage = (e) => { const t = e.data, i = t.indexOf(" "), n = t.slice(0, i); if (n === "e") return heard({ data: t.slice(i + 1) }); const a = asked.get(n), j = t.indexOf(" ", i + 1); if (a) { asked.delete(n); a[0]([+t.slice(i + 1, j), t.slice(j + 1)]); } };
+    w.onclose = () => { if (ws === w) { ws = null; const L = [...asked.values()]; asked.clear(); for (const a of L) a[1](new Error("The system didn't answer.")); } if (left || es) return; if (!was && ++misses > 3) return older(); setTimeout(line, 600); }; // (the helper starts again: the line is back soon)
+  };
+  const older = () => { if (!es && !left) try { es = new EventSource("/api/events?k=" + encodeURIComponent(N.token)); es.onmessage = heard; } catch (e) { /* no event stream */ } }; // (a helper from before 5.1, just after an update)
+  addEventListener("pagehide", () => { left = true; if (ws) ws.close(); if (es) es.close(); es = null; }); addEventListener("pageshow", (e) => { if (e.persisted) { left = false; line(); } });
   const heard = (e) => { let d = {}; try { d = JSON.parse(e.data); } catch (er) { return; } if (d.term) { if (NX.termEvent) NX.termEvent(d); return; } if (d.lastcall) { if (NX.lastCall) NX.lastCall(String(d.lastcall)); return; } if (d.phone) { document.dispatchEvent(new CustomEvent("nx:phone")); return; } if (d.mail) { if (NX.mailEvent) NX.mailEvent(d.mail); return; } if (d.sec) { if (NX.secEvent) NX.secEvent(d.sec); return; } if (d.scan) { if (NX.scanEvent) NX.scanEvent(d.scan); return; } if (d.rdp) { if (NX.rdpEvent) NX.rdpEvent(d.rdp); return; } if (d.vt) { if (NX.vtEvent) NX.vtEvent(d.vt); return; } if (d.cap) { if (NX.capEvent) NX.capEvent(d.cap); return; } if (d.va) { if (NX.vaEvent) NX.vaEvent(d.va); return; } if (d.notify) { if (NX.extNotify) NX.extNotify(d.notify); return; } if (d.media) { if (NX.mediaEvent) NX.mediaEvent(d.media); return; } if (d.notifyGone) return; if (d.kb) { if (NX.kbEvent) NX.kbEvent(d.kb); return; } if (d.gesture) { if (NX.gestureEvent) NX.gestureEvent(d.gesture); return; } if (d.key === "sec") NX.api("POST", "/here").catch(() => {}); /* the page isn't stuck: system/helper/guard.js */ if (d.key) document.dispatchEvent(new CustomEvent("nx:key", { detail: d.key })); if (d.resumed && (!d.id || d.id !== NX.wokeId)) { NX.wokeId = d.id; document.dispatchEvent(new CustomEvent("nx:resumed", { detail: d.resumed })); } if (!d.key && !d.resumed) document.dispatchEvent(new CustomEvent("nx:sys", { detail: d })); }; line();
   // the real web browser (on the USB system): Google, YouTube and websites open in it, with tabs and Google sign-in
   NX.browserOpen = (url, app) => { NX.browserShown = true; NX.browserRunning = true; NX.shell && NX.shell.taskbar(); return NX.api("POST", "/browser/open", { url, app: !!app }).catch((e) => NX.toast(e.message)); };

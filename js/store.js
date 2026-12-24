@@ -32,7 +32,7 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   const pick = (k, disk, dq) => { const s = L1.get(k), r = M.h[k]; if (s == null) return [disk, false]; const same = !!r && r[0] === print(s); return !same && (disk != null || !r) || (same && r[1] > dq) || (!same && disk == null) ? [s, disk !== s] : [disk, false]; };
 
   // -- saving to the drive: everything that changed, a moment later, all together --
-  const dk = new Map(); let dkT = null, dkBusy = null, dkFails = 0, savedAt = 0; const SLOW = /^(batt-log|family-used|d:(screen-time|app-use|mp-pos|pod-pos|backup-last))$/;
+  const dk = new Map(); let dkT = null, dkBusy = null, dkNow = null, dkFails = 0, savedAt = 0; const SLOW = /^(batt-log|family-used|d:(screen-time|app-use|mp-pos|pod-pos|backup-last))$/;
   const away = new Set(); // accounts whose files couldn't be read this time: nothing is written over them
   const toDisk = (u, k) => { if (!W || away.has(u)) return; dk.set(u + "\n" + k, [u, k]); const t = textOf(u, k), n = typeof t === "string" ? t.length : 0, wait = SLOW.test(k) ? 30000 : k === "d:open-now" ? 2500 : n > 2e6 ? 8000 : n > 25e4 ? 3000 : 350;
     if (dkT && dkT.at <= Date.now() + wait) return; if (dkT) clearTimeout(dkT.t); dkT = { at: Date.now() + wait, t: setTimeout(sendDisk, wait) }; };
@@ -40,11 +40,12 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   const pack = (list) => JSON.stringify({ q: ver, c: list.map(([u, k]) => [u, k, textOf(u, k)]).filter((x) => x[2] === null || typeof x[2] === "string") }); // (a long value nobody has read yet hasn't changed)
   async function sendDisk() {
     if (dkT) clearTimeout(dkT.t); dkT = null; if (dkBusy) { await dkBusy.catch(() => {}); return dk.size ? sendDisk() : undefined; } if (!dk.size) return;
-    const list = [...dk.values()]; dk.clear();
-    dkBusy = fetch("/api/store/save", { method: "POST", headers: HEAD(), body: pack(list), cache: "no-store" }).then(async (r) => { if (!r.ok) throw new Error(((await r.json().catch(() => null)) || {}).error || "The drive didn't answer."); });
+    const list = dkNow = [...dk.values()]; dk.clear();
+    const send = NX.tellHelper || ((m, p, body) => fetch("/api" + p, { method: m, headers: HEAD(), body, cache: "no-store" }).then(async (r) => [r.status, await r.text()])); // (over the page's own line, so a drive that hangs doesn't hold it up: native.js)
+    dkBusy = send("POST", "/store/save", pack(list)).then(([code, text]) => { if (code === 200) return; let j = null; try { j = JSON.parse(text); } catch (e) { /* no words */ } throw new Error((j && j.error) || "The drive didn't answer."); });
     try { await dkBusy; savedAt = Date.now(); if (dkFails) { const n = dkFails; dkFails = 0; document.dispatchEvent(new CustomEvent("nx:saved", { detail: { tries: n } })); } }
     catch (e) { for (const x of list) if (!dk.has(x[0] + "\n" + x[1])) dk.set(x[0] + "\n" + x[1], x); dkFails++; document.dispatchEvent(new CustomEvent("nx:nosave", { detail: { why: e.message, tries: dkFails } })); }
-    finally { dkBusy = null; }
+    finally { dkBusy = dkNow = null; }
     if (dk.size && !dkT) { const wait = dkFails ? Math.min(60000, 1500 * 2 ** Math.min(dkFails, 6)) : 350; dkT = { at: Date.now() + wait, t: setTimeout(sendDisk, wait) }; }
   }
 
@@ -66,7 +67,8 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   const blobSoon = (id) => { blobs.add(id); if (!blT) blT = setTimeout(saveBlobs, W ? 10000 : 150); };
   // everything that's still waiting, now (before the computer turns off, restarts, sleeps or updates)
   NX.saveNow = async (ms = 5000) => { saveBlobs(); const end = Date.now() + ms; while (W && (dk.size || dkBusy) && Date.now() < end) { await Promise.race([sendDisk(), new Promise((r) => setTimeout(r, Math.max(1, end - Date.now())))]); if (dk.size && dkFails) await new Promise((r) => setTimeout(r, 300)); } return !dk.size && !dkBusy; };
-  addEventListener("pagehide", () => { saveBlobs(); if (W && dk.size) try { const body = pack([...dk.values()]); if (body.length < 6e4) fetch("/api/store/save", { method: "POST", headers: HEAD(), body, keepalive: true }); } catch (e) { /* the browser's copy has it */ } });
+  addEventListener("pagehide", () => { saveBlobs(); if (W && (dk.size || dkNow)) try { const body = pack([...(dkNow || []), ...dk.values()]); // (what's on its way right now too: the page's own line closes with the page)
+    if (body.length < 6e4) fetch("/api/store/save", { method: "POST", headers: HEAD(), body, keepalive: true }); } catch (e) { /* the browser's copy has it */ } });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { saveBlobs(); if (dk.size) sendDisk(); } });
   NX.saveInfo = () => ({ drive: !!W, at: savedAt, waiting: dk.size, failing: dkFails, damaged: W ? W.store.note || "" : "" });
 

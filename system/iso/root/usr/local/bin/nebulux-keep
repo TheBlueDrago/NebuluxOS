@@ -1,7 +1,7 @@
 #!/bin/bash
 # Keeps the system helper running (started by nebulux-session): if it ever stops, it's started again right away, with
 # the same key (NX_TOKEN), so the OS page just carries on.   nebulux-keep HELPER.js WWW
-N=0
+N=0; export UV_THREADPOOL_SIZE=24 # (how many files it can read and write at once: four that hang on a failing drive must not stop the others)
 while true; do
   T0=$(date +%s); node "$1" "$2" >>"$HOME/.nebulux-helper.log" 2>&1
   [ $(( $(date +%s) - T0 )) -gt 60 ] && N=0

@@ -3,6 +3,13 @@
 // pick several; the arrows and typing a name walk through them, Enter opens, Delete removes. On a touch screen: hold, then
 // drag. Right-click > View has "Auto arrange icons" and "Double click to open", and Sort by sorts the files too.
 "use strict";
+// Every place that takes something you drop says so while the pointer moves over it (dragover). When the pointer comes onto another
+// part of it, from an icon's picture to its name for example, the browser engine asks with another event first (dragenter). Nothing
+// answered that one, so letting go in that same moment did nothing: the file just stayed where it was. Now the same place answers.
+document.addEventListener("dragenter", (e) => {
+  if (!e.target || !e.target.dispatchEvent) return;
+  if (!e.target.dispatchEvent(new DragEvent("dragover", { bubbles: true, cancelable: true, composed: true, dataTransfer: e.dataTransfer, clientX: e.clientX, clientY: e.clientY, screenX: e.screenX, screenY: e.screenY, buttons: e.buttons, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey }))) e.preventDefault();
+}, true);
 (function () {
   const FT = "text/nx-files", IT = "text/nx-icons", AT = "text/nx-app", D = document.getElementById("desktop"), B = document.getElementById("icons"); if (!D || !B) return;
   const all = () => [...B.querySelectorAll(".dicon")], picked = () => all().filter((x) => x.classList.contains("sel"));

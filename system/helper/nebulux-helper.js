@@ -12,6 +12,9 @@
 //
 // Usage: node nebulux-helper.js [www folder]   (NX_FAKE=1 gives made-up devices, for tests on any computer)
 "use strict";
+// 5.1: files are read and written by helpers inside Node, and there are only four of them: four files that hang on a failing drive
+// stopped every other file too, saving included. (This has to come before the first file.)
+if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = "24";
 const http = require("http"), fs = require("fs"), path = require("path"), crypto = require("crypto"), os = require("os");
 const { execFile } = require("child_process");
 
@@ -24,7 +27,8 @@ const WWW = path.resolve(process.argv[2] || path.join(__dirname, "..", "..")), F
 // sooner. Nothing is answered before everything has loaded: a request that comes in meanwhile waits its turn.
 const DBUS0 = process.env.DBUS_SESSION_BUS_ADDRESS || ""; // (the boot report shows it)
 let handle = null;
-const server = http.createServer((req, res) => handle(req, res));
+const server = http.createServer((req, res) => handle(req, res)); let line = null; const wires = new Set(), late = new Map(); let noLine = false; // (late, noLine: only the pretend system's tests use them)
+server.on("upgrade", (req, sock, first) => { if (!line || noLine) return sock.destroy(); /* (the page tries again a moment later) */ if (FAKE) { wires.add(sock); sock.on("close", () => wires.delete(sock)); } line(req, sock, first); }); // (line.js)
 server.on("error", (e) => { console.error("Nebulux helper:", e.message); process.exit(1); });
 server.listen(PORT, HOST, () => { console.log("Nebulux helper on http://" + HOST + ":" + PORT + " serving " + WWW + (FAKE ? " (made-up devices)" : "")); loadRest(); });
 // (5.1: the session gives the key, so the OS page carries on when the helper itself has to start again)
@@ -32,8 +36,8 @@ const TOKEN = /^[0-9a-f]{48}$/.test(process.env.NX_TOKEN || "") ? process.env.NX
 // a second key, in a file only this person can read, for the window manager's shortcut script (nebulux-key)
 const LOCALKEY = crypto.randomBytes(24).toString("hex");
 if (!FAKE) { try { fs.writeFileSync(path.join(os.homedir(), ".nebulux-key"), LOCALKEY, { mode: 0o600 }); fs.chmodSync(path.join(os.homedir(), ".nebulux-key"), 0o600); } catch (e) { /* no home folder */ } }
-const listeners = new Set(); let pageMarked = false;
-const pushEvent = (obj) => { const line = "data: " + JSON.stringify(obj) + "\n\n"; for (const r of listeners) { try { r.write(line); } catch (e) { listeners.delete(r); } } };
+const listeners = new Set(); let pageMarked = false; // (listeners: how to tell each page that's there the news)
+const pushEvent = (obj) => { const text = JSON.stringify(obj); for (const tell of listeners) { try { tell(text); } catch (e) { listeners.delete(tell); } } };
 const TYPES = { ".webp": "image/webp", ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".svg": "image/svg+xml", ".png": "image/png", ".jpg": "image/jpeg", ".ico": "image/x-icon", ".json": "application/json", ".woff2": "font/woff2" };
 
 // ---------- running commands ----------
@@ -529,7 +533,7 @@ function loadRest() {
   try { saving = require("./saving.js")({ api, run, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); } // (5.1: turning on saving on the start-up USB)
   try { lastcall = require("./lastcall.js")({ api, pushEvent, FAKE, woke: () => tick(), listening: () => listeners.size > 0, before: async (done) => { // (5.1: the power button turns it off: what isn't saved is kept first)
     if (!done) { if (guard) guard.off(60000); return; } if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); if (saving) await saving.last(); if (!FAKE) await run("sync", [], 4000); } }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
-  try { extra = require("./more.js")({ api, run, FAKE, event: pushEvent }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); process.exit(1); }
+  try { extra = require("./more.js")({ api, run, FAKE, event: pushEvent, words }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); process.exit(1); }
 }
 
 // ---------- the server ----------
@@ -541,6 +545,21 @@ const alive = () => { if (FAKE || Date.now() - lastAlive < 5000) return; lastAli
 const prints = new Map(), print = (data) => crypto.createHash("sha1").update(data).digest("hex").slice(0, 12);
 const printOf = (rel) => { try { const f = path.join(WWW, rel), st = fs.statSync(f), k = st.size + ":" + st.mtimeMs, o = prints.get(rel); if (o && o.k === k) return o.v; const v = print(fs.readFileSync(f)); prints.set(rel, { k, v }); return v; } catch (e) { return ""; } };
 const withPrints = (html) => html.replace(/(src|href)="((?:js|css)\/[\w./-]+\.(?:js|css))"/g, (m, a, f) => { const v = printOf(f); return v ? `${a}="${f}?v=${v}"` : m; });
+// what a file job that fails is called by Node ("ENOSPC: no space left on device, write"), in plain words (5.1)
+const FULL = "There isn't enough space there.", GONE = "The drive couldn't be read or written. It may be damaged, or it isn't plugged in any more.", SHUT = "That file or folder is protected.", USED = "Another program is using that. Close it and try again.";
+const SAID = { ENOSPC: FULL, EDQUOT: FULL, EROFS: "That drive can only be read. Nothing can be changed on it.", EACCES: SHUT, EPERM: SHUT, ENOENT: "That file or folder isn't there any more.", EIO: GONE, ENODEV: GONE, ENXIO: GONE, ENOTCONN: GONE, EBUSY: USED, ETXTBSY: USED, EFBIG: "That file is too big for this drive. Many USB drives can't hold files over 4 GB until they're formatted as exFAT.", ENAMETOOLONG: "That name is too long for this drive.", EEXIST: "There's already something with that name.", EMFILE: "Too many files are open. Close a few apps and try again.", ENFILE: "Too many files are open. Close a few apps and try again.", EINVAL: "This drive doesn't allow that name. Leave out : * ? \" < > and |." };
+function words(e) { const s = String((e && e.syscall) || ""); return (s && !/^(spawn|kill|connect|getaddrinfo|bind|listen|send|recv)/.test(s) && (e.code !== "EINVAL" || /^(open|mkdir|rename|copyfile)$/.test(s)) && SAID[e.code]) || String((e && e.message) || e); }
+// one question of the OS page, however it came in: [code, text]
+const most = (p) => (p === "/files/write" ? 6 * 1048576 : p === "/store/save" ? 160 * 1048576 : 65536);
+async function answer(method, p, raw) {
+  const fn = api[method + " " + p]; if (!fn) return [404, '{"error":"Not found"}']; if (late.size && late.has(p)) await new Promise((r) => setTimeout(r, late.get(p))); if (raw.length > most(p)) return [413, '{"error":"That\'s too much at once."}'];
+  let body = {}; try { body = raw ? JSON.parse(raw) : {}; } catch (e) { return [400, '{"error":"Bad request"}']; }
+  const long = LONG[p], mine = long && { text: long }; if (mine) doing.add(mine); // (5.1: said when the computer is about to turn off)
+  try { const first = body && extra && extra.ahead(body); if (first) await first; /* (more.js: a slow drive holds up nothing else) */ return [200, JSON.stringify(await fn(body || {}))]; } catch (e) { return [400, JSON.stringify({ error: words(e) })]; } finally { if (mine) doing.delete(mine); }
+}
+// a page of Nebulux OS that hears the news from the system is there, or gone
+const join = (tell) => { listeners.add(tell); if (guard) guard.join(); if (woke && upFor() - wokeAt < 60000) tell(JSON.stringify(woke)); }, leave = (tell) => { if (listeners.delete(tell) && guard) guard.left(listeners.size); };
+line = require("./line.js")({ token: TOKEN, hosts: [HOST + ":" + PORT, "localhost:" + PORT], ask: (method, p, raw) => { alive(); return answer(method, p.split("?")[0], raw); }, join, leave });
 handle = (req, res) => {
   if (req.headers.host !== HOST + ":" + PORT && req.headers.host !== "localhost:" + PORT) return send(res, 403, '{"error":"Forbidden"}');
   const url = new URL(req.url, "http://" + HOST + ":" + PORT);
@@ -562,12 +581,12 @@ handle = (req, res) => {
     if (/^[a-z0-9-]{2,12}$/.test(k)) extra.wins.key(k).catch(() => false).then((done) => { if (!done) pushEvent({ key: k }); });
     return send(res, 200, '{"ok":true}');
   }
-  // the OS page listens here for shortcuts and other news from the system
+  // how a page from before 5.1 hears the news (it's still there for a moment after an update); a newer one has its line (line.js)
   if (url.pathname === "/api/events" && req.method === "GET") {
     if (url.searchParams.get("k") !== TOKEN) return send(res, 403, "");
-    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" }); res.write("retry: 600\n: hi\n\n"); if (woke && upFor() - wokeAt < 60000) res.write("data: " + JSON.stringify(woke) + "\n\n"); // (retry: when the line is cut, the page is back soon)
-    listeners.add(res); if (guard) guard.join(); const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch (e) { /* closed */ } }, 25000);
-    req.on("close", () => { listeners.delete(res); clearInterval(ping); if (guard) guard.left(listeners.size); });
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" }); res.write("retry: 600\n: hi\n\n"); // (retry: when the line is cut, the page is back soon)
+    const tell = (text) => res.write("data: " + text + "\n\n"), ping = setInterval(() => { try { res.write(": ping\n\n"); } catch (e) { /* closed */ } }, 25000);
+    req.on("close", () => { clearInterval(ping); leave(tell); }); join(tell);
     return;
   }
   if (url.pathname.startsWith("/api/")) {
@@ -576,15 +595,10 @@ handle = (req, res) => {
     if (url.pathname === "/api/files/raw" && (req.method === "GET" || req.method === "HEAD")) { if (url.searchParams.get("k") !== TOKEN && req.headers["x-nx"] !== TOKEN) return send(res, 403, ""); if (url.searchParams.has("font")) return extra.fonts.file(res, url.searchParams.get("font")); return extra.rawFile(req, res, url); }
     if (req.headers["x-nx"] !== TOKEN) return send(res, 403, '{"error":"Forbidden"}');
     if (url.pathname === "/api/files/upload" && req.method === "POST") return extra.upload(req, res, url, send);
-    const fn = api[req.method + " " + url.pathname.slice(4)]; if (!fn) return send(res, 404, '{"error":"Not found"}');
-    const limit = url.pathname === "/api/files/write" ? 6 * 1048576 : url.pathname === "/api/store/save" ? 160 * 1048576 : 65536;
+    const p = url.pathname.slice(4), limit = most(p); if (!api[req.method + " " + p]) return send(res, 404, '{"error":"Not found"}');
     req.setEncoding("utf8"); // (a letter of two or more bytes can be split over two pieces: without this, long texts in other alphabets were saved with broken letters)
     let raw = ""; req.on("data", (c) => { raw += c; if (raw.length > limit) req.destroy(); });
-    req.on("end", async () => {
-      let body = {}; try { body = raw ? JSON.parse(raw) : {}; } catch (e) { return send(res, 400, '{"error":"Bad request"}'); }
-      const long = LONG[url.pathname.slice(4)], mine = long && { text: long }; if (mine) doing.add(mine); // (5.1: said when the computer is about to turn off)
-      try { send(res, 200, JSON.stringify(await fn(body || {}))); } catch (e) { send(res, 400, JSON.stringify({ error: String(e && e.message || e) })); } finally { if (mine) doing.delete(mine); }
-    });
+    req.on("end", async () => { const [code, text] = await answer(req.method, p, raw); send(res, code, text); });
     return;
   }
   if (req.method !== "GET" && req.method !== "HEAD") return send(res, 405, "");
@@ -615,3 +629,6 @@ let woke = null, wokeAt = 0; // (5.1: on a USB made before 5.1 the browser engin
 function tick() { const now = upFor(); if (now - lastTick > 30000) { woke = { resumed: Math.round((now - lastTick) / 1000), id: Math.round(now) }; wokeAt = now; pushEvent(woke); } lastTick = now; } // (lastcall.js calls it as soon as the computer wakes up)
 setInterval(tick, 5000);
 if (FAKE) api["POST /fake/resume"] = async () => { pushEvent({ resumed: 600 }); return { ok: true }; };
+if (FAKE) api["POST /fake/slow"] = async (b) => { // for tests: ms: this answer takes long; path + late: that one does; cut: every line breaks; line: false: a helper from before 5.1; echo: the same text comes back
+  if (b.ms) await new Promise((r) => setTimeout(r, Math.min(20000, +b.ms))); if (b.path) { if (b.late) late.set(b.path, +b.late); else late.delete(b.path); } if (b.line !== undefined) noLine = b.line === false; if (b.cut) setTimeout(() => { for (const s of wires) s.destroy(); }, 20); return { ok: true, echo: b.echo, lines: wires.size, hear: listeners.size };
+};

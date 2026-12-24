@@ -29,8 +29,8 @@ module.exports = ({ api, run, FAKE }) => {
   api["GET /saving/lose"] = async () => {
     if (FAKE) return { files: fake.files.length, names: fake.files.slice(0, 3), apps: fake.apps };
     const H = os.homedir(), up = "/run/live/overlay/rw" + H, base = fs.existsSync(up) ? up : H, names = []; let files = 0, left = 4000, apps = 0;
-    const walk = (d) => { let L; try { L = fs.readdirSync(d, { withFileTypes: true }); } catch (e) { return; } for (const e of L) { if (left-- < 0) return; if (e.name.startsWith(".")) continue; if (e.isDirectory()) walk(path.join(d, e.name)); else if (e.isFile()) { files++; if (names.length < 3) names.push(e.name); } } };
-    for (const f of FOLDERS) walk(path.join(base, f)); try { apps = fs.readdirSync(path.join(H, ".local", "share", "flatpak", "app")).length; } catch (e) { apps = 0; }
+    const walk = async (d) => { let L; try { L = await fs.promises.readdir(d, { withFileTypes: true }); } catch (e) { return; } for (const e of L) { if (left-- < 0) return; if (e.name.startsWith(".")) continue; if (e.isDirectory()) await walk(path.join(d, e.name)); else if (e.isFile()) { files++; if (names.length < 3) names.push(e.name); } } };
+    for (const f of FOLDERS) await walk(path.join(base, f)); try { apps = fs.readdirSync(path.join(H, ".local", "share", "flatpak", "app")).length; } catch (e) { apps = 0; }
     return { files, names, apps };
   };
   if (FAKE) api["POST /fake/saving"] = async (b) => { if (b.reset) { job = null; Object.assign(fake, { state: "on", how: "add", bytes: 27.4e9, why: "", fail: "", fit: true, ms: 250, files: [], apps: 0, again: 0, mb: "" }); } for (const k of Object.keys(fake)) if (b[k] !== undefined) fake[k] = b[k]; return Object.assign({}, fake); };

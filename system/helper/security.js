@@ -107,14 +107,14 @@ module.exports = function security({ api, FAKE, HOME, ROOTS, safe, event }) {
   api["POST /sec/stop"] = async () => { if (job && !job.done) { job.stopped = true; if (job.kill) job.kill(); } return { ok: true }; };
 
   // ---- what to do with a threat ----
+  const moveOne = async (a, z) => { try { await fs.promises.rename(a, z); } catch (e) { if (e.code !== "EXDEV") throw e; await fs.promises.copyFile(a, z); await fs.promises.rm(a, { force: true }); } }; // (to or from a USB drive it's a copy; taking a file out of quarantine to one failed before 5.1)
   api["POST /sec/act"] = async (b) => {
     const what = b.do, p = safe(b.path), threat = String(b.threat || "").slice(0, 120); load();
     if (what === "quarantine") {
-      fs.mkdirSync(Q, { recursive: true, mode: 0o700 }); const id = Math.random().toString(36).slice(2, 12), to = path.join(Q, id);
-      try { fs.renameSync(p, to); } catch (e) { fs.copyFileSync(p, to); fs.rmSync(p); }
+      fs.mkdirSync(Q, { recursive: true, mode: 0o700 }); const id = Math.random().toString(36).slice(2, 12), to = path.join(Q, id); await moveOne(p, to);
       try { fs.chmodSync(to, 0o200); } catch (e) { /* fine */ }
       S.quarantine.unshift({ id, name: path.basename(p), from: p, threat, at: Date.now(), size: fs.statSync(to).size }); note("threat", threat + " was put in quarantine: " + path.basename(p), "ok", { path: p });
-    } else if (what === "delete") { fs.rmSync(p, { force: true }); note("threat", threat + " was deleted: " + path.basename(p), "ok", { path: p }); }
+    } else if (what === "delete") { await fs.promises.rm(p, { force: true }); note("threat", threat + " was deleted: " + path.basename(p), "ok", { path: p }); }
     else if (what === "allow") { S.allowed.unshift({ path: p, threat, at: Date.now() }); S.allowed = S.allowed.slice(0, 200); note("threat", threat + " was allowed: " + path.basename(p), "warn", { path: p }); }
     else throw new Error("Pick quarantine, delete or allow.");
     if (job && job.found) job.found = job.found.filter((f) => f.path !== p);
@@ -123,7 +123,7 @@ module.exports = function security({ api, FAKE, HOME, ROOTS, safe, event }) {
   api["POST /sec/quarantine"] = async (b) => {
     load(); const i = S.quarantine.findIndex((x) => x.id === b.id); if (i < 0) throw new Error("That file isn't in quarantine any more."); const x = S.quarantine[i], f = path.join(Q, x.id);
     if (b.do === "restore") { let to = x.from; safe(path.dirname(to)); if (fs.existsSync(to)) { const e = path.extname(to); to = to.slice(0, to.length - e.length) + " (restored)" + e; }
-      fs.chmodSync(f, 0o600); fs.renameSync(f, to); S.allowed.unshift({ path: to, threat: x.threat, at: Date.now() }); note("threat", x.name + " was taken out of quarantine and allowed.", "warn", { path: to }); }
+      fs.chmodSync(f, 0o600); await moveOne(f, to); S.allowed.unshift({ path: to, threat: x.threat, at: Date.now() }); note("threat", x.name + " was taken out of quarantine and allowed.", "warn", { path: to }); }
     else if (b.do === "delete") { fs.rmSync(f, { force: true }); note("threat", x.name + " was deleted from quarantine.", "ok"); }
     else throw new Error("Pick restore or delete.");
     S.quarantine.splice(i, 1); save(); return { ok: true };
