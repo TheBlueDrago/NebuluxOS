@@ -95,7 +95,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     const pl = spawn("mpv", ["--hwdec=auto-safe", "--force-window=immediate", "--keep-open=no", "--image-display-duration=inf", "--osc=yes", "--autofit-larger=90%x90%", "--title=" + path.basename(p) + " - Video player", "--", p], { detached: true, stdio: "ignore" });
     pl.on("error", () => {}); pl.unref();
     // bring the player's window to the front once it shows (like the web app windows)
-    (async () => { for (let k = 0; k < 40; k++) { await new Promise((ok) => setTimeout(ok, 150)); const w = (await windows()).filter((x) => !before.has(x.id) && /mpv/.test(x.cls)); if (w.length) { await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); return; } } })().catch(() => {});
+    wins.comeFront(async () => (await windows()).filter((x) => !before.has(x.id) && /mpv/.test(x.cls)), { wait: 150, name: "video", first: () => appShownGen++ });
     return { ok: true };
   };
   // 5.0.6: text files saved by other computers open right: UTF-8 (with or without the mark at the start), UTF-16 (both byte
@@ -932,7 +932,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   // free). It has its own profile, so signing in to Google there stays signed in.
   let web = null; const WEBDIR = path.join(HOME, ".config", "nebulux-web");
   const browserOK = () => !FAKE && fs.existsSync("/usr/bin/chromium") && !!process.env.DISPLAY && fs.existsSync("/usr/bin/openbox");
-  const webWins = () => xfind("--class", "NebuluxWeb");
+  const webWins = () => xfind("--class", "NebuluxWeb"), webRows = async () => (await windows()).filter((x) => /nebuluxweb/.test(x.cls + " " + x.rest)); // (rows: only its real windows)
   // the made-up browser for tests (NX_FAKE): on when a test asks, with a window title the test can change
   let fakeWeb = { on: false, running: false, title: "" };
   if (FAKE) api["POST /fake/browser"] = async (b) => { b = b || {}; if ("on" in b) fakeWeb.on = !!b.on; if ("running" in b) fakeWeb.running = !!b.running; if ("title" in b) fakeWeb.title = String(b.title); return fakeWeb; };
@@ -1019,7 +1019,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (FAKE) { fakeRunning.add(wm); fakeWebApps.push({ id: b.id, url, drm: !!b.drm, bar: !!b.bar }); return { ok: true, engine: b.drm && await hasChrome() ? "chrome" : "chromium" }; }
     if (!browserOK()) throw new Error("Apps from the web can't open here.");
     const mine = mineOf(await windows(), wm);
-    if (mine.length && !b.url2) { for (const w of mine) await run("wmctrl", ["-i", "-a", w.id], 4000); return { ok: true, shown: true }; }
+    if (mine.length && !b.url2) { await wins.comeFront(async () => mineOf(await windows(), wm), { all: true, name: b.id, first: () => appShownGen++ }); return { ok: true, shown: true }; }
     // Graphics like the rest of Nebulux OS: the graphics chip only when /etc/nebulux/use-gpu says so (on some chips it hangs
     // on a blank page for minutes). Otherwise games still get WebGL, drawn by the processor (SwiftShader), so they don't say
     // the browser is unsupported. The cache lives in memory, not on the USB stick, so apps start and load fast.
@@ -1050,8 +1050,8 @@ module.exports = function more({ api, run, FAKE, event }) {
     // the new window turn up seconds later and take the keyboard from whatever came next
     const before = new Set(mine.map((x) => x.id));
     // Google (a full browser window) opens a link as a new tab in the window it already has: just bring that window forward
-    if (b.bar && before.size) { await new Promise((ok) => setTimeout(ok, 500)); const w = mineOf(await windows(), wm); if (w.length) { appShownGen++; await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (Date.now() - t0) + "\n", () => {}); return { ok: true, engine: "chromium", shown: true }; }
-    let shown = 0; for (let k = 0; k < 75; k++) { await new Promise((ok) => setTimeout(ok, 200)); const w = mineOf(await windows(), wm).filter((x) => !before.has(x.id)); if (w.length) { shown = Date.now() - t0; appShownGen++; await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); break; } }
+    if (b.bar && before.size) { await wins.comeFront(async () => mineOf(await windows(), wm), { wait: 500, ms: 900, name: b.id, first: () => appShownGen++ }); fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (Date.now() - t0) + "\n", () => {}); return { ok: true, engine: "chromium", shown: true }; }
+    let shown = 0; await wins.comeFront(async () => mineOf(await windows(), wm).filter((x) => !before.has(x.id)), { wait: 200, ms: 15000, name: b.id, first: () => { shown = Date.now() - t0; appShownGen++; } });
     fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (shown || -1) + "\n", () => {});
     if (!shown && gpuOn && !drm && !b.retried && !/--ignore-gpu-blocklist/.test(process.env.NX_BROWSER_FLAGS || "")) {
       try { p.kill("SIGKILL"); } catch (e) {} try { fs.mkdirSync(path.dirname(GPU_BAD), { recursive: true }); fs.writeFileSync(GPU_BAD, "an app did not show with the graphics chip on " + new Date().toISOString() + "\n"); } catch (e) {}
@@ -1067,9 +1067,9 @@ module.exports = function more({ api, run, FAKE, event }) {
     const sc = readScale(); if (sc !== "1") flags.push("--force-device-scale-factor=" + sc); // the same display scale as Nebulux OS
     await clearStaleLock(WEBDIR); await useGoogle(WEBDIR);
     const p = spawn("chromium", ["--user-data-dir=" + WEBDIR, "--class=NebuluxWeb", "--no-first-run", "--no-default-browser-check", "--disable-session-crashed-bubble", "--password-store=basic", ...flags, ...(api.familyExt && api.familyExt() ? ["--load-extension=" + api.familyExt()] : []), b.app ? "--app=" + url : url], { detached: true, stdio: "ignore" });
-    p.unref(); if (!(web && web.exitCode == null)) { web = p; p.on("exit", () => { if (web === p) web = null; }); }
-    for (let k = 0; k < 15; k++) { await new Promise((ok) => setTimeout(ok, 300)); const w = await webWins(); if (w.length) { await run("xdotool", ["windowactivate", w[w.length - 1]], 4000); break; } }
-    return { ok: true };
+    p.on("error", () => {}); p.unref(); if (!(web && web.exitCode == null)) { web = p; p.on("exit", () => { if (web === p) web = null; }); }
+    // (a slow USB drive takes longer than the page waits for: it comes in front when it's there)
+    await Promise.race([wins.comeFront(webRows, { wait: 300, name: "browser", first: () => appShownGen++ }), new Promise((ok) => setTimeout(ok, 4500))]); return { ok: true };
   };
   // the keyboard goes back to Nebulux OS when the browser steps aside (otherwise typing in Start went nowhere)
   // (only the visible window: Chromium also makes hidden windows with the same name, and focusing one of those last
@@ -1079,13 +1079,13 @@ module.exports = function more({ api, run, FAKE, event }) {
     // raised as well as focused, so an app window can never stay drawn over Start or the OS's own windows
     for (const id of s2) { await run("xdotool", ["windowactivate", "--sync", id], 4000); await run("xdotool", ["windowraise", id], 3000); await run("xdotool", ["windowfocus", id], 3000); }
   };
-  api["POST /browser/show"] = async () => { const w = await webWins(); for (const id of w) { await run("xdotool", ["windowactivate", id], 4000); await run("xdotool", ["windowraise", id], 3000); } return { shown: w.length }; };
-  api["POST /browser/hide"] = async () => { if (!(web && web.exitCode == null)) return { hidden: 0 }; const w = await webWins(); for (const id of w) await run("xdotool", ["windowminimize", id], 4000); await shellFocus(); return { hidden: w.length }; };
+  api["POST /browser/show"] = async () => { const w = await webRows(); if (w.length) await wins.comeFront(webRows, { all: true, ms: 900, name: "browser", first: () => appShownGen++ }); return { shown: w.length }; };
+  api["POST /browser/hide"] = async () => { if (!(web && web.exitCode == null)) return { hidden: 0 }; wins.chose(); const w = await webWins(); for (const id of w) await run("xdotool", ["windowminimize", id], 4000); await shellFocus(); return { hidden: w.length }; };
   api["POST /browser/toggle"] = async (b) => {
     const w = await webWins(); if (!w.length) return { running: false };
     const act = (await run("xdotool", ["getactivewindow"], 3000)).out.trim(), was = b && b.was ? String(b.was) : ""; // was: in front until the click on the taskbar
-    if (w.includes(act) || w.includes(was)) { for (const id of w) await run("xdotool", ["windowminimize", id], 4000); await shellFocus(); return { running: true, shown: false }; }
-    for (const id of w) await run("xdotool", ["windowactivate", id], 4000); return { running: true, shown: true };
+    if (w.includes(act) || w.includes(was)) { wins.chose(); for (const id of w) await run("xdotool", ["windowminimize", id], 4000); await shellFocus(); return { running: true, shown: false }; }
+    await wins.comeFront(webRows, { all: true, ms: 900, name: "browser", first: () => appShownGen++ }); return { running: true, shown: true };
   };
 
   // ---------- real apps (from Flathub, the Linux app store) ----------
@@ -1149,7 +1149,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (!okApp(b.app) || (b.wm && !okWm(b.wm))) throw new Error("That app name doesn't look right.");
     if (FAKE) { fakeRunning.add(b.wm || b.app); return { ok: true }; } // the made-up computer keeps window classes, like the real one
     const w = mineOf(await windows(), b.wm);
-    if (w.length) { for (const x of w) await run("wmctrl", ["-i", "-a", x.id], 4000); return { ok: true, shown: true }; }
+    if (w.length) { await wins.comeFront(async () => mineOf(await windows(), b.wm), { all: true, name: b.app, first: () => appShownGen++ }); return { ok: true, shown: true }; }
     const p = spawn("flatpak", ["run", b.app], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
     return { ok: true, started: true };
   };
@@ -1202,7 +1202,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./printers.js")({ api, run, FAKE, HOME });
   const wins = require("./wins.js")({ api, run, FAKE, event: event || (() => {}), windows, mineOf, shellIds, secondIds, shellFocus: () => shellFocus(), activeId, loosen, screens });
   wins.quiet(() => [+popId, +oskId, wins.page("pop"), wins.page("osk")]);
-  require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null });
+  require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, comeFront: (...a) => wins.comeFront(...a), jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null });
   // which real apps have windows open (for the taskbar), and showing or hiding them from the taskbar
   api["POST /native/running"] = async (b) => {
     if (FAKE) return { running: Object.entries(b.apps || {}).filter(([, wm]) => fakeRunning.has(wm)).map(([app]) => app), active: [], others: fakeOthers, open: links.take() };
@@ -1218,8 +1218,8 @@ module.exports = function more({ api, run, FAKE, event }) {
     if (!okWm(b.wm)) throw new Error("That app name doesn't look right.");
     const w = mineOf(await windows(), b.wm); if (!w.length) return { running: false };
     const act = await activeId();
-    if (w.some((x) => parseInt(x.id, 16) === act || (b.was && parseInt(x.id, 16) === +b.was))) { for (const x of w) await run("xdotool", ["windowminimize", String(parseInt(x.id, 16))], 4000); await shellFocus(); return { running: true, shown: false }; }
-    for (const x of w) await run("wmctrl", ["-i", "-a", x.id], 4000); return { running: true, shown: true };
+    if (w.some((x) => parseInt(x.id, 16) === act || (b.was && parseInt(x.id, 16) === +b.was))) { wins.chose(); for (const x of w) await run("xdotool", ["windowminimize", String(parseInt(x.id, 16))], 4000); await shellFocus(); return { running: true, shown: false }; }
+    await wins.comeFront(async () => mineOf(await windows(), b.wm), { all: true, ms: 900, name: b.wm, first: () => appShownGen++ }); return { running: true, shown: true };
   };
   // closing a real app or web app from the taskbar: its windows are asked to close (wmctrl -c), like pressing its X
   api["POST /native/close"] = async (b) => {
@@ -1253,7 +1253,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   const fakeReloads = []; api["GET /webapp/reloads"] = async () => ({ reloads: FAKE ? fakeReloads : [] });
   api["POST /native/hide"] = async (b) => {
     if (FAKE) return { ok: true };
-    const all = await windows(), act = await activeId();
+    wins.chose(); const all = await windows(), act = await activeId();
     // the app in front steps aside: every one of its windows (a full browser window can have more than one)
     let hid = 0; for (const wm of Object.values(b.apps || {}).slice(0, 60)) { if (!okWm(wm)) continue; const mine = mineOf(all, wm); if (b.all || mine.some((x) => parseInt(x.id, 16) === act)) for (const x of mine) { await run("xdotool", ["windowminimize", String(parseInt(x.id, 16))], 4000); hid++; } }
     // nothing matched, but the window in front is one of the OS's app windows: tuck that one away

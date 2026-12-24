@@ -21,7 +21,7 @@ function parseWindow(l) {
   return { id: m[1], desk: +m[2], cls: m[3].toLowerCase(), rest: (m[4] || "").toLowerCase(), title: String(m[4] || "").trim().replace(/^\S+\s*/, "") };
 }
 
-function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, jobs, rootOf }) {
+function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, comeFront, jobs, rootOf }) {
   const DATA = path.join(HOME, ".var", "app", WINE, "data"), MENU = path.join(DATA, "applications", "wine");
   let fake = { ready: false, opened: [], programs: [] }, updating = null, updated = 0;
   const ready = async () => (FAKE ? fake.ready : (await nativeList()).includes(WINE));
@@ -40,7 +40,7 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
     const LOG = path.join(os.tmpdir(), "nebulux-windows-program.log"), log = fs.openSync(LOG, "w");
     const p = spawn("flatpak", ["run", "--user", ...extra, "--cwd=" + dir, WINE, ...args], { detached: true, stdio: ["ignore", "ignore", log], cwd: dir }); let gone = null; p.on("error", () => { gone = 127; }); p.on("exit", (c) => { gone = c || 0; }); p.unref(); fs.closeSync(log);
     // its window comes to the front when it shows up (an installer can take a while the first time)
-    (async () => { const had = new Set((await windows()).map((x) => x.id)); for (let k = 0; k < 240; k++) { await new Promise((ok) => setTimeout(ok, 250)); const w = (await windows()).filter((x) => x.exe && !had.has(x.id) && x.title); if (w.length) { await run("wmctrl", ["-i", "-a", w[w.length - 1].id], 4000); return; } } })().catch(() => {});
+    (async () => { const had = new Set((await windows()).map((x) => x.id)); await comeFront(async () => (await windows()).filter((x) => x.exe && !had.has(x.id) && x.title), { wait: 250, ms: 60000, name: "exe" }); })().catch(() => {});
     // a program that can't start at all says so right away
     for (let k = 0; k < 12 && gone === null; k++) await new Promise((ok) => setTimeout(ok, 100));
     if (gone) { let t = ""; try { t = fs.readFileSync(LOG, "utf8"); } catch (e) { /* nothing written */ } if (/^(error|bwrap):/m.test(t)) throw new Error("That program couldn't be opened: " + (/^(?:error|bwrap): (.*)$/m.exec(t) || [])[1].slice(0, 160)); }

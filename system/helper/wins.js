@@ -2,7 +2,7 @@
 // Nebulux OS's own: they're in Alt + Tab and Task View, and they snap to the sides, to corners and to the top, with the
 // keyboard or by dragging them to the edge of the screen (4.8.9).
 "use strict";
-const { keyOf } = require("./winapps.js");
+const fs = require("fs"), { keyOf } = require("./winapps.js");
 const ZONES = { left: [0, 0, 0.5, 1], right: [0.5, 0, 0.5, 1], tl: [0, 0, 0.5, 0.5], tr: [0.5, 0, 0.5, 0.5], bl: [0, 0.5, 0.5, 0.5], br: [0.5, 0.5, 0.5, 0.5] };
 // what the next press of Nebulux + an arrow key does, from where the window is now
 const nextZone = (at, key) => {
@@ -76,7 +76,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     if (/^other-/.test(k)) return across(id, k === "other-left" ? -1 : 1);
     if (k === "tall") { const p = await props(id), b = await box(id, p), m = monOf(b, await screens()); if (!p.max && !p.full) await put(id, Object.assign(b, { y: m.y + margins.top, h: m.h - margins.top - margins.bottom }), p); return true; }
     const p = await props(id), s = st.get(id), at = p.max ? "max" : s && s.at !== "max" ? s.at : "", z = nextZone(at, k.slice(5));
-    if (z === "min") { await run("xdotool", ["windowminimize", String(id)], 4000); await shellFocus(); return true; }
+    if (z === "min") { chose(); await run("xdotool", ["windowminimize", String(id)], 4000); await shellFocus(); return true; }
     if (z === "same" && k !== "snap-max") { const all = (await screens()).sort((a, b) => a.x - b.x), m = monOf(await box(id, p), all), n = all[all.indexOf(m) + (k === "snap-left" ? -1 : 1)]; if (n) { const o = k === "snap-left" ? "right" : "left"; s.at = o; await put(id, rectOf(o, n), p); } return true; }
     await snap(z, id); return true;
   };
@@ -106,10 +106,10 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   // by itself (it skips windows that aren't in the taskbar), so what you typed went nowhere until you clicked. (Its note of the
   // window in front still names the closed one.)
   // (calm: not while the window manager starts again, which gives it back itself: wm.js)
-  let lostT = 0, calmTo = 0; const nobody = () => { clearTimeout(lostT); lostT = setTimeout(async () => { if (Date.now() < calmTo) return; try { const a = await activeId(); if (a && (await windows()).some((w) => parseInt(w.id, 16) === a)) return; if (Date.now() < calmTo) return; T("nobody", a); await shellFocus(); } catch (e) { /* the next change asks again */ } }, 110); };
+  let lostT = 0, calmTo = 0; const nobody = () => { clearTimeout(lostT); lostT = setTimeout(async () => { if (Date.now() < calmTo || coming) return; /* (coming: a program gets it in a moment) */ try { const a = await activeId(); if (a && (await windows()).some((w) => parseInt(w.id, 16) === a)) return; if (Date.now() < calmTo) return; T("nobody", a); await shellFocus(); } catch (e) { /* the next change asks again */ } }, 110); };
   let wmGone = () => {}; // (the window manager stopped: wm.js)
   let soon = 0, lastAct = 0; const changed = () => { clearTimeout(soon); soon = setTimeout(async () => {
-    try { const all = await windows(), act = await activeId(), ax = all.find((w) => parseInt(w.id, 16) === act); if (!ax) nobody(); if (locked) { if (all.some(mine)) await tuck(); return; } if (act && quiet().includes(act)) { const to = lastAct && lastAct !== act ? lastAct : +(await shellIds(true))[0]; if (to) { T("back", to); await run("xdotool", ["windowactivate", String(to)], 3000); } return; } event({ windows: 1, active: ax && mine(ax) ? act : 0 }); for (const x of all) if (mine(x) && /nebulux(web|app)/.test(x.cls + " " + x.rest)) link.watch(parseInt(x.id, 16));
+    try { const all = await windows(), act = await activeId(), ax = all.find((w) => parseInt(w.id, 16) === act); if (!ax) nobody(); if (locked) { if (all.some(mine)) await tuck(); return; } if (act && quiet().includes(act)) { const to = coming || (lastAct && lastAct !== act ? lastAct : +(await shellIds(true))[0]); if (to) { T("back", to); await run("xdotool", ["windowactivate", String(to)], 3000); } return; } event({ windows: 1, active: ax && mine(ax) ? act : 0 }); for (const x of all) if (mine(x) && /nebulux(web|app)/.test(x.cls + " " + x.rest)) link.watch(parseInt(x.id, 16));
       if (loose && !paired && act && !(ax && mine(ax)) && (await shellIds(true)).map(Number).includes(act)) await next(tight);
       if (cutOn && lastEx) cut(lastEx); // (a window moved or went away: the holes follow)
       if (!cutOn && ax && mine(ax) && link.canShape()) above().then((a) => { if (!cutOn && a.length) seen = a; });
@@ -167,30 +167,62 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   const fullNow = async () => { if (FAKE) return fakeW[0] && fakeW[0].full ? 1 : 0; const id = await front(); if (!id) return 0; const f = link ? await link.fills(id) : null; return (f == null ? /_NET_WM_STATE_FULLSCREEN/.test((await run("xprop", ["-id", hex(id), "_NET_WM_STATE"], 2000)).out || "") : f) ? id : 0; };
   api["GET /windows/fullfront"] = async () => { if (FAKE) return { full: !!(fakeW[0] && fakeW[0].full) }; const id = await front(); if (!id) return { full: false }; return { full: /_NET_WM_STATE_FULLSCREEN/.test((await run("xprop", ["-id", hex(id), "_NET_WM_STATE"], 2000)).out || "") }; };
   const need = async (id) => { if (!okId(id)) throw new Error("That window isn't open."); if (FAKE) return +id; const x = (await windows()).find((w) => parseInt(w.id, 16) === +id); if (!x || !mine(x)) throw new Error("That window isn't open."); return +id; };
-  api["POST /windows/focus"] = async (b) => { const id = await need(b.id); if (FAKE) { fakeLog.push("focus " + id); return { ok: true }; } T("focus", id); return next(async () => { await down(); await run("wmctrl", ["-i", "-a", hex(id)], 4000); return { ok: true }; }); };
+  api["POST /windows/focus"] = async (b) => { const id = await need(b.id); if (FAKE) { fakeLog.push("focus " + id); return { ok: true }; } T("focus", id); await comeFront(async () => (await windows()).filter((w) => parseInt(w.id, 16) === id), { ids: [id], name: "window" }); return { ok: true }; };
   api["POST /windows/close"] = async (b) => { const id = await need(b.id); if (FAKE) { fakeW = fakeW.filter((x) => x.id !== id); fakeLog.push("close " + id); return { ok: true }; } await run("wmctrl", ["-i", "-c", hex(id)], 4000); return { ok: true }; };
-  api["POST /windows/snap"] = async (b) => { const id = await need(b.id || (FAKE ? 1 : await front())), z = b.zone; if (!(Array.isArray(z) ? z.length === 4 && z.every((n) => typeof n === "number" && n >= 0 && n <= 1) : ZONES[z] || z === "max" || z === "back")) throw new Error("Pick a part of the screen."); if (FAKE) { fakeLog.push("snap " + JSON.stringify(z)); return { ok: true }; } return next(async () => { await down(); await snap(z, id); await run("wmctrl", ["-i", "-a", hex(id)], 4000); return { ok: true }; }); };
+  api["POST /windows/snap"] = async (b) => { const id = await need(b.id || (FAKE ? 1 : await front())), z = b.zone; if (!(Array.isArray(z) ? z.length === 4 && z.every((n) => typeof n === "number" && n >= 0 && n <= 1) : ZONES[z] || z === "max" || z === "back")) throw new Error("Pick a part of the screen."); if (FAKE) { fakeLog.push("snap " + JSON.stringify(z)); return { ok: true }; } chose(); return next(async () => { await down(); await snap(z, id); await run("wmctrl", ["-i", "-a", hex(id)], 4000); return { ok: true }; }); };
   // 5.1: only these windows (everything but the one in front: Nebulux + Home, or shaking a window)
-  api["POST /windows/hide"] = async (b) => { const L = (Array.isArray(b.ids) ? b.ids : []).filter(okId).map(Number).slice(0, 60); if (FAKE) { fakeLog.push("hide " + L.join()); for (const x of fakeW) if (L.includes(x.id)) x.hidden = true; return { ids: L }; } if (paired) await pair(false); const ids = []; for (const x of (await windows()).filter(mine)) { const id = parseInt(x.id, 16); if (!L.includes(id) || (await props(id)).hidden) continue; ids.push(id); await run("xdotool", ["windowminimize", String(id)], 4000); } return { ids }; };
-  api["POST /windows/hide-all"] = async () => { if (FAKE) { fakeLog.push("hide-all"); return { ids: fakeW.filter((x) => !x.hidden).map((x) => x.id) }; } if (paired) await pair(false); const ids = [], cur = curDesk((await run("xprop", ["-root", "_NET_CURRENT_DESKTOP"], 3000)).out || ""); for (const x of (await windows()).filter((w) => mine(w) && w.desk === cur)) { const id = parseInt(x.id, 16); if ((await props(id)).hidden) continue; ids.push(id); await run("xdotool", ["windowminimize", String(id)], 4000); } if (ids.length) await shellFocus(); return { ids }; };
-  api["POST /windows/show"] = async (b) => { const L = (Array.isArray(b.ids) ? b.ids : []).filter(okId).slice(0, 60); if (FAKE) { fakeLog.push("show " + L.join()); return { ok: true }; } const open = new Set((await windows()).map((x) => parseInt(x.id, 16))); for (const id of L.reverse()) if (open.has(+id)) await run("wmctrl", ["-i", "-a", hex(id)], 4000); return { ok: true }; };
+  api["POST /windows/hide"] = async (b) => { const L = (Array.isArray(b.ids) ? b.ids : []).filter(okId).map(Number).slice(0, 60); if (FAKE) { fakeLog.push("hide " + L.join()); for (const x of fakeW) if (L.includes(x.id)) x.hidden = true; return { ids: L }; } chose(); if (paired) await pair(false); const ids = []; for (const x of (await windows()).filter(mine)) { const id = parseInt(x.id, 16); if (!L.includes(id) || (await props(id)).hidden) continue; ids.push(id); await run("xdotool", ["windowminimize", String(id)], 4000); } return { ids }; };
+  api["POST /windows/hide-all"] = async () => { if (FAKE) { fakeLog.push("hide-all"); return { ids: fakeW.filter((x) => !x.hidden).map((x) => x.id) }; } chose(); if (paired) await pair(false); const ids = [], cur = curDesk((await run("xprop", ["-root", "_NET_CURRENT_DESKTOP"], 3000)).out || ""); for (const x of (await windows()).filter((w) => mine(w) && w.desk === cur)) { const id = parseInt(x.id, 16); if ((await props(id)).hidden) continue; ids.push(id); await run("xdotool", ["windowminimize", String(id)], 4000); } if (ids.length) await shellFocus(); return { ids }; };
+  api["POST /windows/show"] = async (b) => { const L = (Array.isArray(b.ids) ? b.ids : []).filter(okId).slice(0, 60); if (FAKE) { fakeLog.push("show " + L.join()); return { ok: true }; } chose(); const open = new Set((await windows()).map((x) => parseInt(x.id, 16))); for (const id of L.reverse()) if (open.has(+id)) await run("wmctrl", ["-i", "-a", hex(id)], 4000); return { ok: true }; };
+  // 5.1: what you open or pick comes in front, and stays there. It was asked once before, and on a busy computer that wasn't always
+  // enough: now and then the desktop was in front of it again, and only its icon on the taskbar told that it's open. So it's looked at
+  // for a moment, and asked again. Not once you chose something else (a menu, another window, a click or a key in Nebulux OS), and
+  // not when you put it away or closed it.
+  // find: its windows (ids: when they're known already). all: bring every one of them. wait, ms: how long until the first look, and for
+  // how long there may be none. first: called when it's asked for, which is also when the answer comes (false: it has no window).
+  let wish = 0, coming = 0; const chose = () => { wish++; coming = 0; }, hexes = (s) => ((s || "").match(/0x[0-9a-f]+/g) || []).map((x) => parseInt(x, 16));
+  const stand = async () => { const o = (await run("xprop", ["-root", "_NET_ACTIVE_WINDOW", "_NET_CLIENT_LIST_STACKING"], 3000)).out || ""; return { act: hexes((/_NET_ACTIVE_WINDOW.*/.exec(o) || [])[0])[0] || 0, order: hexes((/_STACKING.*/.exec(o) || [])[0]) }; };
+  // when you last clicked or typed in Nebulux OS
+  const used = async () => { const s = await shellWin().catch(() => null); return s ? ((await run("xprop", ["-id", hex(s.id), "_NET_WM_USER_TIME"], 3000)).out || "").replace(/^[^=]*=?/, "").trim() : ""; };
+  const comeFront = (find, o = {}) => new Promise((done) => { (async () => {
+    const my = ++wish, end = Date.now() + (o.ms || 20000), list = async () => (await find()).map((x) => parseInt(x.id, 16)); coming = 0; if (o.wait) await sleep(o.wait);
+    let ids = o.ids || (await list()); while (!ids.length) { if (Date.now() > end) return done(false); await sleep(200); ids = await list(); }
+    let seen = 0, more = 0, was = lastAct, u = null, s = { act: 0, order: [] }; const at = (id) => s.order.indexOf(id);
+    const tell = async () => { if (u !== null) return; u = ""; if (o.first) o.first(); done(true); u = await used(); }; // (the first time)
+    for (let i = 0; i < 24 && seen < 3 && more < 7 && !locked; i++) {
+      if (i) { await sleep(250); if (my !== wish) break; } if (i || !o.ids) s = await stand(); if (!i && s.act) was = s.act; if (i && my !== wish) break;
+      const desk = own ? own.id : 0, there = ids.includes(s.act), behind = there && desk && at(desk) > at(s.act); // (behind: it has the keyboard, but the desktop is drawn over it)
+      if (there && !behind && (i || !o.all)) { seen++; if (my === wish) coming = s.act; await tell(); continue; }
+      if (u !== null) {
+        ids = await list(); if (!ids.length) break; if (ids.includes(s.act) && !behind) { seen++; continue; } // (another window of the same program)
+        if (s.act && s.act !== was && s.act !== desk && !behind && !quiet().includes(s.act) && (await windows()).some((w) => parseInt(w.id, 16) === s.act && mine(w))) break; // another program is in front
+        if (seen && (await props(ids[ids.length - 1])).hidden) break; // you put it away
+        if ((await used()) !== u || my !== wish) break; more++;
+      }
+      ids.sort((a, b) => at(a) - at(b)); const top = ids[ids.length - 1], all = u === null && o.all; if (my === wish) coming = top; T("come", o.name || "", top, more, "was", s.act, behind ? "behind" : "");
+      await next(async () => { if (more && my !== wish) return; await down(); for (const id of all ? ids : [top]) await run("wmctrl", ["-i", "-a", hex(id)], 4000); if (behind) await run("xdotool", ["windowraise", String(top)], 3000); });
+      await tell();
+    }
+    if (my === wish) { coming = 0; if (seen < 3) nobody(); }
+    if (more) { const t = (o.name || "program") + " again=" + more + " seen=" + seen; console.error(new Date().toISOString() + " it took more than once to bring this in front: " + t); fs.appendFile("/dev/ttyS0", "NEBULUX-FRONT " + t + "\n", () => {}); } // (the boot test reads it)
+  })().catch(() => { done(false); }); });
   // Nebulux OS's own things (Start, Alt + Tab, quick settings, a window of its own) come in front of everything, and go back
   async function up(over) { before = (await front()) || before; if (paired && over) { for (const id of await shellIds(true)) await run("wmctrl", ["-i", "-r", hex(id), "-b", "add,above"], 3000); } await shellFocus(); }
   async function down() { if (paired) for (const id of await shellIds(true)) await run("wmctrl", ["-i", "-r", hex(id), "-b", "remove,above"], 3000); }
-  api["POST /shell/up"] = async (b) => { if (FAKE) { fakeLog.push(b && b.rects ? "up cut" : "up"); return { ok: true }; } const over = !!(b && b.over); T("up", over); if (b && b.rects) { asks++; await cut(b.rects); } await next(() => up(over), true); return { ok: true }; };
-  api["POST /shell/down"] = async (b) => { if (FAKE) { fakeLog.push("down"); return { ok: true }; } T("down", b && b.to); const g = asks; return next(async () => { await down(); if (b && okId(b.to) && !locked && (await windows()).some((x) => parseInt(x.id, 16) === +b.to)) { await run("wmctrl", ["-i", "-a", hex(b.to)], 4000); for (let i = 0; i < 16 && cutOn && (await activeId()) !== +b.to; i++) await sleep(20); if (cutOn) { await lower(); await sleep(30); } } if (g === asks) uncut(); return { ok: true }; }); };
+  api["POST /shell/up"] = async (b) => { if (FAKE) { fakeLog.push(b && b.rects ? "up cut" : "up"); return { ok: true }; } const over = !!(b && b.over); chose(); T("up", over); if (b && b.rects) { asks++; await cut(b.rects); } await next(() => up(over), true); return { ok: true }; };
+  api["POST /shell/down"] = async (b) => { if (FAKE) { fakeLog.push("down"); return { ok: true }; } if (b && b.to) chose(); T("down", b && b.to); const g = asks; return next(async () => { await down(); if (b && okId(b.to) && !locked && (await windows()).some((x) => parseInt(x.id, 16) === +b.to)) { await run("wmctrl", ["-i", "-a", hex(b.to)], 4000); for (let i = 0; i < 16 && cutOn && (await activeId()) !== +b.to; i++) await sleep(20); if (cutOn) { await lower(); await sleep(30); } } if (g === asks) uncut(); return { ok: true }; }); };
   // Locked: every app window goes away until the same person signs in again, and one that opens meanwhile does too
   let locked = false, lockIds = [];
   const tuck = async () => { const L = (await windows()).filter(mine); let n = 0; for (const x of L) { const id = parseInt(x.id, 16); if ((await props(id)).hidden) continue; if (!lockIds.includes(id)) lockIds.push(id); n++; await run("xdotool", ["windowminimize", String(id)], 4000); } if (n) await shellFocus(); };
   api["POST /windows/lock"] = async (b) => {
     if (FAKE) { locked = !!b.on; fakeLog.push(b.on ? "lock" : "unlock" + (b.back ? " back" : "")); return { ok: true }; }
-    if (b.on) { locked = true; uncut(); if (paired) await pair(false); await tuck(); return { ok: true }; }
+    chose(); if (b.on) { locked = true; uncut(); if (paired) await pair(false); await tuck(); return { ok: true }; }
     locked = false; const ids = lockIds; lockIds = []; if (b.back) { const alive = new Set((await windows()).map((x) => parseInt(x.id, 16))); for (const id of ids) if (alive.has(id)) await run("wmctrl", ["-i", "-a", hex(id)], 4000); } return { ok: true };
   };
   // one of Nebulux OS's own windows is in use: windows beside it stay, windows it would be behind make room
   api["POST /windows/beside"] = async (b) => { if (FAKE) { fakeLog.push("beside"); return { paired: false }; } if (!paired && !b.snapped) return { paired: false }; const r = [b.x, b.y, b.w, b.h].map(Number); if (!r.every(Number.isFinite)) return { paired };
     return next(async () => { let over = false, beside = false; for (const id of await snappedNow()) { const p = await props(id); if (p.hidden) continue; const q = await box(id, p); if (Math.min(q.x + q.w, r[0] + r[2]) - Math.max(q.x, r[0]) > 24 && Math.min(q.y + q.h, r[1] + r[3]) - Math.max(q.y, r[1]) > 24) over = true; else beside = true; }
-      T("beside", r.join(), over, beside); if (over && paired) { await pair(false); await shellFocus(); } else if (!over && beside && !paired) await pair(true); return { paired }; }); };
+      T("beside", r.join(), over, beside); if (over && paired) { chose(); await pair(false); await shellFocus(); } else if (!over && beside && !paired) await pair(true); return { paired }; }); };
   // is Alt still held? (Alt + Tab ends when it's let go, and Nebulux OS may not have the keyboard yet)
   api["GET /alt"] = async () => { if (FAKE) return { down: alt }; const p = await link.pointer(); return { down: !!(p && p.alt) }; };
   api["POST /windows/drag"] = async () => ({ ok: true });
@@ -208,6 +240,6 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     keys: (L) => { if (FAKE) return void phoneLog.push(["keys", ...L]); queue.push({ k: "keys", v: L }); send(); },
     type: (t) => { if (!t) return; if (FAKE) return void phoneLog.push(["type", t]); queue.push({ k: "type", v: t }); send(); } };
   if (FAKE) api["POST /fake/phone"] = async () => ({ log: phoneLog.splice(0) });
-  return { act, fullNow, frameOf: async (id) => (link ? link.frameOf(+id) : 0), belongs: (id, to) => link && link.belongs(+id, +to || 0), through: (id, on) => link && link.through(+id, on), show: (id) => link && link.show(+id), quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), page: (n) => (link ? link.page(n) : null), isPage: (id) => !!link && link.isPage(+id), title: async (id) => (link ? link.title(+id) : null), wm: async () => (link ? link.wm() : null), metaTaken: async () => (link ? link.metaTaken() : null), answers: async (ms) => (link ? link.answers(ms) : null), onWm: (f) => { wmGone = f; }, last: () => (locked ? 0 : lastAct), calm: (ms) => { calmTo = Date.now() + ms; }, bare: (id) => { if (link) link.bare(+id); }, goes: (n, r) => { if (link) link.goes(n, r); }, big: async (id, on) => !!link && link.big(+id, on), gone: async (id) => !!link && link.ok() && !(await link.frameOf(+id)), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
+  return { act, comeFront, chose, fullNow, frameOf: async (id) => (link ? link.frameOf(+id) : 0), belongs: (id, to) => link && link.belongs(+id, +to || 0), through: (id, on) => link && link.through(+id, on), show: (id) => link && link.show(+id), quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), page: (n) => (link ? link.page(n) : null), isPage: (id) => !!link && link.isPage(+id), title: async (id) => (link ? link.title(+id) : null), wm: async () => (link ? link.wm() : null), metaTaken: async () => (link ? link.metaTaken() : null), answers: async (ms) => (link ? link.answers(ms) : null), onWm: (f) => { wmGone = f; }, last: () => (locked ? 0 : lastAct), calm: (ms) => { calmTo = Date.now() + ms; }, bare: (id) => { if (link) link.bare(+id); }, goes: (n, r) => { if (link) link.goes(n, r); }, big: async (id, on) => !!link && link.big(+id, on), gone: async (id) => !!link && link.ok() && !(await link.frameOf(+id)), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
 };
 Object.assign(module.exports, { nextZone, dropZone, ZONES });
