@@ -119,6 +119,7 @@
       function load(d) {
         for (const u of urls.values()) URL.revokeObjectURL(u); urls = new Map(); const b = blank(); D = { ...b, ...d, styles: { ...O.looks(), ...(d.styles || b.styles) }, page: d.page || b.page, pics: d.pics instanceof Map ? d.pics : new Map(d.pics || []) }; D.header = D.header || ""; D.footer = D.footer || ""; picsNew = true; undo = []; redo = []; last = null; pickPic(null);
         page.innerHTML = inPics(d.html || "<p><br></p>"); fix(); layout(); drawOut(); scroll.scrollTo(0, 0); countNow();
+        { const f = page.querySelector(BL) || page; sizeTo(getComputedStyle(f)); $("[data-sel=block]").value = keyOf(f); } // (before you click into the page too)
       }
 
       // ---------- the paragraphs that are picked ----------
@@ -281,8 +282,11 @@
       function state() {
         if (dead) return; const r = inPage(); if (!r) return; last = r.cloneRange(); const n = hereEl(); if (!n || !page.contains(n)) return; const c = getComputedStyle(n), b = blocks()[0], on = {}; for (const k of ["bold", "italic", "underline", "strikeThrough"]) { try { on[k] = document.queryCommandState(k); } catch (e) { on[k] = false; } }
         const li = b && b.closest("li"); if (li && page.contains(li)) on[kindOf(li.parentElement)] = true; const al = b ? getComputedStyle(b).textAlign : "start"; on[al === "start" || al === "-webkit-auto" ? "left" : al] = true; on.link = !!linkAt(); on.table = !!cell();
-        body.querySelectorAll(".wr-bar [data-cmd]").forEach((x) => { const v = !!on[x.dataset.cmd]; x.classList.toggle("on", v); if (/^(bold|italic|underline|strikeThrough|ul|ol|ck|left|center|right|justify)$/.test(x.dataset.cmd)) x.setAttribute("aria-pressed", v); }); bsel.value = keyOf(b); fontEl.textContent = NX.firstFont(c.fontFamily);
-        const s = String(Math.round(parseFloat(c.fontSize) * 1.5) / 2); if (![...ssel.options].some((o) => o.value === s)) { ssel.querySelectorAll("[data-x]").forEach((o) => o.remove()); const o = new Option(s, s); o.dataset.x = 1; ssel.insertBefore(o, [...ssel.options].find((q) => +q.value > +s) || null); } ssel.value = s; sayPage();
+        body.querySelectorAll(".wr-bar [data-cmd]").forEach((x) => { const v = !!on[x.dataset.cmd]; x.classList.toggle("on", v); if (/^(bold|italic|underline|strikeThrough|ul|ol|ck|left|center|right|justify)$/.test(x.dataset.cmd)) x.setAttribute("aria-pressed", v); }); bsel.value = keyOf(b); sizeTo(c); sayPage();
+      }
+      function sizeTo(c) {
+        const ssel = $("[data-sel=size]"); $(".wr-font span").textContent = NX.firstFont(c.fontFamily);
+        const s = String(Math.round(parseFloat(c.fontSize) * 1.5) / 2); if (![...ssel.options].some((o) => o.value === s)) { ssel.querySelectorAll("[data-x]").forEach((o) => o.remove()); const o = new Option(s, s); o.dataset.x = 1; ssel.insertBefore(o, [...ssel.options].find((q) => +q.value > +s) || null); } ssel.value = s;
       }
       let st2 = 0; const onSel = () => { if (dead || document.activeElement !== page) return; const r = inPage(); if (!r) return; last = r.cloneRange(); cancelAnimationFrame(st2); st2 = requestAnimationFrame(() => { state(); if (page.textContent.length < 200000) { clearTimeout(wt); wt = setTimeout(countNow, 250); } }); }; document.addEventListener("selectionchange", onSel);
 

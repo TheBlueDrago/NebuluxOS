@@ -294,7 +294,7 @@
   async function shotThumb(r) {
     let el = document.getElementById("nx-shot"); if (el) el.remove();
     el = document.createElement("button"); el.id = "nx-shot"; el.setAttribute("aria-label", "Screenshot saved. Open it in Snipping Tool"); el.title = "Saved in Pictures. Click to draw on it, crop it or copy it";
-    el.innerHTML = `<img alt=""><span>Screenshot saved</span>`; document.body.appendChild(el);
+    el.innerHTML = `<img alt=""><span>Screenshot saved</span>`; document.body.appendChild(el); NX.corner(el);
     try { el.querySelector("img").src = await NX.fs.url(r.path); } catch (e) { /* the text is enough */ }
     setTimeout(() => { if (NX.popEl && el.isConnected) NX.popEl(el, 5400, () => el.click()); }, 450); // in front of an app too
     const t = setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 300); }, 6000);

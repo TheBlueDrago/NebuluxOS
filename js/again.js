@@ -35,9 +35,9 @@
   function card(L) {
     const old = document.getElementById("nx-again"); if (old) old.remove(); const c = document.createElement("div"); c.id = "nx-again"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", "Pick up where you left off");
     c.innerHTML = `<div class="ag-ic">${[...new Set(L.map((x) => x.id))].slice(0, 5).map((id) => NX.icon(NX.apps[id].icon || id, 30)).join("")}</div><b>Pick up where you left off?</b><p>You had ${NX.esc(names(L))} open.</p><div class="ag-b"><button class="btn primary" data-ag="yes">Open ${L.length === 1 ? "it" : "them"} again</button><button class="btn" data-ag="no">Not now</button></div>`;
-    const R = document.documentElement.style, end = () => { R.removeProperty("--ag"); c.classList.add("out"); setTimeout(() => c.remove(), 260); };
+    const end = () => { c.classList.add("out"); setTimeout(() => c.remove(), 260); };
     c.onclick = (e) => { const b = e.target.closest("[data-ag]"); if (!b) return; end(); if (b.dataset.ag === "yes") bring(L); }; c.onkeydown = (e) => { if (e.key === "Escape") end(); };
-    document.getElementById("desktop").appendChild(c); R.setProperty("--ag", c.offsetHeight + 10 + "px"); // (messages show above the card)
+    document.getElementById("desktop").appendChild(c); NX.corner(c); // (messages show above the card)
     setTimeout(() => { if (c.isConnected) end(); }, 60000); // it goes away by itself after a minute
   }
 })();

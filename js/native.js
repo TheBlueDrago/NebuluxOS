@@ -200,7 +200,7 @@
       ${NX.apps.photos ? `<button class="ap-o" data-ap="photos">${NX.icon("photos", 22)}<span><b>Import photos and videos</b><small>Photos</small></span></button>` : ""}
       <button class="ap-o" data-ap="none">${NX.icon("blank", 22)}<span><b>Take no action</b></span></button>
       <label class="ap-always"><input type="checkbox"> Always do this for drives</label>`;
-    document.body.appendChild(c); let t = setTimeout(() => { c.remove(); NX.toast(label + " is ready. Click here to open it.", open); }, 20000);
+    document.body.appendChild(c); NX.corner(c); let t = setTimeout(() => { c.remove(); NX.toast(label + " is ready. Click here to open it.", open); }, 20000);
     c.addEventListener("pointerenter", () => clearTimeout(t));
     c.onclick = (e) => { const b = e.target.closest("[data-ap]"); if (!b) return; const k = b.dataset.ap; clearTimeout(t); c.remove();
       if (k !== "x" && c.querySelector(".ap-always input").checked) { NX.setData("autoplay", k); NX.toast("AutoPlay will do this every time. Change it in Settings > Bluetooth & devices."); }

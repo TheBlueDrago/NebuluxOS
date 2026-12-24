@@ -28,5 +28,9 @@
   addEventListener("keydown", (e) => { if (NX.me && e.metaKey && !e.ctrlKey && !e.altKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); key("app-" + e.key); } });
   // the mouse wheel over the speaker on the taskbar turns the volume up and down (5.1)
   { const q = document.getElementById("tb-qs"); let acc = 0; if (q) q.addEventListener("wheel", (e) => { if (!NX.me || e.ctrlKey || !e.deltaY) return; e.preventDefault(); if (acc * e.deltaY < 0) acc = 0; acc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; const n = Math.trunc(acc / 50); if (!n) return; acc -= n * 50; const v = Math.max(0, Math.min(100, (NX.prefs().volume || 0) - n * 2)); NX.setPref("volume", v); osd("vol", v); }, { passive: false }); }
+  // 5.1: cards in the corner (a drive was plugged in, a screenshot, "pick up where you left off") stand on top of each other, and messages show above them
+  const cards = []; let cardT = 0;
+  const lay = () => { for (let i = cards.length; i--; ) if (!cards[i].isConnected || cards[i].classList.contains("out")) cards.splice(i, 1); let y = 0; for (const c of cards) { c.style.marginBottom = y ? y + "px" : ""; y += c.offsetHeight + 10; } const R = document.documentElement.style; if (y) R.setProperty("--ag", y + "px"); else { R.removeProperty("--ag"); clearInterval(cardT); cardT = 0; } };
+  NX.corner = (c) => { cards.push(c); lay(); if (!cardT) cardT = setInterval(lay, 250); };
   NX.osd = osd; NX.osdText = osdText; NX.hwKey = key; NX.micMuted = () => micMuted;
 })();

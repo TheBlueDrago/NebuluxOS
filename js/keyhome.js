@@ -24,9 +24,12 @@
   // ----- and go back there -----
   const touch = () => matchMedia("(pointer: coarse)").matches; // (there, the cursor in a text would bring up the on-screen keyboard)
   const pane = (win, body) => [...body.querySelectorAll('[tabindex="0"]')].find((e) => alive(e) && share(e, win) > 0.2); // the part of an app that takes its keys: the files, the cells, the slide
+  const doc = (win, body) => (touch() ? null : [...body.querySelectorAll('[contenteditable="true"], textarea')].find((e) => alive(e) && !e.readOnly && share(e, win) > 0.2)); // a new letter or a note: just start typing
+  const intoDoc = (e) => { e.focus({ preventScroll: true }); if (e.dataset.caret === "end" && e.isContentEditable) try { const r = document.createRange(); r.selectNodeContents(e); r.collapse(false); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } catch (x) { /* the start of it is fine */ } };
   const back = (win) => {
     const L = (places.get(win) || []).filter((p) => !p.left && !(touch() && (words(p.el) || p.el.tagName === "INPUT"))), body = win.querySelector(".win-body");
     let p = L[0] && alive(L[0].el) ? L[0] : L.find((x) => words(x.el) && alive(x.el)); const own = !p && body && pane(win, body); if (own) return own.focus({ preventScroll: true });
+    if (!p && body) { const d = doc(win, body); if (d) return intoDoc(d); }
     p = p || L.find((x) => !/^(INPUT|SELECT)$/.test(x.el.tagName) && alive(x.el));
     if (!p) { if (!body) return; const f = body.querySelector("iframe"); if (f && alive(f) && share(f, win) > 0.6) f.focus({ preventScroll: true }); else { body.tabIndex = -1; body.focus({ preventScroll: true }); } return; }
     p.el.focus({ preventScroll: true });
@@ -61,8 +64,10 @@
   // whatever was open over the windows has closed
   const look = () => { const now = open(); if (up && !now) setTimeout(home, 30); up = now; };
   { const o = new MutationObserver(look); for (const id of [...FLY, "lock"]) { const e = document.getElementById(id); if (e) o.observe(e, { attributes: true, attributeFilter: ["hidden", "class"] }); } new MutationObserver(look).observe(document.body, { childList: true }); }
+  // an app that just opened draws itself in a moment: when a text to write in comes up, the keyboard goes there
+  const settle = (win) => { for (const ms of [60, 250, 700, 1500]) setTimeout(() => { const a = document.activeElement; if (win.isConnected && a && whole(a) && winOf(a) === win) home(); }, ms); };
   // what had the keyboard was taken away by its app
-  { const W = document.getElementById("windows"); let t = 0; if (W) new MutationObserver(() => { if (document.activeElement === document.body && !t) t = setTimeout(() => { t = 0; home(); }, 0); }).observe(W, { childList: true, subtree: true }); }
+  { const W = document.getElementById("windows"); let t = 0; if (W) new MutationObserver((L) => { for (const m of L) if (m.target === W) for (const n of m.addedNodes) if (n.classList && n.classList.contains("win")) settle(n); if (document.activeElement === document.body && !t) t = setTimeout(() => { t = 0; home(); }, 0); }).observe(W, { childList: true, subtree: true }); }
   addEventListener("nx:key", note, true); document.addEventListener("nx:signin", () => { setTimeout(home, 60); setTimeout(home, 450); });
 
   // a button beside the text you're writing (bold, save, a menu) doesn't take the keyboard out of the text
