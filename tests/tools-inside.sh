@@ -7,6 +7,7 @@ apt-get update -qq
 P=$(sed 's/#.*//' system/iso/packages.list | tr -s ' \n' '\n\n' | grep -v -E '^(firmware-|live-|user-setup$|plymouth|.*-microcode$|chromium|xserver-|fonts-noto|intel-media|i965|mesa-va|console-setup|keyboard-configuration|zram|earlyoom|gnome-network|speech-disp)' | sort -u)
 OK=""; for p in $P; do apt-cache show "$p" >/dev/null 2>&1 && OK="$OK $p" || echo "note no package $p"; done
 apt-get install -y -qq --no-install-recommends man-db binutils x11-xkb-utils $OK >/tmp/apt.log 2>&1 || tail -5 /tmp/apt.log
+mkdir -p /run/dbus && dbus-daemon --system --fork 2>/dev/null # (without it bluetoothctl can't even show its help)
 bad=0 n=0 BROKEN='ModuleNotFoundError|error while loading shared libraries|bad interpreter'; mkdir -p /tmp/k
 know() { # everything the tool says about itself: its help and its manual (with the pages of its commands, like flatpak-install)
   local t="$1" b="${1##*/}" f="/tmp/k/${1##*/}"; [ -f "$f" ] && return

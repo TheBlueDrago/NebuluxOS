@@ -671,7 +671,7 @@ NX.lookOn40 = (t) => { const p = NX.prefs(); return p.wallpaper === t.wall && p.
 
 // ---------- Shake: grab a window by its title bar and shake it to minimize all the other windows (shake again to bring them back) ----------
 (function () {
-  let g = null, shaken = [];
+  let g = null;
   document.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || NX.prefs && NX.me && NX.prefs().shakeMin === false) return;
     const tb = e.target.closest && e.target.closest(".win .titlebar"); if (!tb || e.target.closest("button, .wt-tabs")) return;
@@ -685,11 +685,7 @@ NX.lookOn40 = (t) => { const p = NX.prefs(); return p.wallpaper === t.wall && p.
     if (g.flips.length >= 4) { NX.shakeWin(g.id); g.flips = []; g.dir = 0; }
   });
   addEventListener("pointerup", () => { g = null; });
-  NX.shakeWin = (id) => {
-    const others = [...NX.wins.values()].filter((w) => w.id !== id && !w.min).map((w) => w.id);
-    if (others.length) { shaken = others; others.forEach((o) => NX.minimize(o, true)); }
-    else if (shaken.length) { shaken.forEach((o) => NX.open(o)); shaken = []; if (NX.focus) NX.focus(id); }
-  };
+  // (what happens then: NX.shakeWin in wins.js, for the windows of real programs too)
 })();
 
 // ---------- a little bounce on an app's taskbar button when it opens ----------

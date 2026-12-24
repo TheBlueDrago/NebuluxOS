@@ -137,6 +137,16 @@
   let hid = null, hiding = null; const mark = (on, L) => { for (const x of NX.xwins) if (!L || L.includes(x.id)) x.hidden = on; }, showing = () => NX.xwins.some((x) => !x.hidden), ownUp = () => [...NX.wins.values()].some((w) => !w.min);
   const hideReal = () => { mark(true); return (hiding = api("/windows/hide-all").then((r) => { if (r.ids && r.ids.length) hid = r.ids; })); }, showReal = async () => { await hiding; const L = hid; hid = null; if (L && L.length) { mark(false, L); return api("/windows/show", { ids: L }); } };
   const toggleDesk = NX.showDesktop; NX.showDesktop = () => { went = Date.now(); if (stay) finish(); if (showing()) { hideReal(); if (ownUp()) toggleDesk(); return; } const own = ownUp(); toggleDesk(); if (!own) showReal(); };
+  // Nebulux + Home, or shaking a window by its title bar: every other window goes away (5.1: programs too, and it works in a program),
+  // and the same again brings them back
+  let alone = null; const solo = async (key) => {
+    const rest = NX.allWins().filter((x) => x.key !== key && !x.min), a = alone; alone = null; went = Date.now();
+    if (rest.length) { alone = { own: rest.filter((x) => x.w).map((x) => x.w.id), real: rest.filter((x) => x.x).map((x) => x.x) }; alone.own.forEach((id) => NX.minimize(id, true)); if (alone.real.length) { mark(true, alone.real); await api("/windows/hide", { ids: alone.real }); } }
+    else if (a) { const L = a.real.filter((id) => NX.xwins.some((x) => x.id === id && x.hidden)); if (L.length) { mark(false, L); await api("/windows/show", { ids: L }); } a.own.filter((id) => NX.wins.has(id) && NX.wins.get(id).min).reverse().forEach((id) => NX.open(id)); }
+    else return;
+    if (key.startsWith("x:")) NX.realFocus(+key.slice(2)); else if (NX.wins.has(key)) NX.focus(key);
+  };
+  NX.shakeWin = solo; NX.soloWin = () => { const k = NX.frontKey(); if (k) solo(k); };
   const minAll = NX.minAll, restoreAll = NX.restoreAll;
   if (minAll) NX.minAll = () => { if (stay) finish(); minAll(); if (showing()) hideReal(); }; if (restoreAll) NX.restoreAll = () => { showReal(); restoreAll(); };
 

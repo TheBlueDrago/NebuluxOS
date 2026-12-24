@@ -355,7 +355,7 @@
   let minimized = [];
   NX.minAll = () => { minimized = [...NX.wins.values()].filter((w) => !w.min).sort((a, b) => (+a.el.style.zIndex) - (+b.el.style.zIndex)).map((w) => w.id); minimized.forEach((id) => NX.minimize(id, true)); };
   NX.restoreAll = () => { const L = minimized.filter((id) => NX.wins.has(id)); minimized = []; L.forEach((id) => NX.focus(id)); };
-  const winKey = (k) => { if (!NX.me) return; if (k === "minall") NX.minAll(); if (k === "restoreall") NX.restoreAll(); if (k === "home") { const w = active(); if (w && NX.shakeWin) NX.shakeWin(w.id); } };
+  const winKey = (k) => { if (!NX.me) return; if (k === "minall") NX.minAll(); if (k === "restoreall") NX.restoreAll(); if (k === "home" && NX.soloWin) NX.soloWin(); };
   document.addEventListener("nx:key", (e) => winKey(e.detail));
   addEventListener("keydown", (e) => { if (!NX.meta(e) || e.ctrlKey || e.altKey) return; if (/^m$/i.test(e.key)) { e.preventDefault(); winKey(e.shiftKey ? "restoreall" : "minall"); } else if (e.key === "Home" && !e.shiftKey) { e.preventDefault(); winKey("home"); } }, true);
   // ---------- Alt + Space: the window menu (Restore, Minimize, Maximize, Move, Size, Close), like Windows.
