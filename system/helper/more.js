@@ -441,7 +441,7 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     // (5.1: it may have looked while the drive was still being formatted, and then it never looks again. The tool on a USB made with an
     // older Nebulux OS doesn't tell it to, but giving the drive the same name once more does)
     let mount = null; for (let k = 0; k < 10 && !mount; k++) { if (k) await new Promise((ok) => setTimeout(ok, 800)); if (k === 2 || k === 6) await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", "--label", d.dev, name], 60000); try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* not ready yet */ } }
-    const now = (await drives()).find((x) => x.dev === d.dev) || {};
+    const now = (await drives().catch(() => [])).find((x) => x.dev === d.dev) || {}; // (it's formatted, also when nobody answers now)
     return { ok: true, label: now.label || name, mount };
   };
   // the boot test plugs in a second stick named FORMATME: format it as exFAT, then check the new name and that it opens
@@ -449,9 +449,9 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     const d = (await drives()).find((x) => x.label === "FORMATME"); if (!d) return "no test stick";
     const r = await api["POST /drives/format"]({ dev: d.dev, fs: "exfat", name: "Nebulux USB" });
     // right after formatting, the system looks at the stick again: give it up to 15 seconds to show up with its new name
-    let now = {}; for (let k = 0; k < 30; k++) { now = (await drives()).find((x) => x.dev === d.dev) || {}; if (now.fs === "exfat" && now.label === "Nebulux USB") break; await new Promise((ok) => setTimeout(ok, 500)); }
+    let now = {}; for (let k = 0; k < 30; k++) { now = (await drives().catch(() => [])).find((x) => x.dev === d.dev) || {}; if (now.fs === "exfat" && now.label === "Nebulux USB") break; await new Promise((ok) => setTimeout(ok, 500)); }
     if (!(r.ok && now.fs === "exfat" && now.label === "Nebulux USB" && r.mount)) return "wrong: " + JSON.stringify(now) + " format said " + JSON.stringify(r);
-    const n = await api["POST /drives/rename"]({ dev: d.dev, name: "Renamed 2" }); let after = {}; for (let k = 0; k < 30; k++) { after = (await drives()).find((x) => x.dev === d.dev) || {}; if (after.label === "Renamed 2") break; await new Promise((ok) => setTimeout(ok, 500)); }
+    const n = await api["POST /drives/rename"]({ dev: d.dev, name: "Renamed 2" }); let after = {}; for (let k = 0; k < 30; k++) { after = (await drives().catch(() => [])).find((x) => x.dev === d.dev) || {}; if (after.label === "Renamed 2") break; await new Promise((ok) => setTimeout(ok, 500)); }
     const disk = ((await api["GET /disks"]()).disks || []).find((k) => k.parts.some((p) => p.dev === d.dev));
     return after.label === "Renamed 2" && n.mount ? "exfat-ok renamed" + (disk && disk.kind === "usb" ? " listed" : " not-listed") : "rename-wrong: " + JSON.stringify(after);
   };
@@ -471,7 +471,7 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", "--label", d.dev, name], 60000);
     if (!r.ok) { if (was) await api["POST /drives/mount"]({ dev: d.dev }).catch(() => {}); throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be renamed."); }
     let mount = null; if (was) for (let k = 0; k < 10 && !mount; k++) { if (k) await new Promise((ok) => setTimeout(ok, 800)); try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* not ready yet */ } }
-    const now = (await drives()).find((x) => x.dev === d.dev) || {};
+    const now = (await drives().catch(() => [])).find((x) => x.dev === d.dev) || {};
     return { ok: true, label: now.label || name, mount };
   };
 
@@ -707,7 +707,7 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     if (!r.ok && mode === "extend") r = await run("xrandr", ["--output", d.inner, "--auto", "--primary", "--output", d.ext, "--auto", left ? "--left-of" : "--right-of", d.inner], 15000);
     if (!r.ok) throw new Error("The screens couldn't be changed. " + (r.err.split("\n")[0] || ""));
     await new Promise((ok) => setTimeout(ok, 700)); await fitBrowser(); if (mode !== "extend") await gather();
-    return displays();
+    return displays().catch(() => ({ outputs: d.outputs, mode, side: left ? "left" : "right", inner: d.inner, ext: d.ext })); // (the screens are changed already)
   };
   // ---------- 4.10.1: resolution, refresh rate and orientation for each screen (Settings > System > Display) ----------
   // Each mode line of xrandr is "  1920x1080     60.01*+  59.97    48.00", so the rates of each size are read too. What was
