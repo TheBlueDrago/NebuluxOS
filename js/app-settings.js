@@ -1004,7 +1004,7 @@
         if (hit.tagName === "H3") return hold(hit, toTop, find); // a part of the page: it goes to the top
         light(hit, find);
       };
-      win.onopts = (o) => { if (o.page) { go(o.page); draw(); } if (o.find) setTimeout(() => flashFind(o.find), 60); };
+      win.shows = () => ({ page }); win.onopts = (o) => { if (o.page) { go(o.page); draw(); } if (o.find) setTimeout(() => flashFind(o.find), 60); };
       if (opts.find) setTimeout(() => flashFind(opts.find), 120);
       const onDisp = () => { if (page === "system") { fillScreens(); fillAudio(); } }; document.addEventListener("nx:display", onDisp);
       const onPref = () => { if (document.activeElement && document.activeElement.type === "range" && body.contains(document.activeElement)) return; };

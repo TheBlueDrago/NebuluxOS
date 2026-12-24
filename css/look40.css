@@ -3465,3 +3465,9 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 #lock .lk-msg[hidden]{display:none}
 .s-txt{width:260px;max-width:100%;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit;font-size:13px;outline:0}
 .s-txt:focus{border-color:var(--accent,#3b82f6)}
+
+/* 5.1: pick up where you left off (js/again.js) */
+#nx-again{position:absolute;right:14px;bottom:calc(var(--tb) + 14px);z-index:3900;width:min(340px,calc(100vw - 28px));padding:16px 18px;border-radius:14px;background:var(--bg2);backdrop-filter:blur(30px);box-shadow:var(--shadow);animation:toast40 .32s var(--ease-spring);transition:opacity .25s,transform .25s}
+#nx-again.out{opacity:0;transform:translateY(12px)}#nx-again b{display:block;font-size:15px;margin:10px 0 3px}#nx-again p{margin:0 0 14px;font-size:13.5px;color:var(--sub);line-height:1.45}
+#nx-again .ag-ic{display:flex;gap:8px}#nx-again .ag-b{display:flex;gap:8px;flex-wrap:wrap}
+@media (max-width:760px){#nx-again{left:14px;right:14px;width:auto}#nx-again .btn{min-height:40px;flex:1}}

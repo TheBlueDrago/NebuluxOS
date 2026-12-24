@@ -1,0 +1,13 @@
+# Which program closes first when the memory runs out: an app, never the desktop (5.1)
+[Unit]
+Description=Nebulux OS memory order
+After=nebulux-screen.service
+
+[Service]
+ExecStart=/bin/bash /usr/local/sbin/nebulux-oom
+Restart=always
+RestartSec=10
+Nice=10
+
+[Install]
+WantedBy=multi-user.target

@@ -193,6 +193,8 @@
     document.dispatchEvent(new CustomEvent("nx:winopen", { detail: id }));
     return w;
   };
+  // a window that comes back after a crash or a power cut goes where it was (js/again.js)
+  NX.putBack = (w, snap) => { if (snap) { w.rw = w.w; w.rh = w.h; w.snap = snap; } fit(w); place(w); w.onresize && w.onresize(); };
   // keep windows on screen when the screen changes size
   addEventListener("resize", () => { if (!desk) return; for (const w of wins.values()) { if (!w.max && !w.snap) fit(w); else if (w.snap === "left" || w.snap === "right") { const A = area(); w.x = w.snap === "left" ? 0 : Math.round(A.w / 2); w.w = Math.round(A.w / 2); w.h = A.h; } else fit(w); place(w); w.onresize && w.onresize(); } });
 })();

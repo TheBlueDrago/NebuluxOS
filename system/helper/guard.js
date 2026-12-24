@@ -1,0 +1,52 @@
+// Nebulux OS 5.1: looks after the OS page itself.
+//  - When the page crashes (out of memory, say), the browser engine shows its own "Aw, Snap!" page, and before 5.1 only
+//    holding the power button helped. The page keeps a line open to the helper (/api/events). When that line is gone, and
+//    the browser engine that had it is still there and doesn't ask for the page again, it's started again. Everything was
+//    saved, so you sign in and carry on.
+//  - When the page is stuck, Ctrl + Alt + Del helps: the page answers that it heard the keys; without an answer within
+//    8 seconds it's started again too.
+//  - When it keeps happening with the graphics chip on, the next start uses safe graphics.
+// (Which program closes when memory runs out is set by usr/local/sbin/nebulux-oom: an app, never the desktop.)
+"use strict";
+const fs = require("fs"), path = require("path"), os = require("os");
+
+module.exports = ({ api, run, pushEvent, FAKE }) => {
+  const FILE = path.join(FAKE ? os.tmpdir() : os.homedir(), ".nebulux-again"), GPU = path.join(os.homedir(), ".config", "nebulux-gpu"), T = { dead: 10000, stuck: 8000 };
+  let on = !FAKE, goneAt = 0, askedAt = 0, offUntil = 0, again = [], crash = null, busy = false, hereAt = 0; // (the pretend system only watches when a test asks: its pages come and go)
+  let fakeAge = 1e6, fakeKills = 0;
+  try { const c = JSON.parse(fs.readFileSync(FILE, "utf8")); if (c && Date.now() - c.at < 180000 && Date.now() >= c.at) { crash = c; again = Array.isArray(c.again) ? c.again : []; } fs.unlinkSync(FILE); } catch (e) { /* it never happened */ }
+  // how long the browser engine of the OS page has been running, in milliseconds; -1 when it isn't
+  async function age() {
+    if (FAKE) return fakeAge; const p = (await run("pgrep", ["-o", "-f", "class=NebuluxShell"], 4000)).out.trim(); if (!p) return -1;
+    const s = parseInt((await run("ps", ["-o", "etimes=", "-p", p], 4000)).out, 10); return s >= 0 ? s * 1000 : -1;
+  }
+  async function restart(why) {
+    const now = Date.now(); again = again.filter((t) => now - t < 600000); if (again.length >= 3 && now - again[again.length - 1] < 6 * T.dead) return false; // it keeps happening: not all the time
+    again.push(now); crash = { at: now, why, again }; goneAt = askedAt = now; console.error(new Date().toISOString() + " the OS page " + (why === "stuck" ? "was stuck" : "stopped") + "; starting it again (" + again.length + " in 10 minutes)");
+    try { fs.writeFileSync(FILE, JSON.stringify(crash)); } catch (e) { /* only for the message */ }
+    if (FAKE) { fakeKills++; return true; }
+    if (again.length > 1) try { if (fs.readFileSync(GPU, "utf8").trim() === "on") fs.writeFileSync(GPU, "failed"); } catch (e) { /* safe graphics already */ }
+    await run("pkill", ["-f", "class=NebuluxShell"], 5000); return true; // the session starts it again
+  }
+  // the line closed a while ago; a page that was asked for again since (a reload) gets time to load
+  const dead = (now) => !!goneAt && now >= offUntil && (askedAt >= goneAt ? now - askedAt > 4.5 * T.dead : now - goneAt > T.dead);
+  async function look() {
+    if (!on || busy || !dead(Date.now())) return; busy = true;
+    try {
+      const a = await age(); if (a < 0 || a < Date.now() - goneAt + 1500) { if (a < 0) goneAt = 0; return; } // not running, or started since then: the session looks after that
+      if (dead(Date.now())) await restart("gone");
+    } finally { busy = false; }
+  }
+  setInterval(look, FAKE ? 300 : 2000).unref();
+
+  // Ctrl + Alt + Del: does the page still answer?
+  let stuckT = 0; const sec = () => { if (!on) return; clearTimeout(stuckT); const t0 = Date.now(); stuckT = setTimeout(() => { if (hereAt < t0 && !goneAt && Date.now() >= offUntil) restart("stuck").catch(() => {}); }, T.stuck); };
+  api["POST /here"] = async () => { hereAt = Date.now(); return { ok: true }; };
+
+  if (FAKE) api["POST /fake/guard"] = async (b) => { if (b.on != null) on = !!b.on; if (b.ms) { T.dead = +b.ms; T.stuck = Math.min(8000, +b.ms); } if (b.age != null) fakeAge = +b.age; if (b.sec) { pushEvent({ key: "sec" }); sec(); } if (b.reset) { again = []; crash = null; fakeKills = 0; goneAt = askedAt = offUntil = 0; } return { kills: fakeKills, gone: !!goneAt, again: again.length }; };
+  return {
+    join() { goneAt = 0; }, left(n) { if (!n) goneAt = Date.now(); }, asked() { askedAt = Date.now(); }, sec,
+    off(ms) { offUntil = Date.now() + ms; }, // the computer is turning off or going to sleep
+    crashed: () => (on && crash && Date.now() - crash.at < 180000 ? { at: crash.at, why: crash.why } : null),
+  };
+};

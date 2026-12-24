@@ -1,0 +1,10 @@
+#!/bin/bash
+# Keeps the system helper running (started by nebulux-session): if it ever stops, it's started again right away, with
+# the same key (NX_TOKEN), so the OS page just carries on.   nebulux-keep HELPER.js WWW
+N=0
+while true; do
+  T0=$(date +%s); node "$1" "$2" >>"$HOME/.nebulux-helper.log" 2>&1
+  [ $(( $(date +%s) - T0 )) -gt 60 ] && N=0
+  N=$((N + 1)); echo "$(date) the helper stopped ($N); starting it again" >>"$HOME/.nebulux-helper.log"
+  if [ "$N" -gt 5 ]; then sleep 10; else sleep 0.3; fi
+done

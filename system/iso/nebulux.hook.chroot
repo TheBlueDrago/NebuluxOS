@@ -21,7 +21,7 @@ HOME_URL="https://nebuluxai.com/"
 OSR
 echo "Nebulux OS $V" > /etc/issue; echo "Nebulux OS $V" > /etc/issue.net; : > /etc/motd
 
-chmod 755 /usr/local/bin/nebulux-session
+chmod 755 /usr/local/bin/nebulux-session /usr/local/bin/nebulux-keep
 # The computer's hardware clock keeps local time, like Windows does: setting the time from the internet then never
 # changes the clock Windows sees when you go back to it.
 printf '0.0 0 0.0\n0\nLOCAL\n' > /etc/adjtime
@@ -55,6 +55,8 @@ plymouth-set-default-theme nebulux 2>/dev/null || plymouth-set-default-theme bgr
 
 # Nebulux OS opens on the screen by itself (no text login)
 systemctl enable nebulux-screen.service
+# when the memory runs out, an app closes and never the desktop (5.1)
+chown root:root /usr/local/sbin/nebulux-oom; chmod 755 /usr/local/sbin/nebulux-oom; systemctl enable nebulux-oom.service
 systemctl mask getty@tty1.service 2>/dev/null || true
 
 # a fast start-up: nothing waits for a network, and no background upkeep jobs run on a USB system

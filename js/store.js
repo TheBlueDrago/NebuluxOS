@@ -34,7 +34,7 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   // -- saving to the drive: everything that changed, a moment later, all together --
   const dk = new Map(); let dkT = null, dkBusy = null, dkFails = 0, savedAt = 0; const SLOW = /^(batt-log|family-used|d:(screen-time|app-use|mp-pos|pod-pos|backup-last))$/;
   const away = new Set(); // accounts whose files couldn't be read this time: nothing is written over them
-  const toDisk = (u, k) => { if (!W || away.has(u)) return; dk.set(u + "\n" + k, [u, k]); const t = textOf(u, k), n = typeof t === "string" ? t.length : 0, wait = SLOW.test(k) ? 30000 : n > 2e6 ? 8000 : n > 25e4 ? 3000 : 350;
+  const toDisk = (u, k) => { if (!W || away.has(u)) return; dk.set(u + "\n" + k, [u, k]); const t = textOf(u, k), n = typeof t === "string" ? t.length : 0, wait = SLOW.test(k) ? 30000 : k === "d:open-now" ? 2500 : n > 2e6 ? 8000 : n > 25e4 ? 3000 : 350;
     if (dkT && dkT.at <= Date.now() + wait) return; if (dkT) clearTimeout(dkT.t); dkT = { at: Date.now() + wait, t: setTimeout(sendDisk, wait) }; };
   const textOf = (u, k) => { if (k === "*") return null; if (!u) return T.has(k) ? T.get(k) : null; if (!k.startsWith("d:")) { const v = T.get(k + ":" + u); return v == null ? null : v; } const m = U.get(u), v = m && m.get(k.slice(2)); return v === undefined ? null : v; };
   const pack = (list) => JSON.stringify({ q: ver, c: list.map(([u, k]) => [u, k, textOf(u, k)]).filter((x) => x[2] === null || typeof x[2] === "string") }); // (a long value nobody has read yet hasn't changed)

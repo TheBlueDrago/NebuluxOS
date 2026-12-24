@@ -25,7 +25,8 @@ let handle = null;
 const server = http.createServer((req, res) => handle(req, res));
 server.on("error", (e) => { console.error("Nebulux helper:", e.message); process.exit(1); });
 server.listen(PORT, HOST, () => { console.log("Nebulux helper on http://" + HOST + ":" + PORT + " serving " + WWW + (FAKE ? " (made-up devices)" : "")); loadRest(); });
-const TOKEN = crypto.randomBytes(24).toString("hex");
+// (5.1: the session gives the key, so the OS page carries on when the helper itself has to start again)
+const TOKEN = /^[0-9a-f]{48}$/.test(process.env.NX_TOKEN || "") ? process.env.NX_TOKEN : crypto.randomBytes(24).toString("hex"); delete process.env.NX_TOKEN;
 // a second key, in a file only this person can read, for the window manager's shortcut script (nebulux-key)
 const LOCALKEY = crypto.randomBytes(24).toString("hex");
 if (!FAKE) { try { fs.writeFileSync(path.join(os.homedir(), ".nebulux-key"), LOCALKEY, { mode: 0o600 }); fs.chmodSync(path.join(os.homedir(), ".nebulux-key"), 0o600); } catch (e) { /* no home folder */ } }
@@ -269,6 +270,7 @@ const api = {
   async "POST /power"(b) {
     const kind = b.kind === "restart" ? "reboot" : b.kind === "off" ? "poweroff" : b.kind === "sleep" ? "suspend" : null; if (!kind) throw new Error("Unknown power choice.");
     if (FAKE) { fake.power = kind; return { ok: true }; }
+    if (guard) guard.off(kind === "suspend" ? 60000 : 600000);
     if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); // what's being saved is on the drive first
     if (kind !== "suspend") await run("sync", [], 6000);
     setTimeout(() => run("systemctl", [kind]), 300); return { ok: true };
@@ -504,8 +506,9 @@ async function btList(pairedOnly) {
 // ---------- files, USB drives, displays and TV, sound output, casting, screenshots ----------
 // (loaded as soon as the port is open, see the top. If it can't load, the helper stops, as it always did, so an update
 // that can't start is still noticed and Nebulux OS goes back to its built-in copy.)
-let extra = null, state = null;
+let extra = null, state = null, guard = null;
 function loadRest() {
+  try { guard = require("./guard.js")({ api, run, pushEvent, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
   try { state = require("./state.js")({ api, FAKE }); } catch (e) { console.error("Nebulux helper: saving to the drive is off:", e && e.stack || e); } // (5.1: accounts, settings and what apps keep; without it the browser's own storage does it, as before)
   try { extra = require("./more.js")({ api, run, FAKE, event: pushEvent }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); process.exit(1); }
 }
@@ -529,6 +532,7 @@ handle = (req, res) => {
     const k = url.searchParams.get("k") || "";
     if (k === "close") { extra.wins.shortcut(); extra.closeActive().then((done) => { if (!done) pushEvent({ key: "close" }); }).catch(() => pushEvent({ key: "close" })); return send(res, 200, '{"ok":true}'); }
     if (k === "start") { extra.wins.alone().catch(() => true).then((yes) => { if (yes) pushEvent({ key: "start" }); }); return send(res, 200, '{"ok":true}'); }
+    if (k === "sec" && guard) guard.sec();
     extra.wins.shortcut();
     if (k === "drag") { extra.wins.drag().catch(() => {}); return send(res, 200, '{"ok":true}'); }
     // the window in front is a real app: it snaps, grows or goes to the other screen here (4.8.9)
@@ -539,8 +543,8 @@ handle = (req, res) => {
   if (url.pathname === "/api/events" && req.method === "GET") {
     if (url.searchParams.get("k") !== TOKEN) return send(res, 403, "");
     res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" }); res.write(": hi\n\n");
-    listeners.add(res); const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch (e) { /* closed */ } }, 25000);
-    req.on("close", () => { listeners.delete(res); clearInterval(ping); });
+    listeners.add(res); if (guard) guard.join(); const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch (e) { /* closed */ } }, 25000);
+    req.on("close", () => { listeners.delete(res); clearInterval(ping); if (guard) guard.left(listeners.size); });
     return;
   }
   if (url.pathname.startsWith("/api/")) {
@@ -566,8 +570,9 @@ handle = (req, res) => {
   fs.readFile(file, (err, data) => {
     if (err) return send(res, 404, "Not found", "text/plain");
     const ext = path.extname(file).toLowerCase();
+    if (rel === "/index.html" && guard) guard.asked();
     if (rel === "/index.html" && !FAKE && !pageMarked) { pageMarked = true; fs.appendFile("/dev/ttyS0", "NEBULUX-BOOT page-requested at " + os.uptime().toFixed(1) + "s\n", () => {}); }
-    if (rel === "/index.html") data = Buffer.from(withPrints(String(data)).replace("<head>", () => `<head><script>window.NX_NATIVE=${JSON.stringify({ token: TOKEN, fake: FAKE, store: state ? state.first() : null }).replace(/</g, "\\u003c")};</script>`));
+    if (rel === "/index.html") data = Buffer.from(withPrints(String(data)).replace("<head>", () => `<head><script>window.NX_NATIVE=${JSON.stringify({ token: TOKEN, fake: FAKE, store: state ? state.first() : null, crashed: guard ? guard.crashed() : null }).replace(/</g, "\\u003c")};</script>`));
     const v = url.searchParams.get("v"); if (v && v === printOf(path.relative(WWW, file).split(path.sep).join("/"))) return send(res, 200, data, TYPES[ext] || "application/octet-stream", { "Cache-Control": "max-age=31536000, immutable" });
     const tag = rel === "/index.html" ? "" : '"' + print(data) + '"'; if (tag && req.headers["if-none-match"] === tag) return send(res, 304, "", TYPES[ext], { "Cache-Control": "no-cache", ETag: tag });
     send(res, 200, data, TYPES[ext] || "application/octet-stream", Object.assign({ "Cache-Control": "no-cache" }, tag ? { ETag: tag } : {}));

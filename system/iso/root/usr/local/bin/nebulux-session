@@ -35,10 +35,15 @@ export NX_BROWSER_FLAGS="$GPU"
 GPU0="$GPU"
 
 # the system helper (Wi-Fi, Bluetooth, files, screens, sound, power) on 127.0.0.1:7777
+# 5.1: if it ever stops, it's started again right away, with the same key, so the OS page just carries on
 helper_up() { (echo >/dev/tcp/127.0.0.1/7777) 2>/dev/null; }
+HKEY="$(head -c 24 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 start_helper() {
-  pkill -u "$(id -u)" -f nebulux-helper.js 2>/dev/null
-  node "$NXROOT/helper/nebulux-helper.js" "$NXROOT/www" >"$HOME/.nebulux-helper.log" 2>&1 &
+  # nebulux-keep starts it, and starts it again if it stops: the last one's keeper goes first, then that helper itself
+  pkill -u "$(id -u)" -f /usr/local/bin/nebulux-keep 2>/dev/null
+  pkill -u "$(id -u)" -f nebulux-helper.js 2>/dev/null && for _ in $(seq 1 40); do helper_up || break; sleep 0.05; done
+  : >"$HOME/.nebulux-helper.log"
+  NX_TOKEN="$HKEY" bash /usr/local/bin/nebulux-keep "$NXROOT/helper/nebulux-helper.js" "$NXROOT/www" &
   for _ in $(seq 1 400); do helper_up && return 0; sleep 0.05; done
   return 1
 }
