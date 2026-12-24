@@ -290,12 +290,14 @@
     const q = start.querySelector(".sm-search input"); if (!q) return;
     e.preventDefault(); e.stopPropagation(); q.focus(); q.setRangeText(e.key, q.selectionStart || 0, q.selectionEnd || 0, "end"); q.dispatchEvent(new Event("input", { bubbles: true }));
   }, true);
-  const NAV = ["#start", "#qs", ".nx-sym .sy-grid", "#icons", ".s-side nav", ".tm-tabs", ".clk-tabs", ".c-mode", ".seg", ".sy-tabs", ".np-bar", ".ph-bar"];
+  const NAV = ["#start", "#qs", ".nx-sym .sy-grid", ".s-side nav", ".tm-tabs", ".clk-tabs", ".c-mode", ".seg", ".sy-tabs", ".np-bar", ".ph-bar"];
   const navItems = (box) => [...box.querySelectorAll("button, a[href], [tabindex='0']")].filter((b) => !b.disabled && b.offsetParent !== null && !b.closest("[hidden]"));
   addEventListener("keydown", (e) => {
     if (e.ctrlKey || e.altKey || e.metaKey || !NX.me) return;
     const a = document.activeElement, start = document.getElementById("start");
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!dir || !a || !a.closest) return;
+    // Start: down from the search box goes to the apps (or what was found), up from the first row goes back to it
+    if (e.key === "ArrowDown" && start && !start.hidden && a.matches(".sm-search input") && start.contains(a)) { const f = start.querySelector(".sm-results .sm-res, .sm-grid .sm-tile, .sm-body button:not(.sm-all)"); if (f) { e.preventDefault(); f.focus(); } return; }
     if (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.tagName === "SELECT" || a.isContentEditable) return;
     const sel = NAV.find((s) => a.closest(s)); if (!sel) return; const box = a.closest(sel);
     const r0 = a.getBoundingClientRect(), cx = r0.left + r0.width / 2, cy = r0.top + r0.height / 2; let best = null, bestD = Infinity;
@@ -304,6 +306,7 @@
       const along = dx * dir[0] + dy * dir[1], across = Math.abs(dx * dir[1] + dy * dir[0]); if (along <= 4) continue;
       const d = along + across * 2.2; if (d < bestD) { bestD = d; best = b; }
     }
+    if (!best && sel === "#start" && e.key === "ArrowUp") { const q = start.querySelector(".sm-search input"); if (q) { e.preventDefault(); q.focus(); return; } }
     // nothing that way (a list laid out in one row or one column): the next or previous item in order
     if (!best) { const L = navItems(box), i = L.indexOf(a), step = dir[0] + dir[1]; best = L[i + step] || null; }
     if (best) { e.preventDefault(); best.focus(); best.scrollIntoView && best.scrollIntoView({ block: "nearest", inline: "nearest" }); }

@@ -162,11 +162,14 @@
 
   // ---------- the Desktop folder on the desktop ----------
   const FICON = { folder: "folder", image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf" };
-  let deskGen = 0;
+  let deskGen = 0, deskSig = "", deskN = -1;
   async function deskFiles() {
     const box = $("#icons"); if (!NX.me || !box || !NX.fs) return; const gen = ++deskGen;
     let list = []; try { list = (await NX.fs.list(await NX.folder("Desktop"))).entries; } catch (e) { list = []; }
-    if (gen !== deskGen) return;
+    if (gen !== deskGen) return; list = NX.deskSorted(list);
+    const cut = NX.fsClip && NX.fsClip.move ? NX.fsClip.paths : [], sig = JSON.stringify([!!NX.prefs().stacks, list.map((f) => [f.path, f.kind, f.mtime, cut.includes(f.path)])]), was = box.querySelectorAll(".dicon.dfile").length;
+    if (sig === deskSig && was === deskN) { NX.deskBack(true); return; } // nothing changed: nothing is drawn again (what's picked stays picked)
+    NX.deskKeep(); deskSig = sig; const drawn = () => { deskN = box.querySelectorAll(".dicon.dfile").length; box.dataset.files = "1"; NX.deskBack(true); };
     box.querySelectorAll(".dicon.dfile").forEach((x) => x.remove());
     const used = +box.dataset.apps || 0, rows = +box.dataset.rows || 6;
     // Stacks (desktop right-click > Use stacks): files grouped into one pile per kind, like macOS
@@ -181,7 +184,7 @@
         b.onclick = (e) => { e.stopPropagation(); stackOpen(b, g, list); };
         box.appendChild(b);
       });
-      return;
+      drawn(); return;
     }
     list.slice(0, 60).forEach((f, j) => {
       const i = used + j, b = document.createElement("button");
@@ -189,7 +192,7 @@
       if (NX.fsClip && NX.fsClip.move && NX.fsClip.paths.includes(f.path)) b.classList.add("cutting"); // cut and not pasted yet: faded, like in File Explorer
       b.innerHTML = `${f.kind === "image" ? `<span class="d-thumb">${NX.icon("fimage", 40)}</span>` : NX.icon(FICON[f.kind] || "file", 40)}<span>${NX.esc(f.name)}</span>`;
       b.onclick = (e) => { e.stopPropagation(); box.querySelectorAll(".dicon").forEach((x) => x.classList.toggle("sel", x === b)); NX.openFile(f, list); };
-      b.dataset.path = f.path;
+      b.dataset.path = f.path; b.draggable = true; if (f.dir) b.dataset.dir = "1";
       // 4.8.7: Delete, F2, Ctrl + C and Ctrl + X work on desktop files like in File Explorer (on all the selected ones)
       b.onkeydown = (e) => { const c = e.ctrlKey && !e.altKey && !e.metaKey, k = (e.key || "").toLowerCase();
         if (e.key === "Enter" && e.altKey && NX.fxProps) { e.preventDefault(); NX.fxProps(f); } // Alt + Enter: Properties
@@ -200,10 +203,11 @@
       };
       b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const ps = deskPicked(f.path);
         NX.menu(e.clientX, e.clientY, [["Cut", () => deskClip(ps, true), "cut", "row"], ["Copy", () => deskClip(ps, false), "copy", "row"], ["Rename", () => deskRename(f), "rename", "row"], ["Delete", () => deskDel(ps), "trash", "row"],
-          ["Open", () => NX.openFile(f, list)], ["Show in File Explorer", () => NX.open("files", { place: "Desktop" })], ...(NX.fxProps ? [["", null], ["Properties", () => NX.fxProps(f)]] : [])]); };
+          ["Open", () => NX.openFile(f, list)], ...(!f.dir && NX.openWith ? [["Open with", [...NX.openWith(f, list).map(([n, go, ic]) => [n, go, ic]), ["", null], ["Choose another app", () => NX.pickApp(f, list), "blank"]], "apps"]] : []), ["Show in File Explorer", () => NX.open("files", { place: "Desktop" })], ...(NX.fxProps ? [["", null], ["Properties", () => NX.fxProps(f)]] : [])]); };
       box.appendChild(b);
-      if (f.kind === "image") NX.fs.url(f.path).then((u) => { const t = b.querySelector(".d-thumb"); if (t) t.innerHTML = `<img src="${NX.esc(u)}" alt="">`; }).catch(() => {});
+      if (f.kind === "image") NX.fs.url(f.path).then((u) => { const t = b.querySelector(".d-thumb"); if (t) t.innerHTML = `<img src="${NX.esc(u)}" alt="" draggable="false">`; }).catch(() => {});
     });
+    drawn();
   }
   // an open stack: its files fan out in a card next to the pile
   function stackOpen(btn, g, list) {
@@ -242,23 +246,7 @@
   document.addEventListener("nx:prefs", (e) => { if (e.detail === "stacks") { const o = document.getElementById("nx-stack"); if (o) o.remove(); deskFiles(); } });
   document.addEventListener("nx:icons", deskFiles);
   document.addEventListener("nx:files", () => { if (NX.me) deskFiles(); });
-  // 4.8.4: drop files from File Explorer on the desktop to put them in the Desktop folder (from a USB drive they're copied, like Windows)
-  (() => {
-    const D = document.getElementById("desktop"), FT = "text/nx-files"; if (!D) return;
-    const onDesk = (ev) => !(ev.target.closest && ev.target.closest(".win, #taskbar, .flyout, #ctx"));
-    D.addEventListener("dragover", (ev) => { if (!NX.me || !NX.fs || !NX.fs.copy || !ev.dataTransfer || ![...ev.dataTransfer.types].includes(FT) || !onDesk(ev)) return; ev.preventDefault(); ev.dataTransfer.dropEffect = "move"; });
-    D.addEventListener("drop", async (ev) => {
-      if (!NX.me || !NX.fs || !NX.fs.copy || !ev.dataTransfer || ![...ev.dataTransfer.types].includes(FT) || !onDesk(ev)) return; ev.preventDefault();
-      let paths; try { paths = JSON.parse(ev.dataTransfer.getData(FT)); } catch (e) { return; }
-      const desk = await NX.folder("Desktop"); paths = paths.filter((p) => NX.fs.parent(p) !== desk && p !== desk); if (!paths.length) return;
-      let drv = []; try { drv = await NX.fs.drives(); } catch (e) { /* none */ }
-      const onUsb = (p) => drv.some((d) => d.mount && (p === d.mount || p.startsWith(d.mount + NX.fs.sep)));
-      const move = ev.shiftKey ? true : ev.ctrlKey ? false : !onUsb(paths[0]);
-      try { const r = await NX.fs.copy(paths, desk, move); if (move) NX.fxUndo = { moves: r.paths.map((p2, i) => [p2, NX.fs.parent((r.from || paths)[i])]) }; NX.toast((move ? "Moved " : "Copied ") + (paths.length === 1 ? NX.fs.base(paths[0]) : paths.length + " items") + " to the desktop."); }
-      catch (e) { NX.toast(e.message); }
-      document.dispatchEvent(new CustomEvent("nx:files"));
-    });
-  })();
+  // (dragging to and on the desktop: deskicons.js)
   // New document, spreadsheet or presentation on the desktop: made there and opened in its app
   NX.desktopNewDoc = async (kind) => {
     try { const r = await NX.newOfficeFile(kind, await NX.folder("Desktop"), document.getElementById("desktop")); if (!r) return; NX.filesChanged(); if (NX.apps[r.app]) NX.open(r.app, { file: r.path }); } catch (e) { NX.toast(e.message); }
@@ -268,7 +256,7 @@
       const dir = await NX.folder("Desktop");
       const host = document.getElementById("desktop");
       const name = await NX.ask(host, { title: folder ? "New folder" : "New text document", input: true, value: folder ? "New folder" : "New text document.txt", ok: "Make it" });
-      if (!name) return; await NX.fs.create(dir, name, folder); NX.filesChanged();
+      if (!name) return; const r = await NX.fs.create(dir, folder || /.\.[^.]+$/.test(name) ? name : name + ".txt", folder); NX.deskHere([(r && r.path) || name]); NX.filesChanged();
     } catch (e) { NX.toast(e.message); }
   };
 

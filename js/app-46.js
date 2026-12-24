@@ -679,10 +679,10 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
 
 // ---------- Default apps (Settings > Apps): which app opens text files, web pages, Word files and CSV files ----------
 (function () {
-  const KINDS = [["txt", "Text files (.txt, .md)", /.(txt|md|log)$/i, [["notepad", "Notepad"], ["write", "Nebulux Write"]], "notepad"],
+  const KINDS = [["txt", "Text files (.txt, .md)", /\.(txt|md|log)$/i, [["notepad", "Notepad"], ["write", "Nebulux Write"]], "notepad"],
     ["html", "Web pages (.html)", /\.html?$/i, [["write", "Nebulux Write"], ["browser", "Nebulux Browser"], ["notepad", "Notepad"], ["code", "Nebulux Code"]], "write"],
     ["doc", "Documents (.docx, .doc, .rtf)", /\.(docx?|rtf)$/i, [["write", "Nebulux Write"], ["notepad", "Notepad"]], "write"],
-    ["csv", "Spreadsheets (.csv)", /.(csv|tsv)$/i, [["sheets", "Nebulux Sheets"], ["notepad", "Notepad"]], "sheets"]];
+    ["csv", "Spreadsheets (.csv)", /\.(csv|tsv)$/i, [["sheets", "Nebulux Sheets"], ["notepad", "Notepad"]], "sheets"]];
   const pick = (k) => { const d = NX.data("default-apps", {}), K = KINDS.find((x) => x[0] === k); return d[k] && K[3].some((o) => o[0] === d[k]) ? d[k] : K[4]; };
   NX.defaultApp = (name) => { const K = KINDS.find((x) => x[2].test(name || "")); return K ? pick(K[0]) : null; };
   NX.defaultAppsHTML = (row) => `<h3>Default apps</h3><div class="s-card">${KINDS.map(([k, t, , opts]) => row("apps", t, "Opens with", `<select class="s-sel" data-defapp="${k}" aria-label="${t}">${opts.filter(([id]) => NX.apps[id]).map(([id, n]) => `<option value="${id}"${pick(k) === id ? " selected" : ""}>${n}</option>`).join("")}</select>`)).join("")}</div>`;

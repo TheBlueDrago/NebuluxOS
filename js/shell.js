@@ -270,12 +270,12 @@
     box.style.visibility = p.deskIcons === false ? "hidden" : ""; // 4.8.7: View > Show desktop icons can hide them all (they keep their places)
     const rows = Math.max(1, Math.floor((box.clientHeight || innerHeight - 60) / ({ small: 80, medium: 96, large: 124 }[isz])));
     const bin = p.deskBin !== false, nb = list.length;
-    box.dataset.apps = nb + (bin ? 1 : 0); box.dataset.rows = rows;
+    box.dataset.apps = nb + (bin ? 1 : 0); box.dataset.rows = rows; if (NX.deskKeep) NX.deskKeep(); const files = [...box.querySelectorAll(".dfile")]; // (the files stay while the apps are drawn again, so they don't blink)
     box.innerHTML = list.map((id, i) => `<button class="dicon" data-app="${id}" style="grid-row:${(i % rows) + 1};grid-column:${Math.floor(i / rows) + 1}">${NX.icon(NX.apps[id].icon || id, 40)}<span>${NX.esc(NX.apps[id].name)}</span></button>`).join("")
       + (bin ? `<button class="dicon dbin" style="grid-row:${(nb % rows) + 1};grid-column:${Math.floor(nb / rows) + 1}">${NX.icon(NX.binFull ? "binfull" : "binempty", 40)}<span>Recycle Bin</span></button>` : "");
     const db = box.querySelector(".dbin"); if (db) { db.onclick = (e) => { e.stopPropagation(); NX.open("files", { path: "::trash" }); }; db.onkeydown = (e) => { if (e.key === "Enter") NX.open("files", { path: "::trash" }); }; db.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); menu(e.clientX, e.clientY, [["Open", () => NX.open("files", { path: "::trash" })], ["Empty Recycle Bin", async () => { if (!(await NX.ask(document.getElementById("desktop"), { title: "Empty the Recycle Bin?", text: "Everything in it will be deleted for good.", ok: "Empty it", danger: true }))) return; await NX.fs.emptyTrash(); NX.binCheck && NX.binCheck(); }]]); }; }
-    setTimeout(iconsDone, 0);
-    box.querySelectorAll(".dicon:not(.dbin)").forEach((b) => {
+    files.forEach((f) => box.appendChild(f)); box.querySelectorAll(".dicon").forEach((b) => (b.draggable = true)); setTimeout(iconsDone, 0);
+    box.querySelectorAll(".dicon:not(.dbin):not(.dfile)").forEach((b) => {
       // one click opens it (a slow double-click on a slow computer used to do nothing)
       b.onclick = (e) => { e.stopPropagation(); box.querySelectorAll(".dicon").forEach((x) => x.classList.toggle("sel", x === b)); sel = b.dataset.app; NX.open(b.dataset.app); };
       b.onkeydown = (e) => { if (e.key === "Enter") NX.open(b.dataset.app); };
@@ -322,7 +322,7 @@
     const pick = (path) => path.split(".").reduce((L, k, i, a) => (i === a.length - 1 ? L[+k] : L[+k][1]), items);
     m.querySelectorAll("button[data-i]").forEach((b) => (b.onclick = () => { m.hidden = true; menuBack(); pick(b.dataset.i)[1](); }));
     m.querySelectorAll("button[data-sub]").forEach((b) => { let t = 0;
-      b.onclick = (e) => { e.stopPropagation(); const sub = b.nextElementSibling; if (sub.hidden) subOpen(b, e.detail === 0); else subClose(sub); };
+      b.onclick = (e) => { e.stopPropagation(); const sub = b.nextElementSibling; clearTimeout(t); if (sub.hidden || e.pointerType === "mouse") subOpen(b, e.detail === 0); else subClose(sub); }; // (pointing at it may have opened it already: a click with the mouse never closes it again)
       b.parentElement.onpointerenter = () => { clearTimeout(t); t = setTimeout(() => subOpen(b, false), 180); };
       b.parentElement.onpointerleave = () => { clearTimeout(t); t = setTimeout(() => subClose(b.nextElementSibling), 300); }; });
     // pointing at a plain item closes the other submenus at its level
@@ -547,7 +547,7 @@
     si.oninput = () => { const pos = si.selectionStart; startDraw(si.value); const n = $(".sm-search input"); n.focus(); n.setSelectionRange(pos, pos); };
     si.onkeydown = (e) => { if (e.key === "Enter") { const f = $(".sm-res", S); if (f) f.click(); } };
     if (q) { startExtras(q, S); wireDetail(S); }
-    S.querySelectorAll("[data-app]").forEach((b) => { b.onclick = () => { closeFlyouts(); NX.open(b.dataset.app); }; b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const id = b.dataset.app, a = NX.apps[id]; const r = S.getBoundingClientRect(); const mx = e.clientX, my = e.clientY; const items = [[p.pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)], [p.desktop.includes(id) ? "Remove from desktop" : "Add to desktop", () => NX.setPref("desktop", p.desktop.includes(id) ? p.desktop.filter((x) => x !== id) : [...p.desktop, id])], ...(a.builtIn ? [] : [["Uninstall", () => NX.uninstall(id)]])]; menu(mx, my, items); void r; }; });
+    S.querySelectorAll("[data-app]").forEach((b) => { smApp(b); });
     const web = $("[data-web]", S); if (web) web.onclick = () => { closeFlyouts(); NX.searchWeb(q); };
     S.querySelectorAll("[data-sapp]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.open("store", { app: b.dataset.sapp }); }));
     const go = $("[data-url]", S); if (go) go.onclick = () => { closeFlyouts(); NX.open("google", { url: go.dataset.url }); };
@@ -633,6 +633,11 @@
     const order = [...G.keys()].sort((x, y) => (x === "Nebulux OS" ? -1 : y === "Nebulux OS" ? 1 : G.get(y).length - G.get(x).length));
     return `<div class="sm-cats">${order.map((c) => { const ids = G.get(c); return `<div class="sm-cat"><button class="sm-cat-h"><b>${NX.esc(c)}</b><small>${ids.length}</small></button><div class="sm-cat-g">${ids.map((id, k) => `<button class="sm-cat-a ${k > 3 ? "more" : ""}" data-app="${id}" title="${NX.esc(NX.apps[id].name)}">${NX.icon(NX.apps[id].icon || id, 34)}<span>${NX.esc(NX.apps[id].name)}</span></button>`).join("")}</div></div>`; }).join("")}</div>`;
   }
+  // an app in Start: click opens it, right-click has its menu, and it can be dragged to the desktop or the taskbar (5.1: in All apps too)
+  function smApp(b) {
+    b.draggable = true; b.onclick = () => { closeFlyouts(); NX.open(b.dataset.app); };
+    b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const id = b.dataset.app, a = NX.apps[id], p = NX.prefs(); menu(e.clientX, e.clientY, [["Open", () => NX.open(id)], [p.pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)], [p.desktop.includes(id) ? "Remove from desktop" : "Add to desktop", () => NX.setPref("desktop", p.desktop.includes(id) ? p.desktop.filter((x) => x !== id) : [...p.desktop, id])], ...(a.builtIn ? [] : [["Uninstall", () => NX.uninstall(id)]])]); };
+  }
   function allAppsDraw(all, me) {
     const S = $("#start"), list = [...all].sort((a, b) => NX.apps[a].name.localeCompare(NX.apps[b].name)), view = NX.prefs().allView === "cat" ? "cat" : "list";
     let letter = "", rows = "";
@@ -640,7 +645,7 @@
     S.innerHTML = `<label class="sm-search">${NX.icon("search", 16)}<input placeholder="Search for apps, settings and the web" aria-label="Search"></label>
       <div class="sm-body"><div class="sm-h"><h4>All apps</h4><div class="seg sm-av">${[["cat", "Category"], ["list", "List"]].map(([v, t]) => `<button data-av="${v}" class="${view === v ? "on" : ""}">${t}</button>`).join("")}</div><button class="sm-all" data-back="1">${NX.icon("back", 12)} Back</button></div>${view === "cat" ? catHTML(list) : `<div class="sm-allist">${rows}<button class="sm-res" data-store="1">${NX.icon("store", 28)}<span><b>Get more apps</b><small>Nebulux Store</small></span></button></div>`}</div>
       ${smFoot(me)}`;
-    S.querySelectorAll("[data-app]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.open(b.dataset.app); }));
+    S.querySelectorAll("[data-app]").forEach(smApp);
     $("[data-back]", S).onclick = (e) => { e.stopPropagation(); startDraw(""); };
     // click a letter: every letter shows, and a click on one jumps to its apps (like Windows' All apps)
     S.querySelectorAll("[data-letter]").forEach((h) => (h.onclick = (e) => {
@@ -1027,15 +1032,15 @@
     document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".dicon")) { document.querySelectorAll(".dicon.sel").forEach((x) => x.classList.remove("sel")); sel = null; } });
     $("#desktop").addEventListener("contextmenu", (e) => {
       if (e.target.closest(".win") || e.target.closest("#taskbar") || e.target.closest(".dicon") || e.target.closest("#start,#qs,#cal")) return;
-      e.preventDefault();
+      e.preventDefault(); NX.deskAt = { x: e.clientX, y: e.clientY, at: Date.now() }; // (New and Paste put it where you clicked)
       // 4.8.6: laid out like Windows 11, with View, Sort by and New opening their own menus
-      menu(e.clientX, e.clientY, [["View", [...[["large", "Large icons"], ["medium", "Medium icons"], ["small", "Small icons"]].map(([k, t]) => [t, () => { NX.setPref("iconSize", k); icons(); }, (NX.prefs().iconSize || "medium") === k ? "check" : "blank"]), ["", null], [NX.prefs().stacks ? "Stop using stacks" : "Use stacks", () => NX.setPref("stacks", !NX.prefs().stacks), "blank"], ["", null], ["Show desktop icons", () => { NX.setPref("deskIcons", NX.prefs().deskIcons === false); icons(); }, NX.prefs().deskIcons === false ? "blank" : "check"]], "grid"],
-        ["Sort by", [["Name", () => { const P = NX.prefs(); NX.setPref("desktop", [...P.desktop].sort((x, y) => (NX.apps[x] ? NX.apps[x].name : x).localeCompare(NX.apps[y] ? NX.apps[y].name : y))); icons(); }, "listv"]], "listv"],
+      menu(e.clientX, e.clientY, [["View", [...[["large", "Large icons"], ["medium", "Medium icons"], ["small", "Small icons"]].map(([k, t]) => [t, () => { NX.setPref("iconSize", k); icons(); }, (NX.prefs().iconSize || "medium") === k ? "check" : "blank"]), ["", null], ...NX.deskView(), [NX.prefs().stacks ? "Stop using stacks" : "Use stacks", () => NX.setPref("stacks", !NX.prefs().stacks), "blank"], ["", null], ["Show desktop icons", () => { NX.setPref("deskIcons", NX.prefs().deskIcons === false); icons(); }, NX.prefs().deskIcons === false ? "blank" : "check"]], "grid"],
+        ["Sort by", NX.deskSort(), "listv"],
         ["Refresh", () => { icons(); }],
         // 4.8.7: undo the last delete, move or rename (also Ctrl + Z on the desktop)
         ...(NX.fxUndo && NX.fxUndoRun ? [[NX.fxUndoName(), () => NX.fxUndoRun()]] : []),
         // 4.8.7: something cut or copied (in File Explorer or from a desktop file) pastes onto the desktop
-        ...(NX.fsClip && NX.fsClip.paths && NX.fsClip.paths.length && NX.folder ? [["Paste", async () => { const c = NX.fsClip; try { const d = await NX.folder("Desktop"); await NX.fs.copy(c.paths, d, c.move); if (c.move) NX.fsClip = null; NX.filesChanged && NX.filesChanged(); } catch (er) { NX.toast(er.message); } }, "paste"]] : []),
+        ...(NX.fsClip && NX.fsClip.paths && NX.fsClip.paths.length && NX.folder ? [["Paste", async () => { const c = NX.fsClip; try { const d = await NX.folder("Desktop"); const r = await NX.fs.copy(c.paths, d, c.move); if (c.move) NX.fsClip = null; if (r && r.paths) NX.deskHere(r.paths); NX.filesChanged && NX.filesChanged(); } catch (er) { NX.toast(er.message); } }, "paste"]] : []),
         ["", null],
         ["New", [["Folder", () => NX.desktopNew && NX.desktopNew(true), "folder"], ["", null], ["Text document", () => NX.desktopNew && NX.desktopNew(false), "file"], ...(NX.desktopNewDoc && NX.apps.write ? [["Document", () => NX.desktopNewDoc("doc"), "write"], ["Spreadsheet", () => NX.desktopNewDoc("sheet"), "sheets"], ["Presentation", () => NX.desktopNewDoc("slides"), "slides"]] : [])], "plus"],
         ["", null], ["Desktop widgets", () => NX.open("settings", { page: "personal" })], ["Next background", () => { const p = NX.prefs(), n = NX.wallpapers.length, cur = typeof p.wallpaper === "number" ? p.wallpaper : -1; NX.setPref("wallpaper", (cur + 1) % n); NX.toast(NX.wallpapers[(cur + 1) % n].name + "."); }], ["Display settings", () => NX.open("settings", { page: "system" })], ["Personalize", () => NX.open("settings", { page: "personal" })], ["Open in File Explorer", () => NX.open("files", { place: "Desktop" })]]);
