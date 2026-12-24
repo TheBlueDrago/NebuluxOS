@@ -2,7 +2,7 @@
 // windows for messages and the keyboard open: normally, on a very slow computer, and when everything stops at that moment (like sleep).
 const puppeteer = require(process.env.PUPPETEER), { execFileSync } = require("child_process"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0; const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x)); } else console.log("ok  ", m); };
-const sh = (c) => { try { return execFileSync("bash", ["-c", c], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };
+const sh = (c) => { try { return execFileSync("bash", ["-c", c], { timeout: 15000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };
 const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < (ms || 5000)) { if (await f()) return true; await wait(60); } return false; };
 const link = require("../system/helper/xlink.js")({}), SW = 1366, SH = 768; // (only to look: it hides nothing itself)
 const find = (name) => +sh(`xdotool search --name '^Nebulux OS ${name}$' | tail -1`) || 0, box = (id) => { const m = /X=(-?\d+)\nY=(-?\d+)\nWIDTH=(\d+)\nHEIGHT=(\d+)/.exec(sh("xdotool getwindowgeometry --shell " + id)) || []; return m.slice(1).map(Number); };

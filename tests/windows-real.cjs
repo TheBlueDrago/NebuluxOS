@@ -1,10 +1,10 @@
 // The checks of windows-real.sh: the real window manager moves real windows (simple text windows, xterm).
 const puppeteer = require(process.env.PUPPETEER), { execFileSync, spawn } = require("child_process"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0; const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x)); } else console.log("ok  ", m); };
-const sh = (c) => { try { return execFileSync("bash", ["-c", c], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };
+const sh = (c) => { try { return execFileSync("bash", ["-c", c], { timeout: 15000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };
 const shot = (n) => sh(`scrot -o "$OUT/${n}.png"`), key = (k) => sh(`xdotool key ${k}`), active = () => +sh("xdotool getactivewindow");
 const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < (ms || 5000)) { if (await f()) return true; await wait(100); } return false; };
-const term = async (t, at) => { spawn("xterm", ["-title", t, "-geometry", at, "-e", "sleep", "999"], { detached: true, stdio: "ignore" }).unref(); await until(() => sh(`xdotool search --onlyvisible --name '^${t}$'`)); await wait(400); return +sh(`xdotool search --name '^${t}$' | tail -1`); };
+const term = async (t, at) => { spawn("xterm", ["-title", t, "-geometry", at, "-e", "sleep", "999"], { detached: true, stdio: "ignore" }).unref(); await until(() => sh(`xdotool search --onlyvisible --name '^${t}$'`)); await wait(400); let id = 0; await until(() => (id = +sh(`xdotool search --name '^${t}$' | tail -1`))); return id; }; // (xdotool finds nothing when another window goes away at that moment)
 const geo = (id) => { const o = sh(`xwininfo -id ${id}`), f = (/= (.*)/.exec(sh(`xprop -id ${id} _NET_FRAME_EXTENTS`)) || ["", "0,0,0,0"])[1].split(",").map(Number), n = (k) => +(new RegExp(k + ":\\s*(-?\\d+)").exec(o) || [])[1]; return { x: n("Absolute upper-left X") - f[0], y: n("Absolute upper-left Y") - f[2], w: n("Width") + f[0] + f[1], h: n("Height") + f[2] + f[3] }; };
 const near = (g, x, y, w, h, s) => Math.abs(g.x - x) < 4 && Math.abs(g.y - y) < 4 && Math.abs(g.w - w) < (s || 22) && Math.abs(g.h - h) < (s || 22), state = (id) => sh(`xprop -id ${id} _NET_WM_STATE`);
 // is a point of the screen this window's? (the topmost one there)

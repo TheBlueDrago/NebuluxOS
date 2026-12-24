@@ -2,7 +2,7 @@
 const puppeteer = require(process.env.PUPPETEER), { execFileSync, spawn } = require("child_process"), http = require("http"), crypto = require("crypto"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const { seal, keys } = require("../system/helper/phone.js").test;
 let failed = 0; const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x)); } else console.log("ok  ", m); };
-const sh = (c) => { try { return execFileSync("bash", ["-c", c], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };
+const sh = (c) => { try { return execFileSync("bash", ["-c", c], { timeout: 15000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };
 const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < (ms || 5000)) { if (await f()) return true; await wait(60); } return false; };
 const where = () => { const m = /x:(\d+) y:(\d+)/.exec(sh("xdotool getmouselocation")) || []; return [+m[1], +m[2]]; }, active = () => +sh("xdotool getactivewindow");
 // a phone: the same messages as its page sends
