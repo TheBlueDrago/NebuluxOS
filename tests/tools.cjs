@@ -17,4 +17,5 @@ for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".js"))) {
 // two shorter names for xdotool: vaRun([...]) and xd(...)
 for (const [f, r] of [["voicetype.js", /\bvaRun\(\s*\[/g], ["wins.js", /\bxd\(\s*"/g]]) { const s = fs.readFileSync(path.join(d, f), "utf8"); let m; while ((m = r.exec(s))) for (const o of text(s, m.index + m[0].search(/[[(]/))) if (/^-{1,2}[a-zA-Z]|^[a-z]+(_[a-z]+)*$/.test(o)) add("xdotool", o, f + ":" + s.slice(0, m.index).split("\n").length); }
 function add(t, w, at) { const k = t + "\t" + w; if (!out.has(k)) out.set(k, at); }
-for (const [k, at] of [...out].sort()) console.log(k + "\t" + at);
+const NOT = /^(nmcli\t(peap|wpa-eap)|pgrep\t--user-data-dir|pkill\t-USR2|xdotool\t(double|middle|right|up|paste)|systemctl\t--no-legend)$/; // (a value or something to look for, not an option; --no-legend is the older name, which still works)
+for (const [k, at] of [...out].sort()) if (!NOT.test(k)) console.log(k.replace(/\t$/, "\t.") + "\t" + at); // (".": the tool itself)

@@ -12,12 +12,12 @@ know() { # everything the tool says about itself: its help and its manual (with 
   local t="$1" b="${1##*/}" f="/tmp/k/${1##*/}"; [ -f "$f" ] && return
   { for a in --help -h help --help-all; do timeout 5 "$t" $a </dev/null; done; man "$b"; for p in $(ls /usr/share/man/man1/$b-*.1.gz 2>/dev/null | grep -E '/(flatpak|systemd)-'); do man "$(basename "$p" .1.gz)"; done; [ "$b" = gdbus ] && gdbus help monitor; } >"$f" 2>&1
 }
-has() { grep -qE -- "(^|[^A-Za-z0-9-])$(printf '%s' "$2" | sed 's/[][\.*^$+?(){}|]/\\&/g')([^A-Za-z0-9_-]|$)" "/tmp/k/$1"; }
+has() { grep -qE -- "(^|[^A-Za-z0-9-])(\[?-\]?)?$(printf '%s' "$2" | sed 's/[][\.*^$+?(){}|]/\\&/g')([^A-Za-z0-9_-]|$)" "/tmp/k/$1"; }
 while IFS=$'\t' read -r tool word at; do
   case "$tool" in /usr/local/*|chromium|make|again|check|python3) continue;; esac # (Nebulux OS's own scripts, and the browser: it skips what it doesn't know)
-  n=$((n + 1)); if ! command -v "$tool" >/dev/null; then [ -z "$word" ] && { echo "FAIL $tool isn't on Debian 12 with these packages ($at)"; bad=$((bad + 1)); }; continue; fi
-  [ -z "$word" ] && continue; know "$tool"; has "$tool" "$word" && continue
+  n=$((n + 1)); if ! command -v "$tool" >/dev/null; then [ "$word" = . ] && { echo "FAIL $tool isn't on Debian 12 with these packages ($at)"; bad=$((bad + 1)); }; continue; fi
+  know "$tool"; if [ "$word" = . ]; then grep -qE 'ModuleNotFoundError|error while loading shared|not found' "/tmp/k/${tool##*/}" && { echo "FAIL $tool doesn't start ($at): $(grep -m1 -E 'ModuleNotFoundError|error while loading shared|not found' "/tmp/k/${tool##*/}")"; bad=$((bad + 1)); }; continue; fi; has "$tool" "$word" && continue
   if [[ "$word" =~ ^-[A-Za-z0-9]{2,}$ ]]; then miss=""; for ((i = 1; i < ${#word}; i++)); do c="${word:i:1}"; [[ "$c" =~ [0-9] ]] || has "$tool" "-$c" || miss="$miss -$c"; done; [ -z "$miss" ] && continue; fi # several letters in one word: -lx
-  echo "FAIL $tool doesn't know $word ($at)"; bad=$((bad + 1))
+  echo "FAIL $tool doesn't know $word ($at)"; bad=$((bad + 1)); [ "$tool" = "$last" ] || head -c 700 "/tmp/k/${tool##*/}" | head -8 | sed 's/^/       | /'; last=$tool
 done < out/words.txt
 echo "$n checked"; [ "$bad" = 0 ] && echo "all good" || echo "FAIL $bad failed"
