@@ -1,0 +1,20 @@
+// The checks of web-real.sh.
+(async () => {
+  const X = await require("./real-lib.cjs")(1500000), { ok, sh, until, active, key, at, ev, app, shot, front, frameOf, wait } = X, part = async (name, f) => { console.log("-- " + name); try { await f(); } catch (e) { ok(false, name + ": " + e.message); } };
+  const nums = (t) => t.split("\n").filter(Boolean).map((x) => +x || parseInt(x, 16)), wins = () => nums(sh("wmctrl -lx | grep NebuluxWeb | cut -d' ' -f1")), all = () => nums(sh("xdotool search --class NebuluxWeb"));
+  const infront = () => { const a = active(); return wins().includes(a) && at(300, 330) === frameOf(a); }, started = () => ev(() => !document.getElementById("start").hidden);
+  const go = async () => { key("Super_L"); await until(started, 4000); await wait(500); sh("xdotool type --delay 30 'nebuluxai.com'"); await until(() => ev(() => !!document.querySelector("#start [data-url]")), 3000); await wait(200); key("Return"); return Date.now(); };
+  const clean = async () => { await ev(() => { NX.closeAll(true); if (NX.shell) NX.shell.closeFlyouts(); }); await wait(400); };
+  // how it is before: a program in front, a window of Nebulux OS over it, the browser minimized, the desktop
+  const FROM = { "over a program": async () => { await front(); }, "with the Store open over a program": async () => { await front(); await ev(() => NX.open("store")); await wait(1500); }, "the browser is minimized": async () => { for (const id of wins()) sh("xdotool windowminimize " + id); await wait(700); await front(); }, "from the desktop": async () => { await ev(() => NX.api("POST", "/windows/hide-all", {})); await wait(1200); }, "with Settings open on the desktop": async () => { await ev(() => NX.api("POST", "/windows/hide-all", {})); await wait(900); await ev(() => NX.open("settings")); await wait(1500); } };
+  const round = async (name, times, most) => { const bad = [], took = [], last = [];
+    for (let i = 0; i < times; i++) { await clean(); await FROM[name](); const A = all(), W = wins(); last.push(W.includes(A[A.length - 1]) ? 1 : 0); const t = await go(), came = await until(infront, most); took.push(Date.now() - t); let stays = came; for (let k = 0; stays && k < 10; k++) { await wait(250); stays = infront(); }
+      if (!came || !stays) { bad.push({ i, came, stays, active: active(), web: wins(), all: A, page: await ev(() => ({ front: NX.xfront, start: !document.getElementById("start").hidden, wins: NX.xwins.map((x) => [x.id, x.app, x.hidden]), toast: [...document.querySelectorAll("#toasts .toast")].map((x) => x.textContent) })) }); shot("web-" + name.replace(/\W+/g, "-") + "-" + i); } }
+    console.log("     " + name + ": in front after " + took.join(", ") + " ms; the last one with its name can be seen: " + last.join("")); ok(!bad.length, name + ": the browser comes in front and stays, " + times + " times", bad); };
+  await part("the first time", async () => { await clean(); await ev(() => NX.api("POST", "/windows/hide-all", {})); await wait(900); const t = await go(); ok(await until(infront, 25000), "the browser opens in front", [active(), wins(), all()]); console.log("     after " + (Date.now() - t) + " ms; its windows: " + wins().length + ", with its name: " + all().length); await wait(2500); shot("web-first"); ok(infront(), "and stays"); });
+  await part("again and again", async () => { for (const n of Object.keys(FROM)) await round(n, 5, 6000); });
+  await part("a slow computer", async () => {
+    sh("sudo mkdir -p /sys/fs/cgroup/nxslow; echo '15000 100000' | sudo tee /sys/fs/cgroup/nxslow/cpu.max; for x in $(pgrep -f 'class=NebuluxWeb') $(pgrep -f nebulux-web) $(pgrep -f NebuluxWeb); do echo $x | sudo tee /sys/fs/cgroup/nxslow/cgroup.procs; done"); console.log("     slow:", sh("cat /sys/fs/cgroup/nxslow/cpu.max; wc -l < /sys/fs/cgroup/nxslow/cgroup.procs").replace(/\n/g, ", "));
+    for (const n of Object.keys(FROM)) await round(n, 4, 15000); });
+  X.end();
+})().catch((e) => { console.log("FAIL", e.stack || e.message); process.exit(1); });
