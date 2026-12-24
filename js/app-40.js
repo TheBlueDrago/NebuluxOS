@@ -191,11 +191,11 @@
     else if (m[9]) { d = new Date(now); d.setDate(d.getDate() + 1); d.setHours(9, 0, 0, 0); }
     return { text: m[1].replace(/^\w/, (c) => c.toUpperCase()), when: d };
   };
-  NX.todosTick = (now) => {
-    if (!NX.me) return; const d = now || new Date(), stamp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
-    let ch = false; const L = todos(); for (const t of L) if (!t.done && !t.rang && t.due && (t.due.length > 10 ? t.due : t.due + "T09:00") <= stamp) { t.rang = 1; ch = true; if (NX.alarms && NX.alarms.ring) NX.alarms.ring({ name: "Reminder: " + t.text, snooze: false }, d); }
-    if (ch) saveTodos(L);
-  };
+  NX.todosTick = (now) => NX.here(() => {
+    const d = now || new Date(), stamp = d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0") + "T" + String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0");
+    const up = [], L = todos(); for (const t of L) if (!t.done && !t.rang && t.due && (t.due.length > 10 ? t.due : t.due + "T09:00") <= stamp) { t.rang = 1; up.push(t); }
+    if (up.length) saveTodos(L); for (const t of up) NX.alarms.ring({ kind: "Reminder", name: "Reminder: " + t.text, soft: true }, d);
+  });
   setInterval(() => NX.todosTick(), 15000);
   // the next time a repeating reminder is due (moved past now, keeping the same time of day)
   NX.nextDue = (t) => {

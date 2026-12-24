@@ -6,7 +6,7 @@ npm i --silent --no-audit --no-fund --prefix /tmp/pp puppeteer-core@23.11.1 >/de
 CH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"; "$CH" --version
 "$CH" --headless=new --mute-audio --disable-gpu --no-sandbox --remote-debugging-port=9333 --user-data-dir=/tmp/nx-prof --no-first-run --allow-file-access-from-files --disable-features=IsolateSandboxedIframes --window-size=1400,900 about:blank >/tmp/chrome.txt 2>&1 &
 NX_FAKE=1 node system/helper/nebulux-helper.js . > /tmp/helper.txt 2>&1 &
-for i in $(seq 40); do curl -s -o /dev/null http://127.0.0.1:9333/json/version && curl -s -o /dev/null http://127.0.0.1:7777/ && break; sleep 0.5; done
+for i in $(seq 120); do curl -s -o /dev/null http://127.0.0.1:9333/json/version && curl -s -o /dev/null http://127.0.0.1:7777/ && break; sleep 0.5; done
 for f in tests/*.cjs; do sed -i "s#C:/nebulux-orbit/node_modules/puppeteer-core#/tmp/pp/node_modules/puppeteer-core#g; s#file:///C:/NebuluxOS/#file://$H/#g; s#C:/NebuluxOS/tests/#$H/tests/#g" "$f"; done
 # pages a stopped test left open would be taken for windows of the next one
 cat > /tmp/closepages.cjs <<'JS'

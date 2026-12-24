@@ -529,7 +529,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => { const b = [...document.querySelectorAll("#cal [data-day]")].find((x) => !x.classList.contains("today")); b.click(); }); await wait(200);
   ok(await p.evaluate(() => /No events/.test(document.querySelector("#cal .cal-ev").innerText)), "another day shows its own events");
   await p.keyboard.press("Escape"); await wait(200);
-  ok(await p.evaluate(() => { const e = NX.data("events", [])[0]; const d = new Date(e.date + "T15:30"); NX.eventsTick(d); NX.eventsTick(d); return NX.data("events", [])[0].told === "1" && NX.notes.some((n) => /Now: Soccer practice/.test(n.text)); }), "you get a reminder when it starts, once");
+  ok(await p.evaluate(() => { const e = NX.data("events", [])[0]; const d = new Date(e.date + "T15:30"); NX.eventsTick(d); NX.eventsTick(d); const C = [...document.querySelectorAll("#nx-alarm .al-card")].filter((c) => /Soccer practice/.test(c.textContent) && /Now/.test(c.textContent)); C.forEach((c) => c.querySelector("[data-al=off]").click()); return NX.data("events", [])[0].told === "1" && C.length === 1; }), "you get a reminder when it starts, once");
   await p.evaluate(() => NX.setData("events", []));
 
   // 3.2: the laptop's volume and brightness keys, and Nebulux + 1 to 9
@@ -1247,8 +1247,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => /^Clock window./.test(NX.narrator.last)), "Narrator: Caps Lock + W reads the window");
   await p.keyboard.down("CapsLock"); await p.keyboard.press("t"); await p.keyboard.up("CapsLock"); for (let i = 0; i < 20 && !(await p.evaluate(() => /20[0-9][0-9]$/.test(NX.narrator.last))); i++) await wait(100);
   ok(await p.evaluate(() => /20[0-9][0-9]$/.test(NX.narrator.last)), "and Caps Lock + T reads the time and date");
-  await p.keyboard.down("Control"); await p.keyboard.down("Meta"); await p.keyboard.press("Enter"); await p.keyboard.up("Meta"); await p.keyboard.up("Control"); await wait(200);
-  ok(await p.evaluate(() => !NX.prefs().narrator && NX.narrator.last === "Narrator is off."), "Ctrl + Nebulux + Enter turns Narrator off");
+  await p.keyboard.down("Control"); await p.keyboard.down("Meta"); await p.keyboard.press("Enter"); await p.keyboard.up("Meta"); await p.keyboard.up("Control"); for (let i = 0; i < 20 && (await p.evaluate(() => !!NX.prefs().narrator)); i++) await wait(100);
+  ok(await p.evaluate(() => !NX.prefs().narrator && NX.narrator.last === "Narrator is off."), "Ctrl + Nebulux + Enter turns Narrator off", await p.evaluate(() => [NX.prefs().narrator, NX.narrator.last]));
   await p.keyboard.down("Control"); await p.keyboard.down("Meta"); await p.keyboard.press("Enter"); await p.keyboard.up("Meta"); await p.keyboard.up("Control"); await wait(200);
   ok(await p.evaluate(() => !NX.prefs().narrator), "and pressing it again doesn't turn Narrator back on (it kept turning on by itself)");
   ok(await p.evaluate(() => { document.querySelector(".win[data-app=settings] [data-pg], .win[data-app=settings] button").focus(); return NX.narrator.last === "Narrator is off."; }), "and then it's quiet");

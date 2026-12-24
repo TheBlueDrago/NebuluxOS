@@ -62,7 +62,7 @@
       more: (id, ms) => edit(id, (t) => { t.rest += ms; }),
       remove: (id) => { save(L().filter((x) => x.id !== id)); },
     };
-    setInterval(() => { if (!NX.me) return; const T = L(); let ch = false; for (const t of T) if (t.on && left(t) <= 0) { t.on = false; t.rest = t.len; ch = true; if (NX.alarms && NX.alarms.ring) NX.alarms.ring({ name: (t.name === "Timer" ? "Timer" : t.name) + ": time's up", snooze: false }); } if (ch) save(T); }, 1000);
+    setInterval(() => NX.here(() => { const T = L(), up = []; for (const t of T) if (t.on && left(t) <= 0) { t.on = false; t.rest = t.len; up.push(t); } if (!up.length) return; save(T); for (const t of up) NX.alarms.ring({ kind: "Timer", name: t.name + ": time's up", tab: "tm" }); }), 1000); // (also while the screen is locked)
     return api;
   })();
   A.calculator = { name: "Calculator", icon: "calculator", builtIn: true, category: "Utilities", size: "1 MB", w: 450, h: 660, minW: 300, minH: 440, desc: "Add, subtract, multiply and divide, with percent, square root and your keyboard.",
@@ -253,59 +253,93 @@
 
   // ---------- Clock: time, stopwatch and timer ----------
   // Focus sessions: Do not disturb for a set time, and a heads-up when it's done (keeps going with Clock closed)
-  const FS = { end: 0, len: 0, prevDnd: false, t: 0 };
+  const FS = { end: 0, len: 0, prevDnd: false, t: 0, who: null };
+  const dndOf = (id, on) => { if (NX.me && NX.me.id === id) return NX.setPref("dnd", on); const k = "prefs:" + id, p = NX.get(k, {}); p.dnd = on; NX.set(k, p); }; // (for whose session it is, also while the screen is locked)
   NX.focusSession = {
     on: () => FS.end > Date.now(),
     left: () => Math.max(0, FS.end - Date.now()),
     len: () => FS.len,
     today: () => { const d = new Date().toDateString(); return NX.data("focus-log", []).filter((x) => new Date(x.at).toDateString() === d).length; },
     start(min) {
-      if (!NX.me) return; FS.len = min * 60000; FS.end = Date.now() + FS.len; FS.prevDnd = !!NX.prefs().dnd; NX.setPref("dnd", true);
+      if (!NX.me) return NX.here(() => NX.focusSession.start(min)); FS.who = NX.me.id; FS.len = min * 60000; FS.end = Date.now() + FS.len; FS.prevDnd = !!NX.prefs().dnd; NX.setPref("dnd", true);
       clearInterval(FS.t); FS.t = setInterval(() => { if (FS.end && Date.now() >= FS.end) NX.focusSession.finish(true); }, 1000);
       NX.toast("Focus session started: " + min + " minutes. Do not disturb is on.");
     },
     finish(done) {
       clearInterval(FS.t); const was = FS.end; FS.end = 0; if (!was) return;
-      if (NX.me) { NX.setPref("dnd", FS.prevDnd); if (done) { NX.setData("focus-log", [...NX.data("focus-log", []).slice(-199), { at: Date.now(), min: Math.round(FS.len / 60000) }]); } }
+      if (FS.who && NX.users().some((u) => u.id === FS.who)) { dndOf(FS.who, FS.prevDnd); if (done) NX.keepFor(FS.who, "focus-log", [...NX.dataOf(FS.who, "focus-log", []).slice(-199), { at: Date.now(), min: Math.round(FS.len / 60000) }]); } FS.who = null;
       NX.toast(done ? "Focus session done. Nice work. Take a short break." : "Focus session stopped."); if (done && NX.beep) NX.beep();
       document.dispatchEvent(new CustomEvent("nx:focus", { detail: !!done }));
     },
   };
-  document.addEventListener("nx:signin", () => { if (FS.end) NX.focusSession.finish(false); });
+  document.addEventListener("nx:signin", (e) => { if (FS.end && !(e.detail && e.detail.back)) NX.focusSession.finish(false); }); // (unlocking goes on with it)
   // Alarms: a time, the days it rings (none = once), and a name; checked every 15 seconds, also with Clock closed
   const DAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
   NX.alarms = {
-    // a ringing alarm: a card with its name and the time, Snooze (5 minutes) and Dismiss; it beeps every 2 seconds for up to a minute
+    // something rings: a card with its name and the time, Snooze (5 minutes) and Dismiss. An alarm or a timer beeps every
+    // 2 seconds for up to a minute; a reminder or an event (soft) sounds once. The card stays until you answer it, so you see
+    // it when you come back. It also rings while the screen is locked, turned off or showing the screen saver.
+    // a: { name, kind: "Alarm", "Timer", "Reminder" or "Event", sub: instead of the time, soft, quiet, tab: of Clock, open: what a click on it does }
     ring(a, d) {
-      let box = document.getElementById("nx-alarm"); if (!box) { box = document.createElement("div"); box.id = "nx-alarm"; box.setAttribute("role", "alertdialog"); document.body.appendChild(box); }
-      const card = document.createElement("div"); card.className = "al-card";
-      card.innerHTML = `<div class="al-ring">${NX.icon("clock", 44)}</div><div class="al-txt"><b>${NX.esc(a.name || "Alarm")}</b><span>${NX.esc(NX.fmtTime(d || new Date()))}</span></div><div class="al-btns"><button class="btn" data-al="snooze">Snooze 5 min</button><button class="btn primary" data-al="off">Dismiss</button></div>`;
+      const lock = document.getElementById("lock"), shut = !!lock && !lock.hidden && lock.className !== "out", kind = a.kind || "Alarm", hush = shut && NX.prefs().lockNext === false, app = { Reminder: "reminders", Event: "calendar" }[kind] || "clock"; // (events and reminders are kept off the lock screen: only what kind it is)
+      let box = document.getElementById("nx-alarm"); if (!box) { box = document.createElement("div"); box.id = "nx-alarm"; box.setAttribute("role", "region"); box.setAttribute("aria-label", "Alarms and reminders"); document.body.appendChild(box); }
+      const card = document.createElement("div"); card.className = "al-card" + (a.soft || a.quiet ? " soft" : ""); card.setAttribute("role", "alertdialog"); card.setAttribute("aria-label", hush ? kind : a.name || "Alarm");
+      card.innerHTML = `<div class="al-ring">${NX.icon(app, 44)}</div><div class="al-txt"><b>${NX.esc(hush ? kind : a.name || "Alarm")}</b><span>${NX.esc((!hush && a.sub) || NX.fmtTime(d || new Date()))}</span></div><div class="al-btns"><button class="btn" data-al="snooze">Snooze 5 min</button><button class="btn primary" data-al="off">Dismiss</button></div>`;
       box.appendChild(card);
-      let n = 0; const beep = () => { if (NX.alarmTone) NX.alarmTone(); else if (NX.beep) NX.beep(); }; beep(); const t = setInterval(() => { if (++n >= 30) stop(); else beep(); }, 2000);
-      const stop = () => { clearInterval(t); card.remove(); if (!box.children.length) box.remove(); };
-      card.onclick = (e) => { const b = e.target.closest("[data-al]"); if (!b) return; stop();
-        if (b.dataset.al === "snooze") { const s = new Date(Date.now() + 5 * 60000), hm = String(s.getHours()).padStart(2, "0") + ":" + String(s.getMinutes()).padStart(2, "0");
-          const L = NX.alarms.list(); L.push({ id: NX.uid(), time: hm, days: [], name: (a.name || "Alarm").replace(/ \(snoozed\)$/, "") + " (snoozed)", on: true, last: "", snooze: true }); NX.alarms.save(L.sort((x, y) => x.time.localeCompare(y.time))); NX.toast("Snoozed until " + NX.fmtTime(s) + "."); } };
-      card.querySelector("[data-al=off]").focus();
-      if (a.snooze) NX.alarms.save(NX.alarms.list().filter((x) => x.id !== a.id));
+      let n = 0, t = 0; const beep = () => NX.here(() => { if (NX.alarmTone) NX.alarmTone(); else if (NX.beep) NX.beep(); }), hushed = () => { clearInterval(t); t = 0; card.classList.add("soft"); NX.alarms.loud.delete(card); };
+      const stop = () => { hushed(); card.remove(); if (!box.children.length) box.remove(); };
+      if (!a.quiet) beep(); if (!a.soft && !a.quiet) { NX.alarms.loud.add(card); t = setInterval(() => { if (!card.isConnected || ++n >= 30) { hushed(); if (card.isConnected && NX.xfront) { stop(); NX.toast(kind + ": " + (a.name || "Alarm") + ", " + NX.fmtTime(d || new Date())); } } else beep(); }, 2000); } // (over an app it moves to the notification center after the minute)
+      card.onclick = (e) => { const b = e.target.closest("[data-al]"); if (!b) { if (e.target.closest(".al-txt, .al-ring") && NX.me) { stop(); if (a.open) a.open(); else NX.open(app, app === "clock" ? { tab: a.tab || "al" } : undefined); } return; } stop();
+        if (b.dataset.al === "snooze") NX.here(() => { const s = new Date(Date.now() + 5 * 60000), hm = String(s.getHours()).padStart(2, "0") + ":" + String(s.getMinutes()).padStart(2, "0");
+          const L = NX.alarms.list(); L.push({ id: NX.uid(), time: hm, days: [], name: (a.name || "Alarm").replace(/ \(snoozed\)$/, "") + " (snoozed)", on: true, last: "", snooze: true, kind, soft: !!a.soft }); NX.alarms.save(L.sort((x, y) => x.time.localeCompare(y.time))); NX.toast("Snoozed until " + NX.fmtTime(s) + "."); }); };
+      // it doesn't take the keyboard away from what you're writing (or from your password): then a click, or Nebulux + Shift + V
+      const at = document.activeElement, busy = at && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(at.tagName)); if (!busy) card.querySelector("[data-al=off]").focus({ preventScroll: true });
+      if (NX.narrator && NX.narrator.on && NX.narrator.on()) NX.narrator.speak(kind + ". " + (hush ? "" : a.name || ""), false);
+      setTimeout(() => { if (NX.saver && NX.saver.on) NX.saver.stop(); const off = document.getElementById("nx-screenoff"); if (off) off.remove(); if (NX.native) NX.api("POST", "/screen/on").catch(() => {}); }, 0); // the screen comes on
     },
+    loud: new Set(), // the cards that make a sound now (the computer doesn't go to sleep then)
+    focus: () => { const L = document.querySelectorAll("#nx-alarm [data-al=off]"), b = L[L.length - 1]; if (b) b.focus(); return !!b; },
     list: () => NX.data("alarms", []),
     save: (L) => { NX.setData("alarms", L); document.dispatchEvent(new CustomEvent("nx:alarms")); },
     add(time, days, name) { const L = NX.alarms.list(); if (L.length >= 20) throw new Error("You can have up to 20 alarms."); L.push({ id: NX.uid(), time, days: days || [], name: String(name || "").slice(0, 40), on: true, last: "" }); NX.alarms.save(L.sort((a, b) => a.time.localeCompare(b.time))); },
-    check(now) {
-      if (!NX.me) return; const d = now || new Date(), hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"), stamp = d.toDateString() + " " + hm;
-      let changed = false; const L = NX.alarms.list();
+    check(now) { return NX.here(() => NX.alarms.look(now)); },
+    look(now) {
+      const d = now || new Date(), hm = String(d.getHours()).padStart(2, "0") + ":" + String(d.getMinutes()).padStart(2, "0"), stamp = d.toDateString() + " " + hm;
+      let L = NX.alarms.list(); const up = [];
       for (const a of L) {
         if (!a.on || a.time !== hm || a.last === stamp || (a.days.length && !a.days.includes(d.getDay()))) continue;
-        a.last = stamp; changed = true; if (!a.days.length) a.on = false;
-        NX.alarms.ring(a, d);
-        document.dispatchEvent(new CustomEvent("nx:alarm", { detail: a.id }));
+        a.last = stamp; if (!a.days.length) a.on = false; up.push(a);
       }
-      if (changed) NX.alarms.save(L);
+      if (!up.length) return; NX.alarms.save(L.filter((a) => !(a.snooze && up.includes(a)))); // (a snoozed one was only for once)
+      for (const a of up) { NX.alarms.ring(a, d); document.dispatchEvent(new CustomEvent("nx:alarm", { detail: a.id })); }
+    },
+    // the computer was asleep from one time to another: an alarm of the last 10 minutes rings now, an older one says that it was missed
+    missed(from, to) {
+      return NX.here(() => {
+        const L = NX.alarms.list(), up = [];
+        for (const a of L) for (let i = 0; a.on && i < 3; i++) {
+          const x = new Date(to), D = new Date(x.getFullYear(), x.getMonth(), x.getDate() - i, +a.time.slice(0, 2), +a.time.slice(3)); if (D <= from || +D + 60000 > to || (a.days.length && !a.days.includes(D.getDay()))) continue;
+          const stamp = D.toDateString() + " " + a.time; if (a.last === stamp) break; a.last = stamp; if (!a.days.length) a.on = false; up.push([a, D]); break;
+        }
+        if (!up.length) return 0; NX.alarms.save(L.filter((a) => !(a.snooze && up.some((u) => u[0] === a))));
+        for (const [a, D] of up) { const late = to - D > 600000; NX.alarms.ring({ ...a, name: (late ? "Missed: " : "") + (a.name || "Alarm"), quiet: late, sub: late ? NX.fmtTime(D) + ", while the computer was asleep" : "" }, D); }
+        return up.length;
+      });
+    },
+    // when the next one rings (0: none), so the computer can wake up from sleep for it
+    next(now) {
+      return NX.here(() => { const n = now || new Date(); let best = 0;
+        for (const a of NX.alarms.list()) if (a.on) for (let i = 0; i < 8; i++) { const D = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i, +a.time.slice(0, 2), +a.time.slice(3)); if (D <= n || (a.days.length && !a.days.includes(D.getDay()))) continue; if (!best || D < best) best = +D; break; }
+        for (const t of NX.timers.list()) if (t.on) { const D = +n + NX.timers.left(t); if (D > +n && (!best || D < best)) best = D; }
+        return best; }) || 0;
     },
     days: DAYS,
   };
   setInterval(() => NX.alarms.check(), 15000);
+  document.addEventListener("nx:resumed", (e) => setTimeout(() => NX.alarms.missed(Date.now() - (+e.detail || 0) * 1000, Date.now()), 600)); // (after the lock screen came up)
+  // the computer's own clock is told when to wake it up (Settings > System > Power turns it off)
+  { let told = -1; const tell = () => { if (!NX.native) return; const at = NX.here(() => (NX.prefs().wakeAlarm === false ? 0 : NX.alarms.next())) || 0; if (at === told) return; told = at; NX.api("POST", "/alarm/next", { at }).catch(() => {}); };
+    NX.alarms.tellWake = tell; for (const k of ["nx:alarms", "nx:timers", "nx:signin", "nx:signout", "nx:resumed"]) document.addEventListener(k, () => setTimeout(tell, 200)); document.addEventListener("nx:prefs", (e) => { if (e.detail === "wakeAlarm") tell(); }); setInterval(tell, 60000); }
 
   // ---------- Comet Snake: an original arcade game ----------
   A.snake = { name: "Comet Snake", icon: "snake", category: "Games", size: "1 MB", w: 560, h: 620, minW: 360, minH: 420, desc: "Steer a comet through space, collect stardust to grow, and don't hit your own tail. Arrow keys or WASD, or swipe.",

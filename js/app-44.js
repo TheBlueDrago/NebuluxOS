@@ -255,7 +255,7 @@
 
 // ---------- Power > Screen and sleep: turn the screen off, or sleep, after a while with nobody using the computer ----------
 (function () {
-  let last = Date.now(), offAt = 0, slept = false;
+  let last = Date.now(), offAt = 0, slept = false, woke = 0; document.addEventListener("nx:resumed", () => { woke = last = Date.now(); offAt = 0; }); // (awake again: it counts from here)
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((t) => addEventListener(t, () => { last = Date.now(); slept = false; const o = document.getElementById("nx-screenoff"); if (o) o.remove(); }, { capture: true, passive: true }));
   const playing = () => [...document.querySelectorAll("video,audio")].some((m) => !m.paused && !m.ended);
   // Stay awake (Quick Settings and Settings > Power): the screen stays on and the computer doesn't sleep, for a while or until turned off.
@@ -267,10 +267,13 @@
     left: () => { const u = NX.awake.until(); if (u <= 0) return ""; const m = Math.max(1, Math.round((u - Date.now()) / 60000)); return m >= 60 ? Math.floor(m / 60) + " h " + (m % 60 ? (m % 60) + " min " : "") + "left" : m + " min left"; },
   };
   NX.idleTick = async () => {
-    if (!NX.me || NX.awake.on()) return; const p = NX.prefs(), scr = (p.screenOffMin == null ? (NX.native ? 10 : 0) : +p.screenOffMin) * 60000, slp = (+p.sleepMin || 0) * 60000; if (!scr && !slp) return;
+    // 5.1: with the screen locked or nobody signed in, the screen turns off after a minute (unless you chose Never), and the
+    // computer sleeps like you set it; not while an alarm rings
+    if (NX.awake.on() || (NX.alarms && NX.alarms.loud.size)) return; const p = NX.me ? NX.prefs() : NX.here(() => NX.prefs()) || NX.prefs(), set = (p.screenOffMin == null ? (NX.native ? 10 : 0) : +p.screenOffMin) * 60000, scr = NX.me ? set : Math.min(set, 60000), slp = (+p.sleepMin || 0) * 60000; if (!scr && !slp) return;
     let idle = Date.now() - last, sound = playing();
     // (on the USB the display's idle time counts every window, the OS screen too)
-    if (NX.native) { try { const r = await NX.api("GET", "/idle"); if (r && r.known !== false) idle = r.ms; sound = sound || !!(r && r.sound); } catch (e) { return; } }
+    if (NX.native) { try { const r = await NX.api("GET", "/idle"); if (r && r.known !== false) idle = r.ms; if (woke) idle = Math.min(idle, Date.now() - woke); sound = sound || !!(r && r.sound); } catch (e) { return; } }
+    if (idle < slp) slept = false;
     if (sound) return;
     if (slp && idle >= slp && !slept) { slept = true; if (NX.shell && NX.shell.sleep) NX.shell.sleep(); return; }
     if (scr && idle >= scr && Date.now() - offAt > scr) {

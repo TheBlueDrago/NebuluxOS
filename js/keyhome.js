@@ -36,7 +36,7 @@
     if (p.range && p.range.startContainer.isConnected && p.el.contains(p.range.startContainer)) try { const s = getSelection(); s.removeAllRanges(); s.addRange(p.range); } catch (e) { /* the start of it is fine */ }
   };
   NX.placeBack = (w) => { const a = document.activeElement; if (none(a) || whole(a) || !w.el.contains(a)) back(w.el); };
-  const FLY = ["start", "qs", "cal", "ctx", "widgets", "clip", "taskview", "switcher", "oobe"], OVER = "#lock:not(.out),#nx-proj,#nx-run,#nx-snip,#nx-cpick,#nx-qs,#nx-grid,#nx-keys,#nx-sec,#nx-alarm,#nx-saver,body > .nx-ask,body > .rt-soon,body > [aria-modal=true]";
+  const FLY = ["start", "qs", "cal", "ctx", "widgets", "clip", "taskview", "switcher", "oobe"], OVER = "#lock:not(.out),#nx-proj,#nx-run,#nx-snip,#nx-cpick,#nx-qs,#nx-grid,#nx-keys,#nx-sec,#nx-saver,body > .nx-ask,body > .rt-soon,body > [aria-modal=true]";
   const open = () => FLY.some((id) => { const e = document.getElementById(id); return e && !e.hidden; }) || [...document.querySelectorAll(OVER)].some((e) => !e.hidden);
   let ptr = false, was = null, up = false;
   const nowhere = () => { const a = document.activeElement; return none(a) || whole(a) || (ptr && !!a.closest("#taskbar, .titlebar, #toasts")); };

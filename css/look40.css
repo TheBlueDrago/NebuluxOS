@@ -3578,3 +3578,9 @@ body.nx-going #toasts,body.nx-going #nx-leave{display:none}
 .sm-dpic{max-width:150px;max-height:110px;border-radius:8px;object-fit:contain}.sm-dt b{overflow-wrap:anywhere}.sm-dwhere{overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .sm-res small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sm-res>span{min-width:0;flex:1}.sm-res b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .sm-res .sm-thumb{width:28px;height:28px;object-fit:cover;border-radius:5px;flex:none}
+/* a ringing card: two equal buttons under what it's about; once it only waits for an answer, the picture is still */
+.al-card{border-radius:14px;padding:16px;cursor:default}.al-btns{width:100%}.al-btns .btn{flex:1;min-height:34px;justify-content:center}.al-card.soft .al-ring{animation:none}.al-txt{min-width:0;cursor:pointer}.al-txt b{overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+#nx-alarm{max-height:calc(100vh - 90px);overflow-y:auto;overflow-x:hidden;border-radius:14px;scrollbar-width:none}
+@media (max-width:760px),(pointer:coarse){.al-btns .btn{min-height:44px}}
+/* on a phone, messages come up at the top, where they don't cover an app's buttons */
+@media (max-width:760px){#toasts{left:10px;right:10px!important;top:10px;bottom:auto;align-items:stretch}#toasts .toast{max-width:none;box-sizing:border-box;width:100%}body:has(#nx-alarm) #toasts{top:auto;bottom:calc(var(--tb) + 14px)}html.macl #toasts{top:38px}}

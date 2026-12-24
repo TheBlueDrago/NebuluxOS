@@ -149,8 +149,8 @@
     if (!clockFirst) setTimeout(() => { const i = $("#lock input"); if (i) i.focus(); }, 60);
   }
   // 5.1: you can type your password right away on the lock screen: what's typed before its box is there goes into it
-  let early = null;
-  function reveal(first) { const L = $("#lock"); if (L.className !== "locked") return; L.className = "signin"; early = first || ""; setTimeout(() => { const i = $("#lock input"); if (i) { i.focus(); if (early && i.type !== "checkbox") { i.value += early; i.dispatchEvent(new Event("input", { bubbles: true })); } } early = null; }, 260); }
+  let early = null, go = false; // (go: Enter was pressed too, so a password typed very fast signs you in)
+  function reveal(first) { const L = $("#lock"); if (L.className !== "locked") return; L.className = "signin"; early = first || ""; go = false; setTimeout(() => { const i = $("#lock input"); if (i) { i.focus(); if (early && i.type !== "checkbox") { i.value += early; i.dispatchEvent(new Event("input", { bubbles: true })); if (go && i.form && i.isConnected) i.form.requestSubmit(); } } early = null; }, 260); }
   let usePw = false; // "Sign in with your password instead"
   function signinDraw() {
     const users = NX.users(), box = $("#lk-panel"); if (chosen && mode !== "setup") NX.readAhead(chosen.id); // their things are read while they type
@@ -209,7 +209,7 @@
     $("#desktop").hidden = false; applyLook(); icons(); taskbar(); tray(); clock(); closeFlyouts();
     { const D = $("#desktop"); D.classList.remove("nx-arrive"); void D.offsetWidth; D.classList.add("nx-arrive"); setTimeout(() => D.classList.remove("nx-arrive"), 900); }
     document.dispatchEvent(new CustomEvent("nx:signin", { detail: { back } }));
-    NX.unread = 0; const bd = document.getElementById("tb-badge"); if (bd) bd.hidden = true;
+    if (!back) NX.unread = 0; const bd = document.getElementById("tb-badge"); if (bd) { bd.textContent = NX.unread > 9 ? "9+" : NX.unread; bd.hidden = !NX.unread; } // (what came while it was locked is still new)
     if (!back) setTimeout(() => { const h = new Date().getHours(); const hol = NX.holidayGreeting ? NX.holidayGreeting() : ""; NX.toast((hol || (h < 5 ? "Welcome back" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening")) + ", " + u.name + "."); }, 500); // a greeting for the time of day
   }
   async function signOut() {
@@ -272,7 +272,7 @@
     box.style.visibility = p.deskIcons === false ? "hidden" : ""; // 4.8.7: View > Show desktop icons can hide them all (they keep their places)
     const rows = Math.max(1, Math.floor((box.clientHeight || innerHeight - 60) / ({ small: 80, medium: 96, large: 124 }[isz])));
     const bin = p.deskBin !== false, nb = list.length;
-    box.dataset.apps = nb + (bin ? 1 : 0); box.dataset.rows = rows; if (NX.deskKeep) NX.deskKeep(); const files = [...box.querySelectorAll(".dfile")]; // (the files stay while the apps are drawn again, so they don't blink)
+    box.dataset.apps = nb + (bin ? 1 : 0); box.dataset.rows = rows; if (NX.deskKeep) NX.deskKeep(); const files = box.dataset.who === NX.me.id ? [...box.querySelectorAll(".dfile")] : []; box.dataset.who = NX.me.id; // (the files stay while the apps are drawn again, so they don't blink; never someone else's)
     box.innerHTML = list.map((id, i) => `<button class="dicon" data-app="${id}" style="grid-row:${(i % rows) + 1};grid-column:${Math.floor(i / rows) + 1}">${NX.icon(NX.apps[id].icon || id, 40)}<span>${NX.esc(NX.apps[id].name)}</span></button>`).join("")
       + (bin ? `<button class="dicon dbin" style="grid-row:${(nb % rows) + 1};grid-column:${Math.floor(nb / rows) + 1}">${NX.icon(NX.binFull ? "binfull" : "binempty", 40)}<span>Recycle Bin</span></button>` : "");
     const db = box.querySelector(".dbin"); if (db) { db.onclick = (e) => { e.stopPropagation(); NX.open("files", { path: "::trash" }); }; db.onkeydown = (e) => { if (e.key === "Enter") NX.open("files", { path: "::trash" }); }; db.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); menu(e.clientX, e.clientY, [["Open", () => NX.open("files", { path: "::trash" })], ["Empty Recycle Bin", async () => { if (!(await NX.ask(document.getElementById("desktop"), { title: "Empty the Recycle Bin?", text: "Everything in it will be deleted for good.", ok: "Empty it", danger: true }))) return; await NX.fs.emptyTrash(); NX.binCheck && NX.binCheck(); }]]); }; }
@@ -495,7 +495,7 @@
   function foldOpen(S, fid) {
     const fo = startFolders(NX.prefs()).find((x) => x.id === fid); if (!fo) return; const old = S.querySelector(".sm-fpanel"); if (old) old.remove();
     const all = visibleApps(), apps = fo.apps.filter((a) => all.includes(a));
-    const P = document.createElement("div"); P.className = "sm-fpanel"; P.innerHTML = `<div class="sm-fbox" role="dialog" aria-label="Folder"><input class="sm-fname" value="${NX.esc(fo.name)}" aria-label="Folder name" maxlength="40"><div class="sm-grid sm-fgrid">${apps.map((id) => `<button class="sm-tile" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 36)}<span>${NX.esc(NX.apps[id].name)}</span></button>`).join("")}</div><p class="sm-fhint">Right-click an app to take it out of the folder.</p></div>`;
+    const P = document.createElement("div"); P.className = "sm-fpanel"; P.dataset.fid = fid; P.innerHTML = `<div class="sm-fbox" role="dialog" aria-label="Folder"><input class="sm-fname" value="${NX.esc(fo.name)}" aria-label="Folder name" maxlength="40"><div class="sm-grid sm-fgrid">${apps.map((id) => `<button class="sm-tile" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 36)}<span>${NX.esc(NX.apps[id].name)}</span></button>`).join("")}</div><p class="sm-fhint">Right-click an app to take it out of the folder.</p></div>`;
     S.appendChild(P);
     const nm = P.querySelector(".sm-fname"), keep = () => { const v = nm.value.trim() || "Folder"; NX.setPref("startFolders", startFolders(NX.prefs()).map((x) => (x.id === fid ? { ...x, name: v } : x))); };
     nm.onchange = keep; nm.onkeydown = (e) => { if (e.key === "Enter") { keep(); nm.blur(); } e.stopPropagation(); };
@@ -528,7 +528,8 @@
   // recommended, Default three and three, More recommendations two rows of pinned apps and four of recommended
   const smRows = () => ({ pins: 4, recs: 2 })[NX.prefs().startLayout] || 3, smRecs = () => ({ pins: 2, recs: 8 })[NX.prefs().startLayout] || 6;
   const smPer = () => (matchMedia("(max-width:700px)").matches ? 4 : 6) * smRows();
-  function startDraw(q, view) {
+  function startDraw(q, view) { const P = !q && !view ? $("#start .sm-fpanel") : null, fid = P ? P.dataset.fid : ""; startAll(q, view); if (fid) foldOpen($("#start"), fid); } // (an open folder stays open when Start is drawn again)
+  function startAll(q, view) {
     const p = NX.prefs(), all = visibleApps(), me = NX.me;
     if (view === "all" && !q) return allAppsDraw(all, me);
     // everyday apps come first; your own order for the pinned apps wins over it (drag a tile onto another to move it there)
@@ -718,7 +719,7 @@
         box.querySelectorAll("[data-sact]").forEach((b) => (b.onclick = () => { closeFlyouts(); acts[+b.dataset.sact][3](); })); } }
     // 4.10.1: a question ("my wifi doesn't work", "no sound") shows Get Help's answers
     if (NX.help && /\s/.test(ql) && ql.length > 4 && NX.help.isQuestion(ql)) { const hs = NX.help.find(ql).slice(0, 2), web = box.querySelector("[data-web]");
-      if (hs.length && web) { web.insertAdjacentHTML("beforebegin", `<h4 class="sm-sub">Get Help</h4>` + hs.map((h) => `<button class="sm-res" data-shelp="${h.id}">${NX.icon("help", 28)}<span><b>${NX.esc(h.title)}</b><small>Steps to fix it</small></span></button>`).join(""));
+      if (hs.length && web) { web.insertAdjacentHTML("beforebegin", `<h4 class="sm-sub">Get Help</h4>` + hs.map((h) => `<button class="sm-res" data-shelp="${h.id}">${NX.icon("help", 28)}<span><b>${NX.esc(h.title)}</b><small>Get Help: steps to fix it</small></span></button>`).join(""));
         box.querySelectorAll("[data-shelp]").forEach((b) => (b.onclick = () => { closeFlyouts(); NX.open("help", { id: b.dataset.shelp }); })); } }
     // people in Contacts and notes in Nebulux Notes that match what you typed (4.8)
     if (ql.length >= 2) {
@@ -905,13 +906,13 @@
   // events: a reminder when one starts (checked every 15 seconds)
   let calSel = null;
   function eventsTick(now) {
-    if (!NX.me) return; const d = now || new Date();
-    const L = NX.data("events", []); let ch = false;
+    if (!NX.me) return NX.here(() => eventsTick(now)); const d = now || new Date(); // (also while the screen is locked)
+    const L = NX.data("events", []); let ch = false; const up = [];
     // each one when its reminder is due (when it starts, or minutes, hours or days ahead), also up to 10 minutes late (the computer was asleep)
     const day = (x) => x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"), ahead = (n) => (n >= 10080 ? "In a week: " : n >= 1440 ? "Tomorrow: " : n >= 60 ? "In 1 hour: " : "In " + n + " minutes: ");
     for (const e of L) { const r = e.remind == null ? (e.time ? 0 : -1) : +e.remind; if (r < 0 || (!e.repeat && e.told)) continue; const then = new Date(d.getTime() + r * 60000), on = day(then); if (e.repeat && NX.occursOn ? e.toldOn === on || !NX.occursOn(e, on) : e.date !== on) continue; const late = then - new Date(on + "T" + (e.time || "09:00")); if (late < 0 || late >= 600000) continue;
-      if (e.repeat) e.toldOn = on; else e.told = "1"; ch = true; NX.toast((r ? ahead(r) : e.time ? "Now: " : "Today: ") + e.title + (r && e.time ? ", " + NX.fmtTime(new Date(on + "T" + e.time)) : "") + (e.place ? " (" + e.place + ")" : "")); if (NX.beep) NX.beep(); }
-    if (ch) NX.setData("events", L);
+      if (e.repeat) e.toldOn = on; else e.told = "1"; ch = true; up.push({ kind: "Event", soft: true, quiet: !!NX.prefs().dnd, name: e.title, sub: (r ? ahead(r) : e.time ? "Now: " : "Today: ").replace(/: $/, "") + (e.time ? ", " + NX.fmtTime(new Date(on + "T" + e.time)) : "") + (e.place ? " (" + e.place + ")" : "") }); }
+    if (ch) NX.setData("events", L); for (const e of up) NX.alarms.ring(e, d); // a card that stays until you answer it
   }
   setInterval(() => eventsTick(), 15000);
   NX.eventsTick = eventsTick;
@@ -986,6 +987,7 @@
       if (key === "snip" && NX.snipArea) NX.snipArea();
       if (key === "tm") NX.open("taskmgr");
       if (key === "tview" && NX.taskView) NX.taskView(); if (key === "widgets" && NX.widgets) NX.widgets(); if (key === "clip" && NX.clip) NX.clip.toggle();
+      if (key === "bell" && !(NX.alarms && NX.alarms.focus())) $("#tb-clock").click(); // Nebulux + Shift + V: the alarm or reminder that's there has the keyboard; without one, the notification center
       if (key === "ai") NX.open("nebuluxai"); // Nebulux + C: Nebulux AI, like the Copilot key
       if (key === "tall") { const w = NX.topWin(); if (w && NX.stretchTall) NX.stretchTall(w.id); }
       if (/^snap-/.test(key)) { const w = NX.topWin(); if (w) NX.snap(w.id, key.slice(5)); }
@@ -1007,7 +1009,7 @@
     addEventListener("keydown", (e) => {
       const ch = e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.altKey && !e.metaKey ? e.key : "";
       if (!$("#lock").hidden && $("#lock").className === "locked") { if (ch) e.preventDefault(); reveal(ch); return; }
-      if (early !== null && !$("#lock").hidden) { if (ch) { e.preventDefault(); early += ch; } else if (e.key === "Backspace") early = early.slice(0, -1); return; }
+      if (early !== null && !$("#lock").hidden) { if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); early += e.key; } else if (e.key === "Backspace") { e.preventDefault(); early = early.slice(0, -1); } else if (e.key === "Enter") { e.preventDefault(); go = !!early; } return; }
       if (e.key === "Escape") { if (!$("#ctx").hidden && !$("#start").hidden) { $("#ctx").hidden = true; menuBack(); } else closeFlyouts(); } // (a menu over Start closes first)
       if (e.key === "Meta" || e.key === "OS") { winAlone = true; e.preventDefault(); return; }
       if (e.metaKey || e.getModifierState && e.getModifierState("OS")) winAlone = false;
@@ -1015,6 +1017,7 @@
       if (e.ctrlKey && !e.shiftKey && e.key === "Escape") { e.preventDefault(); toggleStart(true); }
       if (e.key === "PrintScreen" && e.altKey && e.shiftKey) { e.preventDefault(); winKeys("contrast"); }
       else if (e.key === "PrintScreen") { e.preventDefault(); winKeys("shot"); }
+      else if (e.metaKey && e.shiftKey && !e.ctrlKey && /^v$/i.test(e.key)) { e.preventDefault(); winKeys("bell"); }
       else if (e.metaKey && e.shiftKey && /^s$/i.test(e.key)) { e.preventDefault(); winKeys(NX.snipArea ? "snip" : "shot"); }
       else if (e.metaKey && !e.ctrlKey && !e.shiftKey && /^[edlwvainuxrpkc]$/i.test(e.key)) { e.preventDefault(); const k = { e: "files", d: "desk", l: "lock", w: "widgets", v: "clip", a: "qs", i: "settings", n: "notif", u: "access", x: "xmenu", r: "run", p: "project", k: "cast", c: "ai" }[e.key.toLowerCase()]; if (k !== "xmenu" && k !== "qs" && k !== "notif" && k !== "cast") closeFlyouts(); winKeys(k); }
       else if (e.metaKey && e.key === "Pause") { e.preventDefault(); winKeys("about"); }

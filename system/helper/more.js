@@ -776,6 +776,14 @@ module.exports = function more({ api, run, FAKE, event }) {
   api["POST /fake/idle"] = async (b) => { if (!FAKE) throw new Error("Not found"); fakeIdle = +b.ms || 0; return { ok: true }; };
   let fakeScreenOff = 0;
   api["POST /screen/off"] = async () => { if (FAKE) { fakeScreenOff++; return { ok: true, n: fakeScreenOff }; } await run("xset", ["dpms", "force", "off"], 4000); return { ok: true }; };
+  api["POST /screen/on"] = async () => { if (FAKE) { fakeScreenOn++; return { ok: true }; } await run("xset", ["dpms", "force", "on"], 4000); return { ok: true }; }; // (something rings)
+  let fakeScreenOn = 0, wakeAt = 0; api["GET /fake/screen-on"] = async () => { if (!FAKE) throw new Error("Not found"); return { n: fakeScreenOn, wakeAt }; };
+  // 5.1: the computer wakes up from sleep for the next alarm or timer: its own clock (RTC) is set to a little before it
+  api["POST /alarm/next"] = async (b) => {
+    const at = Math.floor(+b.at / 1000) || 0, now = Math.floor(Date.now() / 1000), t = at && at - now < 8 * 86400 ? Math.max(now + 5, at - 25) : 0; if (at < 0 || !Number.isFinite(at)) throw new Error("That isn't a time."); if (at && at <= now) return { ok: true, at: 0 };
+    if (FAKE) { wakeAt = t; return { ok: true, at: t }; }
+    const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-netfix", "wakeat", String(t)], 8000); return { ok: r.ok, at: r.ok ? t : 0 };
+  };
   api["GET /fake/screen-off"] = async () => { if (!FAKE) throw new Error("Not found"); return { n: fakeScreenOff }; };
   // the volume mixer (Settings > System > Sound): each app playing sound, with its own volume
   let fakeMix = [{ id: 7, name: "YouTube", vol: 80, muted: false }, { id: 9, name: "Media Player", vol: 55, muted: false }];

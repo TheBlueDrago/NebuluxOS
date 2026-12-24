@@ -253,6 +253,9 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   document.addEventListener("nx:signin", () => { const L = NX.restorePoints(); if (!L[0] || Date.now() - L[0].at > 20 * 3600e3) NX.makeRestorePoint("Made by itself"); });
   NX.data = (k, d) => (NX.me ? NX.dataOf(NX.me.id, k, d) : d);
   NX.setData = (k, v) => { if (NX.me) setPart(NX.me.id, k, v); };
+  // 5.1: a locked computer still belongs to the one who locked it: their alarms, timers and reminders go on. fn runs as them
+  // (true: the screen is locked); with nobody here it doesn't run
+  NX.here = (fn) => { if (NX.me) return fn(false); const id = NX.shell && NX.shell.heldBy ? NX.shell.heldBy() : null, u = id ? NX.users().find((x) => x.id === id) : null; if (!u) return undefined; NX.me = u; try { return fn(true); } finally { NX.me = null; } };
   NX.keepFor = (id, k, v) => setPart(id, k, v); // (for an account that isn't signed in right now)
   NX.me = null;
 })();

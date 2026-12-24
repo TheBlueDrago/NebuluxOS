@@ -600,6 +600,8 @@ process.on("unhandledRejection", (e) => console.error("Nebulux helper kept going
 if (!FAKE) setImmediate(() => { try { withPrints(String(fs.readFileSync(path.join(WWW, "index.html")))); } catch (e) { /* made when the page asks */ } }); // ready (and read from the drive) before the browser starts
 
 // waking up from sleep: the clock jumps ahead while the computer sleeps, so the OS is told and shows the lock screen
-let lastTick = Date.now();
-setInterval(() => { const now = Date.now(); if (now - lastTick > 30000) pushEvent({ resumed: Math.round((now - lastTick) / 1000) }); lastTick = now; }, 5000);
+// (5.1: counted by how long the computer has been on, sleep included, so the internet setting the clock right isn't taken for it)
+const upFor = () => { try { return parseFloat(fs.readFileSync("/proc/uptime", "utf8")) * 1000 || Date.now(); } catch (e) { return Date.now(); } };
+let lastTick = upFor();
+setInterval(() => { const now = upFor(); if (now - lastTick > 30000) pushEvent({ resumed: Math.round((now - lastTick) / 1000) }); lastTick = now; }, 5000);
 if (FAKE) api["POST /fake/resume"] = async () => { pushEvent({ resumed: 600 }); return { ok: true }; };

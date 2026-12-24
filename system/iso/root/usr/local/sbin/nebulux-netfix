@@ -7,6 +7,7 @@
 #   nebulux-netfix powerkey WHAT    what the power button does: suspend, poweroff or ignore
 #   nebulux-netfix lid WHAT         what closing a laptop's lid does: suspend, poweroff or ignore (4.10.0)
 #   nebulux-netfix timezone ZONE    the time zone, like America/Chicago
+#   nebulux-netfix wakeat SECONDS   wake the computer from sleep at this time (seconds since 1970; 0: never), for an alarm (5.1.0)
 #   nebulux-netfix timesync         ask the time server for the right time now (Settings > Time & language)
 set -u
 case "${1:-}" in
@@ -32,6 +33,12 @@ case "${1:-}" in
     case "$z" in *..*|/*) echo "not a time zone" >&2; exit 2 ;; esac
     echo "$z" | grep -Eq "^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$" && [ -f "/usr/share/zoneinfo/$z" ] || { echo "not a time zone" >&2; exit 2; }
     exec /usr/bin/timedatectl set-timezone "$z" ;;
+  wakeat)
+    t="${2:-}"; case "$t" in ''|*[!0-9]*) echo "a time in seconds, or 0" >&2; exit 2 ;; esac
+    a=/sys/class/rtc/rtc0/wakealarm; [ -w "$a" ] || { echo "this computer can't wake up by itself" >&2; exit 3; }
+    echo 0 > "$a" || exit 3; [ "$t" = 0 ] && exit 0
+    now=$(date +%s); d=$((t - now)); [ "$d" -ge 5 ] && [ "$d" -le 691200 ] || { echo "within 8 days" >&2; exit 2; }
+    echo "+$d" > "$a" ;;
   timesync) /usr/bin/timedatectl set-ntp true; exec /usr/bin/systemctl restart systemd-timesyncd ;;
-  *) echo "usage: nebulux-netfix unblock|ideapad|reload DRIVER|restart-nm|powerkey WHAT|lid WHAT|timezone ZONE|timesync" >&2; exit 2 ;;
+  *) echo "usage: nebulux-netfix unblock|ideapad|reload DRIVER|restart-nm|powerkey WHAT|lid WHAT|timezone ZONE|wakeat SECONDS|timesync" >&2; exit 2 ;;
 esac
