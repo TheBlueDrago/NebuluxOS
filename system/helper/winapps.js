@@ -25,7 +25,7 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
   const DATA = path.join(HOME, ".var", "app", WINE, "data"), MENU = path.join(DATA, "applications", "wine");
   let fake = { ready: false, opened: [], programs: [] }, updating = null, updated = 0;
   const ready = async () => (FAKE ? fake.ready : (await nativeList()).includes(WINE));
-  const freeSpace = async () => { if (FAKE) return 19.5e9; const r = await run("df", ["-B1", "--output=avail", HOME], 4000); return +(r.out.trim().split("\n")[1] || 0); };
+  const freeSpace = async () => { if (FAKE) return 19.5e9; try { const s = await fs.promises.statfs(HOME); return s.bavail * s.bsize; } catch (e) { const r = await run("df", ["-B1", "--output=avail", HOME], 8000); return +(r.out.trim().split("\n")[1] || 0); } };
   // the newest stable Wine: Flathub keeps one for each yearly set of shared parts ("stable-26.08")
   async function branch() {
     const r = await run("flatpak", ["remote-ls", "--user", "flathub", "--app", "--columns=application,branch"], 60000);
@@ -114,7 +114,7 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
   api["POST /native/update"] = async () => { await update(); return { updating: true }; };
   if (!FAKE) setInterval(async () => {
     try { if (updating || Date.now() - last() < 20 * 3600000) return; const L = await nativeList(); if (!L.length) return; if (Object.values(jobs()).some((j) => j.state === "installing")) return;
-      const n = await run("nmcli", ["-t", "-f", "GENERAL.METERED", "device", "show"], 4000); if (/:yes/.test(n.out)) return; // not over a phone hotspot or another limited connection
+      const n = await run("nmcli", ["-t", "-f", "GENERAL.METERED", "device", "show"], 8000); if (n.lost || /:yes/.test(n.out)) return; // not over a phone hotspot or another limited connection
       update(); } catch (e) { /* next time */ }
   }, 15 * 60000).unref();
   return {};

@@ -17,7 +17,7 @@ module.exports = ({ api, run, FAKE, HOME }) => {
   // which connection is in use (Wi-Fi first, then a cable)
   async function active() {
     if (FAKE) return { name: fake.name, uuid: "fake-uuid", kind: "wifi", dev: "wlp2s0" };
-    const r = await run("nmcli", ["-t", "-f", "NAME,UUID,TYPE,DEVICE", "connection", "show", "--active"], 6000);
+    const r = await run("nmcli", ["-t", "-f", "NAME,UUID,TYPE,DEVICE", "connection", "show", "--active"], 8000); if (r.lost) throw new Error("The network didn't answer in time. Try again in a moment."); // (that isn't "not connected")
     const L = r.out.split("\n").map(split).filter((x) => x[1] && (x[2] === "802-11-wireless" || x[2] === "802-3-ethernet"));
     const c = L.find((x) => x[2] === "802-11-wireless") || L[0]; if (!c) return null;
     return { name: c[0], uuid: c[1], kind: c[2] === "802-11-wireless" ? "wifi" : "ethernet", dev: c[3] };
@@ -93,7 +93,7 @@ module.exports = ({ api, run, FAKE, HOME }) => {
   api["GET /netconn/metered"] = async () => {
     if (FAKE) return { metered: fake.metered };
     const c = await active(); if (!c) return { metered: false };
-    const r = await run("nmcli", ["-g", "connection.metered", "connection", "show", "uuid", c.uuid], 4000);
+    const r = await run("nmcli", ["-g", "connection.metered", "connection", "show", "uuid", c.uuid], 8000); if (r.lost) throw new Error("The network didn't answer in time.");
     return { metered: (r.out || "").trim() === "yes" };
   };
   // tests: pretend some data went through

@@ -5,7 +5,7 @@ module.exports = ({ api, run, FAKE }) => {
   const fake = { id: "src:mic", volume: 80, muted: false, usb: false };
   async function state() {
     if (FAKE) return { inputs: [{ id: "src:mic", label: "Microphone", active: fake.id === "src:mic" }].concat(fake.usb ? [{ id: "src:usb", label: "USB headset microphone", active: fake.id === "src:usb" }] : []), volume: fake.volume, muted: fake.muted };
-    const L = await run("pactl", ["list", "sources"], 6000); if (!L.ok) return { inputs: [], volume: 0, muted: false };
+    const L = await run("pactl", ["list", "sources"], 6000); if (L.lost) throw new Error("The sound didn't answer in time. Try again in a moment."); if (!L.ok) return { inputs: [], volume: 0, muted: false };
     const def = (await run("pactl", ["get-default-source"], 4000)).out.trim(), inputs = [];
     for (const blk of L.out.split(/\n(?=Source #)/)) {
       const n = (/\n\s*Name: (.+)/.exec(blk) || [])[1], d = (/\n\s*Description: (.+)/.exec(blk) || [])[1];

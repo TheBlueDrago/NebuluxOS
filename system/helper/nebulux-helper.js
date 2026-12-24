@@ -41,7 +41,7 @@ function run(cmd, args, timeout) {
   if (process.env.NX_TRACE === "2") console.log(Date.now() % 1e6, "run", cmd, (args || []).join(" ").slice(0, 160)); // (only the tests ask for it)
   return new Promise((resolve) => {
     execFile(cmd, args, { timeout: timeout || 15000, maxBuffer: 1 << 20, env: Object.assign({}, process.env, { LC_ALL: "C" }) }, (err, stdout, stderr) => {
-      resolve({ ok: !err, out: String(stdout || ""), err: String(stderr || (err && err.message) || ""), lost: !!err && (err.killed || typeof err.code === "string") }); // (lost: it had no time to answer, or it couldn't start, so its answer isn't "no")
+      resolve({ ok: !err, out: String(stdout || ""), err: String(stderr || (err && err.message) || ""), lost: !!err && (!!err.killed || (typeof err.code === "string" && err.code !== "ENOENT")) }); // (lost: it had no time to answer, or no memory to start, so its answer isn't "no". ENOENT: that program isn't here at all)
     });
   });
 }
@@ -77,11 +77,11 @@ const api = {
   },
   async "GET /wifi"() {
     if (FAKE) return { on: fake.wifiOn, device: true, connected: fake.wifiOn ? fake.conn : null, networks: fake.wifiOn ? fake.nets.map((n) => Object.assign({ active: n.ssid === fake.conn }, n)) : [] };
-    const radio = await run("nmcli", ["-t", "radio", "wifi"]);
+    const late = () => { throw new Error("Wi-Fi didn't answer in time. Try again in a moment."); }, radio = await run("nmcli", ["-t", "radio", "wifi"]); if (radio.lost) late();
     if (!radio.ok) return { on: false, device: false, connected: null, networks: [], error: "Wi-Fi control isn't available on this computer." };
     const hw = (await run("nmcli", ["-t", "-f", "WIFI-HW", "general"])).out.trim();
     const on = radio.out.trim() === "enabled";
-    const dev = await run("nmcli", ["-t", "-f", "TYPE", "device"]);
+    const dev = await run("nmcli", ["-t", "-f", "TYPE", "device"]); if (dev.lost) late();
     const hasWifi = dev.out.split("\n").some((l) => l.trim() === "wifi");
     if (!hasWifi) {
       const c = await chip("wifi");
@@ -89,7 +89,7 @@ const api = {
     }
     if (/disabled|missing/i.test(hw) && !on) return { on, device: true, connected: null, networks: [], error: "Wi-Fi is switched off on the computer itself. Press its Wi-Fi or airplane key (or slide its Wi-Fi switch), then turn Wi-Fi on here. No such key or switch? Use Troubleshoot below and press Try to fix." };
     if (!on) return { on, device: true, connected: null, networks: [] };
-    const list = await run("nmcli", ["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "auto"], 20000);
+    const list = await run("nmcli", ["-t", "-f", "IN-USE,SSID,SIGNAL,SECURITY", "device", "wifi", "list", "--rescan", "auto"], 20000); if (list.lost) late();
     const seen = new Map();
     for (const line of list.out.split("\n")) {
       if (!line.trim()) continue; const [use, ssid, signal, sec] = nmSplit(line);
@@ -210,7 +210,7 @@ const api = {
   },
   async "GET /net"() {
     if (FAKE) return { online: true, kind: fake.conn ? "wifi" : "ethernet", name: fake.conn || "Wired" };
-    const r = await run("nmcli", ["-t", "-f", "TYPE,STATE,CONNECTION", "device"]);
+    const r = await run("nmcli", ["-t", "-f", "TYPE,STATE,CONNECTION", "device"]); if (r.lost) throw new Error("The network didn't answer in time."); // (that isn't "offline")
     for (const line of r.out.split("\n")) { const [t, s, c] = nmSplit(line); if ((t === "ethernet" || t === "wifi") && s === "connected") return { online: true, kind: t, name: c || (t === "wifi" ? "Wi-Fi" : "Wired") }; }
     return { online: false, kind: null, name: null };
   },

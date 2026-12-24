@@ -44,7 +44,7 @@ module.exports = ({ api, run, pushEvent, FAKE }) => {
   let stuckT = 0; const sec = () => { if (!on) return; clearTimeout(stuckT); const t0 = Date.now(); stuckT = setTimeout(() => { if (hereAt < t0 && !goneAt && Date.now() >= offUntil) restart("stuck").catch(() => {}); }, T.stuck); };
   api["POST /here"] = async () => { hereAt = Date.now(); return { ok: true }; };
 
-  if (FAKE) api["POST /fake/guard"] = async (b) => { if (b.on != null) on = !!b.on; if (b.ms) { T.dead = +b.ms; T.stuck = Math.min(8000, +b.ms); } if (b.age != null) fakeAge = +b.age; if (b.sec) { pushEvent({ key: "sec" }); sec(); } if (b.reset) { again = []; crash = null; fakeKills = 0; goneAt = askedAt = offUntil = 0; } return { kills: fakeKills, gone: !!goneAt, again: again.length }; };
+  if (FAKE) api["POST /fake/guard"] = async (b) => { if (b.on != null) on = !!b.on; if (b.ms) { T.dead = +b.ms; T.stuck = Math.min(8000, +b.ms); } if (b.age !== undefined) fakeAge = b.age === null ? null : +b.age; /* (null: no answer in time) */ if (b.sec) { pushEvent({ key: "sec" }); sec(); } if (b.reset) { again = []; crash = null; fakeKills = 0; goneAt = askedAt = offUntil = 0; } return { kills: fakeKills, gone: !!goneAt, again: again.length }; };
   return {
     join() { goneAt = 0; }, left(n) { if (!n) goneAt = Date.now(); }, asked() { askedAt = Date.now(); }, sec,
     off(ms) { offUntil = Date.now() + ms; }, // the computer is turning off or going to sleep

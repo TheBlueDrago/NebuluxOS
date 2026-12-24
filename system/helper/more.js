@@ -307,7 +307,7 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     await walk(root, 0); return { entries: out, more: out.length >= 200 };
   };
   api["POST /files/info"] = async (b) => { const p = safe(b.path); const e = entry(path.dirname(p), path.basename(p)); return Object.assign(e, { free: diskFree(p) }); };
-  function diskFree(p) { try { const s = fs.statfsSync(p); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize }; } catch (e) { return null; } }
+  function diskFree(p) { try { const s = fs.statfsSync(p); return { free: s.bavail * s.bsize, total: s.blocks * s.bsize, used: (s.blocks - s.bfree) * s.bsize }; } catch (e) { return null; } }
 
   // ---------- raw files (pictures, music and videos play straight from here) ----------
   // Served with a sandbox policy, and web pages are shown as plain text, so a file can never run as part of the OS.
@@ -598,14 +598,16 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   const secondIds = pageFind("second", "Nebulux OS second screen"), popIds = pageFind("pop", "Nebulux OS messages"), oskIds = pageFind("osk", "Nebulux OS keyboard");
   const pageIds = () => xfind("--name", "^Nebulux OS (second screen|messages|keyboard)$");
   const shellIds = async (vis) => { const all = await xfind(...(vis ? ["--onlyvisible"] : []), "--class", "NebuluxShell"), two = all.length > 1 ? await pageIds() : []; return all.filter((x) => !two.includes(x) && !wins.isPage(x)); }; // (a page that's still loading has no title yet)
-  const geo = async () => { const on = parseXrandr((await run("xrandr", ["--current"], 6000)).out || "").outs.filter((o) => o.connected && o.active), main = on.find((o) => o.primary) || on[0]; return { main, ext: on.find((o) => o !== main && main && (o.x !== main.x || o.y !== main.y)) }; };
+  // (5.1: the display says it itself, xlink.js; xrandr only when it can't)
+  const live = async () => { const M = await wins.monitors(); return M && M.length ? M : parseXrandr((await run("xrandr", ["--current"], 6000)).out || "").outs.filter((o) => o.connected && o.active); };
+  const geo = async () => { const on = await live(), main = on.find((o) => o.primary) || on[0]; return { main, ext: on.find((o) => o !== main && main && (o.x !== main.x || o.y !== main.y)) }; };
   const place = async (id, o, full) => {
     // While both screens are used, the window manager must not count these two as full screen (it would put them in front
     // of the apps whenever the other screen is in use): so without that mark, and one pixel taller than the screen.
     await run("wmctrl", ["-i", "-r", "0x" + (+id).toString(16), "-b", (full ? "add" : "remove") + ",fullscreen"], 4000);
     await run("wmctrl", ["-i", "-r", "0x" + (+id).toString(16), "-e", "1," + [o.x, o.y, o.w, o.h + (full ? 0 : 1)].join(",")], 4000);
   };
-  const screens = async () => parseXrandr((await run("xrandr", ["--current"], 6000)).out || "").outs.filter((o) => o.connected && o.active).filter((o, i, L) => L.findIndex((x) => x.x === o.x && x.y === o.y) === i);
+  const screens = async () => (await live()).filter((o, i, L) => L.findIndex((x) => x.x === o.x && x.y === o.y) === i);
   // the same while app windows sit side by side (wins.js)
   const loosen = async (on) => { const { main, ext } = await geo(); if (!main || (!on && ext)) return; let L = await shellIds(true); if (!L.length) L = await shellIds(); for (const id of L) await place(id, main, !on); };
   async function fitBrowser() {
@@ -771,7 +773,7 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   async function audio() {
     if (FAKE) return { outputs: [{ id: "sink:speakers", label: "Speakers", active: fakeAudio === "speakers" }].concat(fakeDisp.tv ? [{ id: "sink:hdmi", label: "TV (HDMI)", active: fakeAudio === "hdmi" }] : []) };
     const sinks = await run("pactl", ["list", "sinks"], 6000), def = (await run("pactl", ["get-default-sink"], 4000)).out.trim(), cards = await run("pactl", ["list", "cards"], 6000);
-    if (!sinks.ok) return { outputs: [] };
+    if (sinks.lost || cards.lost) throw new Error("The sound didn't answer in time. Try again in a moment."); if (!sinks.ok) return { outputs: [] };
     const outs = [];
     for (const blk of sinks.out.split(/\n(?=Sink #)/)) { const n = /\n\s*Name: (.+)/.exec(blk), d = /\n\s*Description: (.+)/.exec(blk); if (n) outs.push({ id: "sink:" + n[1].trim(), label: (d ? d[1] : n[1]).trim().replace(/^Built-in Audio /, ""), active: n[1].trim() === def }); }
     // HDMI sound that needs the card switched to it (common on laptops)
@@ -800,6 +802,7 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     if (FAKE) return { ms: fakeIdle, sound: false };
     const r = await run("xprintidle", [], 3000), ms = r.ok ? +r.out.trim() || 0 : 0;
     const s = await run("pactl", ["list", "sink-inputs"], 4000), sound = /Corked: no/.test(s.out || "");
+    if (r.lost || s.lost) throw new Error("The computer didn't answer in time."); // (5.1: it never sleeps on a guess: you may be working in an app, or listening to music)
     return { ms, sound, known: r.ok };
   };
   api["POST /fake/idle"] = async (b) => { if (!FAKE) throw new Error("Not found"); fakeIdle = +b.ms || 0; return { ok: true }; };
@@ -931,7 +934,7 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     let rx = 0, tx = 0;
     if (FAKE) { fakeNet += 40000 + Math.round(Math.random() * 90000); rx = fakeNet; tx = Math.round(fakeNet / 6); }
     else try { for (const l of fs.readFileSync("/proc/net/dev", "utf8").split("\n").slice(2)) { const m = /^\s*([^:]+):\s*(\d+)(?:\s+\d+){7}\s+(\d+)/.exec(l); if (m && m[1].trim() !== "lo") { rx += +m[2]; tx += +m[3]; } } } catch (e) { /* not Linux */ }
-    if (Date.now() - diskAt > 15000) { diskAt = Date.now(); if (FAKE) disk = { total: 28.6e9, free: fakeFull ? 0.6e9 : 19.5e9 }; else { const df = await run("df", ["-B1", "--output=size,avail", HOME], 4000); const n = (df.out.trim().split("\n")[1] || "").trim().split(/\s+/).map(Number); if (n[0]) disk = { total: n[0], free: n[1] || 0 }; } }
+    if (Date.now() - diskAt > 15000) { diskAt = Date.now(); if (FAKE) disk = { total: 28.6e9, free: fakeFull ? 0.6e9 : 19.5e9 }; else disk = diskFree(HOME) || disk; }
     return { cpu, cores: now.length, model: ((os.cpus()[0] || {}).model || "").replace(/\s+/g, " ").trim(), memTotal: os.totalmem(), memUsed: os.totalmem() - avail, uptime: Math.round(os.uptime()), rx, tx, disk };
   };
   let fakeNet = 0, diskAt = 0, disk = null;
@@ -1105,7 +1108,9 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   const FLATHUB = "https://dl.flathub.org/repo/flathub.flatpakrepo";
   let jobs = {}, fakeNative = new Set(), fakeRunning = new Set(), fakeWebApps = [];
   if (FAKE) api["GET /fake/webapps"] = async () => ({ opened: fakeWebApps });
-  const nativeList = async () => FAKE ? [...fakeNative] : (await run("flatpak", ["list", "--user", "--app", "--columns=application"], 15000)).out.split("\n").map((x) => x.trim()).filter(okApp);
+  // (5.1: from the folder where Flatpak keeps them, without starting flatpak: that's slow while the USB is busy, and without an answer in
+  // time it looked as if you had uninstalled every app)
+  const nativeList = async () => { if (FAKE) return [...fakeNative]; const D = path.join(HOME, ".local", "share", "flatpak", "app"); let L; try { L = fs.readdirSync(D); } catch (e) { return []; } return L.filter((a) => okApp(a) && fs.existsSync(path.join(D, a, "current", "active"))).sort(); };
   api["GET /native"] = async () => ({ available: FAKE || fs.existsSync("/usr/bin/flatpak"), installed: await nativeList(), jobs });
   // branch: asks which one to take, for apps that Flathub has in more than one (Wine)
   const installApp = async (app, branch) => { const b = { app };
@@ -1320,12 +1325,13 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     if (FAKE) return { persistent: true, total: 28.6e9, used: 9.1e9, free: 19.5e9, folders: [["Documents", 2.4e8], ["Downloads", 1.9e9], ["Pictures", 4.1e8], ["Music", 0], ["Videos", 1.2e9], ["Desktop", 2e6]], apps: 3.3e9, trash: 5.2e7, cache: fakeCache };
     const persist = fs.existsSync("/run/live/persistence") && fs.readdirSync("/run/live/persistence").length > 0;
     // where your changes are kept: the USB's persistent space, or memory when it doesn't save changes
-    const df = await run("df", ["-B1", "--output=size,used,avail", HOME], 4000);
-    const n = (df.out.trim().split("\n")[1] || "").trim().split(/\s+/).map(Number);
-    const du = async (p) => { const r = await run("du", ["-sb", p], 8000); return +(r.out.split(/\s/)[0]) || 0; };
-    const folders = []; for (const f of FOLDERS) folders.push([f, await du(path.join(HOME, f))]);
-    let cache = 0; for (const d of await cacheDirs()) cache += await du(d);
-    return { persistent: persist, total: n[0] || 0, used: n[1] || 0, free: n[2] || 0, folders, apps: await du(path.join(HOME, ".local", "share", "flatpak")), trash: await du(TRASH), cache };
+    const df = diskFree(HOME) || { total: 0, used: 0, free: 0 }, slow = [];
+    // (5.1: a big folder on a slow USB takes a while to count the first time. It gets longer, and what couldn't be counted is named: it
+    // looked empty before)
+    const du = async (name, ...ps) => { if (!ps.length) return 0; const r = await run("du", ["-scb", "--", ...ps], 30000); if (r.lost) { slow.push(name); return 0; } return +((r.out.trim().split("\n").pop() || "").split(/\s/)[0]) || 0; };
+    const folders = []; for (const f of FOLDERS) folders.push([f, await du(f, path.join(HOME, f))]);
+    const cache = await du("Temporary files", ...(await cacheDirs())), apps = await du("Apps from the Nebulux Store", path.join(HOME, ".local", "share", "flatpak")), trash = await du("Recycle Bin", TRASH);
+    return { persistent: persist, total: df.total, used: df.used, free: df.free, folders, apps, trash, cache, slow };
   };
   // 5.0.2, like Windows' Cleanup recommendations: the biggest files in your folders, and downloads nobody has changed
   // for 30 days. Hidden (dot) folders are left out; it stops after 100,000 items or 12 seconds and says so.
@@ -1380,11 +1386,10 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   };
   api["POST /storage/clean"] = async () => {
     if (FAKE) { const freed = fakeCache; fakeCache = 0; return { ok: true, freed }; }
-    const dfFree = async () => +(((await run("df", ["-B1", "--output=avail", HOME], 4000)).out.trim().split("\n")[1]) || 0);
-    const before = await dfFree();
+    const dfFree = () => (diskFree(HOME) || { free: 0 }).free, before = dfFree();
     for (const d of await cacheDirs()) { try { fs.rmSync(d, { recursive: true, force: true }); } catch (e) { /* in use: skip it */ } }
     await run("flatpak", ["uninstall", "--user", "--unused", "-y", "--noninteractive"], 120000);
-    return { ok: true, freed: Math.max(0, (await dfFree()) - before) };
+    return { ok: true, freed: Math.max(0, dfFree() - before) };
   };
 
   // ---------- display scale: how big everything is (100% to 200%); the screen starts again to change it ----------

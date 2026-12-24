@@ -11,12 +11,20 @@ const FIXED = { WM_CLIENT_MACHINE: 36, WM_NAME: 39, WM_CLASS: 67, WM_TRANSIENT_F
 const KIND = { _NET_CLIENT_LIST_STACKING: "WINDOW", _NET_ACTIVE_WINDOW: "WINDOW", WM_TRANSIENT_FOR: "WINDOW", _NET_CURRENT_DESKTOP: "CARDINAL", _NET_FRAME_EXTENTS: "CARDINAL", _GTK_FRAME_EXTENTS: "CARDINAL", _NET_WM_USER_TIME: "CARDINAL", _NET_WM_STATE: "ATOM", WM_CLASS: "STRING" };
 const STATES = ["HIDDEN", "MAXIMIZED_VERT", "MAXIMIZED_HORZ", "FULLSCREEN", "ABOVE", "BELOW", "SKIP_TASKBAR", "SKIP_PAGER", "STICKY", "SHADED", "MODAL", "DEMANDS_ATTENTION", "FOCUSED"].map((s) => "_NET_WM_STATE_" + s);
 // the names this needs from the display (xlink.js asks for them when it starts)
-const NAMES = ["_NET_WM_DESKTOP", "_NET_WM_NAME", "_NET_CURRENT_DESKTOP", "_NET_NUMBER_OF_DESKTOPS", "_NET_CLOSE_WINDOW", "_GTK_FRAME_EXTENTS", "WM_CHANGE_STATE", "CLIPBOARD", ...STATES];
+const NAMES = ["_NET_WM_DESKTOP", "_NET_WM_NAME", "_NET_CURRENT_DESKTOP", "_NET_NUMBER_OF_DESKTOPS", "_NET_CLOSE_WINDOW", "_GTK_FRAME_EXTENTS", "WM_CHANGE_STATE", "CLIPBOARD", "COMPOUND_TEXT", ...STATES];
+
+// the title of an old program (COMPOUND_TEXT): letters as they are, parts in UTF-8 too, and "?" for each sign of another old set
+const compound = (b) => { let s = "", i = 0, g0 = 1, g1 = 1; while (i < b.length) { const c = b[i];
+  if (c !== 27) { const n = c > 160 ? g1 : c > 32 && c < 127 ? g0 : 1; s += n > 1 ? "?" : String.fromCharCode(c); i += n; continue; }
+  let j = i + 1; while (b[j] > 31 && b[j] < 48) j++; const how = b.toString("latin1", i + 1, j), end = j + 1;
+  if (how === "%" && b[j] === 71) { let e = b.indexOf("\x1b%@", end, "latin1"); if (e < 0) e = b.length; s += b.toString("utf8", end, e); i = e + 3; }
+  else if (how === "%/") { s += "?"; i = end + 2 + ((b[end] & 127) << 7) + (b[end + 1] & 127); }
+  else { if (how[0] === "$") { if (/[)-]/.test(how)) g1 = 2; else g0 = 2; } else if (how === "(") g0 = 1; else if (how === ")" || how === "-") g1 = 1; i = end; } } return s; };
 
 module.exports = (link) => {
   const wait = (ms) => new Promise((ok) => setTimeout(ok, ms)), said = (out) => ({ ok: true, out, err: "" }), GONE = { ok: false, out: "", err: "BadWindow" };
   const idOf = (s) => { const n = /^(0x[0-9a-f]+|\d+)$/i.test(String(s)) ? Number(s) : 0; return n > 0 && n < 4294967296 ? n : 0; }, whole = (L) => L.every((n) => Number.isFinite(n));
-  const text = (p) => (!p || !p.b ? "" : p.b.toString(p.t === 31 ? "latin1" : "utf8")), atom = (x, n) => FIXED[n] || x.A[n] || 0;
+  const text = (p) => (!p || !p.b ? "" : p.t && p.t === link.atom("COMPOUND_TEXT") ? compound(p.b) : p.b.toString(p.t === 31 ? "latin1" : "utf8")), atom = (x, n) => FIXED[n] || x.A[n] || 0;
   // no answer in time: then nothing is known, and the program itself has to say it
   const sure = (v) => { if (v === false) throw new Error("no answer"); return v; };
   // the way wmctrl -lx says it: number, desktop, class, computer, title
@@ -83,4 +91,4 @@ module.exports = (link) => {
     try { const r = await DO[cmd](x, (args || []).map(String), ms); if (r && !link.raw()) return null; /* (the link was cut meanwhile) */ if (r && process.env.NX_TRACE === "2") console.log(Date.now() % 1e6, "link", cmd, (args || []).join(" ").slice(0, 160)); return r; } catch (e) { return null; }
   };
 };
-module.exports.NAMES = NAMES;
+module.exports.NAMES = NAMES; module.exports.compound = compound;
