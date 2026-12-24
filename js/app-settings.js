@@ -211,7 +211,7 @@
         if (hs.length < 3) return;
         on.insertAdjacentHTML("afterend", `<div class="s-pts" role="group" aria-label="On this page">${hs.map((h, i) => `<button class="s-pt" data-sec="${i}">${NX.esc(h.textContent.trim())}</button>`).join("")}</div>`);
         const subs = [...body.querySelectorAll(".s-side .s-pt")];
-        subs.forEach((b) => (b.onclick = () => { const h = hs[+b.dataset.sec]; if (!h) return; main.scrollTop += h.getBoundingClientRect().top - main.getBoundingClientRect().top - 12; spy(); }));
+        subs.forEach((b) => (b.onclick = () => { const h = hs[+b.dataset.sec]; if (!h) return; toTop(h, main); spy(); hold(h, toTop); }));
         let raf = 0;
         const spy = () => { raf = 0; const top = main.getBoundingClientRect().top; let cur = 0; hs.forEach((h, i) => { if (h.getBoundingClientRect().top - top <= 96) cur = i; }); if (main.scrollTop + main.clientHeight >= main.scrollHeight - 4) cur = hs.length - 1; subs.forEach((b, i) => b.classList.toggle("on", i === cur)); };
         main.addEventListener("scroll", () => { if (!raf) raf = requestAnimationFrame(spy); }, { passive: true }); spy();
@@ -968,23 +968,41 @@
           if (pr) pr.onclick = async () => { pr.disabled = true; try { await NX.removePin(NX.me.id, body.querySelector("#s-pinpw").value); NX.toast("Your PIN is removed."); draw(); } catch (e) { pm.textContent = e.message + " (type your password above to remove the PIN)"; pr.disabled = false; } }; }
         body.querySelectorAll("[data-rmuser]").forEach((b) => (b.onclick = () => { if (b.dataset.sure) { NX.removeUser(b.dataset.rmuser); draw(); NX.toast("Account removed."); } else { b.dataset.sure = 1; b.textContent = "Remove for good?"; b.classList.add("danger"); } }));
       }
+      // 5.0.9: what you picked stays where you can see it while the page is still filling in (the screens and the sound devices come a
+      // moment later, and pushed it out of view), until you scroll, click or type yourself. again: finds it when the page is drawn anew
+      const toTop = (h, m) => { const d = h.getBoundingClientRect().top - m.getBoundingClientRect().top - 12; if (Math.abs(d) > 1) m.scrollTop += d; };
+      const inView = (r, m) => { const a = r.getBoundingClientRect(), z = m.getBoundingClientRect(); if (a.top < z.top || a.bottom > z.bottom) r.scrollIntoView({ block: "center" }); };
+      let letGo = null;
+      const hold = (el, put, again) => {
+        if (letGo) letGo(); const pg = page, t0 = Date.now(), evs = ["wheel", "touchstart", "pointerdown", "keydown"]; let at = null; // (at: the page as it was a moment ago, its height and where it was scrolled to)
+        const off = () => { clearInterval(iv); evs.forEach((x) => removeEventListener(x, off, true)); if (letGo === off) letGo = null; };
+        const look = () => {
+          const m = body.querySelector(".s-main"); if (!m || !body.isConnected || page !== pg || Date.now() - t0 > 2600) return off();
+          if (at && at.m === m && at.h === m.scrollHeight && Math.abs(at.y - m.scrollTop) > 1) return off(); // (something else scrolled it: leave it there)
+          if (!m.contains(el)) el = (again && again(m)) || el; if (m.contains(el)) put(el, m); at = { m, h: m.scrollHeight, y: m.scrollTop };
+        };
+        const iv = setInterval(look, 100); evs.forEach((x) => addEventListener(x, off, { capture: true, passive: true })); letGo = off; look();
+      };
+      const glow = (r) => { r.scrollIntoView({ block: "center" }); r.classList.remove("s-found"); void r.offsetWidth; r.classList.add("s-found"); setTimeout(() => r.classList.remove("s-found"), 2600); };
+      const light = (r, find) => {
+        glow(r); const c = r.querySelector("input, select, button"); if (c) try { c.focus({ preventScroll: true }); } catch (e) { /* fine */ }
+        hold(r, inView, (m) => { const n = find(m); if (n) glow(n); return n; });
+      };
       // a search from Start or Quick Search: open the page and point at the setting that matched, like Windows
       const flashFind = (q0) => {
-        const q1 = String(q0 || "").toLowerCase().trim(); if (!q1) return;
-        const rows = [...body.querySelectorAll(".s-main .s-row, .s-main .s-card")], words = q1.split(/ +/);
-        const hit = rows.find((r) => r.textContent.toLowerCase().includes(q1)) || rows.find((r) => words.every((w) => r.textContent.toLowerCase().includes(w))) || rows.find((r) => words.some((w) => w.length > 3 && r.textContent.toLowerCase().includes(w)));
-        if (!hit) return; hit.scrollIntoView({ block: "center" }); hit.classList.remove("s-found"); void hit.offsetWidth; hit.classList.add("s-found"); setTimeout(() => hit.classList.remove("s-found"), 2600);
-        const c = hit.querySelector("input, select, button"); if (c) try { c.focus({ preventScroll: true }); } catch (e) { /* fine */ }
+        const q1 = String(q0 || "").toLowerCase().trim(); if (!q1) return; const words = q1.split(/ +/), has = (r, w) => r.textContent.toLowerCase().includes(w);
+        const find = () => { const rows = [...body.querySelectorAll(".s-main .s-row, .s-main .s-card")]; return rows.find((r) => has(r, q1)) || rows.find((r) => words.every((w) => has(r, w))) || rows.find((r) => words.some((w) => w.length > 3 && has(r, w))); };
+        const hit = find(); if (hit) light(hit, find);
       };
       // a setting picked from the matches: that exact setting, by its name (or the part of the page with that name)
       const flashRow = (r, tries = 0) => {
-        const m = body.querySelector(".s-main"); if (!m) return; const same = (el) => el && el.textContent.trim().replace(/\s+/g, " ") === r.title;
-        const hit = [...m.querySelectorAll(".s-row")].find((x) => same(x.querySelector(".s-rt b"))) || [...m.querySelectorAll(".s-card > .s-rt")].map((x) => x.parentElement).find((x) => same(x.querySelector(".s-rt b")))
+        const same = (el) => el && el.textContent.trim().replace(/\s+/g, " ") === r.title;
+        const find = (m) => [...m.querySelectorAll(".s-row")].find((x) => same(x.querySelector(".s-rt b"))) || [...m.querySelectorAll(".s-card > .s-rt")].map((x) => x.parentElement).find((x) => same(x.querySelector(".s-rt b")))
           || [...m.querySelectorAll(".s-hwt")].map((x) => x.closest(".s-card") || x).find((x) => same(x.querySelector(".s-hwt b"))) || [...m.querySelectorAll(".s-microw")].find((x) => same(x.querySelector("span")) || same(x.querySelector("button"))) || ((b) => b && b.closest(".s-card"))([...m.querySelectorAll(".s-card > button.btn")].find(same)) || [...m.querySelectorAll("h3")].find(same);
+        const m = body.querySelector(".s-main"); if (!m) return; const hit = find(m);
         if (!hit) { if (tries < 12 && page === r.page) setTimeout(() => flashRow(r, tries + 1), 150); else flashFind(r.title); return; } // a setting that is still being filled in gets a moment
-        if (hit.tagName === "H3") { m.scrollTop += hit.getBoundingClientRect().top - m.getBoundingClientRect().top - 12; return; } // a part of the page: it goes to the top
-        hit.scrollIntoView({ block: "center" }); hit.classList.remove("s-found"); void hit.offsetWidth; hit.classList.add("s-found"); setTimeout(() => hit.classList.remove("s-found"), 2600);
-        const c = hit.querySelector && hit.querySelector("input, select, button"); if (c) try { c.focus({ preventScroll: true }); } catch (e) { /* fine */ }
+        if (hit.tagName === "H3") return hold(hit, toTop, find); // a part of the page: it goes to the top
+        light(hit, find);
       };
       win.onopts = (o) => { if (o.page) { go(o.page); draw(); } if (o.find) setTimeout(() => flashFind(o.find), 60); };
       if (opts.find) setTimeout(() => flashFind(opts.find), 120);

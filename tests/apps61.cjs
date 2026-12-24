@@ -114,6 +114,25 @@ async function part(b, name, fn) {
     ok(await until(() => !!document.querySelector("#start [data-spage=devices]")), "Start search: bluetoth shows Bluetooth & devices");
     await p.evaluate(() => { (document.querySelector("#start").hidden || NX.shell.toggleStart()); NX.closeAll(); });
   });
+  // a page fills in for a moment after it opens (the screens, the sound devices); what you picked must not slide out of view
+  await part(b, "A setting you pick stays in view while the page fills in", async (p) => {
+    const W = ".win[data-app=settings] ", until = async (f, ms, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(60); } return false; };
+    const lit = (W) => { const r = document.querySelector(W + ".s-found"), m = document.querySelector(W + ".s-main"); if (!r || !m) return false; const a = r.getBoundingClientRect(), z = m.getBoundingClientRect(); return a.top >= z.top - 1 && a.bottom <= z.bottom + 1; };
+    const late = (sel) => p.evaluate((W, sel) => { const r = sel ? [...document.querySelectorAll(W + ".s-main h3")].find((x) => x.textContent.trim() === sel) : document.querySelector(W + ".s-found") || window.__row; window.__row = r; const d = document.createElement("div"); d.style.height = "900px"; r.before(d); }, W, sel || "");
+    const pick = async (q) => { await p.evaluate(async (W, q) => { NX.closeAll(); NX.open("settings"); await new Promise((r) => setTimeout(r, 500)); const i = document.querySelector(W + ".s-search input"); i.value = q; i.dispatchEvent(new Event("input", { bubbles: true })); await new Promise((r) => setTimeout(r, 200)); document.querySelector(W + ".s-sg").click(); }, W, q); return until(lit, 1500, W); };
+    ok(await pick("night light"), "a setting picked from the matches is lit, in view");
+    await late(); await wait(350); ok(await p.evaluate(lit, W), "something above it arrives a moment later: it is brought back into view, still lit");
+    await p.evaluate(() => NX.open("settings", { page: "system" })); ok(await until(lit, 700, W), "the page is drawn again while it is lit: it is lit there too");
+    ok(await pick("night light"), "picked once more"); const c = await p.evaluate((W) => { const z = document.querySelector(W + ".s-main").getBoundingClientRect(); return { x: z.left + z.width / 2, y: z.top + z.height / 2 }; }, W);
+    await p.mouse.move(c.x, c.y); await p.mouse.wheel({ deltaY: 60 }); await wait(200); await late(); await wait(400);
+    ok(await p.evaluate((W) => { const a = window.__row.getBoundingClientRect(), z = document.querySelector(W + ".s-main").getBoundingClientRect(); return a.bottom > z.bottom; }, W), "after you scroll yourself, the page stays where you left it");
+    // a part of a page, from Related settings: its heading stays at the top
+    await p.evaluate(async (W) => { NX.closeAll(); NX.open("settings", { page: "devices" }); await new Promise((r) => setTimeout(r, 500)); [...document.querySelectorAll(W + ".s-rel [data-p]")].find((x) => /Sound/.test(x.textContent)).click(); }, W); await wait(300);
+    const top = () => p.evaluate((W) => { const m = document.querySelector(W + ".s-main"), h = [...m.querySelectorAll("h3")].find((x) => x.textContent.trim() === "Sound"); return Math.round(h.getBoundingClientRect().top - m.getBoundingClientRect().top); }, W);
+    const t1 = await top(); await late("Sound"); await wait(350); const t2 = await top(); ok(t1 >= 0 && t1 < 40 && t2 >= 0 && t2 < 40, "a related setting's part stays at the top too", [t1, t2]);
+    await p.evaluate((W) => { document.querySelector(W + ".s-main").scrollTop = 0; }, W); await wait(400); ok(await p.evaluate((W) => document.querySelector(W + ".s-main").scrollTop === 0, W), "and nothing pulls it back once it is scrolled away");
+    await p.evaluate(() => { delete window.__row; NX.closeAll(); });
+  });
   await part(b, "Start layout", async (p) => {
     const until = async (f, ms = 6000, arg) => { const t = Date.now(); while (Date.now() - t < ms) { if (await p.evaluate(f, arg).catch(() => false)) return true; await wait(100); } return false; };
     // a known Recommended: ten recently opened apps, no recent files, nothing just added
