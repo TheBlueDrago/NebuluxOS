@@ -23,7 +23,7 @@ jobs:
   windows:
     if: inputs.test != 'suites'
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
       - run: |

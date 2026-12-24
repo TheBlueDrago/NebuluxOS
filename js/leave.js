@@ -32,17 +32,19 @@
 
   // ---------- the power button, the lid or a program turns the computer off, or puts it to sleep ----------
   // Nobody can be asked any more: copies of what isn't saved are kept, everything goes to the drive, and then the computer
-  // goes on (system/helper/lastcall.js waits for this, 15 seconds at most). Before sleep, the screen is locked first (1.5 seconds
+  // goes on (system/helper/lastcall.js waits for this, 15 seconds at most). Before sleep, the screen is locked first (3 seconds
   // at most), so your desktop isn't on the screen for a moment when the computer wakes up.
   let offBy = false;
   NX.lastCall = async (kind) => {
     const o = document.getElementById("off"), sh = NX.shell || {};
-    if (kind === "nap") {
-      try { if (sh.wakeLock) sh.wakeLock(); await sleep(0); await Promise.race([Promise.allSettled([NX.tucked, NX.flushAll().then(() => NX.saveNow(900))]), sleep(1000)]); await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sleep(150)]); } catch (e) { console.error(e); }
-      NX.api("POST", "/lastcall", {}).catch(() => {}); return;
-    }
     if (kind === "back") { if (offBy) { offBy = false; o.hidden = true; o.innerHTML = ""; } return; } // (turning off was called off)
-    NX.api("POST", "/lastcall", { here: true }).catch(() => {}); const t0 = performance.now(), T = [], mark = (k) => T.push(k + " " + Math.round(performance.now() - t0)); // (how long each step took goes into the start-up log)
+    const t0 = performance.now(), T = [], mark = (k) => T.push(k + " " + Math.round(performance.now() - t0)); // (how long each step took goes into the start-up log)
+    if (kind === "nap") {
+      const most = (p, ms) => Promise.race([Promise.resolve(p).catch(() => {}), sleep(ms)]); // (saving and drawing at the same time)
+      try { if (sh.wakeLock) sh.wakeLock(); mark("locked"); await sleep(0); await Promise.all([most(new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), 150).then(() => mark("drawn")), most(NX.tucked, 1000).then(() => mark("apps")), most(NX.flushAll().then(() => NX.saveNow(900)), 1000).then(() => mark("saved"))]); } catch (e) { console.error(e); mark("error"); }
+      NX.api("POST", "/lastcall", { t: T.join(", ") }).catch(() => {}); return;
+    }
+    NX.api("POST", "/lastcall", { here: true }).catch(() => {});
     try {
       const who = (sh.heldBy && sh.heldBy()) || (NX.me && NX.me.id); if (o.hidden) { offBy = true; o.hidden = false; o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<span class="spin"></span><b>Shutting down</b><small>Keeping your work first.</small></div>`; }
       if (NX.screenRec && NX.screenRec.on()) await Promise.race([NX.screenRec.stop(), sleep(3000)]); mark("shown"); if (who) await Promise.race([NX.rescueAll(who), sleep(6000)]); mark("copies");

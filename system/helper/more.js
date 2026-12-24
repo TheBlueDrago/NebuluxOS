@@ -1129,8 +1129,10 @@ module.exports = function more({ api, run, FAKE, event }) {
       const k = keyOf(x.cls), o = out.get(k) || { key: k, name: "", exe: !!x.exe, cls: x.cls, ids: [] }; o.ids.push(x.id); o.name = x.title || x.cls; out.set(k, o); }
     return [...out.values()].slice(0, 20); };
   const activeId = async () => +(await run("xdotool", ["getactivewindow"], 3000)).out.trim() || 0;
-  // the class of the window in front, straight from the window manager (a second way to know which app it is)
-  const activeCls = async (act) => (act ? (await run("xdotool", ["getwindowclassname", String(act)], 3000)).out.trim().toLowerCase() : "");
+  // the class of the window in front, straight from the window (a second way to know which app it is). Debian's xdotool has no
+  // command for this: until 5.1 the answer was always empty, so Alt + F4 over an app closed something else.
+  const clsOf = async (id) => { if (!id) return ""; const m = /WM_CLASS[^=]*=(.*)/.exec((await run("xprop", ["-id", String(id), "WM_CLASS"], 3000)).out || ""), L = m ? [...m[1].matchAll(/"([^"]*)"/g)].map((x) => x[1]) : []; return L[1] || L[0] || ""; };
+  const activeCls = async (act) => (await clsOf(act)).toLowerCase();
   api["POST /native/open"] = async (b) => {
     if (!okApp(b.app) || (b.wm && !okWm(b.wm))) throw new Error("That app name doesn't look right.");
     if (FAKE) { fakeRunning.add(b.wm || b.app); return { ok: true }; } // the made-up computer keeps window classes, like the real one
@@ -1638,7 +1640,8 @@ module.exports = function more({ api, run, FAKE, event }) {
   };
 
   // Alt + F4: close the window in front, unless that is Nebulux OS itself (then the OS closes its own top window)
-  const closeActive = async () => { if (FAKE) return false; const id = await activeId(); if (!id) return false; const cls = (await run("xdotool", ["getwindowclassname", String(id)], 3000)).out.trim(); if (!cls || /NebuluxShell/i.test(cls)) return false; await run("wmctrl", ["-i", "-c", "0x" + id.toString(16).padStart(8, "0")], 4000); return true; };
+  const closeActive = async () => { if (FAKE) return false; const id = await activeId(); if (!id) return false; const cls = await clsOf(id); if (!cls || /NebuluxShell/i.test(cls)) return false; await run("wmctrl", ["-i", "-c", "0x" + id.toString(16).padStart(8, "0")], 4000);
+    setTimeout(async () => { try { const open = (await windows()).some((w) => parseInt(w.id, 16) === id); fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG altf4=" + (open ? "asked " : "closed ") + cls + "\n", () => {}); } catch (e) { /* only for the start-up log */ } }, 2000).unref(); return true; };
   // An update brings its own window-manager setup (the keyboard shortcuts that work over every app), so a USB made with an
   // older Nebulux OS gets new shortcuts too: the window manager is started again with the update's copy.
   // And the room kept free for the taskbar: 48 pixels were set for every screen, so at 150 or 200 percent a maximized app

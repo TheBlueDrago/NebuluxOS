@@ -36,8 +36,8 @@ setTimeout(() => { console.log("FAIL it took too long"); process.exit(1); }, 300
   await nap("sleep", true); await ev(() => document.querySelector("#lock").click()); await until(() => ev(() => !!document.querySelector("#lock input[type=password]")), 4000); await wait(400); await p.type("#lock input[type=password]", "nebula1"); await p.keyboard.press("Enter"); ok(await until(() => ev(() => !!NX.me && !document.querySelector("#desktop").hidden), 8000), "signing in brings the desktop back"); ok(await until(() => !away(), 6000), "and the other program's window");
   await wait(1000); await ev(() => NX.setPref("wakeSignIn", "never")); await nap("sleep, with no question when it wakes up", false);
   await still(15000); await wait(3000); await off("after everything stood still", 4000); await back("after everything stood still");
-  // the page itself hangs: the computer sleeps after 1.5 seconds and turns off after 5
+  // the page itself hangs: the computer sleeps after 3 seconds and turns off after 5
   const hang = async (kind, lo, hi, what) => { ok(await until(held, 8000), "the lock is held again"); ev((ms) => { const e = performance.now() + ms; while (performance.now() < e); }, hi + 1500).catch(() => {}); await wait(300); const t0 = Date.now(); say(kind + " true"); await until(() => !held(), 20000); const ms = Date.now() - t0; console.log("     a page that hangs: " + ms + " ms"); ok(ms > lo && ms < hi, what, ms); };
-  await hang("Sleep", 1200, 3000, "a page that hangs only holds sleep up for 1.5 seconds"); await wait(3000); say("Sleep false"); await wait(500); await hang("Shutdown", 4000, 7000, "and turning off for 5 seconds");
+  await hang("Sleep", 2600, 4500, "a page that hangs only holds sleep up for 3 seconds"); await wait(3000); say("Sleep false"); await wait(500); await hang("Shutdown", 4000, 7000, "and turning off for 5 seconds");
   ok(!errs.length, "no script errors", errs); console.log(failed ? "FAIL " + failed + " failed" : "all good"); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log("FAIL", e.stack || e.message); process.exit(1); });

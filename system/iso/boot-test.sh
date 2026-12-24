@@ -185,6 +185,8 @@ boot() { # BIOS or UEFI
     sleep 11; shot 9-app-$APP
     for _ in 1 2 3; do python3 "$(dirname "$0")/ppm2png.py" --app /tmp/nx.ppm && break; sleep 3; shot 9-app-$APP-again; done
     if python3 "$(dirname "$0")/ppm2png.py" --app /tmp/nx.ppm; then echo "ok   ($MODE): $APP opens and shows its page"; else echo "FAIL ($MODE): $APP didn't show its page"; FAILS=$((FAILS + 1)); fi
+    # 5.1: Alt + F4 closes the app in front (it closed something behind it before)
+    if [ "$APP" = poki ]; then keys alt-f4; for _ in 1 2 3 4 5 6 7 8; do sleep 1; grep -aq "NEBULUX-DIAG altf4=" "$SHOTS/$MODE-serial.log" && break; done; A4=$(grep -a "NEBULUX-DIAG altf4=" "$SHOTS/$MODE-serial.log" | tail -1 | tr -d '\r'); case "$A4" in *"altf4=closed NebuluxApp-"*) echo "ok   ($MODE): Alt + F4 closes the app in front (${A4#*altf4=closed })";; *) echo "FAIL ($MODE): Alt + F4 didn't close the app in front ($A4)"; FAILS=$((FAILS + 1));; esac; shot 9b-after-alt-f4; fi
   done
   # 5.1: crashes. The system helper is stopped: it comes back with the same key and the page carries on (Nebulux + I still
   # opens Settings). Then the page itself crashes: it comes back by itself, and after signing in Settings is open again

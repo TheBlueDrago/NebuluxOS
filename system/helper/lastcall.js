@@ -10,7 +10,7 @@
 // so with NX_LASTCALL. On a USB made before 5.1 that isn't there: nothing waits, and everything is as before.
 "use strict";
 const { spawn } = require("child_process"), fs = require("fs");
-const WAIT = 15000, HEAR = 5000, NAP = 1500;
+const WAIT = 15000, HEAR = 5000, NAP = 3000;
 module.exports = ({ api, pushEvent, FAKE, listening, before, woke }) => {
   const CAN = FAKE || process.env.NX_LASTCALL === "1";
   let lock = null, mon = null, timer = 0, ear = 0, going = "", own = 0, tries = 0, t0 = 0, last = null;
@@ -42,7 +42,7 @@ module.exports = ({ api, pushEvent, FAKE, listening, before, woke }) => {
   // the page is done: what it saved is on the drive first, then the computer goes on
   api["POST /lastcall"] = async (b) => {
     if (!t0) return { ok: true }; const kind = going, at = t0, ms = () => Date.now() - at; clearTimeout(ear); if (b && b.here) { say("heard after " + ms()); return { ok: true }; }
-    if (kind === "off") { say("page done after " + ms() + ": " + String((b && b.t) || "").replace(/[^a-z0-9 ,]/g, "").slice(0, 160)); try { await before(true); } catch (e) { /* it goes on anyway */ } }
+    say((kind === "off" ? "page done" : "page locked") + " after " + ms() + ": " + String((b && b.t) || "").replace(/[^a-z0-9 ,]/g, "").slice(0, 160)); if (kind === "off") { try { await before(true); } catch (e) { /* it goes on anyway */ } }
     if (going === kind && t0 === at) letGo("ok"); return { ok: true };
   };
   if (FAKE) { api["POST /fake/lastcall"] = async (b) => { const k = b.nap ? "nap" : "off"; (b.back ? back : begin)(k); return { ok: true }; }; api["GET /fake/lastcall"] = async () => ({ held: !!lock, going, last }); }
