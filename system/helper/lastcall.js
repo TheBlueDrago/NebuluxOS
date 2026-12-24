@@ -26,9 +26,9 @@ module.exports = ({ api, pushEvent, FAKE, listening, before }) => {
   const listen = () => {
     if (FAKE) return hold(); let buf = "";
     const p = mon = spawn("gdbus", ["monitor", "--system", "--dest", "org.freedesktop.login1", "--object-path", "/org/freedesktop/login1"], { stdio: ["ignore", "pipe", "ignore"] });
-    const end = () => { if (mon !== p) return; mon = null; letGo("deaf"); if (++tries < 20) setTimeout(listen, 5000).unref(); };
+    const end = () => { if (mon !== p) return; mon = null; letGo("deaf"); kind = ""; if (++tries < 20) setTimeout(listen, 5000).unref(); };
     p.on("error", end); p.on("exit", end); p.stdout.setEncoding("utf8");
-    p.stdout.on("data", (d) => { hold(); buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const m = /\.PrepareFor(Shutdown|Sleep) \((true|false)/.exec(buf.slice(0, i)); buf = buf.slice(i + 1); if (m) { if (m[2] === "true") begin(m[1] === "Sleep" ? "sleep" : "off"); else back(); } } if (buf.length > 65536) buf = ""; });
+    p.stdout.on("data", (d) => { if (!kind) hold(); /* (not again while it's turning off) */ buf += d; let i; while ((i = buf.indexOf("\n")) >= 0) { const m = /\.PrepareFor(Shutdown|Sleep) \((true|false)/.exec(buf.slice(0, i)); buf = buf.slice(i + 1); if (m) { if (m[2] === "true") begin(m[1] === "Sleep" ? "sleep" : "off"); else back(); } } if (buf.length > 65536) buf = ""; });
   };
   process.on("exit", () => { try { if (mon) mon.kill(); } catch (e) { /* fine */ } });
   // the page is done: what it saved is on the drive first, then the computer goes on
