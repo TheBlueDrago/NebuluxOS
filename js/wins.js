@@ -87,8 +87,10 @@
     if (float && realAt >= since && realAt > ownAt) { clearTimeout(hold); hold = setTimeout(() => finish(), $("nx-launch") && $("nx-launch").children.length ? 12000 : 2500); return; } // an app is on its way: the others stay in view until it's there
     finish();
   };
+  // (while one waits behind a program, the taskbar isn't darkened with the rest of the desktop)
+  const aside = (e, on) => { if (on) away.add(e); else away.delete(e); e.classList.toggle("nx-away", on); };
   let had = []; const check = () => {
-    for (const b of document.querySelectorAll(BOX)) if (!known.has(b)) { known.add(b); if (NX.xfront && !open) away.add(b); }
+    for (const b of document.querySelectorAll(BOX)) if (!known.has(b)) { known.add(b); if (NX.xfront && !open) aside(b, true); }
     const L = NX.me ? shown() : [], now = !!NX.me && (barNav || holds.size > 0 || L.length > 0), more = now && open && !!NX.xfront && L.some((e) => !had.includes(e)); had = L; // (more: something new, while a program came in front of what was open)
     if (now === open && !more) return; open = now;
     if (open) { since = Date.now(); const just = since - stayAt < 250; fromStay = stay && !just; was = fromStay ? 0 : stay ? base : frontNow() || (float ? was : 0); if (stay && just) stay = false; if (NX.native && (was || NX.paired || fromStay)) begin(true); NX.shellUp(true); tell2(); }
@@ -96,14 +98,14 @@
   };
   if (NX.native) { const o = new MutationObserver(check); for (const id of FLY) if ($(id)) o.observe($(id), { attributes: true, attributeFilter: ["hidden"] }); const m = new MutationObserver(check); m.observe(document.body, { childList: true }); m.observe($("desktop"), { childList: true }); }
   // this one comes in front, also when it wasn't (a click on it does the same)
-  NX.inFront = (e) => { known.add(e); away.delete(e); check(); };
+  NX.inFront = (e) => { known.add(e); aside(e, false); check(); };
   if (NX.native) addEventListener("pointerdown", (e) => { const b = e.target.closest && e.target.closest(BOX); if (b && away.has(b)) NX.inFront(b); }, true);
   // Nebulux OS stays in front while it asks something before the computer turns off. stop: what a click on a program does then.
   // Answers what lets go of it.
   NX.frontHold = (stop) => { const h = { stop: stop || (() => {}) }; holds.add(h); check(); return () => { if (holds.delete(h)) check(); }; };
   // a click on an app in view behind a menu closes the menu, and the app has the keyboard
   const clicked = () => { if (!open || !NX.xfront || Date.now() - since < 600) return; went = Date.now(); barNav = false; if (NX.shell) NX.shell.closeFlyouts(); const asks = holds.size > 0; for (const h of [...holds]) h.stop();
-    for (const e of shown()) { if (e.matches("#nx-alarm, .rt-soon") || (!asks && e.matches(BOX))) away.add(e); else if (FLY.includes(e.id)) e.hidden = true; else { e.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); if (e.isConnected) e.remove(); } } check(); };
+    for (const e of shown()) { if (e.matches("#nx-alarm, .rt-soon") || (!asks && e.matches(BOX))) aside(e, true); else if (FLY.includes(e.id)) e.hidden = true; else { e.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); if (e.isConnected) e.remove(); } } check(); };
   // the app a menu is open over, and typing something picked there into it
   NX.overApp = () => (open && NX.native ? was : 0); NX.typing = () => { went = realAt = Date.now(); };
   NX.typeInto = (id, what) => { NX.typing(); return NX.api("POST", "/windows/type", { id, ...what }).catch((e) => { NX.toast(e.message); }); };
