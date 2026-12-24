@@ -70,6 +70,11 @@ jobs:
           sudo chown -R "$USER" out
           bash system/iso/boot-test.sh out/nebulux-os.iso out/screens
 
+      # turning on saving, on made-up USB drives: the new .iso written as an image and as files, and a USB SSD
+      - name: Saving on the USB
+        run: |
+          bash tests/persist-real.sh out/nebulux-os.iso 2>&1 | tee out/screens/saving.txt; exit ${PIPESTATUS[0]}
+
       - name: Save the screenshots
         if: always()
         uses: actions/upload-artifact@v4

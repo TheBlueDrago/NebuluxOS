@@ -22,13 +22,16 @@ mkdir -p t; cp "$HERE/system/iso/root/usr/local/sbin/nebulux-persist" "$HERE/sys
 cat >t/t.sh <<'IN'
 exec >/dev/ttyS0 2>&1; P=$(sed -n 's/.*nxphase=\([0-9]\).*/\1/p' /proc/cmdline); N=/usr/local/sbin/nebulux-persist; echo "T-START $P"
 cp /mnt/9999-nebulux /lib/live/boot/; cp /mnt/nebulux-persist $N; chmod 755 $N
+id nebulux >/dev/null 2>&1 || systemctl start live-config.service; for i in $(seq 1 40); do id nebulux >/dev/null 2>&1 && break; sleep 1; done # (before 5.0.9 the account was made at the start)
 case $P in
 1) findmnt -n -o SOURCE,FSTYPE,OPTIONS /run/live/medium; ls /run/live /run/live/overlay | tr '\n' ' '; echo; echo "CHECK $($N check)"
    cp /mnt/nebulux-persist-again.service /etc/systemd/system/; systemctl daemon-reload
    su nebulux -c 'echo kept >~/hello.txt; mkdir -p ~/Documents ~/.cache "$HOME/odd  name"; echo doc >~/Documents/a.txt; echo gone >~/Documents/b.txt; echo junk >~/.cache/junk; echo odd >"$HOME/odd  name/$(printf "caf\351 \"x\"").txt"; ln -s hello.txt ~/link'; rm -f /usr/share/doc/nebulux-os/NOTICE; rm -rf /etc/skel; mkdir /etc/skel; echo new >/etc/skel/only-this; mv /etc/apt /etc/apt-moved
+   # as if the power went while it was being made: it's offered again, and finishes
+   $N make 2048 >/dev/null; D=$(cat /run/nebulux-persist.made); systemctl stop nebulux-persist-again.service; e2label $D nebulux-new; rm /run/nebulux-persist.made; echo "HALF $($N check)"
    T0=$(date +%s); $N make all; echo "TOOK $(( $(date +%s) - T0 )) s"; echo "AFTER $($N check)"; lsblk -o NAME,SIZE,FSTYPE,LABEL,MOUNTPOINT
    su nebulux -c 'echo later >~/later.txt; rm ~/Documents/b.txt; echo changed >~/Documents/a.txt; rm -r ~/link; mkdir ~/link; echo in >~/link/in.txt'; $N again; systemctl is-active nebulux-persist-again.service; su nebulux -c 'echo last >~/last.txt'
-   echo "T-END 1"; (sleep 1; systemctl --no-block poweroff) & exit 0 ;;
+   echo "T-END 1"; sync; systemctl --no-block poweroff; exit 0 ;;
 2) echo "CHECK $($N check)"; H=/home/nebulux; echo "HELLO $(cat $H/hello.txt) $(stat -c %U $H/hello.txt) LATER $(cat $H/later.txt) LAST $(cat $H/last.txt) DOC $(cat $H/Documents/a.txt) $(ls $H/Documents | wc -l) LINK $(cat $H/link/in.txt) ODD $(cat $H/odd\ \ name/*)"; [ -e /usr/share/doc/nebulux-os/NOTICE ] && echo "REMOVED came-back" || echo "REMOVED stays-removed"; echo "SKEL $(ls -A /etc/skel | tr '\n' ' ')"; echo "MOVED $(ls -d /etc/apt 2>/dev/null) $(ls /etc/apt-moved | head -3 | tr '\n' ' ')"
    [ -e $H/.cache/junk ] && echo "CACHE copied" || echo "CACHE left-out"; su nebulux -c 'echo two >~/two.txt'; id nebulux; df -h / | tail -1; ls /run/live/persistence /run/live/persistence/*; findmnt -n -o SOURCE,FSTYPE /run/live/medium; $N make all ;;
 3) echo "TWO $(cat /home/nebulux/two.txt)"; echo "CHECK $($N check)" ;;
@@ -52,7 +55,7 @@ vm() { # IMAGE PHASE [device]
 one() { local K=$1; vm $K.img 1 "${2:-}"; vm $K.img 2 "${2:-}"; vm $K.img 3 "${2:-}"; }
 one a & one b & wait; one c & one d removable=off & wait; vm n.img 9 sata
 for K in a b c d; do echo "=== $K"; for P in 1 2 3; do grep -v '^qemu 0' $K.img.$P.qemu; tr -d '\r\0' <$K.img.$P.log | sed -n '/T-START/,/T-END/p' | cut -c1-260; grep -aq T-START $K.img.$P.log || { echo "phase $P didn't run:"; tr -d '\r\0' <$K.img.$P.log | tail -12 | cut -c1-200; }; done
-  check $K.img.1.log 'CHECK .*"state":"can"' "$K: saving can be turned on"; check $K.img.1.log '"step":"done","copied":true' "$K: it was turned on, with what was done before"; check $K.img.1.log 'AFTER .*"state":"restart"' "$K: then it waits for a restart"
+  check $K.img.1.log 'CHECK .*"state":"can"' "$K: saving can be turned on"; check $K.img.1.log '"step":"done","copied":true' "$K: it was turned on, with what was done before"; check $K.img.1.log 'AFTER .*"state":"restart"' "$K: then it waits for a restart"; check $K.img.1.log 'HALF .*"how":"finish"' "$K: if it stopped halfway, it can be finished"; check $K.img.1.qemu '^qemu 0' "$K: the computer turned off by itself"
   check $K.img.2.log 'CHECK .*"state":"on"' "$K: after a restart the USB saves"; check $K.img.2.log 'HELLO kept nebulux' "$K: the files from before are there"; check $K.img.2.log 'LATER later LAST last DOC changed 1 LINK in ODD odd' "$K: so is everything done until the restart"; check $K.img.2.log 'REMOVED stays-removed' "$K: what was removed stays removed"; check $K.img.2.log 'SKEL only-this .?$' "$K: a folder that was replaced stays replaced"; check $K.img.2.log 'MOVED  [a-z]' "$K: a folder that was renamed stays renamed"; check $K.img.2.log 'CACHE left-out' "$K: caches don't go along"; check $K.img.2.log 'Saving is on already' "$K: it can't be turned on twice"; check $K.img.3.log 'TWO two' "$K: and what's added later is there after another restart"
 done
 echo "=== n"; tr -d '\r\0' <n.img.9.log | sed -n '/T-START/,/T-END/p'; check n.img.9.log 'CHECK .*"why":"drive"' "a disk inside the computer is refused"; [ "$(head -c 1500000000 n.img | sha256sum)" = "$H0" ] && ok "and nothing on it changed" || bad "the refused drive was changed"
