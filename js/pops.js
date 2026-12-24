@@ -3,19 +3,24 @@
 "use strict";
 (function () {
   if (!NX.native || typeof BroadcastChannel !== "function") return;
-  const ch = new BroadcastChannel("nx-pop"), acts = new Map(), api = (p, b) => NX.api("POST", p, b || {}).catch(() => ({})); let n = 0, on = "", off = 0, pin = null, pins = 0;
-  const hide = () => { clearTimeout(off); if (!on) return; on = ""; if (pin && NX.me && NX.xfront) return pinned(); api("/pop", { on: false }); };
+  const ch = new BroadcastChannel("nx-pop"), acts = new Map(), api = (p, b) => NX.api("POST", p, b || {}).catch(() => ({})); let n = 0, on = "", off = 0, pin = null, pins = 0, keeps = [];
+  const hide = () => { clearTimeout(off); if (!on) return; on = ""; if ((kept() || pin) && NX.me && NX.xfront) return still(); api("/pop", { on: false }); };
   function show(el, kind, ms, act) {
     if (!NX.me || !NX.xfront || !el) return; const r = el.getBoundingClientRect(), k = devicePixelRatio || 1, root = document.documentElement, id = ++n; acts.clear(); if (act) acts.set(id, act);
     const c = el.cloneNode(true); c.classList.remove("out"); c.hidden = false; ch.postMessage({ html: c.outerHTML, id, look: { theme: root.dataset.theme, cls: root.className, css: root.style.cssText.replace(/--wall:[^;]*;?/, "") } });
-    const w = Math.ceil((el.offsetWidth || r.width) * k), h = Math.ceil((el.offsetHeight || r.height) * k), key = kind + w + "x" + h; if (on !== key || (kind === "pin" && ++pins % 4 === 0)) { on = key; api("/pop", { on: true, kind, w, h }); } clearTimeout(off); if (ms) off = setTimeout(hide, ms);
+    const w = Math.ceil((el.offsetWidth || r.width) * k), h = Math.ceil((el.offsetHeight || r.height) * k), key = kind + w + "x" + h; if (on !== key || (kind === "pin" && ++pins % 4 === 0)) { on = key; api("/pop", { on: true, kind, w, h }).then((r) => { if (!r.ok && kind === "keep" && kept() === el && NX.inFront) { on = ""; NX.inFront(el); } }); } clearTimeout(off); if (ms) off = setTimeout(hide, ms);
   }
   // 5.1: the performance card pinned from the Game Bar, in the corner at the top, over programs and games too. There's one window
   // for this and for messages, so a message takes its place for a moment. (Its place is asked for again every few seconds: a
   // game that fills the screen has no title bar to keep free.)
-  const pinned = () => { if (pin && NX.me && NX.xfront) { if (!on || on.startsWith("pin")) show(pin, "pin", 0); } else if (on.startsWith("pin")) hide(); };
-  NX.popPin = (el) => { pin = el; pinned(); };
-  document.addEventListener("nx:sys", (e) => { if (e.detail && e.detail.windows && (pin || on.startsWith("pin"))) setTimeout(pinned, 0); });
+  // A card that waits for an answer (an alarm, a routine that's about to turn the computer off) stays there until it has one, and the
+  // program keeps the keyboard: before, it took it away while you were typing. A click there presses the same button of the card itself.
+  // It goes away by itself once the card isn't in the page any more.
+  const kept = () => { keeps = keeps.filter((e) => e.isConnected); return keeps[keeps.length - 1] || null; };
+  const still = () => { const k = kept(); if ((k || pin) && NX.me && NX.xfront) { if (!on || /^(pin|keep)/.test(on)) { if (k) show(k, "keep", 0, (i) => { const b = i >= 0 ? k.querySelectorAll("button")[i] : k.querySelector(".al-txt"); if (b) b.click(); }); else show(pin, "pin", 0); } } else if (/^(pin|keep)/.test(on)) hide(); };
+  NX.popPin = (el) => { pin = el; still(); };
+  NX.popKeep = (el) => { if (el && el.isConnected && !keeps.includes(el)) keeps.push(el); still(); };
+  document.addEventListener("nx:sys", (e) => { if (e.detail && e.detail.windows && (keeps.length || pin || /^(pin|keep)/.test(on))) setTimeout(still, 0); });
   const toast = NX.toast; NX.toast = (text, act, pic, rich) => { toast(text, act, pic, rich); if (!NX.me || (NX.prefs().dnd && !(rich && rich.prio)) || !NX.xfront || NX.autoQuiet()) return; const B = NX.toastBtn(act), go = B ? B.go : typeof act === "function" ? act : null, el = document.querySelector("#toasts .toast:last-child"), ms = Math.max(Math.max(3.2, +NX.prefs().toastSecs || 3.2) * 1000, (B && +B.ms) || 0);
     // over a full-screen video or game it waits in the notification center instead (5.0.1)
     if (NX.prefs().dndFull === false) { show(el, "msg", ms, go); return; } NX.api("GET", "/windows/fullfront").catch(() => ({})).then((r) => { if (!r.full && el && el.isConnected) show(el, "msg", ms, go); }); };
@@ -30,7 +35,7 @@
     NX.toast(text, go || undefined, n.pic, rich); };
   NX.onOsd = (el) => show(el, "bar", 1400);
   NX.popBar = (el, ms, act) => show(el, "bar", ms, act); // Live captions over an app (4.10.1)
-  ch.onmessage = (e) => { const d = e.data || {}; if (!d.click) return; hide(); const f = acts.get(d.click); acts.clear(); if (f && NX.me) { try { f(); } catch (x) { /* fine */ } } else if (NX.xfront) NX.realFocus(NX.xfront); };
+  ch.onmessage = (e) => { const d = e.data || {}; if (!d.click) return; const f = acts.get(d.click); acts.clear(); if (on.startsWith("keep")) { if (f && NX.me) f(d.b); still(); return; } hide(); if (f && NX.me) { try { f(); } catch (x) { /* fine */ } } else if (NX.xfront) NX.realFocus(NX.xfront); };
   // the on-screen keyboard over an app: a window of its own (osk.html), and what it types goes to the app
   const kb = new BroadcastChannel("nx-osk"), osk = NX.osk; let kbOn = false; const look = () => { const r = document.documentElement; kb.postMessage({ look: { theme: r.dataset.theme, cls: r.className.replace(/\bnx-float\b/, ""), css: r.style.cssText.replace(/--wall:[^;]*;?/, "") } }); };
   const kbOff = () => { if (kbOn) { kbOn = false; api("/osk", { on: false }); } };

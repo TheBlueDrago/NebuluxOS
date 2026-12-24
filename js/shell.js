@@ -991,14 +991,15 @@
         el.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { sw.i = +b.dataset.i; swEnd(); }));
       }
       el.querySelectorAll(".sw-item").forEach((b, i) => b.classList.toggle("on", i === sw.i)); el.hidden = false; };
-    const swEnd = (cancel) => { const el = document.getElementById("switcher"); if (!sw) return; const w = sw.list[sw.i]; sw = null; if (w && cancel !== true) NX.goWin(w); el.hidden = true; };
+    const swEnd = (cancel) => { const el = document.getElementById("switcher"); if (!sw) return; const w = sw.list[sw.i]; sw = null; if (w && cancel !== true) NX.goWin(w); if (cancel === true) swNo = Date.now(); el.hidden = true; };
     const swStep = (d, key) => {
       if (sw) { sw.i = (sw.i + d + sw.list.length) % sw.list.length; swDraw(); return; }
       const list = NX.allWins(!!NX.prefs().deskAltTabAll); if (!list.length) return; const cur = NX.frontKey(), at = list.findIndex((x) => x.key === cur && !x.min);
       sw = { list, i: at < 0 ? 0 : d < 0 ? list.length - 1 : Math.min(1, list.length - 1), key }; swDraw(); if (key) swWatch(sw);
     };
     // caught by the window manager (so it works over every app): the keyboard may still be with the app, so ask whether Alt is down
-    let swKeys = 0; const swKey = async (d) => { if (sw) { swStep(d, true); return; } if (swKeys) { swKeys += d; return; } swKeys = d; if (NX.realRefresh) await Promise.race([NX.realRefresh(), new Promise((ok) => setTimeout(ok, 250))]); let n = swKeys; swKeys = 0; if (!n || !NX.me) return; const s = Math.sign(n); for (; n; n -= s) swStep(s, true); };
+    // (just called off with Esc: a Tab from before it that arrives late doesn't open the list again)
+    let swKeys = 0, swNo = 0; const swKey = async (d) => { if (sw) { swStep(d, true); return; } if (Date.now() - swNo < 350) return; if (swKeys) { swKeys += d; return; } swKeys = d; if (NX.realRefresh) await Promise.race([NX.realRefresh(), new Promise((ok) => setTimeout(ok, 250))]); let n = swKeys; swKeys = 0; if (!n || !NX.me) return; const s = Math.sign(n); for (; n; n -= s) swStep(s, true); };
     const swWatch = async (mine) => { while (sw === mine) { let r = null; try { r = await NX.api("GET", "/alt"); } catch (e) { r = null; } if (sw !== mine) return; if (!r || !r.down) { swEnd(); return; } await new Promise((ok) => setTimeout(ok, 45)); } };
     const winKeys = (key) => {
       if (key === "alttab") swKey(1); if (key === "altback") swKey(-1);

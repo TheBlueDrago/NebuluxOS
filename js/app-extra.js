@@ -285,20 +285,20 @@
       let box = document.getElementById("nx-alarm"); if (!box) { box = document.createElement("div"); box.id = "nx-alarm"; box.setAttribute("role", "region"); box.setAttribute("aria-label", "Alarms and reminders"); document.body.appendChild(box); }
       const card = document.createElement("div"); card.className = "al-card" + (a.soft || a.quiet ? " soft" : ""); card.setAttribute("role", "alertdialog"); card.setAttribute("aria-label", hush ? kind : a.name || "Alarm");
       card.innerHTML = `<div class="al-ring">${NX.icon(app, 44)}</div><div class="al-txt"><b>${NX.esc(hush ? kind : a.name || "Alarm")}</b><span>${NX.esc((!hush && a.sub) || NX.fmtTime(d || new Date()))}</span></div><div class="al-btns"><button class="btn" data-al="snooze">Snooze 5 min</button><button class="btn primary" data-al="off">Dismiss</button></div>`;
-      box.appendChild(card); if (NX.inFront) NX.inFront(box);
+      box.appendChild(card); if (NX.inFront && !NX.xfront) NX.inFront(box); const pop = () => { if (NX.popKeep) NX.popKeep(box); }; pop();
       let n = 0, t = 0; const beep = () => NX.here(() => { if (NX.alarmTone) NX.alarmTone(); else if (NX.beep) NX.beep(); }), hushed = () => { clearInterval(t); t = 0; card.classList.add("soft"); NX.alarms.loud.delete(card); };
-      const stop = () => { hushed(); card.remove(); if (!box.children.length) box.remove(); };
+      const stop = () => { hushed(); card.remove(); if (!box.children.length) box.remove(); pop(); };
       if (!a.quiet) beep(); if (!a.soft && !a.quiet) { NX.alarms.loud.add(card); t = setInterval(() => { if (!card.isConnected || ++n >= 30) { hushed(); if (card.isConnected && NX.xfront) { stop(); NX.toast(kind + ": " + (a.name || "Alarm") + ", " + NX.fmtTime(d || new Date())); } } else beep(); }, 2000); } // (over an app it moves to the notification center after the minute)
       card.onclick = (e) => { const b = e.target.closest("[data-al]"); if (!b) { if (e.target.closest(".al-txt, .al-ring") && NX.me) { stop(); if (a.open) a.open(); else NX.open(app, app === "clock" ? { tab: a.tab || "al" } : undefined); } return; } stop();
         if (b.dataset.al === "snooze") NX.here(() => { const s = new Date(Date.now() + 5 * 60000), hm = String(s.getHours()).padStart(2, "0") + ":" + String(s.getMinutes()).padStart(2, "0");
           const L = NX.alarms.list(); L.push({ id: NX.uid(), time: hm, days: [], name: (a.name || "Alarm").replace(/ \(snoozed\)$/, "") + " (snoozed)", on: true, last: "", snooze: true, kind, soft: !!a.soft }); NX.alarms.save(L.sort((x, y) => x.time.localeCompare(y.time))); NX.toast("Snoozed until " + NX.fmtTime(s) + "."); }); };
       // it doesn't take the keyboard away from what you're writing (or from your password): then a click, or Nebulux + Shift + V
-      const at = document.activeElement, busy = at && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(at.tagName)); if (!busy) card.querySelector("[data-al=off]").focus({ preventScroll: true });
+      const at = document.activeElement, busy = at && (at.isContentEditable || /^(INPUT|TEXTAREA|SELECT|IFRAME)$/.test(at.tagName)); if (!busy && !NX.xfront) card.querySelector("[data-al=off]").focus({ preventScroll: true });
       if (NX.narrator && NX.narrator.on && NX.narrator.on()) NX.narrator.speak(kind + ". " + (hush ? "" : a.name || ""), false);
       setTimeout(() => { if (NX.saver && NX.saver.on) NX.saver.stop(); const off = document.getElementById("nx-screenoff"); if (off) off.remove(); if (NX.native) NX.api("POST", "/screen/on").catch(() => {}); }, 0); // the screen comes on
     },
     loud: new Set(), // the cards that make a sound now (the computer doesn't go to sleep then)
-    focus: () => { const L = document.querySelectorAll("#nx-alarm [data-al=off]"), b = L[L.length - 1]; if (b) b.focus(); return !!b; },
+    focus: () => { const L = document.querySelectorAll("#nx-alarm [data-al=off]"), b = L[L.length - 1]; if (b) { if (NX.inFront) NX.inFront(document.getElementById("nx-alarm")); b.focus(); } return !!b; },
     list: () => NX.data("alarms", []),
     save: (L) => { NX.setData("alarms", L); document.dispatchEvent(new CustomEvent("nx:alarms")); },
     add(time, days, name) { const L = NX.alarms.list(); if (L.length >= 20) throw new Error("You can have up to 20 alarms."); L.push({ id: NX.uid(), time, days: days || [], name: String(name || "").slice(0, 40), on: true, last: "" }); NX.alarms.save(L.sort((a, b) => a.time.localeCompare(b.time))); },

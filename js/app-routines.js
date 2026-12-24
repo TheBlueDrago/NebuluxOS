@@ -34,7 +34,7 @@
     dnd: { name: "Do not disturb", opts: [["on", "On"], ["off", "Off"]], say: (d) => "do not disturb " + (d.v === "off" ? "off" : "on"), run: (d) => NX.setPref("dnd", d.v !== "off") },
     focus: { name: "Start a focus session", say: (d) => `focus for ${num(d.n, 5, 180, 25)} minutes`, run: (d) => NX.focusSession && NX.focusSession.start(num(d.n, 5, 180, 25)) },
     wait: { name: "Wait", say: (d) => `wait ${num(d.n, 1, 600, 5)} seconds`, run: (d) => new Promise((r) => setTimeout(r, num(d.n, 1, 600, 5) * 1000)) },
-    tidy: { name: "Minimize all windows", say: () => "minimize all windows", run: () => [...NX.wins.values()].forEach((w) => !w.min && NX.minimize(w.id, true)) },
+    tidy: { name: "Minimize all windows", say: () => "minimize all windows", run: () => NX.minAll() },
     lock: { name: "Lock the computer", say: () => "lock", run: () => NX.shell.lockKeep() },
     sleep: { name: "Sleep", say: () => "sleep", run: async (d, r) => { if (await soon("Going to sleep", r)) NX.shell.sleep(); } },
     off: { name: "Shut down", say: () => "shut down", run: async (d, r) => { if (await soon("Shutting down", r)) NX.shell.power("off"); } },
@@ -44,8 +44,8 @@
     return new Promise((done) => {
       const el = document.createElement("div"); el.className = "rt-soon"; el.setAttribute("role", "alertdialog"); el.setAttribute("aria-label", what); let n = 60;
       el.innerHTML = `<b></b><p>${E(r.name)} does this. Save your work, or press Not now.</p><div><button class="btn primary" data-k="no">Not now</button><button class="btn" data-k="yes">Do it now</button></div>`;
-      const b = el.querySelector("b"), draw = () => (b.textContent = `${what} in ${n} second${n === 1 ? "" : "s"}`), end = (v) => { clearInterval(t); el.remove(); done(v); }, t = setInterval(() => { if (!NX.me) return end(false); if (--n <= 0) return end(true); draw(); }, 1000);
-      draw(); el.onclick = (e) => { const k = e.target.closest("[data-k]"); if (k) end(k.dataset.k === "yes"); }; document.body.appendChild(el); el.querySelector("button").focus();
+      const b = el.querySelector("b"), draw = () => { b.textContent = `${what} in ${n} second${n === 1 ? "" : "s"}`; if (el.isConnected && NX.popKeep) NX.popKeep(el); }, end = (v) => { clearInterval(t); el.remove(); if (NX.popKeep) NX.popKeep(el); done(v); }, t = setInterval(() => { if (!NX.me) return end(false); if (--n <= 0) return end(true); draw(); }, 1000);
+      draw(); el.onclick = (e) => { const k = e.target.closest("[data-k]"); if (k) end(k.dataset.k === "yes"); }; document.body.appendChild(el); draw(); if (!NX.xfront) el.querySelector("button").focus(); // (5.1: in a program, what you type stays there)
     });
   }
   // ---------- running ----------
