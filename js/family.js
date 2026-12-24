@@ -149,7 +149,7 @@
 
   // what a child did: minutes on the computer, and in each app (the screen time Nebulux OS keeps for each account)
   F.activity = (id) => {
-    const st = ((NX.get("data:" + id, {}) || {})["screen-time"]) || {}, out = [];
+    const st = NX.dataOf(id, "screen-time", {}) || {}, out = [];
     if (NX.me && NX.me.id === id && NX.screenTime) st[dayKey()] = NX.screenTime();
     for (let i = 6; i >= 0; i--) { const d = new Date(); d.setDate(d.getDate() - i); const k = dayKey(d), apps = st[k] || {}; const total = i === 0 ? F.usedMin(id) : Object.values(apps).reduce((a, b) => a + b, 0) / 60; out.push({ day: k, label: i === 0 ? "Today" : DAYS[d.getDay()].slice(0, 3), mins: total, apps }); }
     return out;

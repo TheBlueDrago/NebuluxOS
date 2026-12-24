@@ -30,6 +30,7 @@
     const say = (t) => onMsg && onMsg(t);
     if (NX.makeRestorePoint) NX.makeRestorePoint("Before updating to " + (v || "a new version"));
     say("Downloading the update...");
+    await NX.saveNow();
     try { await NX.api("POST", "/update/install"); } catch (e) { say(e.message); throw e; }
     for (let i = 0; i < 600; i++) { // up to 10 minutes
       await new Promise((r) => setTimeout(r, 1000));
@@ -218,8 +219,9 @@
       const yes = await NX.ask(box.closest(".win-body") || document.body, { title: "Go back to Nebulux OS " + b.to + "?", text: "The screen starts again in a few seconds, so save your work first. Your files, apps and settings stay. You can update to " + b.current + " again any time in Settings > Nebulux Update.", ok: "Go back", cancel: "Cancel" });
       if (!yes) return;
       try {
+        NX.mirrorAll(); await NX.saveNow(); // (the older version reads the browser's own copy)
         await NX.api("POST", "/update/back");
-        NX.set("upd-skip", b.current); NX.set("upd-remind", null);
+        NX.set("upd-skip", b.current); NX.set("upd-remind", null); NX.saveNow();
         const o = $("#off"); if (o) { o.hidden = false; o.innerHTML = `<div class="off-msg upd-installing"><div class="upd-logo big"><span class="upd-ring"></span>${NX.icon("logo", 72)}</div><b>Going back to Nebulux OS ${NX.esc(b.to)}</b><div class="upd-bar"><i></i></div><small>Keep the computer on. It starts again by itself.</small></div>`; }
         if (!NX.fast) setTimeout(() => location.reload(), 30000); // (tests stay on the page)
       } catch (e) { NX.toast(e.message); }

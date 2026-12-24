@@ -590,7 +590,7 @@
           const want = t.checked; t.checked = !want;
           const ok = await NX.ask(body, { title: want ? "Try the graphics chip?" : "Stop using the graphics chip?", text: want ? "Save your work first: the screen goes dark for a moment and starts again. Then click Keep it if everything looks right; with no answer it goes back by itself." : "Save your work first: the screen goes dark for a moment and starts again with safe graphics.", ok: "Start again now" });
           if (!ok) return;
-          try { const r = await NX.api("POST", "/shellgpu", { on: want }); t.checked = want; const lab = t.parentElement.querySelector("span"); if (lab) lab.textContent = want ? "On" : "Off"; if (!r.restart) NX.toast(want ? "The graphics chip is on." : "The graphics chip is off."); } catch (e) { NX.toast(e.message); }
+          try { await NX.saveNow(); const r = await NX.api("POST", "/shellgpu", { on: want }); t.checked = want; const lab = t.parentElement.querySelector("span"); if (lab) lab.textContent = want ? "On" : "Off"; if (!r.restart) NX.toast(want ? "The graphics chip is on." : "The graphics chip is off."); } catch (e) { NX.toast(e.message); }
         };
       }
       // 4.8.3: apps from the web (YouTube, Minecraft Classic...) can use the graphics chip, so they don't lag
@@ -844,7 +844,7 @@
         body.querySelectorAll("[data-scale]").forEach((b) => (b.onclick = async () => {
           if (b.classList.contains("on")) return;
           if (!(await NX.ask(body, { title: "Change the size?", text: "The screen starts again at " + b.textContent + ". Save your work first: open apps close.", ok: "Change it" }))) return;
-          try { await NX.api("POST", "/scale", { scale: b.dataset.scale }); NX.scale = b.dataset.scale; NX.toast("Changing the size..."); draw(); } catch (e) { NX.toast(e.message); }
+          try { await NX.saveNow(); await NX.api("POST", "/scale", { scale: b.dataset.scale }); NX.scale = b.dataset.scale; NX.toast("Changing the size..."); draw(); } catch (e) { NX.toast(e.message); }
         }));
         { const mb = body.querySelector("[data-mbtn]"); if (mb) mb.onchange = () => { NX.setPref("mouseLeft", mb.value === "right"); NX.toast(mb.value === "right" ? "The right button clicks now, and the left one opens menus." : "The left button clicks again."); }; }
         { const nr = body.querySelector("[data-nrate]"); if (nr) nr.onchange = () => { NX.setPref("narratorRate", +nr.value); NX.narrator && NX.narrator.speak("This is how fast Narrator talks."); }; }

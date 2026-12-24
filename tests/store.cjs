@@ -1,0 +1,60 @@
+// 5.1: everything is saved on the drive too. In the browser, on the pretend system: moving over from an older version, long
+// documents, a power cut, a browser storage that was lost, going back to an older version, a full drive. node tests/store.cjs (port 9333, muted)
+const puppeteer = require("C:/nebulux-orbit/node_modules/puppeteer-core"), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OS = "http://127.0.0.1:" + (process.env.NX_PORT || 7777) + "/", fs = require("fs"), path = require("path"); let failed = 0;
+const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x).slice(0, 400)); } else console.log("ok  ", m); };
+(async () => {
+  const b = await puppeteer.connect({ browserURL: "http://127.0.0.1:9333", protocolTimeout: 120000 }), errs = [];
+  // a computer that starts: a fresh browser (or one with the storage it had)
+  const start = async (ls) => { const c = await b.createBrowserContext(), p = await c.newPage(); p.on("pageerror", (e) => errs.push(e.message)); await p.setViewport({ width: 1366, height: 768 });
+    if (ls) { await p.goto(OS + "img/nebulux-64.png"); await p.evaluate((o) => { localStorage.clear(); for (const [k, v] of Object.entries(o)) localStorage.setItem(k, v); }, ls); }
+    await p.goto(OS + "?fast", { waitUntil: "load" }); await wait(700); p.end = () => c.close(); p.ls = () => p.evaluate(() => Object.assign({}, localStorage)); return p; };
+  const fake = (p, body) => p.evaluate((x) => fetch("/api/fake/store", { method: "POST", headers: { "x-nx": window.NX_NATIVE.token, "Content-Type": "application/json" }, body: JSON.stringify(x) }).then((r) => r.json()), body);
+  const signIn = async (p, pw = "nebula1") => { await p.evaluate(() => { const L = document.querySelector("#lock"); L.click(); }); await wait(300); await p.type("#lock input[type=password]", pw); await p.keyboard.press("Enter"); await p.waitForFunction(() => NX.me && !document.querySelector("#desktop").hidden, { timeout: 8000 }); await wait(500); };
+  const toasts = (p) => p.evaluate(() => [...document.querySelectorAll("#toasts > *")].map((x) => x.textContent).join(" | "));
+  // the drive's store is off: a normal browser tab, or an older version
+  let p = await start(); const off = await fake(p, { on: false, wipe: true, fail: "" });
+  await p.reload({ waitUntil: "load" }); await wait(700); ok(await p.evaluate(() => NX.saveInfo().drive === false), "in a normal browser tab nothing goes to a drive");
+  await require("./setup.cjs")(p, "Ada", "nebula1"); await p.evaluate(() => { NX.setPref("accent", "#123456"); NX.setData("journal", { a: 1 }); NX.setData("todos", [{ t: "Milk ✓ దీపం" }]); }); await wait(400);
+  await p.reload({ waitUntil: "load" }); await wait(700); await signIn(p); ok(await p.evaluate(() => NX.prefs().accent === "#123456" && NX.data("todos", [])[0].t === "Milk ✓ దీపం"), "settings and app data are there after a reload");
+  await p.evaluate(() => { NX.setData("journal", { a: 2 }); }); await p.reload({ waitUntil: "load" }); await wait(700); await signIn(p); ok(await p.evaluate(() => NX.data("journal").a === 2), "a change made right before the page closes is kept");
+  // the browser's storage is full: small things still save, and it says so
+  let r = await p.evaluate(async () => { let said = null; document.addEventListener("nx:nosave", (e) => { said = e.detail; }); NX.setData("write-doc", { html: "x".repeat(6e6) }); await new Promise((r) => setTimeout(r, 500)); NX.setData("todos", [{ t: "Eggs" }]); NX.setPref("accent", "#abcdef"); await new Promise((r) => setTimeout(r, 500)); return { said, doc: NX.data("write-doc").html.length }; });
+  ok(r.said && r.said.why === "browser" && r.said.names.includes("write-doc") && r.doc === 6e6, "a document too long for the browser's storage: it says it can't be kept, and stays open", r);
+  await p.reload({ waitUntil: "load" }); await wait(700); await signIn(p); ok(await p.evaluate(() => NX.data("todos")[0].t === "Eggs" && NX.prefs().accent === "#abcdef" && !NX.data("write-doc")), "everything else is still saved (before 5.1 nothing was, from then on)");
+  await p.evaluate(() => { NX.setData("todos", [{ t: "Milk" }]); localStorage.clear(); }); await p.reload({ waitUntil: "load" }); await wait(700); ok(await p.evaluate(() => !document.querySelector("#oobe").hidden), "emptying the browser's storage still starts over"); await p.end();
+  // an account made with the older version, then the update
+  p = await start(); await require("./setup.cjs")(p, "Ada", "nebula1"); await p.evaluate(() => { NX.setPref("accent", "#123456"); NX.set("pc-name", "Ada's PC $& <b>"); NX.setData("journal", { a: 1 }); NX.setData("todos", [{ t: "Milk" }]); }); await wait(500); const old = await p.ls(); await p.end();
+  p = await start(old); await fake(p, { on: true, wipe: true }); await p.reload({ waitUntil: "load" }); await wait(1200);
+  ok(await p.evaluate(() => NX.saveInfo().drive && NX.users().length === 1), "after the update, the account is there"); await signIn(p);
+  ok(await p.evaluate(() => NX.prefs().accent === "#123456" && NX.data("todos")[0].t === "Milk"), "with its settings and its things"); await p.evaluate(() => NX.saveNow()); await p.end();
+  p = await start(); ok(await p.evaluate(() => NX.users().length === 1 && NX.pcName() === "Ada's PC $& <b>"), "the browser's storage is lost: the account is still there, from the drive"); await signIn(p);
+  ok(await p.evaluate(() => NX.prefs().accent === "#123456" && NX.data("todos")[0].t === "Milk" && NX.data("journal").a === 1), "and so is everything in it");
+  // a document with pictures, longer than the browser's storage
+  await p.evaluate(async () => { NX.setData("write-doc", { html: "é".repeat(9e6) }); NX.setData("todos", [{ t: "Eggs" }]); await NX.saveNow(); }); const big = await p.ls(); ok(Object.values(big).join("").length < 5.2e6, "the browser's copy stays small enough", Object.values(big).join("").length); await p.end();
+  p = await start(big); await signIn(p); ok(await p.evaluate(() => NX.data("write-doc").html.length === 9e6 && NX.data("write-doc").html[8999999] === "é" && NX.data("todos")[0].t === "Eggs"), "a document of 9 million letters is kept, and so is everything after it");
+  // a power cut: the browser's copy is a minute behind
+  const behind = await p.ls(); await p.evaluate(async () => { NX.setData("todos", [{ t: "Bread" }]); NX.setPref("accent", "#00ff00"); NX.set("pc-name", "New name"); await NX.saveNow(); }); await p.end();
+  p = await start(behind); await signIn(p); ok(await p.evaluate(() => NX.data("todos")[0].t === "Bread" && NX.prefs().accent === "#00ff00" && NX.pcName() === "New name"), "the power went before the browser's copy was written: the drive's newer one is used");
+  // the other way round: the drive missed the last change
+  await fake(p, { fail: "EIO" }); await p.evaluate(async () => { NX.setData("todos", [{ t: "Jam" }]); NX.setPref("accent", "#0000ff"); await NX.saveNow(1200); }); await wait(300); const ahead = await p.ls(); await fake(p, { fail: "", reload: true }); await p.end();
+  p = await start(ahead); await signIn(p); ok(await p.evaluate(() => NX.data("todos")[0].t === "Jam" && NX.prefs().accent === "#0000ff" && NX.data("write-doc").html.length === 9e6), "the drive missed the last change: the browser's copy is the newer one, and long things still come from the drive"); await p.evaluate(() => NX.saveNow()); await p.end();
+  p = await start(); await signIn(p); ok(await p.evaluate(() => NX.data("todos")[0].t === "Jam" && NX.prefs().accent === "#0000ff"), "and the drive has caught up"); await p.evaluate(async () => { NX.setPref("accent", "#0000fe"); NX.mirrorAll(); await NX.saveNow(); }); const seen = await p.ls(); await p.end();
+  ok(seen["nxos:users"] && seen["nxos:pc-name"] === '"New name"' && Object.keys(seen).some((k) => k.startsWith("nxos:data:")) && Object.keys(seen).some((k) => k.startsWith("nxos:prefs:")), "before going back to an older version, the browser's copy it reads is complete", Object.keys(seen));
+  // going back to an older version, using it, then updating again
+  { const k = Object.keys(seen).find((x) => x.startsWith("nxos:data:")), o = JSON.parse(seen[k]); o.todos = [{ t: "Written by the older version" }]; delete o.journal; seen[k] = JSON.stringify(o); const q = k.replace("data:", "prefs:"), s = JSON.parse(seen[q]); s.accent = "#aa0000"; seen[q] = JSON.stringify(s); seen["nxos:pc-name"] = '"Old PC"'; seen["nxos:only-old"] = "7"; }
+  p = await start(seen); await signIn(p); r = await p.evaluate(() => ({ t: NX.data("todos")[0].t, j: NX.data("journal", "gone"), a: NX.prefs().accent, n: NX.pcName(), o: NX.get("only-old"), d: (NX.data("write-doc") || { html: "" }).html.length }));
+  ok(r.t === "Written by the older version" && r.j === "gone" && r.a === "#aa0000" && r.n === "Old PC" && r.o === 7, "what an older version changed meanwhile is used", r); ok(r.d === 9e6, "and the long document it couldn't hold is still there", r.d); await p.evaluate(() => NX.saveNow()); await p.end();
+  p = await start(); await signIn(p); r = await p.evaluate(() => ({ t: NX.data("todos")[0].t, j: NX.data("journal", "gone"), a: NX.prefs().accent, d: NX.data("write-doc").html.length })); ok(r.t === "Written by the older version" && r.j === "gone" && r.a === "#aa0000" && r.d === 9e6, "and the drive has it all", r);
+  // the drive is full: it says so once, keeps trying, and says when it's fine again
+  await fake(p, { fail: "ENOSPC" }); await p.evaluate(() => { NX.setData("todos", [{ t: "No room" }]); }); await wait(1200); ok(/aren't being saved|isn't being saved|no room/i.test(await toasts(p)), "a full drive: a message says that changes aren't being saved", await toasts(p)); await p.evaluate(() => { document.querySelector("#toasts").innerHTML = ""; }); await wait(3500); ok(!(await toasts(p)), "only once", await toasts(p));
+  await fake(p, { fail: "" }); r = await p.evaluate(() => NX.saveNow(9000)); await wait(300); ok(r === true && /saved again/i.test(await toasts(p)), "with room again, it's saved, and says so", [r, await toasts(p)]);
+  // two accounts, and one of them is removed
+  const dir = (await fake(p, {})).dir; r = await p.evaluate(async () => { const u = await NX.addUser("Bob", "nebula2"); NX.set("data:" + u.id, { notes: ["b"], long: "z".repeat(2e5) }); NX.set("prefs:" + u.id, { theme: "light" }); await NX.saveNow(); return u.id; });
+  const files = () => { const L = []; (function walk(d) { for (const n of fs.readdirSync(d)) { const f = path.join(d, n); if (fs.statSync(f).isDirectory()) walk(f); else L.push(n); } })(dir); return L; };
+  ok(files().some((f) => f === "u-" + r + ".json") && files().some((f) => f.startsWith(r + "-")), "a second account has files of its own", files());
+  await p.evaluate((id) => { NX.removeUser(id); }, r); await wait(900); ok(!files().some((f) => f.includes(r)), "removing it removes them", files()); ok(!Object.keys(await p.ls()).some((k) => k.includes("data:" + r) || k.includes("prefs:" + r)), "from the browser's storage too"); await p.end();
+  // a damaged file
+  p = await start(); await signIn(p); await p.evaluate(async () => { NX.setData("todos", [{ t: "Before" }]); await NX.saveNow(); NX.setData("todos", [{ t: "After" }]); await NX.saveNow(); }); const id = await p.evaluate(() => NX.me.id), f = path.join(dir, "u-" + id + ".json"); await fake(p, { on: true, reload: true }); fs.writeFileSync(f, fs.readFileSync(f).slice(0, 300)); await fake(p, { on: true, reload: true }); await p.end();
+  p = await start(); await signIn(p); await wait(2800); ok(await p.evaluate(() => NX.data("todos")[0].t === "Before"), "a damaged file: the one saved before it is used"); ok(/damaged/i.test(await toasts(p)), "and a message says so", await toasts(p));
+  await fake(p, { on: false, wipe: true }); await p.end(); ok(!errs.length, "no errors on the page", errs.slice(0, 3)); b.disconnect(); console.log(failed ? failed + " FAILED" : "all passed"); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log("FAIL stopped:", e.stack.split("\n").slice(0, 4).join("\n")); process.exit(1); });

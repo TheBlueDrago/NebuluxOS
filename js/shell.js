@@ -151,7 +151,7 @@
   function reveal() { const L = $("#lock"); if (L.className !== "locked") return; L.className = "signin"; setTimeout(() => { const i = $("#lock input"); if (i) i.focus(); }, 260); }
   let usePw = false; // "Sign in with your password instead"
   function signinDraw() {
-    const users = NX.users(), box = $("#lk-panel");
+    const users = NX.users(), box = $("#lk-panel"); if (chosen && mode !== "setup") NX.readAhead(chosen.id); // their things are read while they type
     if (mode === "setup") {
       box.innerHTML = `<div class="lk-av new">${NX.icon("logo", 120)}</div><h2>${users.length ? "Add an account" : "Welcome to Nebulux OS"}</h2><p class="lk-sub">${users.length ? "Make a new account on this PC." : (NX.native ? "Make your account to get started. It stays on this computer." : "Make your account to get started. It stays on this PC, in this browser.")}</p>
         <form class="lk-form" autocomplete="off"><input name="n" maxlength="24" placeholder="Your name" aria-label="Your name" autocomplete="username"><input name="p" type="password" maxlength="64" placeholder="Password" aria-label="Password" autocomplete="new-password"><input name="p2" type="password" maxlength="64" placeholder="Password again" aria-label="Password again" autocomplete="new-password"><button class="btn primary wide" type="submit">Make my account</button></form><p class="lk-err" role="alert"></p>
@@ -208,7 +208,7 @@
     NX.unread = 0; const bd = document.getElementById("tb-badge"); if (bd) bd.hidden = true;
     if (!back) setTimeout(() => { const h = new Date().getHours(); const hol = NX.holidayGreeting ? NX.holidayGreeting() : ""; NX.toast((hol || (h < 5 ? "Welcome back" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening")) + ", " + u.name + "."); }, 500); // a greeting for the time of day
   }
-  function signOut() { lockedBy = null; NX.set("lk-next", null); closeFlyouts(); NX.closeAll(); setTimeout(lock, 160); }
+  function signOut() { lockedBy = null; NX.set("lk-next", null); closeFlyouts(); NX.closeAll(); setTimeout(() => { NX.saveNow(); lock(); }, 160); }
   // Lock: the lock screen comes up, and your apps stay open behind it
   let lockedBy = null;
   // after the computer sleeps, sign in again (Guest has no password, so it just carries on)
@@ -217,11 +217,19 @@
   // 5.0.2: Settings > Accounts > "Ask me to sign in again" can be Never, so waking up goes straight back to the desktop
   const wakeAsks = () => NX.prefs().wakeSignIn !== "never";
   document.addEventListener("nx:resumed", () => { if (NX.me && !NX.me.guest && $("#lock").hidden && wakeAsks()) lockKeep(); });
-  function lockKeep() { if (!NX.me) return; lockedBy = NX.me.id; if (NX.lockNextSave) NX.lockNextSave(); closeFlyouts(); lock(true); }
+  function lockKeep() { if (!NX.me) return; lockedBy = NX.me.id; if (NX.lockNextSave) NX.lockNextSave(); closeFlyouts(); lock(true); NX.saveNow(); }
+  // 5.1: changes that can't be saved (a full drive, or one that can't be written to) are said once, and again when it works
+  let noSave = "";
+  document.addEventListener("nx:nosave", (e) => { const w = e.detail.why; if (noSave || !NX.me || (e.detail.tries < 3 && !/^(full|readonly|browser)$/.test(w))) return; noSave = w;
+    NX.toast(w === "full" ? "Your storage is full, so your latest changes aren't being saved. Click here to free up space." : w === "readonly" ? "This drive can't be written to right now, so your latest changes aren't being saved. Copy anything important to another drive." : w === "browser" ? "This browser has no more room, so your longest documents aren't being saved. Save them as files to keep them." : "Your latest changes aren't being saved yet. Nebulux OS keeps trying.", w === "full" ? () => NX.open("settings", { page: "system", find: "Storage" }) : null); });
+  document.addEventListener("nx:saved", () => { if (noSave && NX.me) NX.toast("Everything is saved again."); noSave = ""; });
+  // a damaged file was noticed and the last good one is used (system/helper/state.js)
+  document.addEventListener("nx:signin", (e) => { if (e.detail && e.detail.back) return; const n = NX.saveInfo().damaged; if (!n || n === lockKeep.said) return; lockKeep.said = n; const d = /^copy:(\d{4})(\d\d)(\d\d)/.exec(n), day = d ? new Date(+d[1], +d[2] - 1, +d[3]).toLocaleDateString([], { month: "long", day: "numeric" }) : "";
+    setTimeout(() => NX.me && NX.toast(n === "lost" ? "Some of your settings and app data were damaged and couldn't be read. Your files are fine." : d ? `Some of your settings and app data were damaged, so Nebulux OS went back to the copy from ${day}. Your files are fine.` : "A file with your settings was damaged, so Nebulux OS used the one saved just before it. Your files are fine."), 2500); });
   // Sleep: the computer sleeps (on the real OS); press a key or click to wake it, then sign in again
   function sleep() {
     closeFlyouts(); if (wakeAsks() || (NX.me && NX.me.guest)) lockKeep();
-    if (NX.native) { setTimeout(() => NX.api("POST", "/power", { kind: "sleep" }).catch((e) => NX.toast(e.message)), 400); return; }
+    if (NX.native) { setTimeout(async () => { await NX.saveNow(3000); NX.api("POST", "/power", { kind: "sleep" }).catch((e) => NX.toast(e.message)); }, 400); return; }
     const o = $("#off"); o.hidden = false; o.innerHTML = ""; o.classList.add("sleeping");
     const wake = () => { o.hidden = true; o.classList.remove("sleeping"); removeEventListener("keydown", wake, true); o.removeEventListener("pointerdown", wake); };
     setTimeout(() => { addEventListener("keydown", wake, true); o.addEventListener("pointerdown", wake); }, 300);
@@ -231,7 +239,8 @@
     const o = $("#off"); o.hidden = false; o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<span class="spin"></span><b>${kind === "restart" ? "Restarting" : "Shutting down"}</b></div>`;
     $("#desktop").hidden = true; $("#lock").hidden = true;
     if (NX.native) { // the real computer restarts or turns off
-      setTimeout(() => NX.api("POST", "/power", { kind }).catch((e) => { o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<b>Couldn't ${kind === "restart" ? "restart" : "shut down"}: ${NX.esc(e.message)}</b></div>`; setTimeout(() => { o.hidden = true; boot(); }, 2500); }), 900);
+      setTimeout(async () => { await NX.saveNow(6000); NX.api("POST", "/power", { kind }).catch((e) => { // (everything is on the drive first)
+        o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<b>Couldn't ${kind === "restart" ? "restart" : "shut down"}: ${NX.esc(e.message)}</b></div>`; setTimeout(() => { o.hidden = true; boot(); }, 2500); }); }, 900);
       return;
     }
     setTimeout(() => {

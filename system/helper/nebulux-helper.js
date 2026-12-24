@@ -269,6 +269,8 @@ const api = {
   async "POST /power"(b) {
     const kind = b.kind === "restart" ? "reboot" : b.kind === "off" ? "poweroff" : b.kind === "sleep" ? "suspend" : null; if (!kind) throw new Error("Unknown power choice.");
     if (FAKE) { fake.power = kind; return { ok: true }; }
+    if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); // what's being saved is on the drive first
+    if (kind !== "suspend") await run("sync", [], 6000);
     setTimeout(() => run("systemctl", [kind]), 300); return { ok: true };
   },
   // the time zone: read it, set it, or look it up once from this computer's internet address (when asked)
@@ -502,8 +504,9 @@ async function btList(pairedOnly) {
 // ---------- files, USB drives, displays and TV, sound output, casting, screenshots ----------
 // (loaded as soon as the port is open, see the top. If it can't load, the helper stops, as it always did, so an update
 // that can't start is still noticed and Nebulux OS goes back to its built-in copy.)
-let extra = null;
+let extra = null, state = null;
 function loadRest() {
+  try { state = require("./state.js")({ api, FAKE }); } catch (e) { console.error("Nebulux helper: saving to the drive is off:", e && e.stack || e); } // (5.1: accounts, settings and what apps keep; without it the browser's own storage does it, as before)
   try { extra = require("./more.js")({ api, run, FAKE, event: pushEvent }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); process.exit(1); }
 }
 
@@ -547,7 +550,8 @@ handle = (req, res) => {
     if (req.headers["x-nx"] !== TOKEN) return send(res, 403, '{"error":"Forbidden"}');
     if (url.pathname === "/api/files/upload" && req.method === "POST") return extra.upload(req, res, url, send);
     const fn = api[req.method + " " + url.pathname.slice(4)]; if (!fn) return send(res, 404, '{"error":"Not found"}');
-    const limit = url.pathname === "/api/files/write" ? 6 * 1048576 : 65536;
+    const limit = url.pathname === "/api/files/write" ? 6 * 1048576 : url.pathname === "/api/store/save" ? 160 * 1048576 : 65536;
+    req.setEncoding("utf8"); // (a letter of two or more bytes can be split over two pieces: without this, long texts in other alphabets were saved with broken letters)
     let raw = ""; req.on("data", (c) => { raw += c; if (raw.length > limit) req.destroy(); });
     req.on("end", async () => {
       let body = {}; try { body = raw ? JSON.parse(raw) : {}; } catch (e) { return send(res, 400, '{"error":"Bad request"}'); }
@@ -563,7 +567,7 @@ handle = (req, res) => {
     if (err) return send(res, 404, "Not found", "text/plain");
     const ext = path.extname(file).toLowerCase();
     if (rel === "/index.html" && !FAKE && !pageMarked) { pageMarked = true; fs.appendFile("/dev/ttyS0", "NEBULUX-BOOT page-requested at " + os.uptime().toFixed(1) + "s\n", () => {}); }
-    if (rel === "/index.html") data = Buffer.from(withPrints(String(data)).replace("<head>", `<head><script>window.NX_NATIVE=${JSON.stringify({ token: TOKEN, fake: FAKE })};</script>`));
+    if (rel === "/index.html") data = Buffer.from(withPrints(String(data)).replace("<head>", () => `<head><script>window.NX_NATIVE=${JSON.stringify({ token: TOKEN, fake: FAKE, store: state ? state.first() : null }).replace(/</g, "\\u003c")};</script>`));
     const v = url.searchParams.get("v"); if (v && v === printOf(path.relative(WWW, file).split(path.sep).join("/"))) return send(res, 200, data, TYPES[ext] || "application/octet-stream", { "Cache-Control": "max-age=31536000, immutable" });
     const tag = rel === "/index.html" ? "" : '"' + print(data) + '"'; if (tag && req.headers["if-none-match"] === tag) return send(res, 304, "", TYPES[ext], { "Cache-Control": "no-cache", ETag: tag });
     send(res, 200, data, TYPES[ext] || "application/octet-stream", Object.assign({ "Cache-Control": "no-cache" }, tag ? { ETag: tag } : {}));
