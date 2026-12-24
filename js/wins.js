@@ -18,7 +18,7 @@
       const s = NX.xwins.some((x) => x.id === NX.xfront && x.app === "google"); if (s !== !!NX.browserShown && NX.browserOK) { NX.browserShown = s; NX.shell && NX.shell.taskbar(); }
     } catch (e) { /* the next change asks again */ } finally { busy = false; if (again) { again = false; NX.realRefresh(); } }
   };
-  const front = (id) => { if (id) coming.id = 0; if (NX.xfront && !id) left = { id: NX.xfront, at: Date.now() }; NX.xfront = id || 0; };
+  const front = (id) => { const was = NX.xfront; if (id) coming.id = 0; if (NX.xfront && !id) left = { id: NX.xfront, at: Date.now() }; NX.xfront = id || 0; if (was !== NX.xfront && NX.me && NX.shell) NX.shell.taskbar(); }; // (the taskbar marks the one in front)
   // pictures of real windows (the last one taken of each), put into el(id) as soon as they're here; icons stay until then
   NX.realShots = async (ids, put) => { ids = [...new Set(ids)].filter(Boolean); if (!NX.native || !ids.length) return; const r = await api("/windows/shots", { ids }), S = r.shots || {}; for (const id of ids) { const s = S[id]; if (!s || !/^data:image\/png;base64,/.test(s.src)) continue; const im = new Image(); im.alt = ""; im.className = "x-shot"; im.draggable = false; im.src = s.src; try { await im.decode(); } catch (e) { continue; } const box = put(id); if (box && box.isConnected) { box.innerHTML = ""; box.classList.add("x-has"); box.appendChild(im); } } };
   // all windows on this desktop, the one used last first
@@ -27,7 +27,7 @@
     const real = NX.xwins.map((x) => { const a = NX.apps[x.app]; return { key: "x:" + x.id, x: x.id, icon: a ? a.icon || x.app : "window", name: a ? a.name : x.title || "Window", title: x.title || (a && a.name) || "Window", min: !!x.hidden, t: stamp.get("x:" + x.id) || 0, z: 0 }; });
     return [...own, ...real].sort((a, b) => (a.min - b.min) || (b.t - a.t) || (b.z - a.z));
   };
-  NX.realWas = frontNow;
+  let held = 0; NX.realWas = () => held || frontNow(); // (held: what was in front when a button on the taskbar was pressed, however long it's down)
   NX.frontKey = () => { if (NX.xfront) return "x:" + NX.xfront; const w = NX.topWin(); return w ? w.id : ""; };
   NX.goWin = (it) => { if (it.x) NX.realFocus(it.x); else NX.focus(it.w.id); };
   NX.realFocus = (id) => { went = Date.now(); realAt = went + 1; touch("x:" + id); comes(id); return api("/windows/focus", { id }); };
@@ -99,7 +99,7 @@
     const L = NX.me ? shown() : [], now = !!NX.me && (barNav || holds.size > 0 || L.length > 0), more = now && open && !!NX.xfront && L.some((e) => !had.includes(e)); if (more && clickT) { clearTimeout(clickT); clickT = 0; if (Date.now() - since >= 600) for (const e of had) if (e.isConnected && e.matches(BOX)) aside(e, true); } /* (the program was clicked just before this opened: what was open until then waits behind it) */ had = L; // (more: something new, while a program came in front of what was open)
     if (now === open && !more) return; open = now;
     if (open) { since = Date.now(); const just = since - stayAt < 250; fromStay = stay && !just; was = fromStay ? 0 : stay ? base : frontNow() || (float ? was : 0); if (stay && just) stay = false; if (NX.native && (was || NX.paired || fromStay)) begin(true); NX.shellUp(true); tell2(); }
-    else { tell2(); setTimeout(settle, 140); }
+    else { tell2(); setTimeout(() => { settle(); if (NX.me && NX.shell) NX.shell.taskbar(); }, 140); } // (the taskbar marks what's in front now)
   };
   if (NX.native) { const o = new MutationObserver(check); for (const id of FLY) if ($(id)) o.observe($(id), { attributes: true, attributeFilter: ["hidden"] }); const m = new MutationObserver(check); m.observe(document.body, { childList: true }); m.observe($("desktop"), { childList: true }); }
   // this one comes in front, also when it wasn't (a click on it does the same)
@@ -117,7 +117,8 @@
 
   // a click on an empty part of the taskbar (nothing opened, nothing chosen): the app that was in front stays there
   const bar = $("taskbar"); if (NX.native && bar) bar.addEventListener("pointerdown", () => {
-    const id = frontNow(), at = Date.now(); if (!id || !NX.me) return; if (!open && !stay) { since = at; begin(); tell2(); }
+    const id = frontNow(), at = Date.now(); if (!id || !NX.me) return; held = id; if (!open && !stay) { since = at; begin(); tell2(); }
+    for (const n of ["pointerup", "pointercancel"]) addEventListener(n, () => setTimeout(() => { held = 0; }, 60), { once: true });
     addEventListener("pointerup", () => setTimeout(() => { if (open || !NX.me) return; if (went < at) { finish(true); NX.shellBack(id); } else settle(); }, 220), { once: true });
   }, true);
   // a click on the desktop or on a window beside an app that doesn't fill the screen: the app stays in view

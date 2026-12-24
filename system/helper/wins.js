@@ -34,7 +34,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   };
   const curDesk = (o) => +((/_NET_CURRENT_DESKTOP\(CARDINAL\) = (\d+)/.exec(o) || [])[1] || 0);
   const st = new Map(); // window id -> { at: where it's snapped, back: its size before, mon }
-  let margins = { top: 0, bottom: 48 }, paired = false, before = 0, stepped = [], fakeW = [], fakeLog = [], alt = false;
+  let margins = { top: 0, bottom: 48 }, paired = false, before = 0, stepped = [], fakeW = [], fakeFront = null, fakeLog = [], alt = false;
   const mine = (x) => x.desk >= 0 && x.title !== "Nebulux OS second screen" && !SHELL.test(x.cls + " " + x.rest) && !(x.exe && /^(explorer|winedevice|services|plugplay|svchost|rpcss)\.exe$/.test(x.cls)) && (x.title || x.exe);
   const props = async (id) => { const o = (await run("xprop", ["-id", hex(id), "_NET_WM_STATE", "_NET_FRAME_EXTENTS", "_GTK_FRAME_EXTENTS", "WM_TRANSIENT_FOR"], 3000)).out || "", n = (k) => { const m = new RegExp(k + "\\(CARDINAL\\) = ([\\d, ]+)").exec(o); return m ? m[1].split(",").map(Number) : [0, 0, 0, 0]; };
     return { hidden: /_HIDDEN/.test(o), max: /MAXIMIZED_VERT/.test(o) && /MAXIMIZED_HORZ/.test(o), full: /_FULLSCREEN/.test(o), dialog: /TRANSIENT_FOR\(WINDOW\): window id # 0x[1-9a-f]/.test(o), f: n("_NET_FRAME_EXTENTS"), g: n("_GTK_FRAME_EXTENTS") }; };
@@ -156,7 +156,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   // frames a second of a program, for Game Bar
   api["POST /fps"] = async (b) => (FAKE ? { fps: 60 } : { fps: link ? link.draws(+b.id || 0) : null });
   api["POST /windows/list"] = async (b) => {
-    if (FAKE) return { windows: fakeW, active: (fakeW[0] || {}).id || 0 };
+    if (FAKE) return { windows: fakeW, active: fakeFront === null ? (fakeW[0] || {}).id || 0 : fakeFront };
     const root = (await run("xprop", ["-root", "_NET_CLIENT_LIST_STACKING", "_NET_CURRENT_DESKTOP"], 3000)).out || "", cur = curDesk(root), all = (await windows()).filter((x) => mine(x) && x.desk === cur), act = await activeId(), order = (root.match(/0x[0-9a-f]+/g) || []).map((x) => parseInt(x, 16)).reverse(), P = await Promise.all(all.map((x) => props(x.id)));
     const app = new Map(); for (const [a, wm] of Object.entries((b && b.apps) || {}).slice(0, 80)) if (typeof wm === "string" && wm.length < 70) for (const x of mineOf(all, wm)) if (!app.has(x.id)) app.set(x.id, a);
     const L = all.map((x, i) => ({ id: parseInt(x.id, 16), title: String(x.title || "").slice(0, 160), app: /nebuluxweb/.test(x.cls + " " + x.rest) ? "google" : app.get(x.id) || keyOf(x.cls), hidden: P[i].hidden, dialog: P[i].dialog })).filter((x) => !x.dialog); const at = (x) => { const i = order.indexOf(x.id); return (x.hidden ? 1e6 : 0) + (i < 0 ? 1e5 : i); };
@@ -194,9 +194,9 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   // is Alt still held? (Alt + Tab ends when it's let go, and Nebulux OS may not have the keyboard yet)
   api["GET /alt"] = async () => { if (FAKE) return { down: alt }; const p = await link.pointer(); return { down: !!(p && p.alt) }; };
   api["POST /windows/drag"] = async () => ({ ok: true });
-  if (FAKE) { api["POST /fake/windows"] = async (b) => { if (b.windows) fakeW = b.windows; if (b.shots) fakeShots = b.shots; if ("alt" in b) alt = !!b.alt; if (b.event) event(b.event); const l = fakeLog; if (b.clear) fakeLog = []; return { log: l }; };
+  if (FAKE) { api["POST /fake/windows"] = async (b) => { if (b.windows) { fakeW = b.windows; fakeFront = null; } if (b.event && b.event.windows) fakeFront = b.event.active || 0; if (b.shots) fakeShots = b.shots; if ("alt" in b) alt = !!b.alt; if (b.event) event(b.event); const l = fakeLog; if (b.clear) fakeLog = []; return { log: l }; };
     // 5.0.9: a fresh start for each test clears the made-up windows too (a window left from another test was "in front")
-    const was = api["POST /fake/reset"]; api["POST /fake/reset"] = async (b) => { const r = was ? await was(b) : { ok: true }; fakeW = []; fakeShots = {}; fakeLog = []; alt = false; return r; }; }
+    const was = api["POST /fake/reset"]; api["POST /fake/reset"] = async (b) => { const r = was ? await was(b) : { ok: true }; fakeW = []; fakeFront = null; fakeShots = {}; fakeLog = []; alt = false; return r; }; }
   // a phone as the touchpad and keyboard (phone.js): moves, clicks and the wheel go straight to the display server; letters
   // and keys one after another, and what was typed meanwhile goes along in one go
   let phoneLog = []; const queue = []; let sending = false; const xd = (...a) => run("xdotool", a, 4000);

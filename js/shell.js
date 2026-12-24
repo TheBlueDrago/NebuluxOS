@@ -362,13 +362,32 @@
   };
   function taskbar() {
     if (!NX.me) return; const p = NX.prefs(), running = [...NX.wins.values()].filter(((w) => !w.desk || !NX.desks || NX.prefs().deskTaskbarAll || w.desk === NX.desks.current())).map((w) => w.base).filter((x, i, L) => L.indexOf(x) === i), ids = [...p.pinned.filter((id) => NX.apps[id] && (NX.apps[id].builtIn || p.installed.includes(id))), ...running.filter((id) => !p.pinned.includes(id)), ...[...(NX.nativeRunning || [])].filter((id) => NX.apps[id] && !p.pinned.includes(id) && !running.includes(id))];
-    const top = ((w) => (w && w.el.classList.contains("active") ? w : null))(NX.topWin()); // the one with the keyboard (after a click on the desktop, none)
-    $("#tb-apps").innerHTML = ids.map((id) => { const W = hereOf(id), w = W[0] || (id === "google" && NX.browserRunning ? { browser: true } : null) || (NX.nativeRunning && NX.nativeRunning.has(id) ? { nat: true } : null); return `<button class="tb-app ${w ? "run" : ""} ${W.length > 1 ? "many" : ""} ${w && ((top && top === w) || (w.browser && NX.browserShown) || (w.nat && NX.nativeActive.has(id))) ? "act" : ""}" data-app="${id}" title="${NX.esc(NX.apps[id].name)}" aria-label="${NX.esc(NX.apps[id].name)}${W.length > 1 ? ", " + W.length + " windows" : ""}">${NX.icon(NX.apps[id].icon || id, 26)}<span class="tb-lbl">${NX.esc((w && w.el && w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : NX.apps[id].name).replace(/ - [^-]+$/, ""))}</span><i></i>${NX.appBadge && NX.appBadge(id) ? `<b class="tb-cnt">${NX.appBadge(id)}</b>` : ""}${tbProg.has(id) ? `<s class="tb-prog" style="--p:${tbProg.get(id)}%"></s>` : ""}</button>`; }).join("");
-    $("#tb-apps").querySelectorAll(".tb-app").forEach((b) => {
+    // 5.1: the icons stay, and only change. All of them were made again each time before: a click got lost when that happened
+    // while the button was down, the keyboard lost its place on the taskbar, and the line under an icon never moved.
+    const box = $("#tb-apps"), top = topOwn(), old = new Map([...box.querySelectorAll(":scope > .tb-app")].map((b) => [b.dataset.app, b])), after = (e) => { do e = e && e.nextElementSibling; while (e && !e.classList.contains("tb-app")); return e; };
+    let next = box.querySelector(":scope > .tb-app");
+    for (const id of new Set(ids)) { const ic = String(NX.apps[id].icon || id); let b = old.get(id); if (b && b.dataset.ic !== ic) { if (b === next) next = after(next); b.remove(); b = null; } old.delete(id);
+      if (!b) { b = document.createElement("button"); b.className = "tb-app"; b.dataset.app = id; b.dataset.ic = ic; b.innerHTML = NX.icon(ic, 26) + '<span class="tb-lbl"></span><i></i>'; tbWire(b); }
+      if (b === next) next = after(next); else box.insertBefore(b, next); tbLook(b, id, top); }
+    for (const b of old.values()) b.remove();
+  }
+  // the other program in front (while a menu is open over it, it still counts), and the window of Nebulux OS with the keyboard
+  // (none after a click on the desktop, and none while another program is in front)
+  const progFront = () => NX.xfront || (NX.overApp ? NX.overApp() : 0), topOwn = () => { const w = progFront() ? null : NX.topWin(); return w && w.el.classList.contains("active") ? w : null; };
+  function tbLook(b, id, top) {
+    const a = NX.apps[id], W = hereOf(id), w = W[0] || (id === "google" && NX.browserRunning ? { browser: true } : null) || (NX.nativeRunning && NX.nativeRunning.has(id) ? { nat: true } : null), pf = progFront(), x = pf && (NX.xwins || []).find((v) => v.id === pf);
+    const put = (n, v) => { if (b.getAttribute(n) !== v) b.setAttribute(n, v); }, part = (sel, html) => { const o = b.querySelector(sel); if (!html) { if (o) o.remove(); } else if (!o) b.insertAdjacentHTML("beforeend", html); else if (o.outerHTML !== html) o.outerHTML = html; };
+    b.classList.toggle("run", !!w); b.classList.toggle("many", W.length > 1); b.classList.toggle("act", !!w && (w.el ? top === w : x ? x.app === id : !top && !!(w.browser ? NX.browserShown : NX.nativeActive.has(id)))); // (only the one in front)
+    put("title", a.name); put("aria-label", a.name + (W.length > 1 ? ", " + W.length + " windows" : "")); const l = b.querySelector(".tb-lbl"), s = (w && w.el && w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : a.name).replace(/ - [^-]+$/, ""); if (l.textContent !== s) l.textContent = s;
+    const n = NX.appBadge && NX.appBadge(id); part(".tb-cnt", n ? `<b class="tb-cnt">${n}</b>` : ""); if (tbProg.has(id)) NX.tbProgress(id, tbProg.get(id)); else part(".tb-prog", "");
+  }
+  let press = null; // (what was in front when the button went down: the click itself takes the front from another program)
+  function tbWire(b) {
+      b.addEventListener("pointerdown", () => { press = { b, top: topOwn() }; }, true);
       b.onmousedown = (e) => { if (e.button === 1) e.preventDefault(); }; b.onauxclick = (e) => { if (e.button !== 1) return; e.preventDefault(); peekHide(); closeFlyouts(); NX.openNew(b.dataset.app); }; // 5.1: the middle button, or Shift + click, opens another window
-      b.onclick = (e) => { const id = b.dataset.app, W = hereOf(id), w = W[0]; closeFlyouts(); if (e.shiftKey && NX.multi(id)) { peekHide(); NX.openNew(id); return; }
-        if (W.length > 1) { if (NX.browserHide) NX.browserHide(); if (!e.detail) return NX.focus(W[W.length - 1].id); /* (Nebulux + its number: one after another) */ clearTimeout(peekOut); clearTimeout(peekT); const P = $("#tb-peek"); if (P && !P.hidden && P.dataset.by === "click" && P.dataset.of === id) peekHide(); else { peek(b); $("#tb-peek").dataset.by = "click"; } return; } if (id === "google" && NX.browserOK && NX.browserRunning) { NX.browserToggle(); return; }
-        if (NX.nativeRunning && NX.nativeRunning.has(id)) { NX.nativeToggle(id); return; } if (NX.browserHide) NX.browserHide(); if (!w) NX.open(id); else if (!w.min && w === top && !NX.xfront) NX.minimize(w.id); else NX.focus(w.id); };
+      b.onclick = (e) => { const id = b.dataset.app, W = hereOf(id), w = W[0], front = e.detail && press && press.b === b ? press.top : topOwn(); press = null; closeFlyouts(); if (e.shiftKey && NX.multi(id)) { peekHide(); NX.openNew(id); return; }
+        if (W.length > 1) { if (NX.browserHide) NX.browserHide(); if (!e.detail) return NX.focus(W[W.length - 1].id); /* (Nebulux + its number: one after another) */ clearTimeout(peekOut); clearTimeout(peekT); const P = $("#tb-peek"); if (P && !P.hidden && P.dataset.by === "click" && P.dataset.of === id) peekHide(); else { peek(b); $("#tb-peek").dataset.by = "click"; } return; } peekHide(); /* (no preview over the window you just picked) */ if (id === "google" && NX.browserOK && NX.browserRunning) { NX.browserToggle(); return; }
+        if (NX.nativeRunning && NX.nativeRunning.has(id)) { NX.nativeToggle(id); return; } if (NX.browserHide) NX.browserHide(); if (!w) NX.open(id); else if (!w.min && w === front) NX.minimize(w.id); else NX.focus(w.id); };
       b.onpointerenter = (e) => { if (e.pointerType === "mouse") peekSoon(b); };
       b.onpointerleave = () => peekLeave();
       b.oncontextmenu = (e) => { e.preventDefault(); peekHide(); const id = b.dataset.app, W = hereOf(id), w = W[0]; const JK = { notepad: ["text"], photos: ["image"], media: ["video", "audio"], files: null }, FIC = { image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf" };
@@ -388,7 +407,6 @@
           const rest = NX.prefs().pinned.filter((id) => !order.includes(id)); NX.setPref("pinned", [...order, ...rest]); taskbar(); };
         addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
       };
-    });
   }
   // the windows of an app on this desktop, the front one first
   function hereOf(id) { return NX.winsOf(id).filter((w) => !w.desk || !NX.desks || NX.prefs().deskTaskbarAll || w.desk === NX.desks.current()); }
