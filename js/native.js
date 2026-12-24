@@ -39,6 +39,13 @@
   NX.browserOK = false; NX.browserRunning = false; NX.persistent = true;
   if (!N) return;
   addEventListener("load", () => NX.api("POST", "/diag", { stage: "page-ready" }).catch(() => {}));
+  // (only in tests, NX_TRACE: which keys arrive here, and what Start does with them)
+  if (N.trace) {
+    const say = (t) => NX.api("POST", "/diag", { trace: t }).catch(() => {}), at = () => { const e = document.activeElement; return (document.hasFocus() ? "" : "no focus, ") + (e ? e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") : "nothing") + " front " + NX.xfront; };
+    addEventListener("keydown", (e) => { const i = document.querySelector("#start:not([hidden]) .sm-search input"); say("key " + e.key + (e.repeat ? " again" : "") + " (" + at() + ")" + (i ? " start [" + i.value + "]" : "")); }, true);
+    for (const k of ["focus", "blur"]) addEventListener(k, (e) => { if (e.target === window) say(k); }); document.addEventListener("nx:key", (e) => say("shortcut " + e.detail + " (" + at() + ")"));
+    addEventListener("load", () => { const s = document.getElementById("start"); if (s) new MutationObserver(() => say("start " + (s.hidden ? "closed" : "open") + " (" + at() + ")")).observe(s, { attributes: true, attributeFilter: ["hidden"] }); });
+  }
   NX.api("GET", "/system").then(async (s) => { const keeps = s.persistent !== false && !(N.fake && /[?&]nopersist/.test(location.search));
     if (!keeps) { try { NX.saving = await NX.api("GET", "/saving"); } catch (e) { NX.saving = null; } } // (5.1: whether saving can be turned on for this USB)
     NX.persistent = keeps; document.dispatchEvent(new CustomEvent("nx:system")); }).catch(() => {});

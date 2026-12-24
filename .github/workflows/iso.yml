@@ -12,12 +12,16 @@ on:
         description: "Boot-test the old BIOS start-up too, not only UEFI (about 4 minutes longer)"
         type: boolean
         default: false
+      test:
+        description: "Only build it and run this instead of the boot test, without a release (start-test)"
+        type: string
+        default: ""
   push:
     tags: ["v*"]
 permissions:
   contents: write
 concurrency:
-  group: iso
+  group: iso${{ inputs.test && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: false
 jobs:
   iso:
@@ -68,10 +72,12 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm || true
           sudo apt-get update -qq && sudo apt-get install -y -qq qemu-system-x86 ovmf socat dosfstools mtools >/dev/null
           sudo chown -R "$USER" out
-          bash system/iso/boot-test.sh out/nebulux-os.iso out/screens
+          T="${{ inputs.test }}"; T="${T//[^a-z-]/}"
+          if [ -n "$T" ]; then bash "system/iso/$T.sh" out/nebulux-os.iso out/screens; else bash system/iso/boot-test.sh out/nebulux-os.iso out/screens; fi
 
       # turning on saving, on made-up USB drives: the new .iso written as an image and as files, and a USB SSD
       - name: Saving on the USB
+        if: ${{ !inputs.test }}
         run: |
           bash tests/persist-real.sh out/nebulux-os.iso 2>&1 | tee out/screens/saving.txt; exit ${PIPESTATUS[0]}
 
@@ -86,7 +92,7 @@ jobs:
           if-no-files-found: ignore
 
       - name: Put the .iso in Releases
-        if: success() && (startsWith(github.ref, 'refs/tags/') || inputs.release || github.event_name == 'schedule')
+        if: success() && !inputs.test && (startsWith(github.ref, 'refs/tags/') || inputs.release || github.event_name == 'schedule')
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

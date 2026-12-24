@@ -16,6 +16,8 @@ const http = require("http"), fs = require("fs"), path = require("path"), crypto
 const { execFile } = require("child_process");
 
 const PORT = +(process.env.NX_PORT || 7777), HOST = "127.0.0.1";
+// (the start-up test's virtual computer asks for it: what the helper does goes into the test's log)
+try { if (!process.env.NX_TRACE && fs.readFileSync("/sys/class/dmi/id/product_family", "utf8").trim() === "nx-trace") { process.env.NX_TRACE = "2"; const log = console.log, out = fs.createWriteStream("/dev/ttyS0", { flags: "a" }); out.on("error", () => {}); console.log = (...a) => { log(...a); out.write("NEBULUX-T " + a.join(" ").slice(0, 260) + "\n"); }; } } catch (e) { /* any other computer */ }
 const WWW = path.resolve(process.argv[2] || path.join(__dirname, "..", "..")), FAKE = process.env.NX_FAKE === "1";
 // 5.0.9: the port opens first, and most of the helper (more.js and the 30-some parts it brings) loads right after.
 // Start-up waits for this port before it starts the browser engine, so the engine starts a few tenths of a second
@@ -336,6 +338,7 @@ const api = {
     return { present: false };
   },
   async "POST /diag"(b) {
+    if (b.trace) { if (process.env.NX_TRACE === "2") console.log(Date.now() % 1e6, "page", String(b.trace).replace(/[^ -~]/g, "?").slice(0, 200)); return { ok: true }; }
     if (b.sweep) { if (!FAKE) fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG sweep=" + String(b.sweep).replace(/[^a-z0-9-]/g, "").slice(0, 20) + "\n", () => {}); return { ok: true }; }
     if (b.stage) { if (!FAKE) fs.appendFile("/dev/ttyS0", "NEBULUX-BOOT " + String(b.stage).replace(/[^a-z-]/g, "").slice(0, 20) + " at " + os.uptime().toFixed(1) + "s\n", () => {}); return { ok: true }; }
     const line = "NEBULUX-DIAG " + (b.open ? "open=" + String(b.open).replace(/[^a-z0-9-]/gi, "").slice(0, 20) : ["ext=" + (b.ext ? 1 : 0), "screen=" + (+b.w || 0) + "x" + (+b.h || 0), "native=1", "voices=" + (Number.isFinite(+b.voices) ? +b.voices : -1)].join(" ")) + "\n";
@@ -593,7 +596,7 @@ handle = (req, res) => {
     const ext = path.extname(file).toLowerCase();
     if (rel === "/index.html" && guard) guard.asked();
     if (rel === "/index.html" && !FAKE && !pageMarked) { pageMarked = true; fs.appendFile("/dev/ttyS0", "NEBULUX-BOOT page-requested at " + os.uptime().toFixed(1) + "s\n", () => {}); }
-    if (rel === "/index.html") data = Buffer.from(withPrints(String(data)).replace("<head>", () => `<head><script>window.NX_NATIVE=${JSON.stringify({ token: TOKEN, fake: FAKE, store: state ? state.first() : null, crashed: guard ? guard.crashed() : null }).replace(/</g, "\\u003c")};</script>`));
+    if (rel === "/index.html") data = Buffer.from(withPrints(String(data)).replace("<head>", () => `<head><script>window.NX_NATIVE=${JSON.stringify({ token: TOKEN, fake: FAKE, store: state ? state.first() : null, crashed: guard ? guard.crashed() : null, trace: process.env.NX_TRACE === "2" }).replace(/</g, "\\u003c")};</script>`));
     const v = url.searchParams.get("v"); if (v && v === printOf(path.relative(WWW, file).split(path.sep).join("/"))) return send(res, 200, data, TYPES[ext] || "application/octet-stream", { "Cache-Control": "max-age=31536000, immutable" });
     const tag = rel === "/index.html" ? "" : '"' + print(data) + '"'; if (tag && req.headers["if-none-match"] === tag) return send(res, 304, "", TYPES[ext], { "Cache-Control": "no-cache", ETag: tag });
     send(res, 200, data, TYPES[ext] || "application/octet-stream", Object.assign({ "Cache-Control": "no-cache" }, tag ? { ETag: tag } : {}));
