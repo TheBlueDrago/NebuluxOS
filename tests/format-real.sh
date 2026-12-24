@@ -1,8 +1,8 @@
 #!/bin/bash
 # After a USB drive is formatted, the system knows the new file system at once, every time (5.1.0). In 3 of 56 starts of the .iso it
 # didn't, and the drive was gone from File Explorer: the system looked at it while the formatter was still writing, and never again.
-# On GitHub's machine only, with a made-up removable drive without partitions, first as it is and then with a system that takes
-# 0.6 seconds to look at a drive (that's how the fault shows itself again and again).
+# On GitHub's machine only, with a made-up removable drive without partitions, first as it is, and then with a drive that takes 0.3
+# seconds to format and a system that takes 0.6 seconds to look at it, like a real stick in a slow computer (that shows the fault).
 #   the old tool (5.0.7), with what the helper does when the drive doesn't come back (it gives it the name once more), and the new one
 mkdir -p out; exec > >(tee out/result.txt) 2>&1; FAILS=0; ok() { echo "ok   $1"; }; bad() { echo "FAIL $1"; FAILS=$((FAILS + 1)); }
 sudo apt-get update -qq; sudo apt-get install -y -qq exfatprogs ntfs-3g dosfstools udisks2 >/dev/null 2>&1
@@ -19,7 +19,8 @@ round() { # TOOL TIMES -> how often it's known at once, within 4 seconds, and af
   A=$at G=$again V=$never B=$failed X=$refused; }
 N=${TIMES:-30}; round old $N; [ $B = 0 ] && ok "the old tool formats FAT32 and exFAT" || bad "the old tool formats FAT32 and exFAT"
 round new $N; [ $A = $N ] && ok "the new tool: FAT32, exFAT and NTFS, known as soon as it's done, every time" || bad "the new tool: known as soon as it's done ($A of $N)"
-echo 'ACTION=="change", SUBSYSTEM=="block", KERNEL=="'$(basename $D)'", PROGRAM="/usr/bin/sleep 0.6"' | sudo tee /run/udev/rules.d/99-nx-slow.rules >/dev/null; sudo udevadm control --reload; echo "     now the system takes its time to look at a drive"
+echo 'ACTION=="change", SUBSYSTEM=="block", KERNEL=="'$(basename $D)'", PROGRAM="/usr/bin/sleep 0.6"' | sudo tee /run/udev/rules.d/99-nx-slow.rules >/dev/null; sudo udevadm control --reload; echo "     now formatting takes 0.3 seconds, and the system takes 0.6 to look at a drive"
+for f in exfat vfat ntfs; do sudo mv /usr/sbin/mkfs.$f /usr/sbin/nx-real.$f; printf '#!/bin/sh\nsleep 0.3\nexec /usr/sbin/nx-real.%s "$@"\n' $f | sudo tee /usr/sbin/mkfs.$f >/dev/null; sudo chmod 755 /usr/sbin/mkfs.$f; done
 round old $N; [ $G -gt 0 ] && ok "the fault shows with the old tool ($G times)" || bad "the fault shows with the old tool"; [ $V = 0 ] && ok "naming it once more brings the drive back" || bad "naming it once more brings the drive back ($V never)"
 round new $N; [ $A = $N ] && ok "the new tool: known as soon as it's done, every time" || bad "the new tool: known as soon as it's done ($A of $N)"
 [ $FAILS = 0 ] && echo "all good"; sleep .5; exit $FAILS
