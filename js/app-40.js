@@ -121,7 +121,7 @@
     };
     inp.oninput = run; run();
     // Escape closes it and typing goes into it wherever the typing was
-    const keys = (e) => { if (!o.isConnected) { removeEventListener("keydown", keys, true); return; } if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } else if (document.activeElement !== inp && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key.length === 1 || e.key === "Backspace")) inp.focus(); };
+    const keys = (e) => { if (!o.isConnected) { removeEventListener("keydown", keys, true); return; } if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(); } else if (document.activeElement !== inp && !NX.ctrl(e) && !NX.nxKey(e) && !e.altKey && (e.key.length === 1 || e.key === "Backspace")) inp.focus(); };
     addEventListener("keydown", keys, true);
     inp.onkeydown = (e) => {
       if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (items.length) { at = (at + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length; paint(); const b = res.querySelector(".on"); if (b) b.scrollIntoView({ block: "nearest" }); } }

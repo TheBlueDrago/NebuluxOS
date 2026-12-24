@@ -1025,9 +1025,9 @@
     };
     NX.quickLinks = quickLinks;
     addEventListener("keydown", (e) => {
-      const ch = e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.altKey && !e.metaKey ? e.key : "";
+      const ch = e.key.length === 1 && e.key !== " " && !NX.ctrl(e) && !e.altKey && !NX.nxKey(e) ? e.key : "";
       if (!$("#lock").hidden && $("#lock").className === "locked") { if (ch) e.preventDefault(); reveal(ch); return; }
-      if (early !== null && !$("#lock").hidden) { if (e.key.length === 1 && !e.ctrlKey && !e.altKey && !e.metaKey) { e.preventDefault(); early += e.key; } else if (e.key === "Backspace") { e.preventDefault(); early = early.slice(0, -1); } else if (e.key === "Enter") { e.preventDefault(); go = !!early; } return; }
+      if (early !== null && !$("#lock").hidden) { if (e.key.length === 1 && !NX.ctrl(e) && !e.altKey && !NX.nxKey(e)) { e.preventDefault(); early += e.key; } else if (e.key === "Backspace") { e.preventDefault(); early = early.slice(0, -1); } else if (e.key === "Enter") { e.preventDefault(); go = !!early; } return; }
       if (e.key === "Escape") { if (!$("#ctx").hidden && !$("#start").hidden) { $("#ctx").hidden = true; menuBack(); } else closeFlyouts(); } // (a menu over Start closes first)
       if (e.key === "Meta" || e.key === "OS") { winAlone = true; e.preventDefault(); return; }
       if (e.metaKey || e.getModifierState && e.getModifierState("OS")) winAlone = false;

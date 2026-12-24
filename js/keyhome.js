@@ -73,7 +73,7 @@
   // apps where you look something up: just start typing, it goes into their search box (Settings does this itself)
   const FINDS = { store: ".st-search input", weather: ".wa-in input", contacts: ".cts-q input", maps: ".mp-find input", radio: ".rd-find input", recipes: ".rc-find input", podcasts: ".pc-find input", elements: ".ptb-find input", atlas: ".atl-find input", space: ".sp-find input", photos: ".ph-sb input", sysinfo: ".tls-q", eventvwr: ".ev-find input", taskmgr: ".tm-q" };
   addEventListener("keydown", (e) => {
-    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.key.length !== 1 || !/[\p{L}\p{N}]/u.test(e.key) || !NX.me) return;
+    if (e.defaultPrevented || NX.ctrl(e) || e.altKey || NX.nxKey(e) || e.isComposing || e.key.length !== 1 || !/[\p{L}\p{N}]/u.test(e.key) || !NX.me) return;
     const a = document.activeElement, win = winOf(a), k = win && FINDS[NX.baseApp(win.dataset.app)]; if (!k || !win.classList.contains("active") || a.closest("input,select,textarea,[contenteditable=true],iframe,.nx-ask,.nx-fly") || open()) return;
     const s = win.querySelector(k); if (!s || !alive(s) || s.readOnly) return; e.preventDefault(); s.focus(); s.setRangeText(e.key, s.value.length, s.value.length, "end"); s.dispatchEvent(new Event("input", { bubbles: true }));
   });

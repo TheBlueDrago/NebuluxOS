@@ -325,7 +325,7 @@
       page.addEventListener("keydown", (e) => {
         if (NX.nxKey(e)) return; const ctl = NX.ctrl(e), k = e.key.toLowerCase(), yes = (f) => { e.preventDefault(); e.stopPropagation(); f(); };
         if (cur && !ctl) { if (e.key === "Delete" || e.key === "Backspace") return yes(() => dropPic(cur)); pickPic(null); if (e.key === "Escape") return yes(() => {}); }
-        if (e.key === "Tab" && !ctl && !e.altKey && !e.metaKey) {
+        if (e.key === "Tab" && !ctl && !e.altKey && !NX.nxKey(e)) {
           const c = cell(); if (c) return yes(() => { const tb = c.closest("table"), L = [...tb.querySelectorAll("td,th")].filter((x) => x.closest("table") === tb), i = L.indexOf(c) + (e.shiftKey ? -1 : 1); if (i < 0) return; if (L[i]) { const r = document.createRange(); r.selectNodeContents(L[i]); setR(r); seeCaret(); } else act(() => { const tr = addRow(c, true); into(tr.cells[0]); }); });
           const b = blocks(), li = b[0] && b[0].closest("li"); if (b.length > 1 || e.shiftKey || (li && page.contains(li) && atStart(li))) return yes(() => shift(e.shiftKey ? -1 : 1)); return yes(() => act(() => document.execCommand("insertText", false, "\t")));
         }
