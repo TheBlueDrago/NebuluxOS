@@ -50,7 +50,7 @@
   const askText = (host, title, text, value) => new Promise((done) => { const el = document.createElement("div"); el.className = "nx-ask";
     el.innerHTML = `<form class="nx-ask-card" role="dialog" aria-label="${esc(title)}"><b>${esc(title)}</b>${text ? `<p>${esc(text)}</p>` : ""}<input value="${esc(value)}" maxlength="500" aria-label="${esc(title)}" spellcheck="false"><div><button type="button" class="btn" data-x="1">Cancel</button><button type="submit" class="btn pri">OK</button></div></form>`;
     host.appendChild(el); const i = el.querySelector("input"), end = (v) => { el.remove(); done(v); }; el.querySelector("[data-x]").onclick = () => end(null); el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); end(null); } });
-    el.querySelector("form").onsubmit = (e) => { e.preventDefault(); end(i.value.trim()); }; setTimeout(() => { i.focus(); i.select(); }, 30); });
+    el.querySelector("form").onsubmit = (e) => { e.preventDefault(); end(i.value.trim()); }; NX.focusSoon(() => i, 30, { select: true }); });
   const people = () => NX.data("mail-people", []) || [];
   const remember = (L) => { const P = people(); for (const a of L) { const x = P.find((p) => p.email.toLowerCase() === a.email.toLowerCase()); if (x) { x.n++; if (a.name) x.name = a.name; } else P.push({ name: a.name || "", email: a.email, n: 1 }); } NX.setData("mail-people", P.sort((a, b) => b.n - a.n).slice(0, 300)); };
   const suggest = (q) => { q = q.toLowerCase(); if (!q) return []; const L = [], seen = new Set();
@@ -84,7 +84,7 @@
   const pickWhen = (host, title, text, okText) => new Promise((done) => { const el = document.createElement("div"); el.className = "nx-ask"; const t0 = new Date(Date.now() + 3600000), pad = (n) => String(n).padStart(2, "0"), v = (x) => x.getFullYear() + "-" + pad(x.getMonth() + 1) + "-" + pad(x.getDate()) + "T" + pad(x.getHours()) + ":" + pad(x.getMinutes());
     el.innerHTML = `<form class="nx-ask-card ml-when" role="dialog" aria-label="${esc(title)}"><b>${esc(title)}</b><p>${esc(text)}</p><input type="datetime-local" required value="${v(t0)}" min="${v(new Date())}" aria-label="Date and time"><p class="ml-msg" role="alert"></p><div><button type="button" class="btn" data-x="1">Cancel</button><button type="submit" class="btn pri">${esc(okText)}</button></div></form>`;
     host.appendChild(el); const i = el.querySelector("input"), end = (x) => { el.remove(); done(x); }; el.querySelector("[data-x]").onclick = () => end(null); el.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); end(null); } });
-    el.querySelector("form").onsubmit = (e) => { e.preventDefault(); const t = new Date(i.value).getTime(); if (!isFinite(t) || t < Date.now() + 30000) { el.querySelector(".ml-msg").textContent = "Pick a time that hasn't come yet."; return; } end(t); }; setTimeout(() => i.focus(), 30); });
+    el.querySelector("form").onsubmit = (e) => { e.preventDefault(); const t = new Date(i.value).getTime(); if (!isFinite(t) || t < Date.now() + 30000) { el.querySelector(".ml-msg").textContent = "Pick a time that hasn't come yet."; return; } end(t); }; NX.focusSoon(() => i, 30); });
   // when a snoozed email comes back: in a few hours, tomorrow, this weekend, next week
   const snoozeChoices = (now) => { now = now || new Date(); const at = (dd, h) => { const x = new Date(now); x.setDate(x.getDate() + dd); x.setHours(h, 0, 0, 0); return +x; }, L = [], h3 = new Date(now); h3.setHours(h3.getHours() + 3, 0, 0, 0);
     if (h3.getDate() === now.getDate()) L.push(["Later today", +h3]); L.push(["Tomorrow", at(1, 8)]); const wd = now.getDay(); if (wd >= 1 && wd <= 4) L.push(["This weekend", at(6 - wd, 8)]);
@@ -306,7 +306,7 @@
           const go = async () => { if (undone) return; try { await NX.api("POST", "/mail/send", payload); setDrafts(drafts().filter((x) => x.id !== d.id)); remember(all); NX.toast("Sent."); if (alive) { drawNav(); if (cur) { const F = fOf(cur.id, cur.folder); if (F && /sent|drafts/.test(F.special)) refresh(); } } }
             catch (er) { NX.toast("Not sent: " + er.message + " It's kept in Drafts.", () => NX.open("mail", { draft: d.id })); if (alive) drawNav(); } };
           if (wait) { NX.toast("Sending in " + wait + " seconds. Click here to stop it.", () => { if (undone) return; undone = true; NX.open("mail", { draft: d.id }); }); setTimeout(go, wait * 1000); } else go(); };
-        setTimeout(() => f.contains(document.activeElement) || (d.to.length ? (d.subject ? ed : sj) : f.querySelector("[data-row=to] input")).focus(), 30);
+        NX.focusSoon(() => f.contains(document.activeElement) || (d.to.length ? (d.subject ? ed : sj) : f.querySelector("[data-row=to] input")), 30);
         if (p.fromList) return;
       };
 
@@ -330,7 +330,7 @@
             try { const r = await NX.api("POST", "/mail/add", { name: f.elements.name.value, email: em.value.trim(), pass: f.elements.pass.value, user: f.elements.user.value.trim() || undefined, imap: adv ? [f.elements.ih.value.trim(), +f.elements.ip.value, true] : undefined, smtp: adv ? [f.elements.sh.value.trim(), +f.elements.sp.value, f.elements.ss.value] : undefined });
               f.elements.pass.value = ""; accts.push(r.account); body.classList.remove("noacc"); NX.toast("Added " + r.account.email + "."); drawNav(); await loadFolders(r.account.id); pickFolder(r.account.id, "INBOX"); showEmpty(); }
             catch (er) { msg.textContent = er.message; b.disabled = false; b.textContent = "Sign in"; } };
-          setTimeout(() => em.focus(), 30);
+          NX.focusSoon(() => em, 30);
         };
         pane.onclick = (e) => { const b = e.target.closest("[data-p]"); if (!b) return; const k = b.dataset.p;
           if (k === "cancel") { showEmpty(); body.classList.remove("reading"); } else if (k === "back") { step = null; draw(); } else if (k === "outlook") NX.open("outlook"); else if (k === "link") NX.open("google", { url: presets[step].link }); else { step = k; draw(); } };
@@ -355,7 +355,7 @@
         f.onsubmit = async (e) => { e.preventDefault(); setSet({ pics: f.elements.pics.value, undo: +f.elements.undo.value, preview: f.elements.preview.checked, dense: f.elements.dense.checked });
           if (a0) { try { const r = await NX.api("POST", "/mail/edit", { id: a0.id, name: f.elements.aname.value, sig: f.elements.sig.value, pass: f.elements.apass.value || undefined }); Object.assign(a0, r.account); } catch (er) { f.querySelector(".ml-msg").textContent = er.message; return; } }
           end(); drawNav(); drawList(); NX.toast("Mail settings saved."); };
-        setTimeout(() => f.elements.pics.focus(), 30);
+        NX.focusSoon(() => f.elements.pics, 30);
       };
 
       /* ----- the list: clicks, keys, dragging ----- */

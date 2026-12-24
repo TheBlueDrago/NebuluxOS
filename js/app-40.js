@@ -1137,7 +1137,7 @@ NX.shutDownBox = () => {
   o.querySelector("[data-sd=cancel]").onclick = close;
   o.addEventListener("keydown", (e) => { if (e.key === "Escape") close(); });
   o.querySelector("form").onsubmit = (e) => { e.preventDefault(); const k = sel.value, S = NX.shell || {}; close(); if (k === "off" || k === "restart") S.power && S.power(k); else if (k === "sleep") S.sleep && S.sleep(); else if (k === "out") S.signOut && S.signOut(); else S.lockKeep && S.lockKeep(); };
-  setTimeout(() => sel.focus(), 30);
+  NX.focusSoon(() => sel, 30);
 };
 
 // ---------- alarm sounds: Beep, Chime or Bells (Settings > Sound) ----------

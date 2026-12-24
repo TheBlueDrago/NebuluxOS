@@ -652,7 +652,7 @@ async function part(b, name, fn) {
     await p.evaluate(() => document.querySelector("[data-kbmain=de]").click());
     ok(await until(() => NX.prefs().keyboard === "de" && document.querySelector("#s-kb").value === "de" && !!document.querySelector("[data-kbmain=us]")), "which puts it first");
     k = await kb(); ok(JSON.stringify(k.layouts) === "[\"de\",\"us\"]", "on the computer too", k);
-    await p.evaluate(() => document.querySelector("[data-kbdel=us]").click());
+    ok(await until(() => { const x = document.querySelector("[data-kbdel=us]"); if (x) x.click(); return !!x; }), "the other one can be removed"); // (the page is drawn again when the time zone comes in: the button can be gone for a moment)
     ok(await until(() => !document.querySelector("[data-kbdel]") && document.querySelector("#tb-kb").hidden), "removing the other one leaves one keyboard and no button");
     await p.evaluate(() => { NX.closeAll(); NX.setPref("keyboard", "us"); NX.setPref("keyboards", []); NX.kbLang.apply(); });
   });

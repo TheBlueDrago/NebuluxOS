@@ -457,7 +457,7 @@
         };
         box.innerHTML = `<form class="nx-ask-card" role="dialog" aria-label="Share ${NX.esc(name)}"><b>Share ${NX.esc(name)}</b><p>To show this network's password, type the password you sign in with${NX.hasPin && NX.hasPin(me.id) ? " (not your PIN)" : ""}.</p><input type="password" maxlength="128" aria-label="Your password" autocomplete="off"><p class="s-msg"></p><div><button type="button" class="btn" data-x>Cancel</button><button class="btn primary" type="submit">Show</button></div></form>`;
         const f = box.querySelector("form"), pi = f.querySelector("input"), msg = f.querySelector(".s-msg");
-        box.querySelector("[data-x]").onclick = end; setTimeout(() => pi.focus(), 30);
+        box.querySelector("[data-x]").onclick = end; NX.focusSoon(() => pi, 30);
         f.onsubmit = async (e) => { e.preventDefault(); const sb = f.querySelector("[type=submit]"); sb.disabled = true;
           try { await NX.checkPassword(me.id, pi.value); } catch (er) { msg.textContent = er.message; pi.value = ""; pi.focus(); sb.disabled = false; return; }
           try { show(await NX.api("POST", "/wifi/secret", { name })); } catch (er) { msg.textContent = er.message; sb.disabled = false; } };
@@ -577,7 +577,7 @@
           const end = (v) => { clearInterval(t); box.remove(); done(v); }, f = box.querySelector("form");
           const t = setInterval(() => { n -= 1; box.querySelector(".rk-n").textContent = n; if (n <= 0) end(false); }, 1000);
           f.onsubmit = (e) => { e.preventDefault(); end(true); }; box.querySelector("[data-x]").onclick = () => end(false);
-          setTimeout(() => f.querySelector("[type=submit]").focus(), 50);
+          NX.focusSoon(() => f.querySelector("[type=submit]"), 50);
         });
       }
       // 4.10.0: the graphics chip for Nebulux OS itself (a try first: the screen starts again and asks to keep it)

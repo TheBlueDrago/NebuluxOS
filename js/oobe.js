@@ -96,7 +96,7 @@
             `<div class="ob-guest"><button type="button" class="btn ob-guestgo">Just try it, without saving</button><button type="button" class="btn ob-guestset">Set up an account without saving</button></div>`, { next: "Turn on saving", art: "fusb" })
             : frame("This USB doesn't save changes", "Your account, files and settings won't be kept after you turn the computer off, so you can skip setup and start right away. " + NX.savingWhy(NX.saving),
             `<div class="ob-guest"><button type="button" class="btn primary ob-guestgo">Start without setting up</button><button type="button" class="btn ob-guestset">Set up an account anyway</button></div>`, { next: "Set up", art: "fusb" });
-          if (can) { const go = f.querySelector(".ob-next"); setTimeout(() => go.isConnected && go.focus(), 60); }
+          if (can) { const go = f.querySelector(".ob-next"); NX.focusSoon(() => go.isConnected && go, 60); }
           f.querySelector(".ob-guestgo").onclick = async () => { try { const u = await NX.addUser("Guest", "", { guest: true }); box.hidden = true; box.innerHTML = ""; done(u); } catch (e) { err(e.message); } };
           f.querySelector(".ob-guestset").onclick = () => draw();
           f.onsubmit = (e) => { e.preventDefault(); if (can) NX.turnOnSaving({ first: true }); else draw(); };
@@ -105,12 +105,12 @@
       }
       if (k === "name") {
         const f = frame(first ? "Who's going to use this computer?" : "Add an account", first ? "Let's make your account. What name do you want to use?" : "What name should the new account use?", `<input class="ob-in" name="n" maxlength="24" placeholder="Name" aria-label="Name" value="${NX.esc(st.name)}" autocomplete="off">`);
-        const n = f.querySelector("[name=n]"); setTimeout(() => n.focus(), 30);
+        const n = f.querySelector("[name=n]"); NX.focusSoon(() => n, 30);
         f.onsubmit = (e) => { e.preventDefault(); const bad = NX.nameProblem(n.value.trim()); if (bad) { err(bad); n.focus(); return; } if (NX.users().some((u) => u.name.toLowerCase() === n.value.trim().toLowerCase())) { err("There's already an account with that name."); return; } st.name = n.value.trim(); next(); };
       }
       if (k === "password") {
         const f = frame("Create a password you'll remember", "Make sure to pick something you'll remember. It stays on this computer and can't be recovered if you forget it.", `<input class="ob-in" name="p" type="password" maxlength="64" placeholder="Password" aria-label="Password" autocomplete="new-password"><input class="ob-in" name="p2" type="password" maxlength="64" placeholder="Confirm your password" aria-label="Confirm your password" autocomplete="new-password">`);
-        const p1 = f.querySelector("[name=p]"), p2 = f.querySelector("[name=p2]"); setTimeout(() => p1.focus(), 30);
+        const p1 = f.querySelector("[name=p]"), p2 = f.querySelector("[name=p2]"); NX.focusSoon(() => p1, 30);
         f.onsubmit = (e) => { e.preventDefault(); if (p1.value.length < 4) { err("Passwords need at least 4 characters."); p1.focus(); return; } if (p1.value !== p2.value) { err("The two passwords don't match."); p2.value = ""; p2.focus(); return; } st.pass = p1.value; next(); };
       }
       if (k === "privacy") {
@@ -129,7 +129,7 @@
         f.querySelectorAll("[data-look]").forEach((b) => (b.onclick = () => { const t = looks[+b.dataset.look]; Object.assign(st, { wall: t.wall, theme: t.theme, accent: t.accent, corners: t.corners, glass: t.glass }); f.querySelectorAll("[data-look]").forEach((x) => x.classList.toggle("on", x === b)); }));
         f.onsubmit = (e) => { e.preventDefault(); finish(); };
       }
-      const focusEl = box.querySelector(".ob-in") || box.querySelector(".ob-next"); if (focusEl && !box.querySelector(".ob-in")) setTimeout(() => focusEl.focus(), 30);
+      const focusEl = box.querySelector(".ob-in") || box.querySelector(".ob-next"); if (focusEl && !box.querySelector(".ob-in")) NX.focusSoon(() => focusEl, 30);
     }
     let obTries = 0;
     async function obNets() {

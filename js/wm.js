@@ -1,6 +1,13 @@
 // Nebulux OS window manager: open, focus, drag (drag to the top edge to maximize, to a side to snap half), resize from
 // any edge or corner, minimize, maximize and close. One window per app; opening it again brings it to the front.
 "use strict";
+window.NX = window.NX || {};
+// The cursor goes into a field a moment after a form or a window is drawn. Not when you're already in another field by then: with
+// fast hands, or on a slow computer, the rest of a password was typed into the field for the email, in plain sight (5.1).
+NX.focusSoon = (get, ms = 30, o = {}) => {
+  const was = document.activeElement, field = (e) => !!e && e !== document.body && (e.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(e.tagName));
+  return setTimeout(() => { const a = document.activeElement; if (a !== was && field(a)) return; const e = get(); if (!e || !e.isConnected) return; e.focus(o.still ? { preventScroll: true } : undefined); if (o.select && e.select) e.select(); }, ms);
+};
 (function () {
   const wins = new Map(); let z = 10, desk = null;
   NX.apps = NX.apps || {};

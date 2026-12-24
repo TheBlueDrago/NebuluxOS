@@ -64,7 +64,7 @@
         end(o.choose ? { user: u, mins: f.m.value === "day" ? "day" : +f.m.value } : u); }
       catch (x) { er.textContent = x.message; f.p.value = ""; f.p.focus(); b.disabled = false; }
     };
-    setTimeout(() => f.p.focus(), 40);
+    NX.focusSoon(() => f.p, 40);
   });
 
   // ---------- the sign-in screen: a child whose time is up, or who is outside their hours ----------

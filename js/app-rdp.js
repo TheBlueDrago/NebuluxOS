@@ -67,6 +67,6 @@
       drawRecent();
       const ro = new ResizeObserver(() => body.querySelector(".rdc").classList.toggle("one", body.clientWidth < 460)); ro.observe(body);
       win.onclose = () => { onEvent = null; ro.disconnect(); };
-      setTimeout(() => (f.host.value ? (f.user.value ? f.pw : f.user) : f.host).focus(), 60);
+      NX.focusSoon(() => (f.host.value ? (f.user.value ? f.pw : f.user) : f.host), 60);
     } };
 })();

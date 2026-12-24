@@ -56,7 +56,7 @@
           : `<div class="fx-ren-seg">${[["title", "Title Case"], ["upper", "CAPITALS"], ["lower", "small letters"]].map(([k, t]) => `<button data-rk="${k}" class="${o.kase === k ? "on" : ""}">${t}</button>`).join("")}</div>`;
         const st = opts.querySelector('[data-ro="style"]'); if (st) st.value = o.style;
         if (o.mode !== "number") opts.insertAdjacentHTML("beforeend", check("withKind", "Change the kind too (.jpg, .pdf)"));
-        const f = opts.querySelector("input:not([type=checkbox])"); if (f) setTimeout(() => { f.focus(); f.select(); }, 0);
+        const f = opts.querySelector("input:not([type=checkbox])"); if (f) NX.focusSoon(() => f, 0, { select: true });
       }
       function draw() {
         plan = planNames(entries, o, taken); const bad = plan.filter((x) => x.bad), same = plan.filter((x) => !x.bad && x.to === x.e.name).length;

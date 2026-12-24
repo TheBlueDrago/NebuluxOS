@@ -792,7 +792,7 @@
     if (first.matches("h4.sm-sub")) { doNow = first.textContent === "Do it now"; if (!doNow) { const b = first.nextElementSibling; box.prepend(b); const n = first.nextElementSibling; if (!n || n.matches("h4,[data-web]")) first.remove(); } }
     top.hidden = doNow; if (box.nxShow && !box.dataset.mine) box.nxShow($(".sm-res", box));
   }
-  function toggleStart(focus) { if (NX.browserHide) NX.browserHide(); if (NX.nativeHideActive) NX.nativeHideActive(); const S = $("#start"); if (!S.hidden) { closeFlyouts(); return; } closeFlyouts("start"); smPage = 0; startDraw(""); S.hidden = false; if (focus) setTimeout(() => $(".sm-search input").focus(), 30); }
+  function toggleStart(focus) { if (NX.browserHide) NX.browserHide(); if (NX.nativeHideActive) NX.nativeHideActive(); const S = $("#start"); if (!S.hidden) { closeFlyouts(); return; } closeFlyouts("start"); smPage = 0; startDraw(""); S.hidden = false; if (focus) NX.focusSoon(() => $(".sm-search input"), 30); }
   var qsEdit = false; // Edit mode: tap tiles to show or hide them
   // 5.0.3: Mobile hotspot in Quick Settings (needs Wi-Fi). Turning it on uses the name and password last used in Settings.
   const qsHot = { on: false, wifi: false, busy: false };

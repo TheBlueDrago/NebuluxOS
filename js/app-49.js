@@ -146,7 +146,7 @@
       drawHist(); count();
       win.translate = { run, define, tab, guess: NX.langGuess };
       win.onclose = () => { if (window.speechSynthesis) speechSynthesis.cancel(); };
-      if (opts && opts.text) { inp.value = opts.text; run(); } else setTimeout(() => inp.focus(), 50);
+      if (opts && opts.text) { inp.value = opts.text; run(); } else NX.focusSoon(() => inp, 50);
     } };
   NX.openTranslate = (text) => NX.open("translate", { text });
 })();
@@ -274,7 +274,7 @@
         const keepR = () => NX.setData("journal-remind", { on: cb.checked, h: +hs.value, last: (NX.data("journal-remind", {}) || {}).last }); cb.onchange = () => { keepR(); if (cb.checked) NX.toast("Nebulux Journal will remind you at " + (hs.value - 12) + " PM on days you haven't written."); }; hs.onchange = keepR; }
       win.onclose = () => { if (saveT) { clearTimeout(saveT); save(); } };
       win.journal = { show, day: () => day, save };
-      show(day); setTimeout(() => ta.focus(), 50);
+      show(day); NX.focusSoon(() => ta, 50);
     } };
 })();
 
@@ -371,7 +371,7 @@
         cur = queue.shift();
         if (!cur) return finish(right + " out of " + done + " right", right === done ? "Perfect score!" : "The ones you missed will come back sooner in Study.");
         body.innerHTML = head(deck.name + " quiz") + `<div class="sd-prog"><span>Question ${done + 1} of ${done + queue.length + 1} &middot; ${right} right</span></div><div class="sd-card quiz"><div class="sd-face"><small>What's the answer?</small><b>${NX.esc(cur.q)}</b></div></div><form class="sd-ans"><input placeholder="Type your answer" aria-label="Your answer" autocomplete="off" spellcheck="false"><button class="btn primary">Check</button></form><p class="sd-res" aria-live="polite"></p>`;
-        wireBack(); const inp = $(".sd-ans input"); setTimeout(() => inp.focus(), 30);
+        wireBack(); const inp = $(".sd-ans input"); NX.focusSoon(() => inp, 30);
         $(".sd-ans").onsubmit = (e) => { e.preventDefault(); if ($(".sd-ans").dataset.done) { ask(); return; } const good = NX.studyCheck(inp.value, cur.a); done++; if (good) right++; NX.studyGrade(cur, good ? "good" : "again"); save();
           const r = $(".sd-res"); r.className = "sd-res " + (good ? "ok" : "no"); r.textContent = good ? "Right! " + (norm(inp.value) === norm(cur.a) ? "" : "The answer is " + cur.a + ".") : "Not quite. The answer is " + cur.a + ".";
           $(".sd-ans").dataset.done = "1"; $(".sd-ans button").textContent = queue.length ? "Next" : "See score"; inp.readOnly = true; $(".sd-ans button").focus(); };
@@ -626,7 +626,7 @@
           <div class="hb-l">Color<div class="hb-cols">${COLORS.map((c) => `<button class="hb-col${c === editing.color ? " on" : ""}" data-c="${c}" style="background:${c}" aria-label="Color ${c}"></button>`).join("")}</div></div>
           <div class="hb-l">Days<div class="hb-days">${DN.map((n, i) => `<button class="hb-dy${days.includes(i) ? " on" : ""}" data-d="${i}">${n}</button>`).join("")}</div></div>
           <div class="hb-fb">${h ? `<button class="btn danger" data-a="del">Delete</button>` : ""}<span></span><button class="btn" data-a="cancel">Cancel</button><button class="btn primary" data-a="ok">${h ? "Save" : "Add"}</button></div>`;
-        const nm = side.querySelector(".hb-name"); setTimeout(() => nm.focus(), 30);
+        const nm = side.querySelector(".hb-name"); NX.focusSoon(() => nm, 30);
         side.querySelectorAll("[data-idea]").forEach((b) => (b.onclick = () => { nm.value = b.dataset.idea; nm.focus(); }));
         side.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => { side.querySelectorAll("[data-c]").forEach((x) => x.classList.toggle("on", x === b)); }));
         side.querySelectorAll("[data-d]").forEach((b) => (b.onclick = () => { b.classList.toggle("on"); if (!side.querySelector(".hb-dy.on")) b.classList.add("on"); }));
@@ -782,7 +782,7 @@
         host.querySelector("[data-a=x]").onclick = () => host.remove();
         host.querySelector("[data-a=ok]").onclick = () => { const b = {}; host.querySelectorAll("[data-b]").forEach((i) => { const v = +String(i.value).replace(/[^\d.]/g, ""); if (v > 0) b[i.dataset.b] = Math.round(v * 100) / 100; }); D.budgets = b; save(); host.remove(); draw(); };
         host.onclick = (e) => { if (e.target === host) host.remove(); };
-        const first = host.querySelector("input"); if (first) setTimeout(() => first.focus(), 30);
+        const first = host.querySelector("input"); if (first) NX.focusSoon(() => first, 30);
       };
       $("[data-a=budgets]").onclick = budgets;
       const csv = async () => {
@@ -798,7 +798,7 @@
       win.on(document, "nx:money", onMoney);
       win.money = { draw, add: (t) => { D.tx.push(Object.assign({ id: uid(), day: key(new Date()), cat: "Other", note: "", kind: "out" }, t)); save(); draw(); }, month: (s) => { ym = s; draw(); }, data: () => D, csv, budgets };
       if (NX.moneyRepeat(D)) save();
-      draw(); setTimeout(() => amt.focus(), 50);
+      draw(); NX.focusSoon(() => amt, 50);
     } };
 })();
 
@@ -1242,7 +1242,7 @@
       bpmIn.onchange = () => { if (met) metStart(); else { const b = Math.max(40, Math.min(220, Math.round(+bpmIn.value || 100))); bpmIn.value = b; NX.setData("piano-bpm", b); } };
       win.onclose = () => { stopPlay(); metStop(); [...held.values()].forEach((n) => n && n.stop()); held.clear(); };
       win.piano = { down, up, take: () => take, rec: () => rec, learn: () => learn, sound: () => sound, record: () => rb.click(), playBack: () => pb.click(), metronome: () => ({ on: !!met, beat }) };
-      drawSound(); msg.textContent = "Play with the mouse, a finger or the keys A to K."; setTimeout(() => body.focus({ preventScroll: true }), 50);
+      drawSound(); msg.textContent = "Play with the mouse, a finger or the keys A to K."; NX.focusSoon(() => body, 50, { still: true });
     } };
 })();
 
@@ -1381,7 +1381,7 @@
           <label class="hb-l">Day<input type="date" class="s-in cdn-date" value="${NX.esc(e.date)}"></label><label class="cdn-yr"><input type="checkbox" class="cdn-yearly" ${e.yearly ? "checked" : ""}> Every year (birthdays, anniversaries)</label>
           <div class="hb-l">Color<div class="hb-cols">${COLORS.map((c) => `<button class="hb-col${c === e.color ? " on" : ""}" data-c="${c}" style="background:${c}" aria-label="Color"></button>`).join("")}</div></div>
           <div class="hb-fb">${ev ? `<button class="btn danger" data-a="del">Delete</button>` : ""}<span></span><button class="btn" data-a="x">Cancel</button><button class="btn primary" data-a="ok">${ev ? "Save" : "Add"}</button></div>`;
-        const nm = side.querySelector(".cdn-name"); setTimeout(() => nm.focus(), 30);
+        const nm = side.querySelector(".cdn-name"); NX.focusSoon(() => nm, 30);
         side.querySelectorAll("[data-c]").forEach((b) => (b.onclick = () => side.querySelectorAll("[data-c]").forEach((x) => x.classList.toggle("on", x === b))));
         side.querySelector("[data-a=x]").onclick = () => { side.hidden = true; editing = null; };
         const ok = () => { const name = nm.value.trim(), date = side.querySelector(".cdn-date").value; if (!name) { nm.focus(); return; } if (!date) { side.querySelector(".cdn-date").focus(); return; }

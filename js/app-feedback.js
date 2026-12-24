@@ -57,7 +57,7 @@
           try { await NX.fs.write(NX.fs.join(await NX.folder("Documents"), name), x.title + "\n\n" + report(x) + "\n"); keep(x, "file"); draw("Saved in Documents as " + name + "."); }
           catch (er) { f.querySelector(".fb-msg").textContent = "It couldn't be saved: " + (er && er.message || er); }
         };
-        if (!msg) setTimeout(() => f.elements.title.focus(), 60);
+        if (!msg) NX.focusSoon(() => f.elements.title, 60);
       }
       draw();
     },

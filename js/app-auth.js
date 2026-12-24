@@ -94,7 +94,7 @@
         const d = document.createElement("div"); d.className = "nx-ask au-key"; d.innerHTML = `<form class="nx-ask-card" role="dialog" aria-modal="true" aria-label="Type the setup key"><b>Type the setup key</b><p>The website shows a key under its QR code. It's a mix of letters and numbers.</p>
           <label class="au-f"><span>Website or app</span><input name="issuer" placeholder="For example, your email" autocomplete="off" required></label><label class="au-f"><span>Your account (if you like)</span><input name="account" placeholder="Your user name or email" autocomplete="off"></label><label class="au-f"><span>Setup key</span><input name="secret" autocomplete="off" spellcheck="false" required></label><p class="au-err" role="alert"></p>
           <div><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">Add</button></div></form>`;
-        body.appendChild(d); const f = d.querySelector("form"), err = d.querySelector(".au-err"); setTimeout(() => f.issuer.focus(), 0);
+        body.appendChild(d); const f = d.querySelector("form"), err = d.querySelector(".au-err"); NX.focusSoon(() => f.issuer, 0);
         d.querySelector("[data-x]").onclick = () => d.remove(); d.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); d.remove(); } });
         f.onsubmit = async (e) => { e.preventDefault(); if (!b32(f.secret.value)) { err.textContent = "That key isn't right. Check it: it has only the letters A to Z and the numbers 2 to 7."; f.secret.focus(); return; }
           try { NX.toast(await add({ issuer: f.issuer.value, account: f.account.value, secret: f.secret.value })); d.remove(); draw(); } catch (er) { err.textContent = er.message; } };

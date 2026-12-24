@@ -27,6 +27,9 @@ async function part(b, name, fn) {
   await click(A + '.ml-prov [data-p="microsoft"]'); ok(await until(() => /Microsoft's own sign-in/.test(document.querySelector(".win[data-app=mail] .ml-add").textContent)), "Outlook.com points to the Outlook app");
   await click(A + '[data-p="back"]'); await click(A + '.ml-prov [data-p="gmail"]');
   ok(await until(() => /app password/.test(document.querySelector(".win[data-app=mail] .ml-help").textContent) && !!document.querySelector(".win[data-app=mail] [data-p=link]")), "Gmail says how to make an app password, with a button");
+  // 5.1: the cursor goes into the first field by itself, but it stays where you put it (the rest of a password was typed into the email field)
+  await click(A + '[data-p="back"]'); ok(await p.evaluate(async (A) => { document.querySelector(A + '.ml-prov [data-p=""]').click(); await new Promise((r) => setTimeout(r, 150)); return document.activeElement.name; }, A) === "email", "the cursor is in the first field");
+  await click(A + '[data-p="back"]'); ok(await p.evaluate(async (A) => { document.querySelector(A + '.ml-prov [data-p=""]').click(); document.querySelector(A + "input[name=pass]").focus(); await new Promise((r) => setTimeout(r, 150)); return document.activeElement.name; }, A) === "pass", "in another field already, it stays there");
   await click(A + '[data-p="back"]'); await click(A + '.ml-prov [data-p=""]');
   await p.type(A + "input[name=email]", "ada@nebulux.test"); await p.type(A + "input[name=pass]", "wrong"); await p.evaluate((A) => document.querySelector(A + "input[name=email]").dispatchEvent(new Event("change")), A); await wait(300);
   ok(await p.evaluate((A) => document.querySelector(A + "input[name=ih]").value === "127.0.0.1", A), "the server settings fill in by themselves");

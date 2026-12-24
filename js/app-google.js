@@ -76,7 +76,7 @@
       body.querySelector("[data-g=l]").onclick = () => { const q = qi.value.trim(); if (!NX.netOK()) { NX.toast(NX.netWhy()); return; } window.open(q ? "https://www.google.com/search?btnI=1&q=" + encodeURIComponent(q) : "https://www.google.com/doodles", "_blank", "noopener"); };
       body.querySelectorAll(".g-tile").forEach((t) => (t.onclick = (e) => { if (!NX.netOK()) { e.preventDefault(); NX.toast(NX.netWhy()); } }));
       body.querySelector(".g-home").onclick = () => { qi.value = ""; qi.focus(); };
-      setTimeout(() => qi.focus(), 60);
+      NX.focusSoon(() => qi, 60);
       if (opts.q) { qi.value = opts.q; }
       win.onopts = (o) => { if (o.q) { qi.value = o.q; qi.focus(); } };
     } };

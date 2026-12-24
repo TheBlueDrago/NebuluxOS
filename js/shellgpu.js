@@ -18,7 +18,7 @@
     const tick = setInterval(() => { n -= 1; num.textContent = n; if (n <= 0) end(false); }, 1000);
     f.onsubmit = (e) => { e.preventDefault(); end(true); };
     box.querySelector("[data-x]").onclick = () => end(false);
-    setTimeout(() => f.querySelector("[type=submit]").focus(), 50);
+    NX.focusSoon(() => f.querySelector("[type=submit]"), 50);
   }
   NX.shellGpuCheck = () => { asked = false; return check(); };
   if (document.readyState === "complete") setTimeout(check, 1500); else window.addEventListener("load", () => setTimeout(check, 1500));

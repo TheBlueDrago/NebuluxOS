@@ -319,7 +319,7 @@
     o = document.createElement("div"); o.id = "nx-run";
     o.innerHTML = `<form class="nx-run-card" role="dialog" aria-label="Run"><div class="nx-run-h">${NX.icon("apps", 20)}<b>Run</b></div><p>Type the name of an app, a folder, a file or a website, and Nebulux OS will open it for you.</p><label class="nx-run-in"><span>Open:</span><input list="nx-run-l" autocomplete="off" spellcheck="false" aria-label="Open" value="${NX.esc(hist[0] || "")}"></label><datalist id="nx-run-l">${[...hist, ...Object.keys(NX.apps).filter((id) => !NX.apps[id].hidden).map((id) => NX.apps[id].name).filter((n) => n && !hist.includes(n)).sort()].map((h) => `<option value="${NX.esc(h)}">`).join("")}</datalist><p class="nx-run-msg" role="alert"></p><div class="nx-run-b"><button type="button" class="btn" data-x>Cancel</button><button class="btn primary">OK</button></div></form>`;
     document.body.appendChild(o); const i = o.querySelector("input"), msg = o.querySelector(".nx-run-msg"), close = () => o.remove();
-    setTimeout(() => { i.focus(); i.select(); }, 20);
+    NX.focusSoon(() => i, 20, { select: true });
     o.querySelector("[data-x]").onclick = close;
     o.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } });
     o.addEventListener("pointerdown", (e) => { if (e.target === o) close(); });

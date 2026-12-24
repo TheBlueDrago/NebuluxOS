@@ -36,7 +36,7 @@
     box.querySelector("[data-x]").onclick = () => end(0);
     box.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); end(0); } });
     fm.querySelectorAll(".fx-rszc input").forEach((i) => i.addEventListener("focus", () => { fm.querySelector("[value=custom]").checked = true; }));
-    setTimeout(() => fm.querySelector("[type=submit]").focus(), 30);
+    NX.focusSoon(() => fm.querySelector("[type=submit]"), 30);
     fm.onsubmit = async (e) => {
       e.preventDefault(); const sz = (fm.querySelector("[name=sz]:checked") || {}).value || "medium", pre = RSZ.find((x) => x[0] === sz);
       const v = (k) => fm.querySelector("[name=" + k + "]"), W = pre ? pre[2] : Math.round(+v("w").value), H = pre ? pre[3] : Math.round(+v("h").value), up = v("up").checked, replace = v("replace").checked;
@@ -944,7 +944,7 @@
         count: () => tabs.length, go: (i) => tabTo(i), step: (d) => tabTo((ti + d + tabs.length) % tabs.length),
         reopen: () => { const p = closedTabs.pop(); if (p) tabNew(p); else NX.toast("There's no closed tab to bring back."); } };
       want = opts.select || null; if (opts.path) go(opts.path, true); else if (opts.place) NX.folder(opts.place).then((p) => go(p, true)).catch(() => go(HOME, true)); else go(HOME, true);
-      setTimeout(() => listEl.focus(), 60);
+      NX.focusSoon(() => listEl, 60);
     } };
   NX.filesChanged = () => document.dispatchEvent(new CustomEvent("nx:files"));
 

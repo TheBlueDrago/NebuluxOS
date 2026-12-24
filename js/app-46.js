@@ -789,7 +789,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
       body.querySelector(".cd-runbar").addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (!b) return; if (b.dataset.a === "rerun") doRun(); if (b.dataset.a === "closerun") { run.hidden = true; body.classList.remove("cd-split"); frame.srcdoc = ""; } });
       win.onopts = (o) => { if (o && o.file) openPath(o.file); }; if (opts && opts.file) openPath(opts.file);
       win.code = { ta, run: doRun, tabs: () => tabs, cur: () => cur, hl: () => hl.innerHTML, console: () => con.innerText, type: (s2) => { ta.focus(); ta.setRangeText(s2, ta.selectionStart, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input")); } };
-      show(); bring(); setTimeout(() => ta.focus(), 50);
+      show(); bring(); NX.focusSoon(() => ta, 50);
     },
   };
   const ow0 = NX.openWith; if (ow0) NX.openWith = (e, list) => { const O = ow0(e, list); if (!e.dir && /\.(html?|css|js|mjs|cjs|json|py|md|txt)$/i.test(e.name)) O.push(["Nebulux Code", () => NX.open("code", { file: e.path }), "code"]); return O; };
@@ -834,7 +834,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
           if (has) { try { S = await unseal(pass, box()); poke(); drawMain(); } catch (er) { err.textContent = "That isn't the master password."; p1.select(); } return; }
           if (pass.length < 8) { err.textContent = "Use at least 8 characters."; return; } if (body.querySelector(".vt-p2").value !== pass) { err.textContent = "The two don't match."; return; }
           const salt = crypto.getRandomValues(new Uint8Array(16)); S = { key: await keyFrom(pass, salt), salt, items: [] }; await store(); poke(); drawMain(); };
-        setTimeout(() => p1.focus(), 30);
+        NX.focusSoon(() => p1, 30);
       }
       function drawMain() {
         body.innerHTML = `<aside class="vt-side"><div class="vt-sh"><label class="vt-q">${NX.icon("search", 14)}<input placeholder="Search" aria-label="Search passwords"></label><button class="wv-b" data-a="add" title="Add a password" aria-label="Add a password">${NX.icon("plus", 16)}</button></div><div class="vt-list" role="listbox" aria-label="Passwords"></div><div class="vt-foot"><button class="btn sm" data-a="gen">Make a password</button><button class="btn sm" data-a="import" title="Passwords exported from Chrome, Edge or Firefox (.csv)">Import</button><button class="btn sm" data-a="lock">${NX.icon("lock", 14)} Lock</button></div></aside><section class="vt-main"></section>`;
@@ -851,7 +851,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
           const F = m.querySelector("form"), pin = F.querySelector("[name=pass]"), meter = () => { const k = strength(pin.value), mt = m.querySelector(".vt-meter"); mt.querySelector("i").style.width = (k + 1) * 20 + "%"; mt.dataset.k = k; mt.querySelector("span").textContent = SW[k]; };
           pin.oninput = meter; meter();
           F.onsubmit = async (e) => { e.preventDefault(); const v = Object.fromEntries(new FormData(F)); if (!String(v.site).trim()) return; if (x) Object.assign(x, v, { t: Date.now() }); else { const n = Object.assign({ id: "v" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5), t: Date.now() }, v); S.items.push(n); sel = n.id; } await store(); drawList(); drawItem(); NX.toast("Saved in your vault."); };
-          setTimeout(() => F.querySelector("[name=site]").focus(), 30); return; }
+          NX.focusSoon(() => F.querySelector("[name=site]"), 30); return; }
         const k = strength(x.pass);
         m.innerHTML = `<div class="vt-view"><div class="vt-vh"><i>${NX.esc((x.site || "?")[0].toUpperCase())}</i><h2>${NX.esc(x.site)}</h2><span class="vt-sp"></span><button class="btn sm" data-a="edit">Edit</button></div>
           <div class="vt-f"><span>Username</span><b>${NX.esc(x.user) || "-"}</b><button class="wv-b" data-copy="user" title="Copy" aria-label="Copy the username">${NX.icon("copy", 14)}</button></div>

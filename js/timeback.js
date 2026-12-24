@@ -101,6 +101,6 @@
         NX.toast("Back again: " + (said.length > 3 ? said.slice(0, 3).join(", ") + " and " + (said.length - 3) + " more" : said.join(", ")) + ". How things were just before is kept too.");
       } catch (e) { busy = false; go.textContent = "Bring back"; ready(); NX.toast(e.message || "That didn't work. Nothing was changed."); }
     };
-    fill(); setTimeout(() => $("[data-tb=no]").focus(), 30);
+    fill(); NX.focusSoon(() => $("[data-tb=no]"), 30);
   };
 })();

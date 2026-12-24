@@ -113,7 +113,7 @@
       let t = 0; q.oninput = () => { clearTimeout(t); t = setTimeout(() => { const s = q.value.trim(); back = s ? "search" : "home"; if (s) results(s); else home(); }, 150); };
       q.onkeydown = (e) => { if (e.key === "Enter") { const f = main.querySelector(".gh-item"); if (f) f.click(); } };
       if (opts && opts.q) { q.value = opts.q; results(opts.q); } else if (opts && opts.id) show(opts.id); else home();
-      setTimeout(() => q.focus(), 60);
+      NX.focusSoon(() => q, 60);
     },
   };
   // a question or a problem ("my wifi doesn't work", "how do i print"), not the name of a setting ("dark mode")

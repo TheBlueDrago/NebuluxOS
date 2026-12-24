@@ -105,7 +105,7 @@
         f.querySelector("[data-x=no]").onclick = () => f.end();
         F.onsubmit = (ev) => { ev.preventDefault(); const all = g("all").checked, err = (t, n) => { F.querySelector(".kd-err").textContent = t; g(n).focus(); }; let t = g("n").value.trim(); if (typed && parsed && !touched && parsed.title) t = parsed.title; if (!t) return err("Give it a name first.", "n"); if (!g("d").value) return err("Pick a day.", "d"); if (!all && !g("t").value) return err("Pick a time.", "t"); const d = g("d").value, to = g("d2").value > d && !g("r").value ? g("d2").value : ""; if (to && gap(d, to) > 60) return err("It can last up to 60 days.", "d2"); if (!all && !to && g("t2").value && g("t2").value <= g("t").value) return err("It ends before it starts.", "t2"); if (NX.data("events", []).length >= 2000) return err("That's a lot of events. Delete some old ones first.", "n");
           const c = (F.querySelector("[name=c]:checked") || {}).value || CATS[0][0]; NX.setData("cal-last", c); const n = { title: t.slice(0, 120), date: d, to, time: all ? "" : g("t").value, end: all ? "" : g("t2").value, repeat: g("r").value, until: e.until, remind: +g("m").value, place: g("p").value.trim(), notes: g("o").value.trim(), color: c }; f.end(); sel = d; save(isNew ? null : e, n); body.focus({ preventScroll: true }); };
-        setTimeout(() => { g("n").focus(); if (!isNew) g("n").select(); }, 30); return f;
+        NX.focusSoon(() => g("n"), 30, { select: !isNew }); return f;
       }
       const fresh = (k, t, end, a) => edit({ date: k, time: t || "", end: end || "" }, a);
 

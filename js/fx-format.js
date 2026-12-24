@@ -48,6 +48,6 @@
         go.textContent = "Format"; f.classList.remove("busy"); msg.textContent = er && er.message || String(er);
       }
     };
-    setTimeout(() => f.querySelector("[name=fs]:checked").focus(), 30);
+    NX.focusSoon(() => f.querySelector("[name=fs]:checked"), 30);
   });
 })();
