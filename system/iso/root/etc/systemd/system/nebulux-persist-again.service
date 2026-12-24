@@ -1,0 +1,13 @@
+# Nebulux OS: after saving was turned on for the USB it started from (nebulux-persist make), what's done until the
+# computer restarts or turns off goes to the USB too. That tool starts this; it stops after the screen and every program.
+[Unit]
+Description=Nebulux OS: the last things you did go to the USB
+Before=systemd-user-sessions.service nebulux-screen.service user@1000.service
+ConditionPathExists=/run/nebulux-persist.made
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=-/usr/local/sbin/nebulux-persist again
+TimeoutStopSec=300

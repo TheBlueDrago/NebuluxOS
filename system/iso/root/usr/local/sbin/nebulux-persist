@@ -2,11 +2,12 @@
 // Nebulux OS 5.1: turns on saving on the USB Nebulux OS started from (Settings > System > Storage, or the first setup).
 //   nebulux-persist check         what's possible here, as one line of JSON
 //   nebulux-persist make all|MB   makes the room for saving and copies what you did so far into it
+//   nebulux-persist again         what changed since then goes along too (when the computer restarts or turns off)
 // It only ever changes the removable USB drive this very system started from, and only its empty space:
 //   add      the .iso was written as an image (balenaEtcher, or Rufus's DD mode): the rest of the USB is unused
 //   shrink   the .iso was written as files (Rufus's ISO mode): that partition fills the USB, so its empty end is given to
 //            saving. No file moves: the partition only ends after its last file (and some room to spare).
-//   finish   the room was made, but the power went before it was ready
+//   finish   the room was made, but the power went before it was ready (it's called nebulux-new until everything is in it)
 // Each step leaves a USB that still starts: first the file system says it's smaller, then the partition table (one write).
 "use strict";
 const fs = require("fs"), { spawnSync } = require("child_process");
@@ -14,6 +15,7 @@ process.env.PATH = "/usr/sbin:/usr/bin:/sbin:/bin";
 const S = 512, MB = 2048, GB = 1024 * MB; // in 512-byte sectors
 const run = (c, a, o) => { const r = spawnSync(c, a, Object.assign({ encoding: "utf8", maxBuffer: 1 << 26 }, o || {})); return { ok: r.status === 0, code: r.status, out: r.stdout || "", err: ((r.stderr || "") + (r.error ? r.error.message : "")).trim() }; };
 const read = (f) => { try { return fs.readFileSync(f, "utf8").trim(); } catch (e) { return ""; } }, up = (n, a) => Math.ceil(n / a) * a, down = (n, a) => Math.floor(n / a) * a;
+const M = "/run/nebulux-persist", MADE = M + ".made", O = "/run/live/overlay/rw", NEW = "nebulux-new"; // (/run is empty after every start)
 const say = (o) => fs.writeSync(1, JSON.stringify(o) + "\n"), step = (s) => say({ step: s });
 const at = (fd, sector, n) => { const b = Buffer.alloc(n * S); let k = 0; while (k < b.length) { const r = fs.readSync(fd, b, k, Math.min(1 << 22, b.length - k), sector * S + k); if (!r) throw new Error("The USB couldn't be read."); k += r; } return b; };
 
@@ -25,16 +27,17 @@ function look() {
   if (!/^\/dev\/sd[a-z]{1,2}\d{0,2}$/.test(src || "")) return no("medium"); // a CD, a card reader, Ventoy, the network
   const name = src.slice(5), D = name.replace(/\d+$/, ""), nr = +name.slice(D.length) || 0, sys = "/sys/block/" + D, disk = "/dev/" + D;
   let real = ""; try { real = fs.realpathSync(sys); } catch (e) { return no("medium"); }
-  if (read(sys + "/removable") !== "1" || !/\/usb\d/.test(real)) return no("drive"); // the start-up system only looks for saved things on removable USB drives
+  // the start-up system only looks for saved things on USB drives (USB SSDs aren't "removable": Nebulux OS's own start-up part allows those)
+  if (!/\/usb\d/.test(real) || (read(sys + "/removable") !== "1" && !fs.existsSync("/lib/live/boot/9999-nebulux"))) return no("drive");
   if (read(sys + "/ro") !== "0") return no("readonly"); if (read(sys + "/queue/logical_block_size") !== "512") return no("drive");
   const total = +read(sys + "/size"), parts = fs.readdirSync(sys).filter((n) => n.startsWith(D)).map((n) => ({ n: +n.slice(D.length), start: +read(sys + "/" + n + "/start"), size: +read(sys + "/" + n + "/size") }));
   for (const p of parts) { p.end = p.start + p.size; const b = run("blkid", ["-p", "-o", "export", disk + p.n]).out; p.fs = (/^TYPE=(.*)$/m.exec(b) || [])[1] || ""; p.label = (/^LABEL=(.*)$/m.exec(b) || [])[1] || ""; }
-  if (parts.some((p) => p.fs === "ext4" && p.label === "persistence")) return { state: "restart" }; // made a moment ago
+  const has = parts.find((p) => p.label === "persistence"), made = read(MADE).split(" "); if (has) return made[0] === disk + has.n && has.fs === "ext4" ? { state: "restart", dev: disk + has.n, fresh: made[1] === "fresh" } : no("unused"); // made since this start, or there but it couldn't be used
   const fd = fs.openSync(disk, "r"); try {
     const mbr = at(fd, 0, 1); if (mbr.readUInt16LE(510) !== 0xaa55) return no("format"); const E = [0, 1, 2, 3].map((i) => { const o = 446 + 16 * i; return { i, type: mbr[o + 4], start: mbr.readUInt32LE(o + 8), size: mbr.readUInt32LE(o + 12) }; });
     const gpt = E.some((e) => e.type === 0xee), free = E.find((e) => !e.size), last = total - (gpt ? 34 : 0), me = parts.find((p) => p.n === nr) || null, R = { disk, D, gpt, nr, total };
     if (!gpt && E.some((e) => [5, 0xf, 0x85].includes(e.type))) return no("format"); if (!gpt && last > 0xffffffff) return no("drive");
-    const half = parts.find((p) => p !== me && !p.fs && p.size >= GB && (gpt || (E[p.n - 1] && E[p.n - 1].type === 0x83 && E[p.n - 1].start === p.start && E[p.n - 1].size === p.size)));
+    const half = parts.find((p) => p !== me && (!p.fs || (p.fs === "ext4" && p.label === NEW)) && p.size >= GB && (gpt || (E[p.n - 1] && E[p.n - 1].type === 0x83 && E[p.n - 1].start === p.start && E[p.n - 1].size === p.size)));
     if (half) return Object.assign(R, { state: "can", how: "finish", part: half.n, begin: half.start, end: half.end, bytes: half.size * S });
     if (!gpt && !free) return no("full"); R.part = gpt ? Math.max(0, ...parts.map((p) => p.n)) + 1 : free.i + 1;
     if (fstype === "iso9660") { const begin = up(Math.max(0, ...parts.map((p) => p.end)) + MB, MB), end = down(last, MB); return end - begin < GB ? no("full") : Object.assign(R, { state: "can", how: "add", begin, end, bytes: (end - begin) * S }); }
@@ -82,17 +85,46 @@ function make(size) {
   run("udevadm", ["settle", "-t", "10"]); for (let k = 0; k < 40 && !fs.existsSync(dev); k++) run("sleep", ["0.25"]);
   // the last look before anything is erased: this partition, on this USB, exactly where the room was made, and nothing in it is in use
   const sp = "/sys/block/" + r.D + "/" + r.D + r.part; if (+read(sp + "/start") !== r.begin || +read(sp + "/size") !== len || run("findmnt", ["-n", "--source", dev]).out.trim()) throw new Error("The new room on the USB isn't where it should be. Nothing was erased.");
-  step("prepare"); const fmt = run("mkfs.ext4", ["-q", "-F", "-L", "persistence", "-m", "1", "-E", "nodiscard,lazy_itable_init=1,lazy_journal_init=1", dev]); if (!fmt.ok) throw new Error("The room on the USB couldn't be prepared. " + fmt.err.slice(-160));
-  const M = "/run/nebulux-persist"; fs.mkdirSync(M, { recursive: true, mode: 0o700 }); const mnt = run("mount", ["-t", "ext4", "-o", "noatime", dev, M]); if (!mnt.ok) throw new Error("The room on the USB couldn't be opened. " + mnt.err.slice(-160));
+  step("prepare"); const fmt = run("mkfs.ext4", ["-q", "-F", "-L", NEW, "-m", "1", "-E", "nodiscard,lazy_itable_init=1,lazy_journal_init=1", dev]); if (!fmt.ok) throw new Error("The room on the USB couldn't be prepared. " + fmt.err.slice(-160));
+  open(dev); let copied = false;
   try {
     // what you did so far (it's in the computer's memory) goes along, when it fits
-    step("copy"); const O = "/run/live/overlay/rw", skip = ["./tmp/*", "./var/tmp/*", "./run/*", "./var/cache/apt/*", "./home/*/.cache/*", "./home/*/.local/share/Trash/*"]; let copied = false;
-    if (fs.existsSync(O)) {
-      const used = +((/^(\d+)/.exec(run("du", ["-sk", O]).out) || [])[1] || 0) * 2; fs.mkdirSync(M + "/rw", { mode: 0o755 }); fs.mkdirSync(M + "/work", { mode: 0o755 });
-      if (used < len * 0.85) { const t = run("bash", ["-c", `set -o pipefail; tar -C ${O} --xattrs --xattrs-include='*' --acls --numeric-owner --sparse ${skip.map((x) => "--exclude='" + x + "'").join(" ")} -cf - . | tar -C ${M}/rw --xattrs --xattrs-include='*' --acls --numeric-owner -xpf -`]); copied = t.code === 0 || t.code === 1; if (!copied) { fs.rmSync(M + "/rw", { recursive: true, force: true }); fs.mkdirSync(M + "/rw", { mode: 0o755 }); } }
+    step("copy"); for (const d of ["/rw", "/work"]) fs.mkdirSync(M + d, { mode: 0o755 }); copied = copy().copied; if (!copied) { fs.rmSync(M + "/rw", { recursive: true, force: true }); fs.mkdirSync(M + "/rw", { mode: 0o755 }); }
+    fs.writeFileSync(M + "/persistence.conf", "/ union\n"); step("finish");
+  } finally { shut(); }
+  const lab = run("e2label", [dev, "persistence"]); if (!lab.ok) throw new Error("The room on the USB couldn't be finished. " + lab.err.slice(-160)); run("sync", []); // now the next start uses it
+  if (copied) { fs.writeFileSync(MADE, dev); run("systemctl", ["start", "--no-block", "nebulux-persist-again.service"]); } else fs.writeFileSync(MADE, dev + " fresh");
+  say({ step: "done", copied, bytes: len * S });
+}
+
+function open(dev) { fs.mkdirSync(M, { recursive: true, mode: 0o700 }); const r = run("mount", ["-t", "ext4", "-o", "noatime", dev, M]); if (!r.ok) throw new Error("The room on the USB couldn't be opened. " + r.err.slice(-160)); }
+function shut() { run("sync", []); if (!run("umount", [M]).ok) run("umount", ["-l", M]); run("sync", []); }
+
+// what's in memory and not (the same) on the USB yet is copied, what's gone from memory is removed there. Names are kept
+// as raw bytes, and what overlayfs needs (removed and replaced things) goes along: devices 0/0 and trusted.* attributes.
+function copy() {
+  const skip = /^(tmp|var\/tmp|run|var\/cache\/apt)\/|^home\/[^/]+\/(\.cache|\.local\/share\/Trash)\//, D = M + "/rw", raw = (p) => Buffer.from(p, "latin1"), kids = (p) => { try { return fs.readdirSync(raw(p), { encoding: "buffer" }).map((b) => b.toString("latin1")); } catch (e) { return []; } };
+  const stat = (p) => { try { return fs.lstatSync(raw(p), { bigint: true }); } catch (e) { return null; } }, type = (s) => Number(s.mode) & 0o170000, DIR = 0o040000, list = [], seen = new Set(); let bytes = 0, gone = 0;
+  const same = (a, b) => a.mode === b.mode && a.uid === b.uid && a.gid === b.gid && a.mtimeNs === b.mtimeNs && (type(a) === DIR || a.size === b.size) && a.rdev === b.rdev;
+  const drop = []; (function walk(rel) {
+    const now = new Set(); for (const n of kids(O + "/" + rel)) {
+      const r = rel + n; if (skip.test(r)) continue; const a = stat(O + "/" + r); if (!a || type(a) === 0o140000) continue; now.add(n); // (sockets don't go along)
+      const b = stat(D + "/" + r); if (b && type(a) !== type(b)) drop.push(r); if (!b || !same(a, b)) { list.push(r); if (type(a) !== DIR && !seen.has(a.ino)) { seen.add(a.ino); bytes += Number(a.blocks) * 512; } }
+      if (type(a) === DIR) walk(r + "/");
     }
-    fs.writeFileSync(M + "/persistence.conf", "/ union\n"); step("finish"); run("sync", []); const u = run("umount", [M]); if (!u.ok) run("umount", ["-l", M]); run("sync", []); say({ step: "done", copied, bytes: len * S });
-  } catch (e) { run("umount", [M]); throw e; }
+    for (const n of kids(D + "/" + rel)) if (!now.has(n)) drop.push(rel + n);
+  })("");
+  const f = fs.statfsSync(M); if (bytes > f.bavail * f.bsize * 0.9 - 64e6) return { copied: false, why: "room" };
+  for (const r of drop) { try { fs.rmSync(raw(D + "/" + r), { recursive: true, force: true }); gone++; } catch (e) { /* it stays */ } }
+  if (!list.length) return { copied: true, n: 0, gone, bytes: 0 };
+  const L = M + ".list"; fs.writeFileSync(L, Buffer.concat(list.map((r) => raw(r + "\0")))); const X = "--xattrs --xattrs-include='*' --acls --numeric-owner";
+  const t = run("bash", ["-c", `set -o pipefail; tar -C ${O} ${X} --sparse --ignore-failed-read --no-recursion --null -T ${L} -cf - | tar -C ${D} ${X} -xpf -`]); fs.rmSync(L, { force: true });
+  return { copied: t.code === 0 || t.code === 1, n: list.length, gone, bytes, err: t.err.slice(-200) };
+}
+
+function again() {
+  const r = look(); if (r.state !== "restart" || r.fresh) return say({ step: "done", n: 0 }); open(r.dev); let c;
+  try { if (!fs.existsSync(M + "/persistence.conf")) return say({ step: "done", n: 0 }); c = copy(); } finally { shut(); } say(Object.assign({ step: "done" }, c));
 }
 
 const [cmd, arg] = process.argv.slice(2);
@@ -100,5 +132,6 @@ try {
   if (process.getuid() !== 0) throw new Error("Only the system can do this.");
   if (cmd === "check") { const r = look(); say({ state: r.state, why: r.why, how: r.how, bytes: r.bytes }); }
   else if (cmd === "make" && /^(all|\d{4,8})$/.test(arg || "")) make(arg);
-  else throw new Error("nebulux-persist check | make all|MB");
+  else if (cmd === "again") again();
+  else throw new Error("nebulux-persist check | make all|MB | again");
 } catch (e) { say({ error: e.message || String(e) }); process.exit(1); }

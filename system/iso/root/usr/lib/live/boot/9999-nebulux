@@ -1,0 +1,32 @@
+#!/bin/sh
+
+# Nebulux OS: the start-up system looks for saved things only on removable USB drives (never on the computer's own disk).
+# USB SSDs and USB hard drives don't call themselves removable, so nothing could ever be saved on them. The USB drive
+# Nebulux OS started from counts too, whatever it calls itself.
+removable_usb_dev ()
+{
+	output_format="${1}"
+	nx_ret="$(removable_dev "${output_format}" "want_usb")"
+	nx_disk="$(what_is_mounted_on /run/live/medium | sed -n 's|^/dev/\(sd[a-z][a-z]*\)[0-9]*$|\1|p')"
+
+	if [ -n "${nx_disk}" ] && [ -d "/sys/block/${nx_disk}" ] && readlink "/sys/block/${nx_disk}" | grep -q usb
+	then
+		case "${output_format}" in
+			sys)
+				nx_dev="/sys/block/${nx_disk}"
+				;;
+			*)
+				nx_dev="/dev/${nx_disk}"
+				;;
+		esac
+		case " ${nx_ret} " in
+			*" ${nx_dev} "*)
+				;;
+			*)
+				nx_ret="${nx_ret} ${nx_dev}"
+				;;
+		esac
+	fi
+
+	echo "${nx_ret}"
+}

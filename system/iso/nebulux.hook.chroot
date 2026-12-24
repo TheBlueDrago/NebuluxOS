@@ -39,6 +39,10 @@ chown root:root /usr/local/sbin/nebulux-family /etc/sudoers.d/nebulux-family; ch
 # touchpad gestures (4.10.1): only the touchpad reader, run by root
 chown root:root /usr/local/sbin/nebulux-gestures /etc/sudoers.d/nebulux-gestures; chmod 755 /usr/local/sbin/nebulux-gestures; chmod 440 /etc/sudoers.d/nebulux-gestures; visudo -cf /etc/sudoers.d/nebulux-gestures
 chown root:root /usr/local/sbin/nebulux-format /etc/sudoers.d/nebulux-format; chmod 755 /usr/local/sbin/nebulux-format; chmod 440 /etc/sudoers.d/nebulux-format; visudo -cf /etc/sudoers.d/nebulux-format
+# turning on saving on the start-up USB (5.1): the tool, and the start-up part that also finds saved things on USB SSDs
+chown root:root /usr/local/sbin/nebulux-persist /etc/sudoers.d/nebulux-persist; chmod 755 /usr/local/sbin/nebulux-persist; chmod 440 /etc/sudoers.d/nebulux-persist; visudo -cf /etc/sudoers.d/nebulux-persist
+chown root:root /usr/lib/live/boot/9999-nebulux; chmod 644 /usr/lib/live/boot/9999-nebulux; [ -f /lib/live/boot/9990-overlay.sh ] && [ -f /lib/live/boot/9999-nebulux ] || { echo "live-boot isn't where it was"; exit 1; }
+grep -q '^removable_usb_dev ()' /lib/live/boot/9990-misc-helpers.sh && grep -q '^what_is_mounted_on ()' /lib/live/boot/9990-misc-helpers.sh || { echo "live-boot changed: check 9999-nebulux"; exit 1; }
 # the firewall is on from the start: nothing from outside gets in, except Phone Share and printer finding
 ufw default deny incoming >/dev/null 2>&1 || true
 ufw default allow outgoing >/dev/null 2>&1 || true
