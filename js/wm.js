@@ -136,7 +136,42 @@
     el.querySelector(".wb-close").onclick = (e) => { e.stopPropagation(); NX.close(id); };
     el.addEventListener("pointerdown", () => { if (wins.get(id) === w) NX.focus(id); }, true);
     const tb = el.querySelector(".titlebar");
-    tb.addEventListener("dblclick", (e) => { if (e.target.closest(".wb")) return; const a = NX.prefs().titleDbl; if (a === "min") NX.minimize(id); else if (a !== "none") NX.toggleMax(id); }); // 5.0.9: Settings > Personalization > Multitasking
+    // 5.1: an app's tabs live in the title bar (File Explorer, Notepad, Terminal), so the app has more room. s is the row of
+    // tabs, sel finds one tab, and move(from, to) puts a tab somewhere else in the row after it was dragged there.
+    w.tabStrip = (s, sel, move) => {
+      el.classList.add("tabbed"); s.classList.add("wt-tabs"); tb.insertBefore(s, tb.querySelector(".wt-name")); w.tabSel = sel;
+      const row = s.querySelector(".tx-strip") || s; let lastOn = "";
+      const many = () => {
+        const t = s.querySelector(sel + ":not(.on)") || s.querySelector(sel), n = t && t.offsetWidth && t.offsetWidth < 92 ? "many" : "few"; if (s.dataset.n !== n) s.dataset.n = n; // narrow tabs only keep the open one's close button
+        s.classList.toggle("tiny", n === "many" && t.offsetWidth < 62);
+        // more tabs than fit: the row slides (wheel or finger), and the open tab is always in view
+        const over = row.scrollWidth > row.clientWidth + 1; if (s.classList.contains("over") !== over) s.classList.toggle("over", over);
+        const L = [...s.querySelectorAll(sel)], on = L.findIndex((x) => x.classList.contains("on")), key = on + "/" + L.length; if (key === lastOn) return; lastOn = key;
+        if (over && on >= 0) { const r = row.getBoundingClientRect(), q = L[on].getBoundingClientRect(), pad = 44; if (q.left < r.left + 8) row.scrollLeft -= r.left + 8 - q.left; else if (q.right > r.right - pad) row.scrollLeft += q.right - r.right + pad; }
+      };
+      s.addEventListener("mousedown", (e) => { if (e.button === 1) e.preventDefault(); }); // the middle button closes a tab; without this it would start scrolling a full row
+      row.addEventListener("wheel", (e) => { if (e.ctrlKey || !s.classList.contains("over")) return; e.preventDefault(); row.scrollLeft += e.deltaY || e.deltaX; }, { passive: false });
+      const mo = new MutationObserver(many), ro = new ResizeObserver(many); mo.observe(s, { childList: true, subtree: true }); ro.observe(tb); w.offs.push(() => { mo.disconnect(); ro.disconnect(); }); setTimeout(many, 0);
+      s.addEventListener("pointerdown", (e) => {
+        const t = e.target.closest(sel), L = [...s.querySelectorAll(sel)], from = L.indexOf(t); if (from < 0 || e.button !== 0 || L.length < 2) return;
+        const sx = e.clientX, Q = L.map((x) => x.getBoundingClientRect()), mid = (r) => r.left + r.width / 2; let to = from, on = false;
+        const mv = (ev) => {
+          let dx = ev.clientX - sx; if (!on && Math.abs(dx) < 6) return; if (!on) { on = true; t.classList.add("moving"); s.classList.add("sorting"); }
+          dx = clamp(dx, Q[0].left - Q[from].left, Q[L.length - 1].right - Q[from].right); t.style.transform = "translateX(" + dx + "px)"; to = from; const by = Q[from].width;
+          L.forEach((x, i) => { if (x === t) return; const d = i > from && Q[from].right + dx > mid(Q[i]) ? 1 : i < from && Q[from].left + dx < mid(Q[i]) ? -1 : 0; to += d; x.style.transform = d ? "translateX(" + -d * by + "px)" : ""; });
+        };
+        const up = (ev) => {
+          removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); if (!on) return;
+          s.classList.remove("sorting"); t.classList.remove("moving"); for (const x of L) x.style.transform = "";
+          const no = (c) => { c.stopPropagation(); c.preventDefault(); }; addEventListener("click", no, { capture: true, once: true }); setTimeout(() => removeEventListener("click", no, true), 0); // letting go isn't a click
+          if (to !== from && ev.type === "pointerup" && move) move(from, to);
+        };
+        addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+      });
+    };
+    // on a tab (when there are more of them) or a button of the row, a press is for the tabs; with one tab, dragging it moves the window
+    const onTabs = (e) => { const s = e.target.closest(".wt-tabs"); if (!s) return false; const t = w.tabSel && e.target.closest(w.tabSel); return t ? s.querySelectorAll(w.tabSel).length > 1 || (e.target.closest("button") && e.target.closest("button") !== t && !e.target.closest("[role=tab]")) : !!e.target.closest("button"); };
+    tb.addEventListener("dblclick", (e) => { if (e.target.closest(".wb") || onTabs(e) || (w.tabSel && e.target.closest(w.tabSel))) return; const a = NX.prefs().titleDbl; if (a === "min") NX.minimize(id); else if (a !== "none") NX.toggleMax(id); }); // 5.0.9: Settings > Personalization > Multitasking
     // right-click the title bar: minimize, maximize, keep this window above the others, close
     // (Alt + Space opens it too, at the top left of the window, with Move and Size for the arrow keys)
     w.sysMenu = (x, y) => {
@@ -147,10 +182,10 @@
         ...(NX.desks ? [["", null], ...NX.desks.list().filter((d) => !d.current).map((d) => ["Move to " + d.name, () => { NX.desks.move(id, d.id); NX.toast(app.name + " moved to " + d.name + "."); }, "display"]), ["Move to a new desktop", () => { const d = NX.desks.add(true); if (d) { NX.desks.move(id, d.id); NX.toast(app.name + " moved to a new desktop."); } }, "plus"], ["", null]] : []),
         ["Close", () => NX.close(id)]]);
     };
-    tb.addEventListener("contextmenu", (e) => { if (!NX.menu) return; e.preventDefault(); e.stopPropagation(); w.sysMenu(e.clientX, e.clientY); });
+    tb.addEventListener("contextmenu", (e) => { if (!NX.menu || e.defaultPrevented) return; /* (a tab showed its own menu) */ e.preventDefault(); e.stopPropagation(); w.sysMenu(e.clientX, e.clientY); });
     // drag
     tb.addEventListener("pointerdown", (e) => {
-      if (e.button !== 0 || e.target.closest(".wb")) return;
+      if (e.button !== 0 || e.target.closest(".wb") || onTabs(e)) return;
       const A2 = area(), sx = e.clientX, sy = e.clientY; let ox = w.x, oy = w.y, moved = false, hint = document.getElementById("snaphint"), zone = null;
       const mv = (ev) => {
         const dx = ev.clientX - sx, dy = ev.clientY - sy;

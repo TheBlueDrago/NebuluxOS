@@ -3501,3 +3501,37 @@ body>.nx-ask{position:fixed;z-index:5200}body>.nx-ask .nx-ask-card{width:min(460
 .s-sv.ok{background:color-mix(in srgb,#22c55e 13%,var(--card));border-color:color-mix(in srgb,#22c55e 45%,transparent)}
 .s-sv>span{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.s-sv small{color:var(--sub);font-size:12.5px;line-height:1.4}.s-sv .btn{flex:none}
 @media (max-width:600px){.s-sv,.sv-row{flex-wrap:wrap}.s-sv .btn,.sv-row .s-sel{width:100%;min-height:40px}.sv-card .nx-pbtns .btn{min-height:40px}}
+
+/* ---------- 5.1: tabs in the title bar (File Explorer, Notepad, Terminal) ---------- */
+.win.tabbed{--tabon:var(--card2)}[data-theme=light] .win.tabbed{--tabon:#fff}
+.win.tabbed .titlebar{padding-left:0;gap:0;background:color-mix(in srgb,var(--txt) 5%,transparent)}
+.win.tabbed .wt-ico{display:none}
+.win.tabbed .wt-name{flex:1 1 0;min-width:44px;align-self:stretch;color:transparent;user-select:none;white-space:nowrap;overflow:hidden}
+.titlebar .wt-tabs{display:flex;align-items:flex-end;align-self:stretch;gap:0;flex:0 1 auto;min-width:0;padding:0 8px;margin:0;border:0;background:none;overflow:auto hidden;scrollbar-width:none;overscroll-behavior:contain}.titlebar .wt-tabs::-webkit-scrollbar,.wt-tabs .tx-strip::-webkit-scrollbar{display:none}.titlebar .tx-tabs{overflow:visible;padding:0}
+.wt-tabs.over :is(.fx-tab,.np-tab,.tx-tab){touch-action:pan-x}.wt-tabs.over :is(.fx-tabadd,.np-tadd){position:sticky;right:-8px;z-index:4;background:color-mix(in srgb,var(--txt) 5%,var(--bg2));box-shadow:-8px 0 8px color-mix(in srgb,var(--txt) 5%,var(--bg2))}
+.wt-tabs :is(.fx-tab,.np-tab,.tx-tab){position:relative;box-sizing:border-box;flex:0 1 212px;width:212px;min-width:38px;max-width:212px;height:34px;min-height:0;padding:0 5px 0 12px;margin:0;gap:8px;display:flex;align-items:center;border-radius:8px 8px 0 0;font-size:12.5px;color:var(--sub);background:none;cursor:default;touch-action:none}
+.wt-tabs .np-tab{padding-left:0}.wt-tabs .np-tn{min-height:34px;padding:0 4px 0 12px;cursor:default}
+.wt-tabs :is(.fx-tab,.np-tab,.tx-tab):hover{background:color-mix(in srgb,var(--txt) 7%,transparent);color:var(--txt)}
+.wt-tabs :is(.fx-tab,.np-tab).on{background:var(--tabon);color:var(--txt)}.wt-tabs .tx-tab.on{background:var(--txb);color:var(--txf)}
+.wt-tabs .fx-tab.on::after,.wt-tabs :is(.fx-tab,.np-tab,.tx-tab).on::before,.wt-tabs :is(.np-tab,.tx-tab).on::after{content:"";position:absolute;left:auto;right:-8px;top:auto;bottom:0;width:8px;height:8px;border-radius:0;background:radial-gradient(circle at 100% 0,transparent 7.5px,var(--tabon) 8px)}
+.wt-tabs .tx-tab.on::before,.wt-tabs .tx-tab.on::after{--tabon:var(--txb)}
+.wt-tabs :is(.fx-tab,.np-tab,.tx-tab).on::before{right:auto;left:-8px;background:radial-gradient(circle at 0 0,transparent 7.5px,var(--tabon) 8px)}
+/* a thin line between two tabs that aren't open */
+.wt-tabs :is(.fx-tab,.np-tab,.tx-tab):not(.on)+:is(.fx-tab,.np-tab,.tx-tab):not(.on)::before{content:"";position:absolute;left:-1px;top:9px;bottom:9px;width:1px;background:var(--line)}
+.wt-tabs :is(.fx-tabx,.np-tx,.tx-tab button){width:24px;height:24px;margin:0;border-radius:5px;flex:none;display:grid;place-items:center;opacity:.7}.wt-tabs :is(.fx-tabx,.np-tx,.tx-tab button):hover{opacity:1;background:color-mix(in srgb,currentColor 14%,transparent)}
+.wt-tabs :is(.fx-tab,.np-tab,.tx-tab):not(.on):not(:hover) :is(.fx-tabx,.np-tx,button:not(.np-tn)){opacity:0}
+.wt-tabs :is(.fx-tabadd,.np-tadd),.titlebar .tx-tabs>.wv-b{width:32px;height:28px;min-height:0;margin:0 0 4px 6px;border-radius:6px;flex:none;display:grid;place-items:center;color:var(--sub);background:none;border:0}.titlebar .tx-tabs>.wv-b+.wv-b{margin-left:0;width:28px}
+.wt-tabs :is(.fx-tabadd,.np-tadd):hover,.titlebar .tx-tabs>.wv-b:hover{background:color-mix(in srgb,var(--txt) 8%,transparent);color:var(--txt)}
+.wt-tabs .tx-strip{display:flex;align-items:flex-end;align-self:stretch;min-width:0;flex:0 1 auto;overflow:auto hidden;scrollbar-width:none;gap:0;padding:0 8px;margin-right:-8px}
+.wt-tabs .fx-drop{outline:2px solid var(--accent);outline-offset:-2px;background:color-mix(in srgb,var(--accent) 22%,transparent)}
+.wt-tabs.sorting :is(.fx-tab,.np-tab,.tx-tab){transition:transform .16s}.wt-tabs .moving{z-index:3;transition:none!important}.wt-tabs.sorting .moving:not(.on){background:color-mix(in srgb,var(--txt) 12%,var(--bg))}
+.win.tabbed[data-app=files] .fx-top{background:var(--tabon)}.win.tabbed[data-app=notepad] .np-bar{background:var(--tabon)}
+/* many tabs, or a narrow window: the tabs get narrower, and only the open one keeps its close button */
+.wt-tabs :is(.fx-tab,.np-tab,.tx-tab){overflow:visible}.wt-tabs :is(.fx-tab span,.np-tn span,.tx-tab span){flex:1;min-width:0;overflow:hidden;text-overflow:clip;white-space:nowrap;text-align:left;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent)}
+.wt-tabs[data-n=many] :is(.fx-tab,.np-tab,.tx-tab):not(.on) :is(.fx-tabx,.np-tx,button:not(.np-tn)){display:none}
+.wt-tabs[data-n=many] :is(.fx-tab,.np-tab,.tx-tab).on{min-width:min(132px,46vw)}
+/* so narrow that only a letter or two would show: just the icon */
+.wt-tabs[data-n=many]:is(.over,.tiny) :is(.fx-tab,.np-tab,.tx-tab):not(.on) span{display:none}.wt-tabs[data-n=many]:is(.over,.tiny) :is(.fx-tab,.tx-tab):not(.on){padding:0;justify-content:center}.wt-tabs[data-n=many]:is(.over,.tiny) .np-tab:not(.on) .np-tn{padding:0;justify-content:center}
+@media (max-width:700px){.win.tabbed .titlebar{height:44px}.wt-tabs :is(.fx-tab,.np-tab,.tx-tab){height:40px}.wt-tabs .np-tn{min-height:40px}.wt-tabs :is(.fx-tabadd,.np-tadd),.titlebar .tx-tabs>.wv-b{width:40px;height:40px;margin-bottom:0}.wt-tabs :is(.fx-tabx,.np-tx,.tx-tab button){width:30px;height:32px}.win.tabbed .wt-name{min-width:12px}}
+html[data-ct] .wt-tabs .on{outline:2px solid var(--ct-hl);outline-offset:-2px}html[data-ct] .wt-tabs .on::before,html[data-ct] .wt-tabs .on::after{display:none!important}
+html.macl .win.tabbed .wt-name{position:static;padding:0}

@@ -444,8 +444,8 @@
       // tabs: each one has its own folder and its own Back and Forward
       let tabs = [{ cur: null, back: [], fwd: [] }], ti = 0;
       const tabName = (p) => (p === HOME || !p ? "Home" : p === TRASH ? "Recycle Bin" : p === "::recent" ? "Recent" : p === "::gallery" ? "Gallery" : String(p).startsWith("::tag:") ? p.slice(6)[0].toUpperCase() + p.slice(7) + " tag" : NX.fs.base(p) || p);
+      const T = $(".fx-tabs"); win.tabStrip(T, ".fx-tab", (a, b) => { tabSave(); const [t] = tabs.splice(a, 1); tabs.splice(b, 0, t); ti = b; ({ cur, back, fwd } = tabs[ti]); if (a !== b) { sel.clear(); q = ""; $(".fx-search input").value = ""; load(); } });
       function tabsDraw() {
-        const T = $(".fx-tabs");
         T.innerHTML = tabs.map((t, i) => `<div class="fx-tab ${i === ti ? "on" : ""}" role="tab" aria-selected="${i === ti}" data-tab="${i}" title="${NX.esc(tabName(t.cur))}">${NX.icon(t.cur === TRASH ? "recycle" : t.cur === HOME || !t.cur ? "home" : "folder", 14)}<span>${NX.esc(tabName(t.cur))}</span><button class="fx-tabx" data-tabx="${i}" aria-label="Close tab" title="Close tab">${NX.icon("close", 10)}</button></div>`).join("") + `<button class="fx-tabadd" aria-label="New tab" title="New tab (Ctrl + T)">${NX.icon("plus", 14)}</button>`;
         T.querySelectorAll("[data-tab]").forEach((el) => { el.onclick = (e) => { if (e.target.closest("[data-tabx]")) return; tabTo(+el.dataset.tab); }; el.onauxclick = (e) => { if (e.button === 1) tabClose(+el.dataset.tab); };
           el.oncontextmenu = (e) => { e.preventDefault(); const i = +el.dataset.tab; NX.menu(e.clientX, e.clientY, [["New tab", () => tabNew(), "plus"], ["Duplicate tab", () => tabDup(i), "copy"], ["", null], ["Close tab", () => tabClose(i), "close"], ...(tabs.length > 1 ? [["Close other tabs", () => tabKeep(i, false), "blank"]] : []), ...(i < tabs.length - 1 ? [["Close tabs to the right", () => tabKeep(i, true), "blank"]] : [])]); }; });
@@ -753,7 +753,8 @@
         const unmark = () => { if (over) over.classList.remove("fx-drop"); over = null; };
         const driveOf = (p) => { const d = drives.find((x) => x.mount && (p === x.mount || p.startsWith(x.mount + NX.fs.sep))); return d ? d.mount : "home"; };
         const dropTo = (ev) => {
-          const t = ev.target.closest && ev.target.closest(".fx-item, .fx-place"); if (!t || !body2.contains(t)) return null;
+          const t = ev.target.closest && ev.target.closest(".fx-item, .fx-place, .fx-tab"); if (!t || !(body2.contains(t) || T.contains(t))) return null;
+          if (t.classList.contains("fx-tab")) { const g = +t.dataset.tab === ti ? cur : (tabs[+t.dataset.tab] || {}).cur; if (!g || (String(g).startsWith("::") && g !== TRASH)) return null; return { el: t, to: g }; } // 5.1: onto a tab: into the folder it shows
           if (t.classList.contains("fx-place")) { const g = t.dataset.go; if (!g || g === HOME || (g.startsWith("::") && g !== TRASH)) return null; return { el: t, to: g }; }
           const e = all().find((x) => (x.path || x.id) === t.dataset.k); return e && e.dir && e.path && here() ? { el: t, to: e.path } : null;
         };
@@ -784,8 +785,11 @@
           NX.fsClip = null; sel.clear(); await load();
           document.dispatchEvent(new CustomEvent("nx:files"));
         };
-        [listEl, $(".fx-side")].forEach((el) => { el.addEventListener("dragover", onOver); el.addEventListener("drop", onDrop); el.addEventListener("dragleave", (ev) => { if (over && !over.contains(ev.relatedTarget)) unmark(); }); });
+        [listEl, $(".fx-side"), T].forEach((el) => { el.addEventListener("dragover", onOver); el.addEventListener("drop", onDrop); el.addEventListener("dragleave", (ev) => { if (over && !over.contains(ev.relatedTarget)) unmark(); }); });
         listEl.addEventListener("dragend", unmark);
+        // holding files over a tab for a moment opens it, so they can go into a folder inside it
+        let hold = 0, holdOn = null; T.addEventListener("dragover", (ev) => { const t = ev.target.closest(".fx-tab"), i = t ? +t.dataset.tab : -1; if (i === holdOn) return; clearTimeout(hold); holdOn = i; if (i >= 0 && i !== ti) hold = setTimeout(() => { if (holdOn === i) tabTo(i); }, 700); });
+        T.addEventListener("dragleave", (ev) => { if (!T.contains(ev.relatedTarget)) { clearTimeout(hold); holdOn = null; } }); T.addEventListener("drop", () => { clearTimeout(hold); holdOn = null; });
       }
       // 4.8.7: drag on an empty part of a folder to draw a box: everything it touches is selected (Ctrl adds to what's already selected)
       { let L = null, drew = false;

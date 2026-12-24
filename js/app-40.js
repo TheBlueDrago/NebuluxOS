@@ -674,7 +674,7 @@ NX.lookOn40 = (t) => { const p = NX.prefs(); return p.wallpaper === t.wall && p.
   let g = null, shaken = [];
   document.addEventListener("pointerdown", (e) => {
     if (e.button !== 0 || NX.prefs && NX.me && NX.prefs().shakeMin === false) return;
-    const tb = e.target.closest && e.target.closest(".win .titlebar"); if (!tb || e.target.closest("button")) return;
+    const tb = e.target.closest && e.target.closest(".win .titlebar"); if (!tb || e.target.closest("button, .wt-tabs")) return;
     g = { id: tb.closest(".win").dataset.app, x: e.clientX, dir: 0, flips: [], far: e.clientX };
   }, true);
   document.addEventListener("pointermove", (e) => {
