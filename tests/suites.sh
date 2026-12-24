@@ -2,7 +2,7 @@
 # 9333 and the pretend system on port 7777. bash tests/suites.sh "apps62" "apps62,390,844,light" ... ; logs go to out/
 set -u; mkdir -p out; H="$PWD"
 sudo apt-get update -qq >/dev/null; sudo apt-get install -y -qq fonts-inter fonts-noto-core fonts-noto-color-emoji >/dev/null 2>&1
-npm i --silent --no-audit --no-fund --prefix /tmp/pp puppeteer-core@24 >/dev/null 2>&1; ls /tmp/pp/node_modules | head -3
+npm i --silent --no-audit --no-fund --prefix /tmp/pp puppeteer-core@23.11.1 >/dev/null 2>&1; ls /tmp/pp/node_modules | head -3
 CH="$(command -v google-chrome || command -v chromium || command -v chromium-browser)"; "$CH" --version
 "$CH" --headless=new --mute-audio --disable-gpu --no-sandbox --remote-debugging-port=9333 --user-data-dir=/tmp/nx-prof --no-first-run --allow-file-access-from-files --disable-features=IsolateSandboxedIframes --window-size=1400,900 about:blank >/tmp/chrome.txt 2>&1 &
 NX_FAKE=1 node system/helper/nebulux-helper.js . > /tmp/helper.txt 2>&1 &
