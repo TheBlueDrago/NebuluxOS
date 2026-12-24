@@ -178,33 +178,39 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   // enough: now and then the desktop was in front of it again, and only its icon on the taskbar told that it's open. So it's looked at
   // for a moment, and asked again. Not once you chose something else (a menu, another window, a click or a key in Nebulux OS), and
   // not when you put it away or closed it.
-  // find: its windows (ids: when they're known already). all: bring every one of them. wait, ms: how long until the first look, and for
-  // how long there may be none. first: called when it's asked for, which is also when the answer comes (false: it has no window).
+  // find: its windows (ids: when they're known already). all: bring every one of them. wait: how long it gets to do it by itself (the
+  // web browser opens a new tab first). ms: for how long there may be no window yet. first: called when it's in front or asked for,
+  // which is also when the answer comes (false: it has no window).
   let wish = 0, coming = 0; const chose = () => { wish++; coming = 0; }, hexes = (s) => ((s || "").match(/0x[0-9a-f]+/g) || []).map((x) => parseInt(x, 16));
-  const stand = async () => { const o = (await run("xprop", ["-root", "_NET_ACTIVE_WINDOW", "_NET_CLIENT_LIST_STACKING"], 3000)).out || ""; return { act: hexes((/_NET_ACTIVE_WINDOW.*/.exec(o) || [])[0])[0] || 0, order: hexes((/_STACKING.*/.exec(o) || [])[0]) }; };
-  // when you last clicked or typed in Nebulux OS
-  const used = async () => { const s = await shellWin().catch(() => null); return s ? ((await run("xprop", ["-id", hex(s.id), "_NET_WM_USER_TIME"], 3000)).out || "").replace(/^[^=]*=?/, "").trim() : ""; };
+  // (without the direct link: the same from two commands, less often, and without the times)
+  const stand = async () => { const id = own ? own.id : 0, s = link && link.ok() ? await link.stand(id) : null; if (s) return s;
+    const [o, u] = await Promise.all([run("xprop", ["-root", "_NET_ACTIVE_WINDOW", "_NET_CLIENT_LIST_STACKING"], 3000), id ? run("xprop", ["-id", hex(id), "_NET_WM_USER_TIME"], 3000) : {}]), q = o.out || "";
+    return { act: hexes((/_NET_ACTIVE_WINDOW.*/.exec(q) || [])[0])[0] || 0, order: hexes((/_STACKING.*/.exec(q) || [])[0]), used: +((/= (\d+)/.exec(u.out || "") || [])[1] || 0), since: 0, slow: true }; };
   const comeFront = (find, o = {}) => new Promise((done) => { (async () => {
-    const my = ++wish, end = Date.now() + (o.ms || 20000), list = async () => (await find()).map((x) => parseInt(x.id, 16)); coming = 0; if (o.wait) await sleep(o.wait);
-    let ids = o.ids || (await list()); while (!ids.length) { if (Date.now() > end) return done(false); await sleep(200); ids = await list(); }
-    let seen = 0, more = 0, was = lastAct, u = null, s = { act: 0, order: [] }; const at = (id) => s.order.indexOf(id);
-    const tell = async () => { if (u !== null) return; u = ""; if (o.first) o.first(); done(true); u = await used(); }; // (the first time)
-    for (let i = 0; i < 24 && seen < 3 && more < 7 && !locked; i++) {
-      if (i) { await sleep(250); if (my !== wish) break; } if (i || !o.ids) s = await stand(); if (!i && s.act) was = s.act; if (i && my !== wish) break;
-      const desk = own ? own.id : 0, there = ids.includes(s.act), behind = there && desk && at(desk) > at(s.act); // (behind: it has the keyboard, but the desktop is drawn over it)
-      if (there && !behind && (i || !o.all)) { seen++; if (my === wish) coming = s.act; await tell(); continue; }
-      if (u !== null) {
-        ids = await list(); if (!ids.length) break; if (ids.includes(s.act) && !behind) { seen++; continue; } // (another window of the same program)
-        if (s.act && s.act !== was && s.act !== desk && !behind && !quiet().includes(s.act) && (await windows()).some((w) => parseInt(w.id, 16) === s.act && mine(w))) break; // another program is in front
-        if (seen && (await props(ids[ids.length - 1])).hidden) break; // you put it away
-        if ((await used()) !== u || my !== wish) break; more++;
+    const my = ++wish, t0 = Date.now(), list = async () => (await find()).map((x) => parseInt(x.id, 16)); coming = 0; await shellWin().catch(() => null);
+    let ids = o.ids || (await list()); const from = ids.length ? t0 + (o.wait || 0) : 0; while (!ids.length) { if (Date.now() - t0 > (o.ms || 20000)) return done(false); await sleep(200); ids = await list(); }
+    let told = false, asked = 0, askAt = 0, since = 0, last = null, gone = 0, good = false; const tell = () => { if (told) return; told = true; if (o.first) o.first(); done(true); }, stop = Date.now() + 12000;
+    while (!locked && Date.now() < stop) {
+      const s = await stand(), now = Date.now(), desk = own ? own.id : 0, at = (id) => s.order.indexOf(id), there = ids.includes(s.act), behind = there && desk && at(desk) > at(s.act); // (behind: it has the keyboard, but the desktop is drawn over it)
+      if (there && !behind && (asked || !o.all)) { since = since || now; last = s; gone = 0; if (my === wish) coming = s.act; tell(); if (now - since >= 700) { good = true; break; } }
+      else {
+        since = 0; if (my !== wish && (asked || last)) break; // something else was chosen
+        if (last && !behind) { // it was in front already: what happened?
+          if (s.used !== last.used && (s.slow || ((s.used - last.since) | 0) > 0)) break; // you clicked or typed in Nebulux OS since
+          ids = await list(); if (!ids.length) break; if (ids.includes(s.act)) continue; // closed, or another window of the same program
+          if (s.act && s.act !== desk && !quiet().includes(s.act) && (await windows()).some((w) => parseInt(w.id, 16) === s.act && mine(w))) break; // you're in another program
+          if ((await props(ids[ids.length - 1])).hidden) break; // you put it away
+        }
+        gone = gone || now;
+        if (now >= from && now - askAt >= 250 && (!last || now - gone >= 40)) {
+          if (asked >= 7) break; ids.sort((a, b) => at(a) - at(b)); const top = ids[ids.length - 1], all = !asked && o.all, again = asked++ || last; if (my === wish) coming = top; T("come", o.name || "", top, asked, "was", s.act, behind ? "behind" : "");
+          await next(async () => { if (again && my !== wish) return; await down(); for (const id of all ? ids : [top]) await run("wmctrl", ["-i", "-a", hex(id)], 4000); if (behind) await run("xdotool", ["windowraise", String(top)], 3000); }); askAt = Date.now(); tell();
+        }
       }
-      ids.sort((a, b) => at(a) - at(b)); const top = ids[ids.length - 1], all = u === null && o.all; if (my === wish) coming = top; T("come", o.name || "", top, more, "was", s.act, behind ? "behind" : "");
-      await next(async () => { if (more && my !== wish) return; await down(); for (const id of all ? ids : [top]) await run("wmctrl", ["-i", "-a", hex(id)], 4000); if (behind) await run("xdotool", ["windowraise", String(top)], 3000); });
-      await tell();
+      await sleep(s.slow ? 220 : 45);
     }
-    if (my === wish) { coming = 0; if (seen < 3) nobody(); }
-    if (more) { const t = (o.name || "program") + " again=" + more + " seen=" + seen; console.error(new Date().toISOString() + " it took more than once to bring this in front: " + t); fs.appendFile("/dev/ttyS0", "NEBULUX-FRONT " + t + "\n", () => {}); } // (the boot test reads it)
+    tell(); if (my === wish) { coming = 0; if (!good) nobody(); }
+    if (asked > 1) { const t = (o.name || "program") + " asked=" + asked + " good=" + (good ? 1 : 0); console.error(new Date().toISOString() + " it took more than once to bring this in front: " + t); fs.appendFile("/dev/ttyS0", "NEBULUX-FRONT " + t + "\n", () => {}); } // (the boot test reads it)
   })().catch(() => { done(false); }); });
   // Nebulux OS's own things (Start, Alt + Tab, quick settings, a window of its own) come in front of everything, and go back
   async function up(over) { before = (await front()) || before; if (paired && over) { for (const id of await shellIds(true)) await run("wmctrl", ["-i", "-r", hex(id), "-b", "add,above"], 3000); } await shellFocus(); }
