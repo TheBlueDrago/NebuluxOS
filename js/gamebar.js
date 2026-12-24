@@ -128,7 +128,7 @@
   NX.gameBar = { open, close, toggle, pin, isOpen: () => !!bar, sample };
 
   // Nebulux + G (on the USB the window manager sends it, so it works over full-screen games and Windows programs too)
-  addEventListener("keydown", (e) => { if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^g$/i.test(e.key)) { if (NX.metaUsed) NX.metaUsed(); if (NX.prefs().gbKey === false) return; e.preventDefault(); e.stopImmediatePropagation(); toggle(); } }, true);
+  addEventListener("keydown", (e) => { if (NX.meta(e) && !e.ctrlKey && !e.altKey && !e.shiftKey && /^g$/i.test(e.key)) { if (NX.metaUsed) NX.metaUsed(); if (NX.prefs().gbKey === false) return; e.preventDefault(); e.stopImmediatePropagation(); toggle(); } }, true);
   document.addEventListener("nx:key", (e) => { if (e.detail === "gamebar" && NX.prefs().gbKey !== false) toggle(); });
   document.addEventListener("nx:signin", () => { if (st().pin && !pinned) pin(true); });
   // Start, search and the Store open it like an app

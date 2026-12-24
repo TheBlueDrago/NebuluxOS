@@ -242,7 +242,7 @@
     }
   };
   NX.voiceAccess = { start, off, toggle, run, isOn: () => !!bar, isAsleep: () => asleep, last: () => lastSaid, numbers: () => badges.length };
-  addEventListener("keydown", (e) => { if (e.metaKey && e.ctrlKey && !e.altKey && !e.shiftKey && /^s$/i.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); if (NX.metaUsed) NX.metaUsed(); toggle(); } else if (badges.length && e.key === "Escape") hideNumbers(); }, true);
+  addEventListener("keydown", (e) => { if (NX.meta(e) && e.ctrlKey && !e.altKey && !e.shiftKey && /^s$/i.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); if (NX.metaUsed) NX.metaUsed(); toggle(); } else if (badges.length && e.key === "Escape") hideNumbers(); }, true);
   document.addEventListener("nx:key", (e) => { if (e.detail === "voiceaccess") toggle(); });
   addEventListener("resize", () => { if (badges.length) hideNumbers(); });
   document.addEventListener("scroll", () => { if (badges.length) hideNumbers(); }, true);

@@ -56,7 +56,7 @@
     if (d.text != null) { put(d.text); draw("on", "Listening..."); }
   };
   NX.voiceType = { start, close, toggle, isOn: () => on, isOpen: () => !!bar };
-  addEventListener("keydown", (e) => { if (e.metaKey && !e.ctrlKey && !e.altKey && !e.shiftKey && /^h$/i.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); if (NX.metaUsed) NX.metaUsed(); toggle(); } else if (bar && e.key === "Escape" && !e.defaultPrevented && document.activeElement === target) { close(); } }, true);
+  addEventListener("keydown", (e) => { if (NX.meta(e) && !e.ctrlKey && !e.altKey && !e.shiftKey && /^h$/i.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); if (NX.metaUsed) NX.metaUsed(); toggle(); } else if (bar && e.key === "Escape" && !e.defaultPrevented && document.activeElement === target) { close(); } }, true);
   document.addEventListener("nx:key", (e) => { if (e.detail === "voice") toggle(); });
   const L = document.getElementById("lock"); if (L) new MutationObserver(() => { if (!NX.me) close(); }).observe(L, { attributes: true, attributeFilter: ["hidden"] });
 })();

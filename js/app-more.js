@@ -218,7 +218,7 @@
     document.body.appendChild(o); $("[data-close]", o).focus();
   };
   addEventListener("keydown", (e) => {
-    if ((e.metaKey || e.getModifierState && e.getModifierState("OS")) && (e.key === "/" || e.key === "?")) { e.preventDefault(); if (NX.me) NX.shortcuts(); }
+    if (NX.meta(e) && (e.key === "/" || e.key === "?")) { e.preventDefault(); if (NX.me) NX.shortcuts(); }
     else if (e.key === "Escape" && $("#nx-keys")) $("#nx-keys").remove();
   });
   document.addEventListener("nx:key", (e) => { if (e.detail === "keys" && NX.me) NX.shortcuts(); });

@@ -277,7 +277,7 @@ const api = {
     if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); // what's being saved is on the drive first
     if (saving && kind !== "suspend") await saving.last(); // (saving was just turned on: what's done since then goes to the USB)
     if (kind !== "suspend") await run("sync", [], 6000);
-    if (lastcall) lastcall.mine(); setTimeout(() => run("systemctl", [kind]), 300); return { ok: true };
+    if (lastcall && kind !== "suspend") lastcall.mine(); setTimeout(() => run("systemctl", [kind]), 300); return { ok: true };
   },
   // the time zone: read it, set it, or look it up once from this computer's internet address (when asked)
   async "GET /timezone"() {
@@ -523,8 +523,8 @@ function loadRest() {
   try { guard = require("./guard.js")({ api, run, pushEvent, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
   try { state = require("./state.js")({ api, FAKE }); } catch (e) { console.error("Nebulux helper: saving to the drive is off:", e && e.stack || e); } // (5.1: accounts, settings and what apps keep; without it the browser's own storage does it, as before)
   try { saving = require("./saving.js")({ api, run, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); } // (5.1: turning on saving on the start-up USB)
-  try { lastcall = require("./lastcall.js")({ api, pushEvent, FAKE, listening: () => listeners.size > 0, before: async (k, done) => { // (5.1: the power button or the lid: what isn't saved is kept first)
-    if (!done) { if (guard) guard.off(k === "sleep" ? 60000 : 600000); return; } if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); if (k !== "sleep") { if (saving) await saving.last(); if (!FAKE) await run("sync", [], 6000); } } }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
+  try { lastcall = require("./lastcall.js")({ api, pushEvent, FAKE, listening: () => listeners.size > 0, before: async (done) => { // (5.1: the power button turns it off: what isn't saved is kept first)
+    if (!done) { if (guard) guard.off(60000); return; } if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); if (saving) await saving.last(); if (!FAKE) await run("sync", [], 6000); } }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
   try { extra = require("./more.js")({ api, run, FAKE, event: pushEvent }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); process.exit(1); }
 }
 
@@ -547,9 +547,9 @@ handle = (req, res) => {
     const k = url.searchParams.get("k") || "";
     if (k === "close") { extra.wins.shortcut(); extra.closeActive().then((done) => { if (!done) pushEvent({ key: "close" }); }).catch(() => pushEvent({ key: "close" })); return send(res, 200, '{"ok":true}'); }
     if (k === "start") { extra.wins.alone().catch(() => true).then((yes) => { if (yes) pushEvent({ key: "start" }); }); return send(res, 200, '{"ok":true}'); }
-    if (k === "crash-page" || k === "crash-helper") { // the boot test's virtual computer only: does Nebulux OS come back by itself?
+    if (k === "crash-page" || k === "crash-helper" || k === "power-test") { // the boot test's virtual computer only: does Nebulux OS come back by itself?
       send(res, 200, '{"ok":true}'); let vm = ""; try { vm = fs.readFileSync("/sys/class/dmi/id/sys_vendor", "utf8"); } catch (e) { /* no */ } if (FAKE || !/QEMU/i.test(vm)) return;
-      if (k === "crash-page") run("pkill", ["-9", "-f", "type=renderer"], 4000); else setTimeout(() => process.kill(process.pid, "SIGKILL"), 200); return;
+      if (k === "power-test") run("systemctl", ["poweroff"], 9000); /* like the power button when it's set to Shut down: the page isn't asked */ else if (k === "crash-page") run("pkill", ["-9", "-f", "type=renderer"], 4000); else setTimeout(() => process.kill(process.pid, "SIGKILL"), 200); return;
     }
     if (k === "sec" && guard) guard.sec();
     extra.wins.shortcut();

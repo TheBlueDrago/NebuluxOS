@@ -196,7 +196,7 @@
       body.addEventListener("pointerdown", () => setTimeout(() => { if (!win.el.contains(document.activeElement)) stage.focus({ preventScroll: true }); }, 0));
       // keys, like other players: Space plays or pauses, Left and Right skip 10 seconds, Up and Down change the volume, F for full screen
       win.el.addEventListener("keydown", (e) => {
-        if (!m || e.ctrlKey || e.altKey || e.metaKey || e.target.closest("input, textarea, button")) return; const k = e.key.toLowerCase(), eat = () => e.preventDefault();
+        if (!m || e.ctrlKey || e.altKey || NX.meta(e) || e.target.closest("input, textarea, button")) return; const k = e.key.toLowerCase(), eat = () => e.preventDefault();
         if (k === " " || k === "k") { eat(); toggle(); } else if (k === "arrowleft") { eat(); m.currentTime = Math.max(0, m.currentTime - 10); } else if (k === "arrowright") { eat(); m.currentTime = Math.min(m.duration || 1e9, m.currentTime + 10); } else if (k === "arrowup" || k === "arrowdown") { eat(); setVol(NX.data("mp-vol", 100) + (k === "arrowup" ? 10 : -10)); } else if (k === "f") { eat(); full(); } else if (k === "n") go(1); else if (k === "p") go(-1); else if (k === "m") $("[data-b=mute]").click();
       });
       start(opts);

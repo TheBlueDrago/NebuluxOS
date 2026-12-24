@@ -25,7 +25,7 @@
   }
   document.addEventListener("nx:key", (e) => key(e.detail || ""));
   // in a browser tab: Nebulux + 1 to 9
-  addEventListener("keydown", (e) => { if (NX.me && e.metaKey && !e.ctrlKey && !e.altKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); key("app-" + e.key); } });
+  addEventListener("keydown", (e) => { if (NX.me && NX.meta(e) && !e.ctrlKey && !e.altKey && /^[1-9]$/.test(e.key)) { e.preventDefault(); key("app-" + e.key); } });
   // the mouse wheel over the speaker on the taskbar turns the volume up and down (5.1)
   { const q = document.getElementById("tb-qs"); let acc = 0; if (q) q.addEventListener("wheel", (e) => { if (!NX.me || e.ctrlKey || !e.deltaY) return; e.preventDefault(); if (acc * e.deltaY < 0) acc = 0; acc += e.deltaMode === 1 ? e.deltaY * 33 : e.deltaY; const n = Math.trunc(acc / 50); if (!n) return; acc -= n * 50; const v = Math.max(0, Math.min(100, (NX.prefs().volume || 0) - n * 2)); NX.setPref("volume", v); osd("vol", v); }, { passive: false }); }
   // 5.1: cards in the corner (a drive was plugged in, a screenshot, "pick up where you left off") stand on top of each other, and messages show above them

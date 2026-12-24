@@ -3584,6 +3584,8 @@ body.nx-going #toasts,body.nx-going #nx-leave{display:none}
 @media (max-width:760px),(pointer:coarse){.al-btns .btn{min-height:44px}}
 /* on a phone, messages are smaller. They stay above the taskbar: over it they covered Start and Quick Settings, at the top an app's bar */
 @media (max-width:760px){#toasts{bottom:calc(var(--tb) + 8px + var(--ag,0px));align-items:flex-end}#toasts .toast{box-sizing:border-box;max-width:calc(100vw - 28px);min-height:40px;padding-top:7px;padding-bottom:7px}}
+/* a message that only says something lets a tap through to the app under it, like on phones: it's gone in a moment */
+@media (max-width:760px){#toasts .toast:not(.does){pointer-events:none}}
 /* a message with a button (Show it, Play it) */
 #toasts .toast .toast-b{flex:none;margin-left:auto;align-self:center}@media (max-width:760px),(pointer:coarse){#toasts .toast .toast-b{min-height:40px}}
 /* 5.1: several windows of one app: a second plate behind its taskbar button, and a tab on its way out of the row */

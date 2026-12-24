@@ -60,7 +60,7 @@
     if (d.text != null) { if (d.text) { const l = /[.?!]$/.test(d.text) ? d.text : d.text + "."; lines.push(l); trLine(l); } lines = lines.slice(-20); part = ""; text(); }
   };
   NX.liveCaptions = { open, close, toggle, restart, isOn: () => !!box };
-  addEventListener("keydown", (e) => { if (e.metaKey && e.ctrlKey && !e.altKey && !e.shiftKey && /^l$/i.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); if (NX.metaUsed) NX.metaUsed(); toggle(); } }, true);
+  addEventListener("keydown", (e) => { if (NX.meta(e) && e.ctrlKey && !e.altKey && !e.shiftKey && /^l$/i.test(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); if (NX.metaUsed) NX.metaUsed(); toggle(); } }, true);
   document.addEventListener("nx:key", (e) => { if (e.detail === "captions") toggle(); });
   // they come back after signing in if they were on
   document.addEventListener("nx:signin", () => { if (NX.data("captions-on", false) && !box) setTimeout(open, 1200); });

@@ -90,7 +90,7 @@
 
 // ---------- the Mac layout's app keys: Ctrl + Q quits the app in front, Ctrl + M minimizes it ----------
 addEventListener("keydown", (e) => {
-  if (!NX.macOn || !NX.macOn() || !e.ctrlKey || e.shiftKey || e.altKey || e.metaKey || e.repeat) return;
+  if (!NX.macOn || !NX.macOn() || !e.ctrlKey || e.shiftKey || e.altKey || NX.meta(e) || e.repeat) return;
   const k = (e.key || "").toLowerCase(); if (k !== "q" && k !== "m") return;
   const w = NX.topWin && NX.topWin(); if (!w || !w.el.classList.contains("active")) return;
   e.preventDefault(); e.stopPropagation(); if (k === "q") NX.close(w.id); else NX.minimize(w.id);
@@ -112,7 +112,7 @@ addEventListener("keydown", (e) => {
   };
   // Mac keys: Ctrl + Space is Spotlight (Quick Search), Ctrl + Up is Mission Control (Task View)
   addEventListener("keydown", (e) => {
-    if (!NX.macOn || !NX.macOn() || !e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.repeat) return;
+    if (!NX.macOn || !NX.macOn() || !e.ctrlKey || NX.meta(e) || e.altKey || e.shiftKey || e.repeat) return;
     if (e.code === "Space") { e.preventDefault(); e.stopPropagation(); if (NX.quickSearch) NX.quickSearch(); }
     else if (e.key === "ArrowUp" && !/input|textarea/i.test((e.target && e.target.tagName) || "")) { e.preventDefault(); e.stopPropagation(); if (NX.taskView) NX.taskView(); }
   }, true);

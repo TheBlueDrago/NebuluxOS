@@ -102,7 +102,7 @@
     if (k === "desk-close") { if (desks.length > 1) { remove(cur); flash(); } }
   }
   addEventListener("keydown", (e) => {
-    if (!NX.me || !e.ctrlKey || !(e.metaKey || (e.getModifierState && e.getModifierState("OS")))) return;
+    if (!NX.me || !e.ctrlKey || !NX.meta(e)) return;
     const k = { ArrowLeft: "desk-prev", ArrowRight: "desk-next", d: "desk-new", D: "desk-new", F4: "desk-close" }[e.key];
     if (k) { e.preventDefault(); key(k); } // the shell still sees it, so letting go of Nebulux doesn't open Start
   }, true);

@@ -194,12 +194,16 @@ boot() { # BIOS or UEFI
   if grep -aq "NEBULUX-GUARD gone" "$L" && [ "$(grep -ac "NEBULUX-BOOT page-ready at" "$L")" -gt "$R0" ]; then echo "ok   ($MODE): Nebulux OS comes back by itself after its page crashes"; else echo "FAIL ($MODE): Nebulux OS didn't come back after its page crashed ($(grep -a "NEBULUX-GUARD" "$L" | tail -1))"; FAILS=$((FAILS + 1)); fi
   keys ret; sleep 2; typeword "nebula1"; keys ret; for _ in $(seq 1 25); do [ "$(grep -ac "NEBULUX-DIAG open=settings" "$L")" -gt "$O5" ] && break; sleep 1; done; sleep 3; shot 10d-windows-back
   if [ "$(grep -ac "NEBULUX-DIAG open=settings" "$L")" -gt "$O5" ]; then echo "ok   ($MODE): and after signing in, the open windows are back"; else echo "FAIL ($MODE): the open windows didn't come back after signing in"; FAILS=$((FAILS + 1)); fi
-  # 5.1: the power button (it sleeps, unless you choose something else): the page is told first, locks the screen, and then the computer sleeps
-  echo "system_powerdown" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null 2>&1; for _ in $(seq 1 25); do grep -aq "NEBULUX-LASTCALL sleep" "$L" && break; sleep 1; done
-  if grep -aq "NEBULUX-LASTCALL sleep ok" "$L"; then echo "ok   ($MODE): the power button waits until Nebulux OS has locked the screen and saved ($(grep -a "NEBULUX-LASTCALL sleep" "$L" | tail -1 | tr -d '\r' | sed 's/.* //') ms)"; else echo "FAIL ($MODE): the power button didn't wait for Nebulux OS ($(grep -a "NEBULUX-LASTCALL" "$L" | tail -1 | tr -d '\r'))"; FAILS=$((FAILS + 1)); fi
-  sleep 8; echo "system_wakeup" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null 2>&1; for _ in $(seq 1 25); do grep -aq "NEBULUX-LASTCALL awake" "$L" && break; sleep 1; done; sleep 3; shot 11-awake
-  if grep -aq "NEBULUX-LASTCALL awake" "$L"; then echo "ok   ($MODE): and it wakes up again"; else echo "note ($MODE): this made-up computer didn't wake up from sleep"; fi
+  # 5.1: the power button puts it to sleep (unless you choose something else), nothing holds that up, and it wakes up again
+  qstat() { (echo "info status"; sleep 0.6) | socat - UNIX-CONNECT:/tmp/qmon 2>/dev/null | tr -d '\r' | grep -a "VM status" | tail -1; }
+  T0=$(date +%s); echo "system_powerdown" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null 2>&1; for _ in $(seq 1 25); do qstat | grep -q suspended && break; sleep 0.4; done; T1=$(( $(date +%s) - T0 ))
+  if qstat | grep -q suspended; then echo "ok   ($MODE): the power button puts the computer to sleep (after $T1 s)"; else echo "note ($MODE): the power button didn't put this made-up computer to sleep ($(qstat))"; fi
+  sleep 4; echo "system_wakeup" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null 2>&1; sleep 10; shot 11-awake
+  # turned off without asking the page first (the power button set to Shut down, or a program): the page keeps what isn't saved, then it turns off
+  keys ctrl-alt-shift-f9; sleep 1; shot 12-turning-off; for _ in $(seq 1 30); do grep -aq "NEBULUX-LASTCALL off" "$L" && break; sleep 1; done
+  if grep -aq "NEBULUX-LASTCALL off ok" "$L"; then echo "ok   ($MODE): before the computer turns off, Nebulux OS keeps unsaved work first ($(grep -a "NEBULUX-LASTCALL off" "$L" | tail -1 | tr -d '\r' | sed 's/.* //') ms)"; else echo "FAIL ($MODE): the computer didn't wait for Nebulux OS before turning off ($(grep -a "NEBULUX-LASTCALL" "$L" | tail -1 | tr -d '\r'))"; FAILS=$((FAILS + 1)); fi
   for _ in $(seq 1 30); do kill -0 $QPID 2>/dev/null || break; sleep 2; done
+  if kill -0 $QPID 2>/dev/null; then echo "FAIL ($MODE): the computer didn't turn off"; FAILS=$((FAILS + 1)); shot 13-still-on; else echo "ok   ($MODE): and then it turns off by itself"; fi
   kill $QPID 2>/dev/null; wait $QPID 2>/dev/null
 }
 # UEFI by default (nearly every computer from the last 10 years); NX_BOOTS="bios uefi" tests the old BIOS start-up too

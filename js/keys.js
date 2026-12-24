@@ -24,7 +24,7 @@
   }
   const blocked = () => !NX.me || [...document.querySelectorAll("#lock, #oobe")].some((x) => !x.hidden);
   const active = () => { const w = NX.topWin && NX.topWin(); return w && w.el.classList.contains("active") ? w : null; };
-  const isBrowserKey = (e) => e.ctrlKey && !e.metaKey && !e.altKey && (/^[wtn]$/i.test(e.key) || e.key === "Tab" || /^[=+\-0]$/.test(e.key) || e.key === "_");
+  const isBrowserKey = (e) => e.ctrlKey && !NX.meta(e) && !e.altKey && (/^[wtn]$/i.test(e.key) || e.key === "Tab" || /^[=+\-0]$/.test(e.key) || e.key === "_");
 
   // the zoom of one window (on top of Settings > Accessibility > Text size)
   const STEPS = [0.67, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2];
@@ -43,7 +43,7 @@
   // then: do the Nebulux OS thing (after the app had its turn)
   addEventListener("keydown", (e) => {
     // only Ctrl: the Nebulux key is Meta, so Nebulux + W (Widgets) or Nebulux + T is never Ctrl + W or Ctrl + T
-    const c = e.ctrlKey && !e.metaKey; if (!c || e.altKey || blocked() || e.nxDone) return;
+    const c = e.ctrlKey && !NX.meta(e); if (!c || e.altKey || blocked() || e.nxDone) return;
     const k = e.key.toLowerCase(), w = active(), T = w && w.tabs;
     if (k === "/" || k === "?") { NX.shortcutsSheet(); }
     else if (k === "w" && !e.shiftKey) { if (!w) return; if (T && T.count() > 1) T.close(); else NX.close(w.id); }
@@ -155,7 +155,7 @@
     if (on) { N.speak("Narrator is on. Press Control, Nebulux and Enter to turn it off."); setTimeout(() => { if (SS && SS.getVoices && !SS.getVoices().length && NX.prefs().narrator) NX.toast("Narrator can't find a voice on this computer. It speaks on the Nebulux OS 4.4 USB and newer."); }, 1500); }
     else { if (SS) SS.cancel(); clearTimeout(hoverT); N.last = "Narrator is off."; if (SS && typeof SpeechSynthesisUtterance !== "undefined") try { SS.speak(new SpeechSynthesisUtterance("Narrator is off.")); } catch (e) { /* no voice */ } }
   });
-  addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.repeat && e.ctrlKey && (e.metaKey || (e.getModifierState && e.getModifierState("OS")))) { e.preventDefault(); N.toggle(); } }, true);
+  addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.repeat && e.ctrlKey && NX.meta(e)) { e.preventDefault(); N.toggle(); } }, true);
   document.addEventListener("nx:key", (e) => { if (e.detail === "narrator") N.toggle(); });
   addEventListener("keydown", (e) => { if (e.key === "Control" && N.on() && SS) SS.cancel(); }, true); // Ctrl stops the talking, like Windows
 
@@ -165,8 +165,8 @@
   NX.taskbarFocus = (where) => { if (!NX.me) return; const L = tbItems(); const t = where === "tray" ? document.querySelector("#tb-qs") : document.querySelector("#tb-apps .tb-app") || document.querySelector("#tb-start"); (t || L[0]) && (t || L[0]).focus(); };
   document.addEventListener("nx:key", (e) => { if (e.detail === "tbar") NX.taskbarFocus("apps"); if (e.detail === "tray") NX.taskbarFocus("tray"); });
   addEventListener("keydown", (e) => {
-    if (e.metaKey && !e.ctrlKey && !e.altKey && /^[tb]$/i.test(e.key)) { e.preventDefault(); NX.taskbarFocus(e.key.toLowerCase() === "b" ? "tray" : "apps"); return; }
-    const a = document.activeElement; if (!a || !a.closest || !a.closest("#taskbar") || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (NX.meta(e) && !e.ctrlKey && !e.altKey && /^[tb]$/i.test(e.key)) { e.preventDefault(); NX.taskbarFocus(e.key.toLowerCase() === "b" ? "tray" : "apps"); return; }
+    const a = document.activeElement; if (!a || !a.closest || !a.closest("#taskbar") || e.ctrlKey || e.altKey || NX.meta(e)) return;
     const L = tbItems(), i = L.indexOf(a); if (i < 0) return;
     const to = e.key === "ArrowRight" ? i + 1 : e.key === "ArrowLeft" ? i - 1 : e.key === "Home" ? 0 : e.key === "End" ? L.length - 1 : null;
     if (to != null) { e.preventDefault(); L[Math.max(0, Math.min(L.length - 1, to))].focus(); }
@@ -214,7 +214,7 @@
     d.addEventListener("mousedown", (e) => { if (e.target.closest("[data-c]")) e.preventDefault(); });
     d.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); d.remove(); if (lastEdit) lastEdit.focus(); } });
   };
-  addEventListener("keydown", (e) => { if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "." || e.key === ";")) { e.preventDefault(); NX.symbols(); } }, true);
+  addEventListener("keydown", (e) => { if (NX.meta(e) && !e.ctrlKey && !e.altKey && (e.key === "." || e.key === ";")) { e.preventDefault(); NX.symbols(); } }, true);
   // Esc closes it from the text you're typing in too (the keyboard never left it)
   addEventListener("keydown", (e) => { const d = e.key === "Escape" && document.querySelector(".nx-sym"); if (d && !d.contains(e.target) && !["start", "qs", "cal", "ctx"].some((id) => { const f = document.getElementById(id); return f && !f.hidden; })) { e.preventDefault(); e.stopPropagation(); d.remove(); } }, true);
   document.addEventListener("nx:key", (e) => { if (e.detail === "symbols") NX.symbols(); });
@@ -240,7 +240,7 @@
     if (m) { const down = [e.ctrlKey, e.altKey, e.shiftKey, e.metaKey].filter(Boolean).length; if (!e.repeat && down <= 1) { held[m] = !held[m]; pill(); } return; }
     const any = held.ctrl || held.alt || held.shift || held.meta; if (!any) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    const mods = { ctrl: held.ctrl || e.ctrlKey, alt: held.alt || e.altKey, shift: held.shift || e.shiftKey, meta: held.meta || e.metaKey }; release();
+    const mods = { ctrl: held.ctrl || e.ctrlKey, alt: held.alt || e.altKey, shift: held.shift || e.shiftKey, meta: held.meta || NX.meta(e) }; release();
     const t = e.target, editable = t && (t.tagName === "TEXTAREA" || t.tagName === "INPUT" || t.isContentEditable);
     // typing: Shift alone makes a capital letter or the key's other character
     if (editable && mods.shift && !mods.ctrl && !mods.alt && !mods.meta && e.key.length === 1) {
@@ -286,7 +286,7 @@
   // the arrow keys move to the nearest item that way; typing while Start is open goes into its search ----------
   // typing a letter while Start is open (after clicking it) goes into Start's search
   addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.altKey || e.metaKey || !NX.me || e.key.length !== 1 || !e.key.trim()) return;
+    if (e.ctrlKey || e.altKey || NX.meta(e) || !NX.me || e.key.length !== 1 || !e.key.trim()) return;
     const a = document.activeElement, start = document.getElementById("start"); if (!start || start.hidden || (a && (a.tagName === "INPUT" || a.tagName === "TEXTAREA" || a.isContentEditable))) return;
     const q = start.querySelector(".sm-search input"); if (!q) return;
     e.preventDefault(); e.stopPropagation(); q.focus(); q.setRangeText(e.key, q.selectionStart || 0, q.selectionEnd || 0, "end"); q.dispatchEvent(new Event("input", { bubbles: true }));
@@ -294,7 +294,7 @@
   const NAV = ["#start", "#qs", ".nx-sym .sy-grid", ".s-side nav", ".tm-tabs", ".clk-tabs", ".c-mode", ".seg", ".sy-tabs", ".np-bar", ".ph-bar"];
   const navItems = (box) => [...box.querySelectorAll("button, a[href], [tabindex='0']")].filter((b) => !b.disabled && b.offsetParent !== null && !b.closest("[hidden]"));
   addEventListener("keydown", (e) => {
-    if (e.ctrlKey || e.altKey || e.metaKey || !NX.me) return;
+    if (e.ctrlKey || e.altKey || NX.meta(e) || !NX.me) return;
     const a = document.activeElement, start = document.getElementById("start");
     const dir = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (!dir || !a || !a.closest) return;
     // Start: down from the search box goes to the apps (or what was found), up from the first row goes back to it
@@ -327,12 +327,12 @@
   };
   const guard = (e) => {
     if (e.defaultPrevented) return;
-    const key = e.key, low = key.toLowerCase(), c = e.ctrlKey && !e.metaKey && !e.altKey, t = e.target, ed = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+    const key = e.key, low = key.toLowerCase(), c = e.ctrlKey && !NX.meta(e) && !e.altKey, t = e.target, ed = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
     if (key === "F5" || (c && low === "r")) { e.preventDefault(); const w = active(); if (w && w.refresh) w.refresh(); return; }
     if (key === "F11" || key === "F7" || key === "BrowserBack" || key === "BrowserForward" || key === "BrowserRefresh" || (e.altKey && !e.ctrlKey && (key === "ArrowLeft" || key === "ArrowRight" || key === "Home"))) {
       e.preventDefault(); // 5.0.9: an app with pages (Settings) goes back and forward with these, wherever you are in its window
       const w = active(), b = key === "BrowserBack" || (e.altKey && key === "ArrowLeft"), f = key === "BrowserForward" || (e.altKey && key === "ArrowRight");
-      if (w && !e.metaKey && (b || f)) NX.winBack(w, b);
+      if (w && !NX.meta(e) && (b || f)) NX.winBack(w, b);
       return;
     }
     if (c && low === "s") { e.preventDefault(); const w = active(); if (w && w.save) w.save(); return; } // Ctrl + S saves in Notepad and Paint
@@ -357,7 +357,7 @@
   NX.restoreAll = () => { const L = minimized.filter((id) => NX.wins.has(id)); minimized = []; L.forEach((id) => NX.focus(id)); };
   const winKey = (k) => { if (!NX.me) return; if (k === "minall") NX.minAll(); if (k === "restoreall") NX.restoreAll(); if (k === "home") { const w = active(); if (w && NX.shakeWin) NX.shakeWin(w.id); } };
   document.addEventListener("nx:key", (e) => winKey(e.detail));
-  addEventListener("keydown", (e) => { if (!e.metaKey || e.ctrlKey || e.altKey) return; if (/^m$/i.test(e.key)) { e.preventDefault(); winKey(e.shiftKey ? "restoreall" : "minall"); } else if (e.key === "Home" && !e.shiftKey) { e.preventDefault(); winKey("home"); } }, true);
+  addEventListener("keydown", (e) => { if (!NX.meta(e) || e.ctrlKey || e.altKey) return; if (/^m$/i.test(e.key)) { e.preventDefault(); winKey(e.shiftKey ? "restoreall" : "minall"); } else if (e.key === "Home" && !e.shiftKey) { e.preventDefault(); winKey("home"); } }, true);
   // ---------- Alt + Space: the window menu (Restore, Minimize, Maximize, Move, Size, Close), like Windows.
   // Move and Size use the arrow keys (Shift for small steps); Enter keeps it, Esc puts it back ----------
   NX.kbMove = (id, mode) => {
@@ -380,13 +380,13 @@
     addEventListener("keydown", key, true); setTimeout(() => addEventListener("pointerdown", done, true), 0);
   };
   addEventListener("keydown", (e) => {
-    if (!e.altKey || e.ctrlKey || e.metaKey || e.code !== "Space" || !NX.me) return;
+    if (!e.altKey || e.ctrlKey || NX.meta(e) || e.code !== "Space" || !NX.me) return;
     const w = active(); if (!w || !w.sysMenu) return; e.preventDefault(); e.stopPropagation();
     const r = w.el.getBoundingClientRect(); w.sysMenu(r.left + 8, r.top + 34);
   }, true);
   // ---------- 4.10.1: F1 opens Get Help (an app with its own help, like a web page, keeps F1) ----------
   addEventListener("keydown", (e) => {
-    if (!NX.me || e.key !== "F1" || e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || !NX.apps.help) return;
+    if (!NX.me || e.key !== "F1" || e.ctrlKey || e.altKey || NX.meta(e) || e.shiftKey || !NX.apps.help) return;
     const a = document.activeElement; if (a && a.closest && a.closest("iframe,webview,.term")) return;
     e.preventDefault(); NX.open("help");
   });
@@ -402,7 +402,7 @@
   let capsHeld = false;
   addEventListener("keydown", (e) => {
     if (e.key === "CapsLock") { capsHeld = true; return; }
-    if (!capsHeld || !N.on() || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (!capsHeld || !N.on() || e.ctrlKey || e.altKey || NX.meta(e)) return;
     const k = e.key.toLowerCase(); let say = "";
     if (k === "w") { const w = active(); say = w ? w.app.name + " window. " + clean(w.el.querySelector(".win-body").innerText).slice(0, 1500) : "The desktop."; }
     else if (k === "t") { const d = new Date(); say = NX.fmtTime(d) + ", " + d.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" }); }

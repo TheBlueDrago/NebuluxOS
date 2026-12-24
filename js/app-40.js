@@ -424,7 +424,7 @@
 
   // ---------- keys: Nebulux + Space (Quick Search) and Nebulux + Shift + G (App Grid); on the USB they come from the window manager ----------
   addEventListener("keydown", (e) => {
-    const win = e.metaKey || (e.getModifierState && e.getModifierState("OS"));
+    const win = NX.meta(e);
     if (win && e.key === " ") { e.preventDefault(); NX.quickSearch(); }
     else if (win && e.shiftKey && /^g$/i.test(e.key)) { e.preventDefault(); NX.appGrid(); } // 4.10.0: Nebulux + G is Game Bar
     else if (win && (e.key === "+" || e.key === "=")) { e.preventDefault(); NX.magnifier.zoom(1); }
@@ -911,7 +911,7 @@ NX.noteIcon = (text) => {
     });
     L[0].focus({ preventScroll: true });
   });
-  addEventListener("keydown", (e) => { const o = document.getElementById("nx-assist"); if (!o || o.classList.contains("out")) return; if (e.key === "Escape" && !o.contains(document.activeElement)) close(); if (e.metaKey && /^(ArrowUp|ArrowDown|[a-z])$/i.test(e.key)) close(); }, true); // (another shortcut: it's not needed any more)
+  addEventListener("keydown", (e) => { const o = document.getElementById("nx-assist"); if (!o || o.classList.contains("out")) return; if (e.key === "Escape" && !o.contains(document.activeElement)) close(); if (NX.meta(e) && /^(ArrowUp|ArrowDown|[a-z])$/i.test(e.key)) close(); }, true); // (another shortcut: it's not needed any more)
   document.addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest("#nx-assist")) close(); }, true);
 })();
 
@@ -1048,7 +1048,7 @@ NX.holidayGreeting = () => {
   let soon = false; // Nebulux + Shift + R: start, and the same keys stop it
   const toggle = async () => { if (!NX.me || soon) return; if (pill) return NX.screenRec.stop(); if (!NX.native) return NX.toast("Recording the screen works when Nebulux OS runs from the USB drive."); soon = true; try { const r = await NX.api("GET", "/screenrec"); if (r.recording) await NX.screenRec.stop(); else if (r.available) await NX.screenRec.start(); else NX.toast("This computer can't record its screen."); } catch (e) { NX.toast(e.message); } soon = false; };
   document.addEventListener("nx:key", (e) => { if (e.detail === "record") toggle(); });
-  addEventListener("keydown", (e) => { if (e.metaKey && e.shiftKey && !e.ctrlKey && !e.altKey && /^r$/i.test(e.key)) { e.preventDefault(); toggle(); } });
+  addEventListener("keydown", (e) => { if (NX.meta(e) && e.shiftKey && !e.ctrlKey && !e.altKey && /^r$/i.test(e.key)) { e.preventDefault(); toggle(); } });
   NX.screenRec = {
     on: () => !!pill,
     async start() {

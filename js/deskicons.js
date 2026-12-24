@@ -70,7 +70,7 @@
   const openAll = (L) => L.slice(0, 12).forEach((b) => (b.dataset.app ? NX.open(b.dataset.app) : b.onclick({ stopPropagation() {} })));
   const offDesk = (ids) => { const was = NX.prefs().desktop; NX.setPref("desktop", was.filter((x) => !ids.includes(x))); NX.shell.icons(); NX.toast((ids.length === 1 ? NX.apps[ids[0]].name + " is" : ids.length + " apps are") + " off the desktop. Click here to put " + (ids.length === 1 ? "it" : "them") + " back.", () => { NX.setPref("desktop", was); NX.shell.icons(); }); };
   addEventListener("keydown", (e) => {
-    if (!NX.me || e.defaultPrevented || e.altKey || e.metaKey) return; const on = mine(); if (!on) return;
+    if (!NX.me || e.defaultPrevented || e.altKey || NX.meta(e)) return; const on = mine(); if (!on) return;
     const k = e.key, L = order().filter((b) => b.getClientRects().length && getComputedStyle(b).visibility !== "hidden"); if (!L.length) return;
     const cur = on.classList ? on : L.find((b) => key(b) === last && b.classList.contains("sel")) || picked()[0] || null;
     const go = (b, add) => { e.preventDefault(); e.stopPropagation(); if (add && cur) { const a = L.find((x) => key(x) === last) || cur; pick(range(a, b)); } else { pick([b]); last = key(b); } b.focus({ preventScroll: true }); };

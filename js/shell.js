@@ -23,7 +23,7 @@
     if (NX.onToast) NX.onToast(text);
     const box = $("#toasts"), t = document.createElement("div"); t.className = "toast"; t.innerHTML = `${pic ? `<img class="nt-pic" src="${pic}" alt="">` : NX.icon(NX.noteIcon ? NX.noteIcon(text) : "logo", 18)}<span>${rich ? NX.richHtml(rich) : NX.esc(text)}</span>${btn ? `<button type="button" class="btn sm toast-b">${NX.esc(btn.label)}</button>` : ""}`; if (rich) t.classList.add("rich");
     box.appendChild(t); while (box.children.length > 3) box.firstChild.remove();
-    t.title = typeof act === "function" ? "Click to open" : "Click to close"; t.onclick = () => { if (typeof act === "function") { try { act(); } catch (e) { /* fine */ } } t.classList.add("out"); setTimeout(() => t.remove(), 350); };
+    t.title = typeof act === "function" ? "Click to open" : "Click to close"; if (typeof act === "function") t.classList.add("does"); t.onclick = () => { if (typeof act === "function") { try { act(); } catch (e) { /* fine */ } } t.classList.add("out"); setTimeout(() => t.remove(), 350); };
     // how long it stays: Settings > Accessibility > Show messages for (and never while the pointer is on it)
     const stay = Math.max(Math.max(3.2, +(NX.me && NX.prefs().toastSecs) || 3.2) * 1000, (btn && +btn.ms) || 0); let gone = 0; t.style.setProperty("--ts", stay + "ms");
     const later = (ms) => { clearTimeout(gone); gone = setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, ms); };
@@ -1035,14 +1035,14 @@
       if (e.ctrlKey && !e.shiftKey && e.key === "Escape") { e.preventDefault(); toggleStart(true); }
       if (e.key === "PrintScreen" && e.altKey && e.shiftKey) { e.preventDefault(); winKeys("contrast"); }
       else if (e.key === "PrintScreen") { e.preventDefault(); winKeys("shot"); }
-      else if (e.metaKey && e.shiftKey && !e.ctrlKey && /^v$/i.test(e.key)) { e.preventDefault(); winKeys("bell"); }
-      else if (e.metaKey && e.shiftKey && /^s$/i.test(e.key)) { e.preventDefault(); winKeys(NX.snipArea ? "snip" : "shot"); }
-      else if (e.metaKey && !e.ctrlKey && !e.shiftKey && /^[edlwvainuxrpkc]$/i.test(e.key)) { e.preventDefault(); const k = { e: "files", d: "desk", l: "lock", w: "widgets", v: "clip", a: "qs", i: "settings", n: "notif", u: "access", x: "xmenu", r: "run", p: "project", k: "cast", c: "ai" }[e.key.toLowerCase()]; if (k !== "xmenu" && k !== "qs" && k !== "notif" && k !== "cast") closeFlyouts(); winKeys(k); }
-      else if (e.metaKey && e.key === "Pause") { e.preventDefault(); winKeys("about"); }
-      else if (e.metaKey && e.ctrlKey && !e.shiftKey && /^c$/i.test(e.key)) { e.preventDefault(); winKeys("cfilter"); }
-      else if (e.metaKey && e.key === "Tab") { e.preventDefault(); winKeys("tview"); }
-      else if (e.metaKey && e.shiftKey && !e.ctrlKey && e.key === "ArrowUp") { e.preventDefault(); winKeys("tall"); }
-      else if (e.metaKey && !e.ctrlKey && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) { e.preventDefault(); winKeys("snap-" + { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "max", ArrowDown: "down" }[e.key]); }
+      else if (NX.meta(e) && e.shiftKey && !e.ctrlKey && /^v$/i.test(e.key)) { e.preventDefault(); winKeys("bell"); }
+      else if (NX.meta(e) && e.shiftKey && /^s$/i.test(e.key)) { e.preventDefault(); winKeys(NX.snipArea ? "snip" : "shot"); }
+      else if (NX.meta(e) && !e.ctrlKey && !e.shiftKey && /^[edlwvainuxrpkc]$/i.test(e.key)) { e.preventDefault(); const k = { e: "files", d: "desk", l: "lock", w: "widgets", v: "clip", a: "qs", i: "settings", n: "notif", u: "access", x: "xmenu", r: "run", p: "project", k: "cast", c: "ai" }[e.key.toLowerCase()]; if (k !== "xmenu" && k !== "qs" && k !== "notif" && k !== "cast") closeFlyouts(); winKeys(k); }
+      else if (NX.meta(e) && e.key === "Pause") { e.preventDefault(); winKeys("about"); }
+      else if (NX.meta(e) && e.ctrlKey && !e.shiftKey && /^c$/i.test(e.key)) { e.preventDefault(); winKeys("cfilter"); }
+      else if (NX.meta(e) && e.key === "Tab") { e.preventDefault(); winKeys("tview"); }
+      else if (NX.meta(e) && e.shiftKey && !e.ctrlKey && e.key === "ArrowUp") { e.preventDefault(); winKeys("tall"); }
+      else if (NX.meta(e) && !e.ctrlKey && /^Arrow(Left|Right|Up|Down)$/.test(e.key)) { e.preventDefault(); winKeys("snap-" + { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "max", ArrowDown: "down" }[e.key]); }
       if (e.ctrlKey && e.shiftKey && e.key === "Escape") { e.preventDefault(); winKeys("tm"); }
       if (e.altKey && e.key === "Tab") {
         e.preventDefault(); swStep(e.shiftKey ? -1 : 1);

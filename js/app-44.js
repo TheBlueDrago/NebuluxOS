@@ -70,7 +70,7 @@
   // Nebulux + Shift + C: pick straight away, copy the HEX, and show it in Color Picker
   const quick = async () => { if (!NX.me) return; const h = await NX.colorPick(); if (!h) return; copy(h.toUpperCase()); NX.open("colorpick"); };
   NX.colorQuick = quick;
-  addEventListener("keydown", (e) => { if (e.metaKey && e.shiftKey && !e.ctrlKey && !e.altKey && (e.key === "C" || e.key === "c")) { e.preventDefault(); quick(); } }, true);
+  addEventListener("keydown", (e) => { if (NX.meta(e) && e.shiftKey && !e.ctrlKey && !e.altKey && (e.key === "C" || e.key === "c")) { e.preventDefault(); quick(); } }, true);
   document.addEventListener("nx:key", (e) => { if (e.detail === "color") quick(); });
 })();
 
@@ -151,7 +151,7 @@
   // on by itself only on the USB: phones and tablets in a browser already show their own keyboard
   NX.oskTouchOn = () => { const v = NX.me ? NX.prefs().oskTouch : null; return v == null ? !!NX.native : !!v; };
   document.addEventListener("nx:key", (e) => { if (e.detail === "osk") NX.osk(); });
-  addEventListener("keydown", (e) => { if (e.metaKey && e.ctrlKey && !e.altKey && (e.key === "o" || e.key === "O")) { e.preventDefault(); NX.osk(); } }, true);
+  addEventListener("keydown", (e) => { if (NX.meta(e) && e.ctrlKey && !e.altKey && (e.key === "o" || e.key === "O")) { e.preventDefault(); NX.osk(); } }, true);
 })();
 
 // ---------- Accessibility on the sign-in screen (like Windows): Narrator and the on-screen keyboard before anyone signs in ----------

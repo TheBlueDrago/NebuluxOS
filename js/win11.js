@@ -152,7 +152,7 @@
     s.querySelectorAll(".sf-zone").forEach((z) => (z.onclick = (ev) => { ev.stopPropagation(); const zz = LAYOUTS[+z.dataset.l][+z.dataset.z]; NX.realSnap(id, zz); hideFly(); })); s.querySelector(".sf-zone").focus(); };
   NX.snapLayoutsKey = () => { if (NX.realWas && NX.realWas() && innerWidth >= 700) { realFly(NX.realWas()); return; } const w = NX.topWin && NX.topWin(); if (!w || innerWidth < 700) return; const b = w.el.querySelector(".wb-max"); if (b) { showFly(b, w.el); const z = $("#snapfly .sf-zone"); if (z) z.focus(); } };
   document.addEventListener("nx:key", (e) => { if (e.detail === "snapz" && NX.me) setTimeout(NX.snapLayoutsKey, 0); }); // after the shell closes its menus for the key
-  addEventListener("keydown", (e) => { if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "z" || e.key === "Z")) { e.preventDefault(); NX.snapLayoutsKey(); } }, true);
+  addEventListener("keydown", (e) => { if (NX.meta(e) && !e.ctrlKey && !e.altKey && (e.key === "z" || e.key === "Z")) { e.preventDefault(); NX.snapLayoutsKey(); } }, true);
   document.addEventListener("pointerout", (e) => {
     const from = e.target.closest && (e.target.closest(".wb-max") || e.target.closest("#snapfly")); if (!from) return;
     const to = e.relatedTarget && e.relatedTarget.closest && (e.relatedTarget.closest(".wb-max") || e.relatedTarget.closest("#snapfly"));
@@ -194,7 +194,7 @@
       b.onclick = (e) => { e.stopPropagation(); box.querySelectorAll(".dicon").forEach((x) => x.classList.toggle("sel", x === b)); NX.openFile(f, list); };
       b.dataset.path = f.path; b.draggable = true; if (f.dir) b.dataset.dir = "1";
       // 4.8.7: Delete, F2, Ctrl + C and Ctrl + X work on desktop files like in File Explorer (on all the selected ones)
-      b.onkeydown = (e) => { const c = e.ctrlKey && !e.altKey && !e.metaKey, k = (e.key || "").toLowerCase();
+      b.onkeydown = (e) => { const c = e.ctrlKey && !e.altKey && !NX.meta(e), k = (e.key || "").toLowerCase();
         if (e.key === "Enter" && e.altKey && NX.fxProps) { e.preventDefault(); NX.fxProps(f); } // Alt + Enter: Properties
         else if (e.key === "Enter") NX.openFile(f, list);
         else if (e.key === "Delete") { e.preventDefault(); e.stopPropagation(); deskDel(deskPicked(f.path)); }
@@ -234,7 +234,7 @@
   let onDesk = false;
   document.addEventListener("pointerdown", (e) => { onDesk = !!(e.target.closest && e.target.closest("#desktop") && !e.target.closest(".win, #taskbar, .ctx, #ctx, .flyout, #taskview, #snapfly")); }, true);
   addEventListener("keydown", (e) => {
-    const a = document.activeElement; if (!onDesk || e.altKey || e.metaKey || (a && a !== document.body && !(a.closest && a.closest("#icons")))) return;
+    const a = document.activeElement; if (!onDesk || e.altKey || NX.meta(e) || (a && a !== document.body && !(a.closest && a.closest("#icons")))) return;
     const k = (e.key || "").toLowerCase(), c = e.ctrlKey && !e.shiftKey;
     if (c && k === "z" && NX.fxUndo && NX.fxUndoRun) { e.preventDefault(); NX.fxUndoRun(); }
     else if (c && k === "v" && NX.fsClip && NX.folder) { e.preventDefault(); deskPaste(); }
