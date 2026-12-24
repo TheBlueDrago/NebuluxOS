@@ -15,7 +15,7 @@ module.exports = function xlink({ onWindows, onMove, onWm, hide }) {
   let dmgOp = 0, dmgEv = 0, base = 0, dmgN = 0, drawn = null;
   const dmg = (minor, id, a, b) => { if (!ready || !dmgOp) return; const r = Buffer.alloc(minor === 2 ? 8 : 16); r[0] = dmgOp; r[1] = minor; r.writeUInt16LE(r.length / 4, 2); r.writeUInt32LE(id, 4); if (minor !== 2) { r.writeUInt32LE(a || 0, 8); r.writeUInt32LE(b || 0, 12); } sock.write(r); };
   const drawnEnd = () => { if (!drawn) return; clearTimeout(drawn.off); dmg(2, drawn.id); drawn = null; };
-  const fail = () => { ready = false; drawn = null; wmWin = shellOf = 0; dmgOp = dmgEv = shapeEv = 0; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); fresh.clear(); pages.clear(); for (const t of bare.values()) clearTimeout(t); bare.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
+  const fail = () => { ready = false; drawn = null; wmWin = shellOf = asker = 0; dmgOp = dmgEv = shapeEv = 0; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); fresh.clear(); pages.clear(); for (const t of bare.values()) clearTimeout(t); bare.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
   // events this link wants: 0x400000 (the window list lives in the root window's properties), 0x20000 (a window moved)
   const want = (win, mask) => { const r = Buffer.alloc(16); r[0] = 2; r.writeUInt16LE(4, 2); r.writeUInt32LE(win, 4); r.writeUInt32LE(0x800, 8); r.writeUInt32LE(mask, 12); sock.write(r); };
   function open() {
@@ -50,7 +50,7 @@ module.exports = function xlink({ onWindows, onMove, onWm, hide }) {
   // the empty message window covered the screen when it woke up. So as soon as one exists it becomes a kind of window that can't
   // fill the screen and never gets the keyboard, and it goes behind everything, to its place (second: only that last part).
   const fresh = new Set(), pages = new Map(), spot = {}, A = {}; // new windows that didn't say yet what they are; id -> pop, osk or second; where each goes
-  const ATOMS = ["_NET_WM_STATE", "_NET_WM_STATE_FULLSCREEN", "_NET_WM_STATE_BELOW", "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_UTILITY", "_NET_MOVERESIZE_WINDOW", "_NET_CLIENT_LIST", "_NET_SUPPORTING_WM_CHECK", "WM_PROTOCOLS"];
+  const ATOMS = ["_NET_WM_STATE", "_NET_WM_STATE_FULLSCREEN", "_NET_WM_STATE_BELOW", "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_UTILITY", "_NET_MOVERESIZE_WINDOW", "_NET_CLIENT_LIST", "_NET_SUPPORTING_WM_CHECK", "_NET_REQUEST_FRAME_EXTENTS", "_NET_FRAME_EXTENTS", "WM_PROTOCOLS"];
   const prop = (id, p, type, L) => { const r = Buffer.alloc(24 + L.length * 4); r[0] = 18; r.writeUInt16LE(6 + L.length, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(type, 12); r[16] = 32; r.writeUInt32LE(L.length, 20); L.forEach((v, i) => r.writeUInt32LE(v, 24 + i * 4)); sock.write(r); };
   const tell = (id, type, L) => { const r = Buffer.alloc(44); r[0] = 25; r.writeUInt16LE(11, 2); r.writeUInt32LE(root, 4); r.writeUInt32LE(0x180000, 8); r[12] = 33; r[13] = 32; r.writeUInt32LE(id, 16); r.writeUInt32LE(type, 20); L.forEach((v, i) => r.writeInt32LE(v, 24 + i * 4)); sock.write(r); };
   const tame = (id) => { const n = pages.get(id); if (!n || !ready || !A.WM_PROTOCOLS) return;
@@ -72,7 +72,7 @@ module.exports = function xlink({ onWindows, onMove, onWm, hide }) {
   // 5.1: the window manager says who it is on a window of its own; when it's gone, that's gone too. And only one program can have
   // a shortcut: when this one gets the Nebulux key, the window manager doesn't have its shortcuts. (It's given back right away.)
   const first = (id, p) => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(1, 20); return ask(r, (m) => (m.readUInt32LE(16) ? m.readUInt32LE(32) : 0)); }, ping = () => { const r = Buffer.alloc(4); r[0] = 43; r.writeUInt16LE(1, 2); return ask(r, () => true); };
-  let keyMin = 8, keyMax = 255, metaKey = 0, denied = false, wmWin = 0; const META = 0xffeb;
+  let keyMin = 8, keyMax = 255, metaKey = 0, denied = false, wmWin = 0, asker = 0; const META = 0xffeb;
   const keyOf = (sym) => { const n = keyMax - keyMin + 1, r = Buffer.alloc(8); r[0] = 101; r.writeUInt16LE(2, 2); r[4] = keyMin; r[5] = n; return ask(r, (m) => { const per = m[1]; for (let c = 0; c < per; c++) for (let i = 0; i < n; i++) { const o = 32 + (i * per + c) * 4; if (o + 4 <= m.length && m.readUInt32LE(o) === sym) return keyMin + i; } return 0; }); };
   const req = (op, win) => { const r = Buffer.alloc(8); r[0] = op; r.writeUInt16LE(2, 2); r.writeUInt32LE(win, 4); return r; };
   const frameOf = async (id) => { let f = id; for (let i = 0; i < 5; i++) { const up = await ask(req(15, f), (m) => m.readUInt32LE(12)); if (!up) return 0; if (up === root) return f; f = up; } return 0; };
@@ -82,6 +82,12 @@ module.exports = function xlink({ onWindows, onMove, onWm, hide }) {
     // the window manager's own window (0: there's none, null: this can't be known here); does it have the Nebulux key?
     wm: async () => { const a = A._NET_SUPPORTING_WM_CHECK; if (!ready || !a) return null; const w = await first(root, a); if (w && (await first(w, a)) === w) { if (w !== wmWin && ready) { wmWin = w; want(w, 0x20000); } return w; } return (await ping()) ? 0 : null; },
     metaTaken: async () => { if (!ready) return null; const k = metaKey || (metaKey = (await keyOf(META)) || 0); if (!k || !ready) return null; denied = false; const g = Buffer.alloc(16), u = Buffer.alloc(12); g[0] = 33; g.writeUInt16LE(4, 2); g.writeUInt32LE(root, 4); g[10] = k; g[11] = 1; g[12] = 1; u[0] = 34; u[1] = k; u.writeUInt16LE(3, 2); u.writeUInt32LE(root, 4); sock.write(Buffer.concat([g, u])); return (await ping()) ? denied : null; },
+    // does it still do anything? Asked how big a title bar is, it writes that on the window that asks (a window of this link that
+    // nobody sees). One that hangs doesn't: no shortcut works then, and no window comes in front. (null: this can't be known here)
+    answers: async (ms) => { const q = A._NET_REQUEST_FRAME_EXTENTS, p = A._NET_FRAME_EXTENTS; if (!ready || !q || !p) return null;
+      if (!asker) { asker = base + 8192; const c = Buffer.alloc(36); c[0] = 1; c.writeUInt16LE(9, 2); c.writeUInt32LE(asker, 4); c.writeUInt32LE(root, 8); c.writeInt16LE(-20, 12); c.writeInt16LE(-20, 14); c.writeUInt16LE(1, 16); c.writeUInt16LE(1, 18); c.writeUInt16LE(2, 22); c.writeUInt32LE(0x200, 28); c.writeUInt32LE(1, 32); sock.write(c); }
+      const w = asker, d = Buffer.alloc(12), g = Buffer.alloc(24); d[0] = 19; d.writeUInt16LE(3, 2); d.writeUInt32LE(w, 4); d.writeUInt32LE(p, 8); sock.write(d); tell(w, q, [0, 0, 0, 0, 0]); g[0] = 20; g.writeUInt16LE(6, 2); g.writeUInt32LE(w, 4); g.writeUInt32LE(p, 8); g.writeUInt32LE(4, 20);
+      for (const end = Date.now() + ms; ; ) { await new Promise((ok) => setTimeout(ok, 60)); const late = Date.now() > end, n = await ask(g, (m) => m.readUInt32LE(16)); if (n) return true; if (!ready || n === null) return null; if (late) return false; } },
      canShape: () => ready && !!shapeOp, frameOf, where, screen: () => where(root),
     // one of those windows, as soon as it exists (0: not there yet; null: this can't be known here); where the next one goes
     page: (name) => { if (!hide || !ready || !A.WM_PROTOCOLS) return null; for (const [id, n] of pages) if (n === name) return id; return 0; }, isPage: (id) => pages.has(id), title: (id) => text(id, 39), bare: (id) => show(id), goes: (name, r) => { spot[name] = r.map(Math.round); },

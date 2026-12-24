@@ -4,7 +4,7 @@
 //    covered part of the taskbar. Nebulux OS says how much its bars take up (4.8.9).
 //  - 5.1: its settings change one at a time, and the file is replaced in one go. Before, it could be read while it was
 //    being written, and then there were no shortcuts any more.
-//  - 5.1: it's looked after. When it stops, or doesn't have its shortcuts, it's started again within a few seconds. Before,
+//  - 5.1: it's looked after. When it stops, hangs, or doesn't have its shortcuts, it's started again within seconds. Before,
 //    only a restart of the computer helped. Programs stay open, and the one you're using keeps the keyboard.
 "use strict";
 const fs = require("fs"), path = require("path"), { spawn } = require("child_process"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -43,8 +43,8 @@ module.exports = ({ run, HOME, wins, margins, activeId, shellFocus }) => {
   // one after another
   let line = Promise.resolve(); const apply = (fresh) => { const r = line.then(() => change(fresh)).catch((e) => { console.error("window manager: " + e.message); /* the setup it has stays */ }); line = r; return r.then(() => { setTimeout(look, 1200).unref(); }); };
 
-  // Is it there, and does it have the Nebulux key? (null: that can't be known here)
-  let bad = 0, busy = false, keys = true, again = []; const good = async () => { const id = await wins.wm(); return id === null ? true : !id ? false : keys ? (await wins.metaTaken()) !== false : true; };
+  // Is it there, does it have the Nebulux key, and (every third time) does it still answer? (null: that can't be known here)
+  let bad = 0, busy = false, keys = true, again = [], turn = 0, hung = false; const good = async () => { hung = false; const id = await wins.wm(); if (id === null) return true; if (!id || (keys && (await wins.metaTaken()) === false)) return false; if (bad || ++turn % 3 === 0) hung = (await wins.answers(2500)) === false; return !hung; };
   // one that was only just started gets time to load (a slow USB drive)
   const young = async () => { const L = ((await run("ps", ["-o", "etimes=", "-C", "openbox"], 3000)).out || "").split("\n").map((x) => parseInt(x, 10)).filter((x) => x >= 0); return L.length > 0 && Math.min(...L) < 12; };
   async function look() {
@@ -52,8 +52,9 @@ module.exports = ({ run, HOME, wins, margins, activeId, shellFocus }) => {
     try {
       if (await good()) { bad = 0; return; } if (++bad < 3) { setTimeout(look, 600).unref(); return; } // (it may just be reading its settings again)
       const there = await wins.wm(); if (!there && (await young())) return; const now = Date.now(); again = again.filter((t) => now - t < 600000); if (again.length > 5 && now - again[again.length - 1] < 60000) return; // it keeps happening: not all the time
-      again.push(now); console.error(new Date().toISOString() + " the window manager " + (there ? "had no shortcuts" : "stopped") + "; starting it again (" + again.length + " in 10 minutes)"); fs.appendFile("/dev/ttyS0", "NEBULUX-WM " + (there ? "keys" : "gone") + "\n", () => {}); // (the boot test reads it)
-      const r = line.then(() => change(true)).catch(() => {}); line = r; await r; bad = 0; await wait(700); if (there && (await wins.wm()) && !(await good())) keys = false; // (nobody has that key here, also when everything is right: only look whether it's there)
+      const stuck = !!there && hung; again.push(now); console.error(new Date().toISOString() + " the window manager " + (stuck ? "didn't answer" : there ? "had no shortcuts" : "stopped") + "; starting it again (" + again.length + " in 10 minutes)"); fs.appendFile("/dev/ttyS0", "NEBULUX-WM " + (stuck ? "hung" : there ? "keys" : "gone") + "\n", () => {}); // (the boot test reads it)
+      if (stuck) { await run("pkill", ["-9", "-x", "openbox"], 3000); await wait(200); } // (it wouldn't make room for the next one)
+      const r = line.then(() => change(true)).catch(() => {}); line = r; await r; bad = 0; await wait(700); if (there && !stuck && (await wins.wm()) && !(await good())) keys = false; // (nobody has that key here, also when everything is right: only look whether it's there)
     } catch (e) { /* the next time */ } finally { busy = false; }
   }
   setTimeout(() => { look(); setInterval(look, 4000).unref(); }, 12000).unref(); wins.onWm(() => setTimeout(look, 250).unref()); // (the display says at once when it's gone)
