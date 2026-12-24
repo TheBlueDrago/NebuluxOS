@@ -561,7 +561,7 @@ handle = (req, res) => {
   // the OS page listens here for shortcuts and other news from the system
   if (url.pathname === "/api/events" && req.method === "GET") {
     if (url.searchParams.get("k") !== TOKEN) return send(res, 403, "");
-    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" }); res.write(": hi\n\n");
+    res.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store", Connection: "keep-alive" }); res.write("retry: 600\n: hi\n\n"); if (woke && upFor() - wokeAt < 60000) res.write("data: " + JSON.stringify(woke) + "\n\n"); // (retry: when the line is cut, the page is back soon)
     listeners.add(res); if (guard) guard.join(); const ping = setInterval(() => { try { res.write(": ping\n\n"); } catch (e) { /* closed */ } }, 25000);
     req.on("close", () => { listeners.delete(res); clearInterval(ping); if (guard) guard.left(listeners.size); });
     return;
@@ -607,6 +607,7 @@ if (!FAKE) setImmediate(() => { try { withPrints(String(fs.readFileSync(path.joi
 // (5.1: counted by how long the computer has been on, sleep included, so the internet setting the clock right isn't taken for it)
 const upFor = () => { try { return parseFloat(fs.readFileSync("/proc/uptime", "utf8")) * 1000 || Date.now(); } catch (e) { return Date.now(); } };
 let lastTick = upFor();
-function tick() { const now = upFor(); if (now - lastTick > 30000) pushEvent({ resumed: Math.round((now - lastTick) / 1000) }); lastTick = now; } // (lastcall.js calls it as soon as the computer wakes up)
+let woke = null, wokeAt = 0; // (5.1: on a USB made before 5.1 the browser engine cuts the page's line at every sleep, and the news that it slept got lost, so the screen wasn't locked: a line that comes back within a minute hears it too)
+function tick() { const now = upFor(); if (now - lastTick > 30000) { woke = { resumed: Math.round((now - lastTick) / 1000), id: Math.round(now) }; wokeAt = now; pushEvent(woke); } lastTick = now; } // (lastcall.js calls it as soon as the computer wakes up)
 setInterval(tick, 5000);
 if (FAKE) api["POST /fake/resume"] = async () => { pushEvent({ resumed: 600 }); return { ok: true }; };
