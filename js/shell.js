@@ -396,7 +396,7 @@
   function peekHide() { clearTimeout(peekT); const P = $("#tb-peek"); if (P) { P.hidden = true; P.innerHTML = ""; } }
   function peekPic(w, shot, W, r, k) {
     if (w.el.querySelector("iframe") || w.min || !r.width) shot.innerHTML = `<div class="pk-ico">${NX.icon(w.app.icon || w.base, 44)}</div>`;
-    else { const c = w.el.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("data-app"); c.removeAttribute("role"); c.classList.add("pk-clone"); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.classList.remove("opening", "closing", "minimized", "offdesk"); Object.assign(c.style, { position: "absolute", left: "0", top: "0", width: r.width + "px", height: r.height + "px", transform: "translateX(" + Math.round((W - r.width * k) / 2) + "px) scale(" + k + ")", transformOrigin: "0 0", pointerEvents: "none", zIndex: 0, margin: 0 }); c.setAttribute("aria-hidden", "true"); c.inert = true; shot.appendChild(c); }
+    else { const c = NX.winClone(w.el); c.classList.add("pk-clone"); c.classList.remove("opening", "closing", "minimized", "offdesk"); Object.assign(c.style, { position: "absolute", left: "0", top: "0", width: r.width + "px", height: r.height + "px", transform: "translateX(" + Math.round((W - r.width * k) / 2) + "px) scale(" + k + ")", transformOrigin: "0 0", pointerEvents: "none", zIndex: 0, margin: 0 }); c.setAttribute("aria-hidden", "true"); c.inert = true; shot.appendChild(c); }
   }
   // 5.1: an app with several windows: each with its picture, always in the same order
   function peekMany(b, id, all, P) {
@@ -975,13 +975,13 @@
     const swDraw = () => { const el = document.getElementById("switcher");
       if (el.dataset.n !== String(sw.list.length) || el.hidden) {
         el.dataset.n = sw.list.length;
-        el.innerHTML = sw.list.map((w, i) => `<button class="sw-item" data-i="${i}" title="${NX.esc(w.title)}"><span class="sw-pic"></span><span class="sw-name">${NX.icon(w.icon, 18)}<span>${NX.esc(w.x ? w.title : w.name)}</span></span></button>`).join("");
+        el.innerHTML = sw.list.map((w, i) => `<button class="sw-item" data-i="${i}" title="${NX.esc(w.title)}"><span class="sw-pic"></span><span class="sw-name">${NX.icon(w.icon, 18)}<span>${NX.esc(w.x || !w.title || w.title.includes(w.name) ? w.title || w.name : w.title + " - " + w.name)}</span></span></button>`).join("");
         if (NX.realShots) { const L = sw.list; NX.realShots(L.map((w) => w.x), (id) => { const n = el.isConnected && L.findIndex((w) => w.x === id); return n >= 0 ? el.querySelector(`.sw-item[data-i="${n}"] .sw-pic`) : null; }); }
         el.querySelectorAll(".sw-item").forEach((b, i) => { const w = sw.list[i].w, pic = b.querySelector(".sw-pic");
           if (!w) { pic.innerHTML = NX.icon(sw.list[i].icon, 64); return; } // a real app's window: its icon
           if (!w.el || w.el.querySelector("iframe") || !w.el.offsetWidth) { pic.innerHTML = NX.icon(w.app.icon || w.id, 48); return; }
-          const r = { width: w.el.offsetWidth, height: w.el.offsetHeight }, PW = 200, PH = 124, k = Math.min(PW / r.width, PH / r.height), c = w.el.cloneNode(true);
-          c.removeAttribute("id"); c.removeAttribute("data-app"); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.classList.remove("opening", "closing", "minimized", "offdesk", "maxed");
+          const r = { width: w.el.offsetWidth, height: w.el.offsetHeight }, PW = 200, PH = 124, k = Math.min(PW / r.width, PH / r.height), c = NX.winClone(w.el);
+          c.classList.remove("opening", "closing", "minimized", "offdesk", "maxed");
           Object.assign(c.style, { position: "absolute", left: "0", top: "0", width: r.width + "px", height: r.height + "px", transform: "translate(" + Math.round((PW - r.width * k) / 2) + "px," + Math.round((PH - r.height * k) / 2) + "px) scale(" + k + ")", transformOrigin: "0 0", pointerEvents: "none", margin: 0, opacity: 1 });
           c.inert = true; c.setAttribute("aria-hidden", "true"); pic.appendChild(c); });
         el.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { sw.i = +b.dataset.i; swEnd(); }));

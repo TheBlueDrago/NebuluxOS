@@ -16,7 +16,7 @@
       const w = NX.wins.get(card.dataset.id), face = card.querySelector(".tv-face"); if (!w || !face || w.el.querySelector("iframe")) return;
       const r = { width: w.el.offsetWidth, height: w.el.offsetHeight }; if (!r.width || !r.height) return;
       const FW = face.clientWidth || 300, FH = face.clientHeight || 180, k = Math.min(FW / r.width, FH / r.height);
-      const c = w.el.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("data-app"); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.classList.remove("opening", "closing", "minimized", "offdesk", "maxed");
+      const c = NX.winClone(w.el); c.classList.remove("opening", "closing", "minimized", "offdesk", "maxed");
       Object.assign(c.style, { position: "absolute", left: "0", top: "0", width: r.width + "px", height: r.height + "px", transform: "translate(" + Math.round((FW - r.width * k) / 2) + "px," + Math.round((FH - r.height * k) / 2) + "px) scale(" + k + ")", transformOrigin: "0 0", pointerEvents: "none", margin: 0, zIndex: 0, opacity: 1 });
       c.setAttribute("aria-hidden", "true"); c.inert = true; face.innerHTML = ""; face.classList.add("tv-live"); face.appendChild(c);
     });

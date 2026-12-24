@@ -146,7 +146,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(await p.evaluate(() => !document.querySelector("#switcher").hidden && document.querySelectorAll("#switcher .sw-item").length === NX.wins.size), "Alt + Tab shows your open windows");
   const target = await p.evaluate(() => document.querySelector("#switcher .sw-item.on .sw-name span").textContent);
   await p.keyboard.up("Alt"); await wait(250);
-  ok(await p.evaluate((t) => document.querySelector("#switcher").hidden && NX.topWin().app.name === t, target), "letting go of Alt switches to it (" + target + ")");
+  ok(await p.evaluate((t) => document.querySelector("#switcher").hidden && t.endsWith(NX.topWin().app.name), target), "letting go of Alt switches to it (" + target + ")");
   NX_toasts: {
     await p.evaluate(() => NX.toast("A test notification"));
     await p.click("#tb-clock"); await wait(300);

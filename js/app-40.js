@@ -884,7 +884,7 @@ NX.noteIcon = (text) => {
     if (!w || !face || w.el.querySelector("iframe")) return;
     const r = { width: w.el.offsetWidth, height: w.el.offsetHeight }; if (!r.width || !r.height) return;
     const FW = face.clientWidth || 200, FH = face.clientHeight || 110, k = Math.min(FW / r.width, FH / r.height);
-    const cl = w.el.cloneNode(true); cl.removeAttribute("id"); cl.removeAttribute("data-app"); cl.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); cl.classList.remove("opening", "closing", "minimized", "offdesk", "maxed");
+    const cl = NX.winClone(w.el); cl.classList.remove("opening", "closing", "minimized", "offdesk", "maxed");
     Object.assign(cl.style, { position: "absolute", left: "0", top: "0", width: r.width + "px", height: r.height + "px", transform: "translate(" + Math.round((FW - r.width * k) / 2) + "px," + Math.round((FH - r.height * k) / 2) + "px) scale(" + k + ")", transformOrigin: "0 0", pointerEvents: "none", margin: 0, zIndex: 0, opacity: 1 });
     cl.setAttribute("aria-hidden", "true"); cl.inert = true; face.innerHTML = ""; face.appendChild(cl);
   }

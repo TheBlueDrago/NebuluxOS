@@ -131,6 +131,15 @@
   let hot = null; const cool = () => { if (hot) hot.el.style.cursor = hot.was; hot = null; };
   addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "touch") return; const h = edgeAt(e); if (hot && (!h || hot.el !== e.target)) cool(); if (!h) return; if (!hot) hot = { el: e.target, was: e.target.style.cursor }; e.target.style.cursor = EDGE[h[1]] + "-resize"; }, { passive: true, capture: true });
   addEventListener("pointerdown", (e) => { if (e.button !== 0) return; const h = edgeAt(e); if (!h) return; cool(); if (NX.shell) NX.shell.closeFlyouts(); NX.focus(h[0].id); resize(h[0], h[1], e); }, true);
+  // 5.1: a still copy of a window, for the small pictures on the taskbar, in Alt + Tab, Task View and Snap Assist. The colors
+  // inside its icons (gradients) get names of their own: they were gone when the real window drew its icons again.
+  let copies = 0;
+  NX.winClone = (el) => {
+    const c = el.cloneNode(true), pre = "k" + ++copies + "-", mine = new Set(); for (const a of ["id", "data-app", "role"]) c.removeAttribute(a);
+    c.querySelectorAll("[id]").forEach((x) => { if (x.closest("svg") && x.localName !== "svg") { mine.add(x.id); x.id = pre + x.id; } else x.removeAttribute("id"); });
+    if (mine.size) c.querySelectorAll("svg *").forEach((x) => { for (const a of [...x.attributes]) { const m = a.value.indexOf("#") < 0 ? null : /^(url\(["']?#|#)([^"')]+)/.exec(a.value); if (m && mine.has(m[2])) x.setAttribute(a.name, a.value.replace("#" + m[2], "#" + pre + m[2])); } });
+    return c;
+  };
   // 5.1: several windows of one app, for the apps made for it (File Explorer, Notepad, Terminal, Calculator, Photos,
   // PDF): the second window of "files" is "files-2". Its app entry is made when it's needed, and lists of apps never show it.
   NX.baseApp = (id) => (NX.apps[id] && NX.apps[id].base) || id;
