@@ -141,10 +141,11 @@
   // and the same again brings them back
   let alone = null; const solo = async (key) => {
     const rest = NX.allWins().filter((x) => x.key !== key && !x.min), a = alone; alone = null; went = Date.now();
-    if (rest.length) { alone = { own: rest.filter((x) => x.w).map((x) => x.w.id), real: rest.filter((x) => x.x).map((x) => x.x) }; alone.own.forEach((id) => NX.minimize(id, true)); if (alone.real.length) { mark(true, alone.real); await api("/windows/hide", { ids: alone.real }); } }
+    if (rest.length) { alone = { own: rest.filter((x) => x.w).map((x) => x.w.id), real: rest.filter((x) => x.x).map((x) => x.x), at: rest.map((x) => [x.w ? "w:" + x.key : x.key, x.t]) }; alone.own.forEach((id) => NX.minimize(id, true)); if (alone.real.length) { mark(true, alone.real); await api("/windows/hide", { ids: alone.real }); } }
     else if (a) { const L = a.real.filter((id) => NX.xwins.some((x) => x.id === id && x.hidden)); if (L.length) { mark(false, L); await api("/windows/show", { ids: L }); } a.own.filter((id) => NX.wins.has(id) && NX.wins.get(id).min).reverse().forEach((id) => NX.open(id)); }
     else return;
     if (key.startsWith("x:")) NX.realFocus(+key.slice(2)); else if (NX.wins.has(key)) NX.focus(key);
+    if (a && !rest.length) for (const [k, t] of a.at) if (t) stamp.set(k, t); // (Alt + Tab still has them in the order they were used)
   };
   NX.shakeWin = solo; NX.soloWin = () => { const k = NX.frontKey(); if (k) solo(k); };
   const minAll = NX.minAll, restoreAll = NX.restoreAll;

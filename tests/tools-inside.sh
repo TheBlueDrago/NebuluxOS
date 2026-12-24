@@ -11,7 +11,7 @@ mkdir -p /run/dbus && dbus-daemon --system --fork 2>/dev/null # (without it blue
 bad=0 n=0 BROKEN='ModuleNotFoundError|error while loading shared libraries|bad interpreter'; mkdir -p /tmp/k
 know() { # everything the tool says about itself: its help and its manual (with the pages of its commands, like flatpak-install)
   local t="$1" b="${1##*/}" f="/tmp/k/${1##*/}"; [ -f "$f" ] && return
-  { for a in --help -h help --help-all; do timeout 5 "$t" $a </dev/null; done; man "$b"; for p in $(ls /usr/share/man/man1/$b-*.1.gz 2>/dev/null | grep -E '/(flatpak|systemd)-'); do man "$(basename "$p" .1.gz)"; done; [ "$b" = gdbus ] && gdbus help monitor; [ "$b" = bluetoothctl ] && strings "$(command -v bluetoothctl)"; } >"$f" 2>&1
+  { for a in --help -h help --help-all; do timeout 5 "$t" $a </dev/null; done; man "$b"; for p in $(ls /usr/share/man/man1/$b-*.1.gz 2>/dev/null | grep -E '/(flatpak|systemd)-'); do man "$(basename "$p" .1.gz)"; done; [ "$b" = gdbus ] && gdbus help monitor; [ "$b" = bluetoothctl ] && strings "$(command -v bluetoothctl)" | sed 's/info$/ info/'; } >"$f" 2>&1
 }
 has() { grep -qE -- "(^|[^A-Za-z0-9-])(\[?-\]?)?$(printf '%s' "$2" | sed 's/[][\.*^$+?(){}|]/\\&/g')([^A-Za-z0-9_-]|$)" "/tmp/k/$1"; }
 while IFS=$'\t' read -r tool word at; do
