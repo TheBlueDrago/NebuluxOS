@@ -3567,3 +3567,9 @@ body.nx-going #toasts,body.nx-going #nx-leave{display:none}
 .ow-ask{position:fixed!important;inset:0;z-index:99990}.ow-ask .nx-ask-card{width:min(400px,calc(100% - 24px));max-height:min(620px,calc(100% - 24px));display:flex;flex-direction:column}.ow-ask .nx-ask-card>b{font-size:16px;line-height:1.35}.ow-n{color:var(--sub);overflow-wrap:anywhere;margin:4px 0 10px!important}
 .nx-ask-card>.ow-l{display:flex;flex-direction:column;gap:4px;margin:0 0 14px;overflow-y:auto;justify-content:flex-start}.ow-l button{display:flex;align-items:center;gap:12px;padding:9px 12px;min-height:46px;border-radius:8px;border:1px solid transparent;text-align:left;font-size:14px;color:var(--txt);background:none}.ow-l button:hover{background:var(--hover)}.ow-l button[aria-checked=true]{background:color-mix(in srgb,var(--accent) 18%,transparent);border-color:color-mix(in srgb,var(--accent) 55%,transparent)}.ow-l .ico{flex:none}
 @media (max-width:700px),(pointer:coarse){.nx-ask-card .btn{min-height:42px}} /* a question's buttons, big enough for a finger */
+
+/* ---------- the taskbar's buttons reach the edge of the screen (5.1): pushed all the way down, the pointer still hits them ---------- */
+#taskbar :is(.tb-btn,.tb-app,.tb-pill){position:relative}#taskbar :is(.tb-btn,.tb-app,.tb-pill)::before{content:"";position:absolute;inset:-4px -2px}
+#tb-showdesk{width:18px;margin-right:-8px}
+@media (max-width:700px){#tb-showdesk{margin-right:-4px}}
+#desktop:not(.macl) #tb-apps{align-self:stretch;align-items:center}#taskbar .tb-searchbox::before{inset:-8px -2px}

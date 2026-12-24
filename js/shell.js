@@ -148,7 +148,9 @@
     signinDraw();
     if (!clockFirst) setTimeout(() => { const i = $("#lock input"); if (i) i.focus(); }, 60);
   }
-  function reveal() { const L = $("#lock"); if (L.className !== "locked") return; L.className = "signin"; setTimeout(() => { const i = $("#lock input"); if (i) i.focus(); }, 260); }
+  // 5.1: you can type your password right away on the lock screen: what's typed before its box is there goes into it
+  let early = null;
+  function reveal(first) { const L = $("#lock"); if (L.className !== "locked") return; L.className = "signin"; early = first || ""; setTimeout(() => { const i = $("#lock input"); if (i) { i.focus(); if (early && i.type !== "checkbox") { i.value += early; i.dispatchEvent(new Event("input", { bubbles: true })); } } early = null; }, 260); }
   let usePw = false; // "Sign in with your password instead"
   function signinDraw() {
     const users = NX.users(), box = $("#lk-panel"); if (chosen && mode !== "setup") NX.readAhead(chosen.id); // their things are read while they type
@@ -981,7 +983,9 @@
     };
     NX.quickLinks = quickLinks;
     addEventListener("keydown", (e) => {
-      if (!$("#lock").hidden && $("#lock").className === "locked") { reveal(); return; }
+      const ch = e.key.length === 1 && e.key !== " " && !e.ctrlKey && !e.altKey && !e.metaKey ? e.key : "";
+      if (!$("#lock").hidden && $("#lock").className === "locked") { if (ch) e.preventDefault(); reveal(ch); return; }
+      if (early !== null && !$("#lock").hidden) { if (ch) { e.preventDefault(); early += ch; } else if (e.key === "Backspace") early = early.slice(0, -1); return; }
       if (e.key === "Escape") closeFlyouts();
       if (e.key === "Meta" || e.key === "OS") { winAlone = true; e.preventDefault(); return; }
       if (e.metaKey || e.getModifierState && e.getModifierState("OS")) winAlone = false;
