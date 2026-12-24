@@ -115,7 +115,7 @@
 
   // Locking: the windows of real apps go away too, so nobody can use or read them without signing in
   const L = $("lock"); let locked = false;
-  const lockNow = () => { const on = !NX.me; if (on === locked) return; locked = on; if (on) { NX.xwins = []; front(0); NX.paired = false; api("/windows/lock", { on: true }); } };
+  const lockNow = () => { const on = !NX.me; if (on === locked) return; locked = on; if (on) { NX.xwins = []; front(0); NX.paired = false; NX.tucked = api("/windows/lock", { on: true }); } }; // (NX.tucked: the other programs' windows are put away)
   if (NX.native && L) { new MutationObserver(lockNow).observe(L, { attributes: true, attributeFilter: ["hidden", "class"] }); }
   document.addEventListener("nx:signin", (e) => { locked = false; api("/windows/lock", { on: false, back: !!(e.detail && e.detail.back) }).then(() => NX.realRefresh()); setTimeout(margins, 400); setTimeout(tell, 500); });
 

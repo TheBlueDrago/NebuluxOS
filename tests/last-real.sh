@@ -1,13 +1,18 @@
 #!/bin/bash
-# The computer turns off without asking the page first (5.1.0), with the real helper and browser. The signal of the system and
-# its lock are played by two small scripts, as this computer must stay on: last-real.cjs
-mkdir -p /tmp/fb; cat > /tmp/fb/gdbus <<'X'
-#!/bin/bash
-echo "Monitoring signals on object /org/freedesktop/login1 owned by org.freedesktop.login1"
-while sleep 0.05; do for v in true false; do if [ -e /tmp/off-$v ]; then rm -f /tmp/off-$v; echo "/org/freedesktop/login1: org.freedesktop.login1.Manager.PrepareForShutdown ($v,)"; fi; done; done
+# The computer turns off or goes to sleep without asking the page first (5.1.0), with the real helper, browser engine, message
+# bus and systemd-inhibit. Only the part of the system that gives the order (logind) is played, by last-real.py, as this
+# computer must stay on. The browser engine and the helper get what nebulux-session gives them. The checks: last-real.cjs
+sudo apt-get install -y -qq python3-dbus python3-gi >/dev/null 2>&1
+cat > /tmp/nxbus.conf <<'X'
+<!DOCTYPE busconfig PUBLIC "-//freedesktop//DTD D-Bus Bus Configuration 1.0//EN" "http://www.freedesktop.org/standards/dbus/1.0/busconfig.dtd">
+<busconfig>
+  <listen>unix:path=/tmp/nxbus</listen>
+  <auth>EXTERNAL</auth>
+  <policy context="default"><allow send_destination="*" eavesdrop="true"/><allow eavesdrop="true"/><allow own="*"/></policy>
+</busconfig>
 X
-cat > /tmp/fb/systemd-inhibit <<'X'
-#!/bin/bash
-echo held > /tmp/lock; cat >/dev/null; rm -f /tmp/lock
-X
-chmod 755 /tmp/fb/*; PATH=/tmp/fb:$PATH NX_CJS=tests/last-real.cjs bash tests/windows-real.sh; R=$?; grep -a lastcall out/helper.log; exit $R
+dbus-daemon --config-file=/tmp/nxbus.conf --fork; export DBUS_SYSTEM_BUS_ADDRESS=unix:path=/tmp/nxbus
+/usr/bin/python3 tests/last-real.py >/tmp/logind.log 2>&1 & sleep 2; cat /tmp/logind.log
+SES=system/iso/root/usr/local/bin/nebulux-session; export CHROME_ENV="$(grep -o 'DBUS_SYSTEM_BUS_ADDRESS=[^ ]*' $SES | tail -1)"; [ -n "$NX_BEFORE" ] && CHROME_ENV="" # (NX_BEFORE=1: like a USB made before 5.1)
+grep -q '^export NX_LASTCALL=1' $SES && export NX_LASTCALL=1; echo "the browser engine gets: $CHROME_ENV, the helper: NX_LASTCALL=$NX_LASTCALL"
+NX_CJS=tests/last-real.cjs bash tests/windows-real.sh; R=$?; grep -a lastcall out/helper.log; cat /tmp/logind.log; exit $R

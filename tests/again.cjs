@@ -10,6 +10,8 @@ const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undef
   const load = async () => { await p.goto(OS + "?fast&again", { waitUntil: "load" }); await wait(900); };
   await load(); const tok = await p.evaluate(() => window.NX_NATIVE.token);
   const fake = (body) => fetch(OS + "api/fake/guard", { method: "POST", headers: { "x-nx": tok, "Content-Type": "application/json" }, body: JSON.stringify(body) }).then((r) => r.json());
+  // a crashed page can take a few seconds to be gone on a slow computer (the browser engine writes down what happened first)
+  const again = async (n) => { let r = await fake({}); const t = Date.now(); while (r.kills < n && Date.now() - t < 9000) { await wait(200); r = await fake({}); } return r; };
   const signIn = async () => { await p.evaluate(() => document.querySelector("#lock").click()); await wait(300); await p.type("#lock input[type=password]", "nebula1"); await p.keyboard.press("Enter"); await p.waitForFunction(() => NX.me && !document.querySelector("#desktop").hidden, { timeout: 8000 }); };
   const wins = () => p.evaluate(() => [...NX.wins.values()].map((w) => ({ id: w.id, x: w.x, y: w.y, w: w.w, h: w.h, max: w.max, min: w.min })));
   const toasts = () => p.evaluate(() => [...document.querySelectorAll("#toasts > *")].map((x) => x.textContent).join(" | ")), card = () => p.evaluate(() => { const e = document.querySelector("#nx-again"); return e && !e.classList.contains("out") ? e.textContent : ""; });
@@ -21,7 +23,7 @@ const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undef
   // the screen started again by itself (another scale, an update): the browser engine is newer than the crash
   await fake({ age: 100 }); await crash(); await wait(3200); s = await fake({}); ok(s.kills === 0 && s.gone, "a browser engine that is just starting is left alone", s); await fake({ age: 1e6, reset: true }); await fresh(); await load();
   // the page is gone, and the browser engine is still there: "Aw, Snap!"
-  await crash(); await wait(3200); s = await fake({}); ok(s.kills === 1, "the page crashed: it's started again", s); await fresh(); await load(); await signIn(); await wait(2200);
+  await crash(); s = await again(1); ok(s.kills === 1, "the page crashed: it's started again", s); await fresh(); await load(); await signIn(); await wait(2200);
   const after = await wins(); ok(after.length === 3 && ["calculator", "files", "settings"].every((id) => after.some((x) => x.id === id)), "the windows are open again", after); ok(/started again. Your windows are back/.test(await toasts()), "and a message says what happened", await toasts()); ok(!(await card()), "without asking");
   if (!phone) ok(before.every((x) => { const y = after.find((z) => z.id === x.id) || {}; return y.x === x.x && y.y === x.y && y.w === x.w && y.h === x.h && y.max === x.max && y.min === x.min; }), "where they were: moved, on half of the screen, and minimized", { before, after });
   ok(await p.evaluate(() => /Documents/.test((document.querySelector(".win[data-app=files] .fx-addr, .win[data-app=files] .fx-path, .win[data-app=files]") || {}).textContent || "")) && await p.evaluate(() => /System/.test((document.querySelector(".win[data-app=settings] .s-nav.on, .win[data-app=settings] h1") || {}).textContent || "")), "showing what they showed: the Documents folder and the System page");

@@ -34,6 +34,10 @@ GPU="--disable-gpu --disable-gpu-compositing"
 export NX_BROWSER_FLAGS="$GPU"
 GPU0="$GPU"
 
+# 5.1: when something turns this computer off or puts it to sleep, it can wait a moment for Nebulux OS (helper/lastcall.js),
+# because the desktop's browser engine doesn't hear about it (see DBUS_SYSTEM_BUS_ADDRESS below)
+export NX_LASTCALL=1
+
 # the system helper (Wi-Fi, Bluetooth, files, screens, sound, power) on 127.0.0.1:7777
 # 5.1: if it ever stops, it's started again right away, with the same key, so the OS page just carries on
 helper_up() { (echo >/dev/tcp/127.0.0.1/7777) 2>/dev/null; }
@@ -79,7 +83,9 @@ while true; do
   # display scale (Settings > System > Display): 100 to 200 percent, kept in ~/.config/nebulux-scale
   SCALE=""; S=$(cat "$HOME/.config/nebulux-scale" 2>/dev/null); case "$S" in 1|1.25|1.5|1.75|2) SCALE="--force-device-scale-factor=$S" ;; esac
   # --app: an app window, so Nebulux OS gets Ctrl + W, T, N and Tab itself (in a normal browser window they close or open browser tabs, and Ctrl + W would close the whole screen)
-  chromium --class=NebuluxShell --kiosk --no-first-run --no-default-browser-check --noerrdialogs --disable-infobars $SCALE \
+  # 5.1: it isn't connected to the system's message bus. It would quit as soon as the computer starts to turn off, before what
+  # isn't saved is kept, and cut its line to the helper at every sleep. (Windows of the web browser still are: they close by themselves.)
+  DBUS_SYSTEM_BUS_ADDRESS=disabled: chromium --class=NebuluxShell --kiosk --no-first-run --no-default-browser-check --noerrdialogs --disable-infobars $SCALE \
     --disable-session-crashed-bubble --disable-features=Translate,PasswordManagerOnboarding,DisableLoadExtensionCommandLineSwitch,MediaRouter,OptimizationHints,InterestFeedContentSuggestions,CalculateNativeWinOcclusion,HeavyAdIntervention \
     --disable-background-networking --disable-component-update --disable-sync --no-pings --disable-breakpad --disable-domain-reliability --metrics-recording-only --disable-client-side-phishing-detection \
     --password-store=basic --user-data-dir="$P" --load-extension="$EXT" $GPU \

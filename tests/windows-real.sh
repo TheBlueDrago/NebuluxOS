@@ -41,7 +41,7 @@ sudo cp $WM/usr/local/bin/nebulux-key /usr/local/bin/; sudo chmod 755 /usr/local
 openbox --config-file /etc/nebulux/openbox.xml >/tmp/ob.log 2>&1 & sleep 1
 NX_TRACE=1 node $HELPER $ROOT >"$OUT/helper.log" 2>&1 & sleep 2
 mkdir -p /tmp/p/Default; echo '{"browser":{"custom_chrome_frame":false}}' > /tmp/p/Default/Preferences
-google-chrome --user-data-dir=/tmp/p --class=NebuluxShell --no-first-run --no-default-browser-check --password-store=basic --mute-audio --remote-debugging-port=9333 --kiosk --start-fullscreen --window-position=0,0 --window-size=1366,768 "--app=http://127.0.0.1:7777/?fast" >/tmp/c.log 2>&1 &
+env $CHROME_ENV google-chrome --user-data-dir=/tmp/p --class=NebuluxShell --no-first-run --no-default-browser-check --password-store=basic --mute-audio --remote-debugging-port=9333 --kiosk --start-fullscreen --window-position=0,0 --window-size=1366,768 "--app=http://127.0.0.1:7777/?fast" >/tmp/c.log 2>&1 &
 for i in $(seq 60); do curl -s http://127.0.0.1:9333/json/version >/dev/null && break; sleep .5; done; sleep 3
 (mkdir -p /tmp/nm && cd /tmp/nm && npm i --silent --no-audit --no-fund puppeteer-core@22 >/dev/null 2>&1)
 PUPPETEER=/tmp/nm/node_modules/puppeteer-core node ${NX_CJS:-tests/windows-real.cjs} 2>&1 | tee "$OUT/result.txt"; tail -20 "$OUT/helper.log"; grep -v "^$" /tmp/ob.log | head -5

@@ -523,7 +523,7 @@ function loadRest() {
   try { guard = require("./guard.js")({ api, run, pushEvent, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
   try { state = require("./state.js")({ api, FAKE }); } catch (e) { console.error("Nebulux helper: saving to the drive is off:", e && e.stack || e); } // (5.1: accounts, settings and what apps keep; without it the browser's own storage does it, as before)
   try { saving = require("./saving.js")({ api, run, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); } // (5.1: turning on saving on the start-up USB)
-  try { lastcall = require("./lastcall.js")({ api, pushEvent, FAKE, listening: () => listeners.size > 0, before: async (done) => { // (5.1: the power button turns it off: what isn't saved is kept first)
+  try { lastcall = require("./lastcall.js")({ api, pushEvent, FAKE, woke: () => tick(), listening: () => listeners.size > 0, before: async (done) => { // (5.1: the power button turns it off: what isn't saved is kept first)
     if (!done) { if (guard) guard.off(60000); return; } if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); if (saving) await saving.last(); if (!FAKE) await run("sync", [], 4000); } }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
   try { extra = require("./more.js")({ api, run, FAKE, event: pushEvent }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); process.exit(1); }
 }
@@ -607,5 +607,6 @@ if (!FAKE) setImmediate(() => { try { withPrints(String(fs.readFileSync(path.joi
 // (5.1: counted by how long the computer has been on, sleep included, so the internet setting the clock right isn't taken for it)
 const upFor = () => { try { return parseFloat(fs.readFileSync("/proc/uptime", "utf8")) * 1000 || Date.now(); } catch (e) { return Date.now(); } };
 let lastTick = upFor();
-setInterval(() => { const now = upFor(); if (now - lastTick > 30000) pushEvent({ resumed: Math.round((now - lastTick) / 1000) }); lastTick = now; }, 5000);
+function tick() { const now = upFor(); if (now - lastTick > 30000) pushEvent({ resumed: Math.round((now - lastTick) / 1000) }); lastTick = now; } // (lastcall.js calls it as soon as the computer wakes up)
+setInterval(tick, 5000);
 if (FAKE) api["POST /fake/resume"] = async () => { pushEvent({ resumed: 600 }); return { ok: true }; };

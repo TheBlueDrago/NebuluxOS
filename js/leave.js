@@ -30,12 +30,17 @@
       NX.toast(n === 1 ? `Your work in ${a.app} wasn't saved before the computer turned off, so a copy was kept: ${a.name}.` : `${n} things weren't saved before the computer turned off, so copies were kept. The newest is ${a.name}.`, { label: "Show it", go, ms: 15000 }); }, 2500);
   });
 
-  // ---------- the power button, the lid or a program turns the computer off ----------
+  // ---------- the power button, the lid or a program turns the computer off, or puts it to sleep ----------
   // Nobody can be asked any more: copies of what isn't saved are kept, everything goes to the drive, and then the computer
-  // goes on (system/helper/lastcall.js waits for this, 15 seconds at most).
+  // goes on (system/helper/lastcall.js waits for this, 15 seconds at most). Before sleep, the screen is locked first (1.5 seconds
+  // at most), so your desktop isn't on the screen for a moment when the computer wakes up.
   let offBy = false;
   NX.lastCall = async (kind) => {
     const o = document.getElementById("off"), sh = NX.shell || {};
+    if (kind === "nap") {
+      try { if (sh.wakeLock) sh.wakeLock(); await sleep(0); await Promise.race([Promise.allSettled([NX.tucked, NX.flushAll().then(() => NX.saveNow(900))]), sleep(1000)]); await Promise.race([new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))), sleep(150)]); } catch (e) { console.error(e); }
+      NX.api("POST", "/lastcall", {}).catch(() => {}); return;
+    }
     if (kind === "back") { if (offBy) { offBy = false; o.hidden = true; o.innerHTML = ""; } return; } // (turning off was called off)
     NX.api("POST", "/lastcall", { here: true }).catch(() => {}); const t0 = performance.now(), T = [], mark = (k) => T.push(k + " " + Math.round(performance.now() - t0)); // (how long each step took goes into the start-up log)
     try {

@@ -227,7 +227,8 @@
   document.addEventListener("nx:signin", (e) => { if (e.detail && e.detail.back) return; const L = (NX.prefs().startup || []).filter((id) => NX.apps[id] && !NX.wins.has(id)); if (!L.length) return; setTimeout(() => L.forEach((id, i) => setTimeout(() => NX.me && NX.open(id), i * 250)), 1200); });
   // 5.0.2: Settings > Accounts > "Ask me to sign in again" can be Never, so waking up goes straight back to the desktop
   const wakeAsks = () => NX.prefs().wakeSignIn !== "never";
-  document.addEventListener("nx:resumed", () => { if (NX.me && !NX.me.guest && $("#lock").hidden && wakeAsks()) lockKeep(); });
+  const wakeLock = () => { if (NX.me && !NX.me.guest && $("#lock").hidden && wakeAsks()) lockKeep(); }; // (leave.js calls it before the computer sleeps)
+  document.addEventListener("nx:resumed", wakeLock);
   function lockKeep() { if (!NX.me) return; NX.flushAll(); lockedBy = NX.me.id; if (NX.lockNextSave) NX.lockNextSave(); closeFlyouts(); lock(true); NX.saveNow(); }
   // 5.1: changes that can't be saved (a full drive, or one that can't be written to) are said once, and again when it works
   let noSave = "";
@@ -1108,6 +1109,6 @@
     closeFlyouts(); NX.open("settings", { page: "network" });
     let n = 0; const t = setInterval(() => { const b = document.querySelector(".win[data-app=settings] #s-diag"); if (b) { clearInterval(t); b.scrollIntoView({ block: "center" }); b.click(); } else if (++n > 40) clearInterval(t); }, 100);
   }
-  NX.shell = { heldBy: () => lockedBy, qsRedraw: () => { if (qsMain()) qsDraw(); }, sleep, troubleshoot, nightTick, nightHours: inHours, openWifi, closeFlyouts, toggleStart, icons, lockKeep, taskbar, refresh: () => { icons(); taskbar(); if (!$("#start").hidden) startDraw($(".sm-search input") ? $(".sm-search input").value : ""); }, recent: (id) => { if (!NX.me) return; NX.setPref("recent", [id, ...NX.prefs().recent.filter((x) => x !== id)].slice(0, 8)); } /* (5.0.9: 8, enough for More recommendations) */, signOut, power, lock };
+  NX.shell = { heldBy: () => lockedBy, qsRedraw: () => { if (qsMain()) qsDraw(); }, sleep, troubleshoot, nightTick, nightHours: inHours, openWifi, closeFlyouts, toggleStart, icons, lockKeep, wakeLock, taskbar, refresh: () => { icons(); taskbar(); if (!$("#start").hidden) startDraw($(".sm-search input") ? $(".sm-search input").value : ""); }, recent: (id) => { if (!NX.me) return; NX.setPref("recent", [id, ...NX.prefs().recent.filter((x) => x !== id)].slice(0, 8)); } /* (5.0.9: 8, enough for More recommendations) */, signOut, power, lock };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();
