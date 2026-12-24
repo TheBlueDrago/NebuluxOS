@@ -19,9 +19,9 @@
   // minimize and restore glide into and out of the app's taskbar button
   const toTaskbar = (w) => { const b = document.querySelector(`#tb-apps [data-app="${w.id}"]`), r = w.el.getBoundingClientRect(); if (!b || !r.width) return "translateY(60px) scale(.6)"; const t = b.getBoundingClientRect(); return `translate(${t.left + t.width / 2 - (r.left + r.width / 2)}px, ${t.top + t.height / 2 - (r.top + r.height / 2)}px) scale(.08)`; };
   const animOK = () => typeof Element.prototype.animate === "function" && !(NX.me && NX.prefs().anim === false) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // the keyboard follows the window in front: the text box you were in is kept for each window, and the cursor is back in it when you return
-  const keepPlace = (but) => { const a = document.activeElement; if (!a || a === document.body || !a.closest) return; const el = a.closest(".win"); if (!el || el === but) return; for (const o of wins.values()) if (o.el === el) { const s = getSelection(); o.place = { el: a, range: a.isContentEditable && s.rangeCount && a.contains(s.anchorNode) ? s.getRangeAt(0).cloneRange() : null }; } a.blur(); };
-  const backToPlace = (w) => { const p = w.place, a = document.activeElement; w.place = null; if (!p || !p.el.isConnected || !p.el.getClientRects().length || (a && w.el.contains(a)) || matchMedia("(pointer: coarse)").matches) return; p.el.focus({ preventScroll: true }); if (p.range && p.range.startContainer.isConnected) try { const s = getSelection(); s.removeAllRanges(); s.addRange(p.range); } catch (e) { /* the start of it is fine */ } };
+  // the keyboard follows the window in front, and the cursor is back where you were when you return to it (js/keyhome.js)
+  const keepPlace = (but) => { const a = document.activeElement; if (!a || a === document.body || !a.closest) return; const el = a.closest(".win"); if (!el || el === but) return; if (NX.placeNote) NX.placeNote(); a.blur(); };
+  const backToPlace = (w) => { if (NX.placeBack) NX.placeBack(w); };
   NX.focus = (id) => {
     const w = wins.get(id); if (!w) return; const was = w.el.classList.contains("active") && !w.min; if (!was) keepPlace(w.el);
     if (w.min) { w.min = false; const tr = toTaskbar(w); w.el.classList.remove("minimized"); if (animOK()) w.el.animate([{ transform: tr, opacity: 0 }, { transform: "none", opacity: 1 }], { duration: 260, easing: "cubic-bezier(.2,.8,.2,1)" }); }
@@ -30,7 +30,8 @@
     if (!was) backToPlace(w);
     NX.shell && NX.shell.taskbar();
   };
-  NX.minimize = (id) => { const w = wins.get(id); if (!w) return; if (w.el.contains(document.activeElement)) keepPlace(null); if (!w.min && animOK()) w.el.animate([{ transform: "none", opacity: 1 }, { transform: toTaskbar(w), opacity: 0 }], { duration: 240, easing: "cubic-bezier(.4,0,.8,.4)" }); w.min = true; w.el.classList.add("minimized"); w.el.classList.remove("active"); NX.shell && NX.shell.taskbar(); };
+  // many: one of several that go away together (Nebulux + D). Otherwise the window behind it takes over, like Windows
+  NX.minimize = (id, many) => { const w = wins.get(id); if (!w) return; const front = !w.min && w.el.classList.contains("active"); if (w.el.contains(document.activeElement)) keepPlace(null); if (!w.min && animOK()) w.el.animate([{ transform: "none", opacity: 1 }, { transform: toTaskbar(w), opacity: 0 }], { duration: 240, easing: "cubic-bezier(.4,0,.8,.4)" }); w.min = true; w.el.classList.add("minimized"); w.el.classList.remove("active"); if (front && !many && !NX.xfront && !(NX.xwins || []).some((x) => !x.hidden)) { const next = NX.topWin(); if (next) return NX.focus(next.id); } NX.shell && NX.shell.taskbar(); };
   NX.toggleMax = (id) => {
     const w = wins.get(id); if (!w) return; w.max = !w.max; w.snap = null; w.el.classList.toggle("maxed", w.max);
     w.el.querySelector(".wb-max").innerHTML = NX.icon(w.max ? "restore" : "max", 16); w.el.querySelector(".wb-max").title = w.max ? "Restore down" : "Maximize";
@@ -97,8 +98,39 @@
   let hidden = null;
   NX.showDesktop = () => {
     if (hidden && hidden.length && ![...wins.values()].some((w) => !w.min)) { for (const id of hidden) if (wins.has(id)) NX.focus(id); hidden = null; return; }
-    hidden = [...wins.values()].filter((w) => !w.min).map((w) => w.id); for (const id of hidden) NX.minimize(id);
+    hidden = [...wins.values()].filter((w) => !w.min).sort((a, b) => (+a.el.style.zIndex) - (+b.el.style.zIndex)).map((w) => w.id); for (const id of hidden) NX.minimize(id, true); // (from the back to the front, so they come back the way they were)
   };
+  function resize(w, d, e) { // d: the edges that move, like "se"
+    const tip = !e.target.closest(".rz") && w.el.contains(e.target) ? "pointerrawupdate" : "pointermove"; // (pressed on the very tip of a corner, the browser only sends these)
+    if (w.max) return; e.preventDefault(); e.stopPropagation();
+    document.documentElement.classList.add("nx-drag"); const sx = e.clientX, sy = e.clientY, o = { x: w.x, y: w.y, w: w.w, h: w.h }, A2 = area();
+    const mv = (ev) => {
+      const dx = ev.clientX - sx, dy = ev.clientY - sy;
+      if (d.includes("e")) w.w = clamp(o.w + dx, w.minW, A2.w - o.x);
+      if (d.includes("s")) w.h = clamp(o.h + dy, w.minH, A2.h - o.y);
+      if (d.includes("w")) { const nw = clamp(o.w - dx, w.minW, o.x + o.w); w.x = o.x + o.w - nw; w.w = nw; }
+      if (d.includes("n")) { const nh = clamp(o.h - dy, w.minH, o.y + o.h); w.y = o.y + o.h - nh; w.h = nh; }
+      w.snap = null; place(w); w.onresize && w.onresize();
+    };
+    const up = () => { document.documentElement.classList.remove("nx-drag"); removeEventListener(tip, mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); };
+    addEventListener(tip, mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  }
+  // the edges can be grabbed a little outside the window too, and at its round corners, like Windows (inside, a window is
+  // all its app's). Only over the bare desktop or a window behind it.
+  const EDGE = { n: "ns", s: "ns", e: "ew", w: "ew", ne: "nesw", sw: "nesw", nw: "nwse", se: "nwse" };
+  const edgeAt = (e) => {
+    const t = e.target; if (!desk || !NX.me || !t || !t.closest || !t.closest("#desktop") || t.closest("#taskbar")) return null; const own = t.closest("#windows > .win"); if (!own && t.closest("#start,#qs,#cal,#ctx,#widgets,#snapfly,#clip,.dw,.nx-ask,button:not(.dicon),input")) return null;
+    const M = e.pointerType === "touch" ? 14 : 7, C = 14, r = desk.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; if (e.pointerType === "touch" && (own || t.closest(".dicon"))) return null;
+    for (const w of [...wins.values()].filter((w) => !w.min && !w.el.classList.contains("offdesk")).sort((a, b) => b.el.style.zIndex - a.el.style.zIndex)) {
+      const R = w.x + w.w, B = w.y + w.h, cx = Math.min(x - w.x, R - x), cy = Math.min(y - w.y, B - y); if (w.el === own && (w.max || cx > 8 || cy > 8 || Math.hypot(8 - cx, 8 - cy) < 8)) return null; // (but the tip of a round corner looks like it's outside)
+      if (w.max || x < w.x - M || x > R + M || y < w.y - M || y > B + M) continue;
+      const d = (y < w.y + C ? "n" : y > B - C ? "s" : "") + (x < w.x + C ? "w" : x > R - C ? "e" : ""); if (d) return [w, d];
+    }
+    return null;
+  };
+  let hot = null; const cool = () => { if (hot) hot.el.style.cursor = hot.was; hot = null; };
+  addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "touch") return; const h = edgeAt(e); if (hot && (!h || hot.el !== e.target)) cool(); if (!h) return; if (!hot) hot = { el: e.target, was: e.target.style.cursor }; e.target.style.cursor = EDGE[h[1]] + "-resize"; }, { passive: true, capture: true });
+  addEventListener("pointerdown", (e) => { if (e.button !== 0) return; const h = edgeAt(e); if (!h) return; cool(); if (NX.shell) NX.shell.closeFlyouts(); NX.focus(h[0].id); resize(h[0], h[1], e); }, true);
   NX.open = (id, opts) => {
     const app = NX.apps[id]; if (!app) return null;
     if (app.winprog && NX.openWinprog) { NX.openWinprog(id); NX.shell && NX.shell.recent(id); return null; }
@@ -212,20 +244,7 @@
       addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
     });
     // resize
-    el.querySelectorAll(".rz").forEach((h) => h.addEventListener("pointerdown", (e) => {
-      if (w.max) return; e.preventDefault(); e.stopPropagation();
-      document.documentElement.classList.add("nx-drag"); const d = h.dataset.d, sx = e.clientX, sy = e.clientY, o = { x: w.x, y: w.y, w: w.w, h: w.h }, A2 = area();
-      const mv = (ev) => {
-        const dx = ev.clientX - sx, dy = ev.clientY - sy;
-        if (d.includes("e")) w.w = clamp(o.w + dx, w.minW, A2.w - o.x);
-        if (d.includes("s")) w.h = clamp(o.h + dy, w.minH, A2.h - o.y);
-        if (d.includes("w")) { const nw = clamp(o.w - dx, w.minW, o.x + o.w); w.x = o.x + o.w - nw; w.w = nw; }
-        if (d.includes("n")) { const nh = clamp(o.h - dy, w.minH, o.y + o.h); w.y = o.y + o.h - nh; w.h = nh; }
-        w.snap = null; place(w); w.onresize && w.onresize();
-      };
-      const up = () => { document.documentElement.classList.remove("nx-drag"); removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); };
-      addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
-    }));
+    el.querySelectorAll(".rz").forEach((h) => h.addEventListener("pointerdown", (e) => resize(w, h.dataset.d, e)));
     try { if (app.open) app.open(el.querySelector(".win-body"), w, opts || {}); else NX.webView(el.querySelector(".win-body"), w, Object.assign({ url: app.url }, opts || {})); } catch (e) { console.error(e); el.querySelector(".win-body").innerHTML = `<div class="app-error">${NX.esc(app.name)} couldn't start: ${NX.esc(e.message)}${id !== "feedback" && NX.apps.feedback ? `<br><button class="btn sm" data-fbk>Tell us about it</button>` : ""}</div>`; const fb = el.querySelector("[data-fbk]"); if (fb) fb.onclick = () => NX.open("feedback", { area: "Apps", title: app.name + " doesn't start", text: app.name + " showed: " + String(e && e.message || e).slice(0, 300) }); }
     NX.shell && NX.shell.recent(id); NX.shell && NX.shell.taskbar();
     document.dispatchEvent(new CustomEvent("nx:winopen", { detail: id }));

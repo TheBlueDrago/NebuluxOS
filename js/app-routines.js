@@ -34,7 +34,7 @@
     dnd: { name: "Do not disturb", opts: [["on", "On"], ["off", "Off"]], say: (d) => "do not disturb " + (d.v === "off" ? "off" : "on"), run: (d) => NX.setPref("dnd", d.v !== "off") },
     focus: { name: "Start a focus session", say: (d) => `focus for ${num(d.n, 5, 180, 25)} minutes`, run: (d) => NX.focusSession && NX.focusSession.start(num(d.n, 5, 180, 25)) },
     wait: { name: "Wait", say: (d) => `wait ${num(d.n, 1, 600, 5)} seconds`, run: (d) => new Promise((r) => setTimeout(r, num(d.n, 1, 600, 5) * 1000)) },
-    tidy: { name: "Minimize all windows", say: () => "minimize all windows", run: () => [...NX.wins.values()].forEach((w) => !w.min && NX.minimize(w.id)) },
+    tidy: { name: "Minimize all windows", say: () => "minimize all windows", run: () => [...NX.wins.values()].forEach((w) => !w.min && NX.minimize(w.id, true)) },
     lock: { name: "Lock the computer", say: () => "lock", run: () => NX.shell.lockKeep() },
     sleep: { name: "Sleep", say: () => "sleep", run: async (d, r) => { if (await soon("Going to sleep", r)) NX.shell.sleep(); } },
     off: { name: "Shut down", say: () => "shut down", run: async (d, r) => { if (await soon("Shutting down", r)) NX.shell.power("off"); } },

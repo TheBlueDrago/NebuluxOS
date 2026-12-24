@@ -214,6 +214,8 @@
     d.addEventListener("keydown", (e) => { if (e.key === "Escape") { e.stopPropagation(); d.remove(); if (lastEdit) lastEdit.focus(); } });
   };
   addEventListener("keydown", (e) => { if (e.metaKey && !e.ctrlKey && !e.altKey && (e.key === "." || e.key === ";")) { e.preventDefault(); NX.symbols(); } }, true);
+  // Esc closes it from the text you're typing in too (the keyboard never left it)
+  addEventListener("keydown", (e) => { const d = e.key === "Escape" && document.querySelector(".nx-sym"); if (d && !d.contains(e.target) && !["start", "qs", "cal", "ctx"].some((id) => { const f = document.getElementById(id); return f && !f.hidden; })) { e.preventDefault(); e.stopPropagation(); d.remove(); } }, true);
   document.addEventListener("nx:key", (e) => { if (e.detail === "symbols") NX.symbols(); });
   // ---------- Sticky Keys (Settings > Accessibility, or press Shift five times): press Ctrl, Alt, Shift or the Nebulux key
   // on its own, then the next key, and they work as if held together. A pill by the clock shows what's held. ----------
@@ -341,7 +343,7 @@
   // ---------- Nebulux + M minimizes every window, Nebulux + Shift + M brings them back, Nebulux + Home keeps only the one
   // you're in (like shaking it), as in Windows ----------
   let minimized = [];
-  NX.minAll = () => { minimized = [...NX.wins.values()].filter((w) => !w.min).map((w) => w.id); minimized.forEach((id) => NX.minimize(id)); };
+  NX.minAll = () => { minimized = [...NX.wins.values()].filter((w) => !w.min).sort((a, b) => (+a.el.style.zIndex) - (+b.el.style.zIndex)).map((w) => w.id); minimized.forEach((id) => NX.minimize(id, true)); };
   NX.restoreAll = () => { const L = minimized.filter((id) => NX.wins.has(id)); minimized = []; L.forEach((id) => NX.focus(id)); };
   const winKey = (k) => { if (!NX.me) return; if (k === "minall") NX.minAll(); if (k === "restoreall") NX.restoreAll(); if (k === "home") { const w = active(); if (w && NX.shakeWin) NX.shakeWin(w.id); } };
   document.addEventListener("nx:key", (e) => winKey(e.detail));

@@ -334,7 +334,7 @@
   if (NX.focus) {
     const focus0 = NX.focus;
     NX.focus = (id) => { focus0(id); stageOrder = [id, ...stageOrder.filter((x) => x !== id)];
-      if (stageOn()) { for (const w of NX.wins.values()) if (w.id !== id && !w.min && deskOf(w) && !w.onTop) NX.minimize(w.id); } stageDraw(); };
+      if (stageOn()) { for (const w of NX.wins.values()) if (w.id !== id && !w.min && deskOf(w) && !w.onTop) NX.minimize(w.id, true); } stageDraw(); };
   }
   if (NX.close) { const close0 = NX.close; NX.close = (id, force) => { const r = close0(id, force); if (NX.wins.has(id)) return r; stageOrder = stageOrder.filter((x) => x !== id); setTimeout(stageDraw, 50); return r; }; }
   document.addEventListener("click", (e) => { const c = e.target.closest && e.target.closest("[data-stage]"); if (c) NX.focus(c.dataset.stage); });
@@ -687,7 +687,7 @@ NX.lookOn40 = (t) => { const p = NX.prefs(); return p.wallpaper === t.wall && p.
   addEventListener("pointerup", () => { g = null; });
   NX.shakeWin = (id) => {
     const others = [...NX.wins.values()].filter((w) => w.id !== id && !w.min).map((w) => w.id);
-    if (others.length) { shaken = others; others.forEach((o) => NX.minimize(o)); }
+    if (others.length) { shaken = others; others.forEach((o) => NX.minimize(o, true)); }
     else if (shaken.length) { shaken.forEach((o) => NX.open(o)); shaken = []; if (NX.focus) NX.focus(id); }
   };
 })();

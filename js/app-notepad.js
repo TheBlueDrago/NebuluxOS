@@ -155,7 +155,7 @@
         else if (c && !e.altKey && /^[=+\-_0]$/.test(e.key)) { no(); e.stopPropagation(); setSize(k === "0" ? 15 : size + (/[=+]/.test(k) ? 2 : -2)); }
         else if (e.key === "F5" && e.target === ta) { no(); stamp(); }
         else if (e.altKey && (e.key === "ArrowUp" || e.key === "ArrowDown") && e.target === ta) { no(); e.stopPropagation(); const [a, b] = linesAt(), v = ta.value, up = e.key === "ArrowUp"; if (up ? a === 0 : b >= v.length) return; const s = v.slice(a, b); if (up) { const p = v.lastIndexOf(NL, a - 2) + 1, o = v.slice(p, a - 1); put(s + NL + o, p, b, [p, p + s.length]); } else { let n = v.indexOf(NL, b + 1); if (n < 0) n = v.length; const o = v.slice(b + 1, n); put(o + NL + s, a, n, [a + o.length + 1, a + o.length + 1 + s.length]); } }
-        else if (e.key === "Tab" && e.target === ta && !c && !e.altKey) { const [a, b] = picked(); if (a !== b && ta.value.slice(a, b).includes(NL)) { no(); onLines((L) => L.map((l) => (e.shiftKey ? l.replace(/^(\t| {1,4})/, "") : l ? "\t" + l : l))); } else if (!e.shiftKey) { no(); put("\t", a, b); } } });
+        else if (e.key === "Tab" && e.target === ta && !c && !e.altKey && !e.metaKey) { const [a, b] = picked(); if (a !== b && ta.value.slice(a, b).includes(NL)) { no(); onLines((L) => L.map((l) => (e.shiftKey ? l.replace(/^(\t| {1,4})/, "") : l ? "\t" + l : l))); } else if (!e.shiftKey) { no(); put("\t", a, b); } } });
 
       win.tabs = { count: () => tabs.length, add: () => newTab(), close: () => closeTab(ti), go: (i) => loadTab(i), step: (d) => loadTab((ti + d + tabs.length) % tabs.length), reopen }; win.print = print;
       win.save = async () => { if (file) { await flush(); NX.toast("Saved " + NX.fs.base(file) + "."); } else save(); };
