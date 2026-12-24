@@ -580,9 +580,11 @@ module.exports = function more({ api, run, FAKE, event }) {
   // 4.8.9: Extend. This computer's screen stays the main one, and the second screen is extra room beside it: a window of
   // its own (second.html: the background and a taskbar) lies at the bottom of it, and app windows can be moved there.
   const idsOf = (o) => (o.out || "").split("\n").map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
-  const secondIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS second screen$"], 5000));
-  const pageIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS (second screen|messages|keyboard)$"], 5000)), popIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS messages$"], 5000));
-  const shellIds = async (vis) => { const all = idsOf(await run("xdotool", ["search", ...(vis ? ["--onlyvisible"] : []), "--class", "NebuluxShell"], 5000)), two = all.length > 1 ? await pageIds() : []; return all.filter((x) => !two.includes(x) && !wins.isPage(x)); }; // (a page that's still loading has no title yet)
+  // (xdotool gives up with an error when any window goes away while it's looking: then it looks again)
+  const xfind = async (...a) => { for (let i = 0; ; i++) { const r = await run("xdotool", ["search", ...a], 5000); if (i > 3 || !/BadWindow|X Error/i.test(r.err || "")) return idsOf(r); } };
+  const secondIds = () => xfind("--name", "^Nebulux OS second screen$");
+  const pageIds = () => xfind("--name", "^Nebulux OS (second screen|messages|keyboard)$"), popIds = () => xfind("--name", "^Nebulux OS messages$");
+  const shellIds = async (vis) => { const all = await xfind(...(vis ? ["--onlyvisible"] : []), "--class", "NebuluxShell"), two = all.length > 1 ? await pageIds() : []; return all.filter((x) => !two.includes(x) && !wins.isPage(x)); }; // (a page that's still loading has no title yet)
   const geo = async () => { const on = parseXrandr((await run("xrandr", ["--current"], 6000)).out || "").outs.filter((o) => o.connected && o.active), main = on.find((o) => o.primary) || on[0]; return { main, ext: on.find((o) => o !== main && main && (o.x !== main.x || o.y !== main.y)) }; };
   const place = async (id, o, full) => {
     // While both screens are used, the window manager must not count these two as full screen (it would put them in front
@@ -616,7 +618,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   // Messages, volume and brightness in front of an app: a small window that waits behind everything (pops.js, pop.html)
   let popId = "", oskId = "", popLog = [], popMaking = null; const hx = (id) => "0x" + (+id).toString(16);
   const quietly = async (name, find, make) => {
-    let was = await activeId(), ids = await find(), busy = !ids.length; const own = async () => idsOf(await run("xdotool", ["search", "--class", "NebuluxShell"], 5000)).map(Number), old = await own();
+    let was = await activeId(), ids = await find(), busy = !ids.length; const own = async () => (await xfind("--class", "NebuluxShell")).map(Number), old = await own();
     // a new window of the browser takes the keyboard, so it's handed straight back (it has no title yet at that moment)
     const guard = (async () => { while (busy) { const a = wins.page(name) === 0 ? 0 : await activeId(); if (a && a !== was) { if (!old.includes(a) && (await own()).includes(a)) { if (was) await run("xdotool", ["windowactivate", String(was)], 3000); } else was = a; } await new Promise((ok) => setTimeout(ok, 25)); } })();
     try { await make(ids); for (const id of [popId, oskId]) if (id && was && was !== +id && (await activeId()) === +id) await run("xdotool", ["windowactivate", String(was)], 3000); await new Promise((ok) => setTimeout(ok, busy ? 700 : 0)); } finally { busy = false; await guard; }
@@ -637,7 +639,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,below"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,above"], 3000); return { ok: true };
   };
   // the on-screen keyboard over apps: a window that never takes the keyboard itself, so what it types goes to the app
-  let oskSeq = Promise.resolve(), oskNow = null; const oskIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS keyboard$"], 5000)), OKEYS = { bs: "BackSpace", enter: "Return", left: "Left", right: "Right", space: "space", tab: "Tab" };
+  let oskSeq = Promise.resolve(), oskNow = null; const oskIds = () => xfind("--name", "^Nebulux OS keyboard$"), OKEYS = { bs: "BackSpace", enter: "Return", left: "Left", right: "Right", space: "space", tab: "Tab" };
   const oskShow = async (b) => {
     const at = (m) => { const w = Math.max(300, Math.min(m.w, Math.round(+b.w) || 860)), h = Math.max(180, Math.min(Math.round(m.h * 0.6), Math.round(+b.h) || 300)); return [m.x + Math.round((m.w - w) / 2), m.y + m.h - margins.bottom - h - 10, w, h]; };
     await quietly("osk", oskIds, async (ids) => { if (!ids.length) { const { main } = await geo(); if (main) wins.goes("osk", at(main)); ids = await openPage("osk.html", oskIds); } oskId = ids[0] || ""; if (!oskId) return; await never(oskId); if (!(await small(oskId, null, at))) oskId = ""; });
@@ -835,7 +837,7 @@ module.exports = function more({ api, run, FAKE, event }) {
 
   // ---------- wireless display (Miracast) ----------
   let cast = null, fakeCast = false; const CAST = "/usr/bin/gnome-network-displays";
-  const castWin = async () => (await run("xdotool", ["search", "--name", "Network Displays|gnome-network-displays"], 4000)).out.split("\n").filter((x) => /^\d+$/.test(x.trim()));
+  const castWin = () => xfind("--name", "Network Displays|gnome-network-displays");
   api["GET /cast"] = async () => FAKE ? { available: true, running: fakeCast } : { available: fs.existsSync(CAST), running: !!(cast && cast.exitCode == null) };
   api["POST /cast/start"] = async () => {
     if (FAKE) { fakeCast = true; return { running: true }; }
@@ -918,7 +920,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   // free). It has its own profile, so signing in to Google there stays signed in.
   let web = null; const WEBDIR = path.join(HOME, ".config", "nebulux-web");
   const browserOK = () => !FAKE && fs.existsSync("/usr/bin/chromium") && !!process.env.DISPLAY && fs.existsSync("/usr/bin/openbox");
-  const webWins = async () => (await run("xdotool", ["search", "--class", "NebuluxWeb"], 4000)).out.split("\n").map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
+  const webWins = () => xfind("--class", "NebuluxWeb");
   // the made-up browser for tests (NX_FAKE): on when a test asks, with a window title the test can change
   let fakeWeb = { on: false, running: false, title: "" };
   if (FAKE) api["POST /fake/browser"] = async (b) => { b = b || {}; if ("on" in b) fakeWeb.on = !!b.on; if ("running" in b) fakeWeb.running = !!b.running; if ("title" in b) fakeWeb.title = String(b.title); return fakeWeb; };
@@ -927,7 +929,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   api["GET /browser/signin"] = async () => {
     if (FAKE) return { running: fakeWeb.running, titles: fakeWeb.running ? [fakeWeb.title] : [] };
     const running = !!(web && web.exitCode == null); if (!running) return { running, titles: [] };
-    const ids = (await run("xdotool", ["search", "--onlyvisible", "--class", "NebuluxWeb"], 4000)).out.split("\n").map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
+    const ids = await xfind("--onlyvisible", "--class", "NebuluxWeb");
     const titles = []; for (const id of ids.slice(0, 8)) { const t = (await run("xdotool", ["getwindowname", id], 3000)).out.trim(); if (t) titles.push(t.slice(0, 200)); }
     return { running: running && ids.length > 0, titles };
   };

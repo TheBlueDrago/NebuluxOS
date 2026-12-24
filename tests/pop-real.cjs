@@ -1,6 +1,6 @@
 // The checks of pop-real.sh: how long one plain window covers the whole screen, looked at about 200 times a second, while the
 // windows for messages and the keyboard open: normally, on a very slow computer, and when everything stops at that moment (like sleep).
-const puppeteer = require(process.env.PUPPETEER), { execFileSync } = require("child_process"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+const puppeteer = require(process.env.PUPPETEER), { execFileSync, spawn, spawnSync } = require("child_process"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0; const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x)); } else console.log("ok  ", m); };
 const sh = (c) => { try { return execFileSync("bash", ["-c", c], { timeout: 15000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };
 const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < (ms || 5000)) { if (await f()) return true; await wait(60); } return false; };
@@ -35,5 +35,9 @@ setTimeout(() => { console.log("FAIL it took too long"); process.exit(1); }, 280
   await post("/osk", { on: false });
   // 5. a message comes back by itself when its window is gone (or the helper started again)
   await close(); const r1 = await post("/pop", { on: true, kind: "msg", w: 340, h: 60 }); await wait(300); const r2 = await post("/pop", { on: true, kind: "msg", w: 340, h: 60 }); await until(() => find("messages"), 8000); await wait(1800); const r3 = await post("/pop", { on: true, kind: "msg", w: 340, h: 60 }); ok(r3.ok, "the window for messages comes back when it's needed", [r1, r2, r3]); await right("and then"); await post("/pop", { on: false });
+  // 6. windows come and go while Nebulux OS looks for its own ones: it finds them, and doesn't make a second one
+  const churn = spawn("bash", ["-c", "for i in $(seq 200); do xterm -geometry 10x3+10+10 -e true & xterm -geometry 10x3+200+10 -e true; done"], { stdio: "ignore" }), t1 = Date.now(); let bad = 0, all = 0, why = "", no = 0, asked = 0;
+  while (Date.now() - t1 < 12000) { all++; const r = spawnSync("xdotool", ["search", "--name", "^Nebulux OS messages$"], { encoding: "utf8", timeout: 8000 }); if (!/\d/.test(r.stdout || "")) { bad++; why = String(r.stderr || "").trim().split("\n")[0]; } if (all % 6 === 0) { asked++; if (!(await post("/pop/ready", {})).ok) no++; } }
+  churn.kill(); await wait(2500); const many = sh("xdotool search --name '^Nebulux OS messages$' | wc -l"); console.log("     looked", all, "times, found nothing", bad, "times:", why); ok(!no && many === "1", "while other windows come and go, Nebulux OS finds its own (" + asked + " times)", [no, many]);
   ok(!errs.length, "no script errors", errs); looking = false; console.log(failed ? "FAIL " + failed + " failed" : "all good"); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log("FAIL", e.stack || e.message); process.exit(1); });
