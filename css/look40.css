@@ -3583,7 +3583,7 @@ body.nx-going #toasts,body.nx-going #nx-leave{display:none}
 #nx-alarm{max-height:calc(100vh - 90px);overflow-y:auto;overflow-x:hidden;border-radius:14px;scrollbar-width:none}
 @media (max-width:760px),(pointer:coarse){.al-btns .btn{min-height:44px}}
 /* on a phone, messages come up at the top, where they don't cover an app's buttons */
-@media (max-width:760px){#toasts{left:10px;right:10px!important;top:10px;bottom:auto;align-items:stretch}#toasts .toast{max-width:none;box-sizing:border-box;width:100%}body:has(#nx-alarm) #toasts{top:auto;bottom:calc(var(--tb) + 14px)}html.macl #toasts{top:38px}}
+@media (max-width:760px){#toasts{left:4px;right:4px!important;bottom:4px;align-items:stretch}#toasts .toast{max-width:none;box-sizing:border-box;width:100%;min-height:40px;padding-top:7px;padding-bottom:7px;box-shadow:0 2px 14px #0009}}/* (on a phone they're over the taskbar for a moment: at the top they covered an app's bar, above the taskbar its buttons) */
 /* 5.1: several windows of one app: a second plate behind its taskbar button, and a tab on its way out of the row */
 .tb-app.many::before{content:"";position:absolute;top:4px;bottom:4px;right:-3px;width:5px;border:1px solid var(--line);border-left:0;border-radius:0 7px 7px 0;background:var(--hover);pointer-events:none}.tb-app.many i{width:14px}.tb-app.many.act i{width:20px}
 .pk-one.on{background:var(--hover)}.pk-many.own{flex-wrap:wrap;max-height:calc(100vh - 90px);overflow-y:auto}.pk-many.own .pk-shot{height:136px}@media (max-width:760px){.pk-many.own .pk-one{width:calc(50% - 4px)}.pk-many.own .pk-shot{height:150px}#tb-peek:has(.pk-many.own){width:calc(100vw - 16px)}}.wt-tabs .moving.leaving{opacity:.35}
