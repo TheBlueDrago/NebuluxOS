@@ -234,9 +234,11 @@
     const wake = () => { o.hidden = true; o.classList.remove("sleeping"); removeEventListener("keydown", wake, true); o.removeEventListener("pointerdown", wake); };
     setTimeout(() => { addEventListener("keydown", wake, true); o.addEventListener("pointerdown", wake); }, 300);
   }
-  function power(kind) {
+  function power(kind, sure) {
+    // 5.1: on a USB that doesn't save changes, what would be gone is named first
+    if (!sure && NX.native && NX.persistent === false && !NX.savingMade && NX.loseAll) { if (power.asks) return; power.asks = true; closeFlyouts(); NX.loseAll(kind).catch(() => true).then((go) => { power.asks = false; if (go) power(kind, true); }); return; }
     closeFlyouts(); NX.closeAll(); NX.me = null;
-    const o = $("#off"); o.hidden = false; o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<span class="spin"></span><b>${kind === "restart" ? "Restarting" : "Shutting down"}</b></div>`;
+    const o = $("#off"); o.hidden = false; o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<span class="spin"></span><b>${kind === "restart" ? "Restarting" : "Shutting down"}</b>${NX.savingMade ? "<small>Saving your things to the USB. Keep it plugged in.</small>" : ""}</div>`;
     $("#desktop").hidden = true; $("#lock").hidden = true;
     if (NX.native) { // the real computer restarts or turns off
       setTimeout(async () => { await NX.saveNow(6000); NX.api("POST", "/power", { kind }).catch((e) => { // (everything is on the drive first)

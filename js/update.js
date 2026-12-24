@@ -61,7 +61,7 @@
       <div class="upd-body">
         ${notes.length ? `<h4>What's in it</h4><div class="upd-notes">${notes.map((n, k) => `<div class="upd-n" style="--k:${k}"><i>${tick}</i><span>${NX.esc(n)}</span></div>`).join("")}</div>` : ""}
         ${u.needsIso ? `<p class="nx-pnote">This version also changes the core of Nebulux OS (its kernel and drivers). The update brings the new screens and apps; for everything, download the new Nebulux OS from nebuluxos.thebluedragonstriker.workers.dev and write it to your USB again.</p>` : ""}
-        ${NX.persistent === false ? `<p class="nx-pnote">This USB doesn't save changes, so the update lasts until the computer restarts.</p>` : ""}
+        ${NX.persistent === false ? `<p class="nx-pnote">This USB doesn't save changes, so the update lasts until the computer restarts.${NX.saving && NX.saving.state === "can" ? " You can turn on saving in Settings > System > Storage." : ""}</p>` : ""}
         <div class="upd-prog" hidden><div class="upd-bar"><i></i></div><small>Getting ready...</small></div>
         <div class="upd-acts"><button class="btn primary upd-go" data-u="now">${NX.icon("download", 16)}Update now</button><div class="upd-more"><button class="btn" data-u="remind">Remind me later</button><button class="btn" data-u="never">Never</button></div></div>
         <small class="upd-foot">Remind me later only asks again in 30 minutes: the update still installs by itself the next time the computer starts, or overnight if it's left on. To wait longer, pause updates in Settings > Nebulux Update. Never skips this update.</small>

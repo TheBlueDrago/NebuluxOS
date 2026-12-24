@@ -269,9 +269,10 @@ const api = {
   },
   async "POST /power"(b) {
     const kind = b.kind === "restart" ? "reboot" : b.kind === "off" ? "poweroff" : b.kind === "sleep" ? "suspend" : null; if (!kind) throw new Error("Unknown power choice.");
-    if (FAKE) { fake.power = kind; return { ok: true }; }
+    if (FAKE) { fake.power = kind; if (saving && kind !== "suspend") await saving.last(); return { ok: true }; }
     if (guard) guard.off(kind === "suspend" ? 60000 : 600000);
     if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); // what's being saved is on the drive first
+    if (saving && kind !== "suspend") await saving.last(); // (saving was just turned on: what's done since then goes to the USB)
     if (kind !== "suspend") await run("sync", [], 6000);
     setTimeout(() => run("systemctl", [kind]), 300); return { ok: true };
   },
@@ -506,10 +507,11 @@ async function btList(pairedOnly) {
 // ---------- files, USB drives, displays and TV, sound output, casting, screenshots ----------
 // (loaded as soon as the port is open, see the top. If it can't load, the helper stops, as it always did, so an update
 // that can't start is still noticed and Nebulux OS goes back to its built-in copy.)
-let extra = null, state = null, guard = null;
+let extra = null, state = null, guard = null, saving = null;
 function loadRest() {
   try { guard = require("./guard.js")({ api, run, pushEvent, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
   try { state = require("./state.js")({ api, FAKE }); } catch (e) { console.error("Nebulux helper: saving to the drive is off:", e && e.stack || e); } // (5.1: accounts, settings and what apps keep; without it the browser's own storage does it, as before)
+  try { saving = require("./saving.js")({ api, run, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); } // (5.1: turning on saving on the start-up USB)
   try { extra = require("./more.js")({ api, run, FAKE, event: pushEvent }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); process.exit(1); }
 }
 

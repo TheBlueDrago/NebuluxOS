@@ -68,7 +68,7 @@
         if (NX.family && NX.family.storeAsk && !(await NX.family.storeAsk(id))) return;
         if (NX.native && a.native && NX.nativeOK) { // the real app, from Flathub
           if (!NX.online()) { NX.toast("Connect to the internet to get apps."); NX.shell.openWifi(); return; }
-          busy[id] = 3; draw(); tbp(); if (NX.persistent === false) NX.toast("This USB doesn't save changes, so " + a.name + " will be gone after you turn the computer off.");
+          busy[id] = 3; draw(); tbp(); if (NX.persistent === false) { const can = NX.saving && NX.saving.state === "can" && !NX.savingMade; if (!NX.savingMade) NX.toast("This USB doesn't save changes, so " + a.name + " will be gone after you turn the computer off." + (can ? " Click here to turn on saving." : ""), can ? () => NX.turnOnSaving() : undefined); }
           NX.installNative(id, (j) => { busy[id] = j.pct ? Math.max(3, j.pct) : Math.min(90, (busy[id] || 3) + 2); const bar = body.querySelector(`[data-app="${id}"] .st-prog i, .st-detail .st-prog i`); if (bar) bar.style.width = busy[id] + "%"; tbp(); })
             .then(() => { delete busy[id]; tbp(); NX.install(id); NX.toast(a.name + " is installed. Find it in Start."); if (NX.wins.has("store")) draw(); })
             .catch((e) => { delete busy[id]; tbp(); NX.toast(e.message); if (NX.wins.has("store")) draw(); });

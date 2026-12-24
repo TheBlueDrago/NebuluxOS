@@ -20,7 +20,7 @@
     const art = (k) => ({ region: "globe", keyboard: "kbd", network: "wifi", google: "google", name: "user", password: "lock", privacy: "shield", look: "brush" }[k]);
     function frame(title, sub, inner, opts) {
       opts = opts || {};
-      box.innerHTML = `<div class="ob-card"><aside class="ob-art"><div class="ob-art-ic">${NX.icon(art(steps[i]) === "kbd" ? "keyboard" : art(steps[i]) === "shield" ? "shield" : art(steps[i]), 96)}</div><div class="ob-dots">${steps.map((_, k) => `<i class="${k === i ? "on" : k < i ? "done" : ""}"></i>`).join("")}</div></aside>
+      box.innerHTML = `<div class="ob-card"><aside class="ob-art"><div class="ob-art-ic">${NX.icon(opts.art || (art(steps[i]) === "kbd" ? "keyboard" : art(steps[i]) === "shield" ? "shield" : art(steps[i])), 96)}</div><div class="ob-dots">${steps.map((_, k) => `<i class="${k === i ? "on" : k < i ? "done" : ""}"></i>`).join("")}</div></aside>
         <form class="ob-main" autocomplete="off"><h1>${title}</h1>${sub ? `<p class="ob-sub">${sub}</p>` : ""}<div class="ob-body">${inner}</div><p class="ob-err" role="alert"></p>
         <div class="ob-foot">${i > 0 ? `<button type="button" class="btn ob-back">Back</button>` : setupOpts.cancel ? `<button type="button" class="btn ob-cancel">Cancel</button>` : "<span></span>"}<span class="ob-sp"></span>${opts.skip ? `<button type="button" class="btn ob-skip">${opts.skip}</button>` : ""}<button type="submit" class="btn primary ob-next">${opts.next || "Next"}</button></div></form></div>`;
       const f = box.querySelector("form");
@@ -90,12 +90,16 @@
       if (k === "name" && first && NX.native && NX.persistent === false && !back) {
         // this USB doesn't keep changes, so setup would come back at every start: offer a quick guest start too
         if (!box.dataset.guestOffered) {
-          box.dataset.guestOffered = "1";
-          const f = frame("This USB doesn't save changes", "Your account, files and settings won't be kept after you turn the computer off, so you can skip setup and start right away. To keep things, write the USB again with Rufus and set Persistent partition size to about 4 GB.",
-            `<div class="ob-guest"><button type="button" class="btn primary ob-guestgo">Start without setting up</button><button type="button" class="btn ob-guestset">Set up an account anyway</button></div>`, { next: "Set up" });
+          box.dataset.guestOffered = "1"; const can = NX.saving && NX.saving.state === "can";
+          // 5.1: saving can be turned on right here, when the USB has room for it
+          const f = can ? frame("Keep your things on this USB?", `Right now this USB forgets everything when the computer turns off. Nebulux OS can use the empty room on it (${NX.savingRoom(NX.saving.bytes)}) to keep your account, files, apps and settings. It takes about a minute, and nothing on the USB is erased.`,
+            `<div class="ob-guest"><button type="button" class="btn ob-guestgo">Just try it, without saving</button><button type="button" class="btn ob-guestset">Set up an account without saving</button></div>`, { next: "Turn on saving", art: "fusb" })
+            : frame("This USB doesn't save changes", "Your account, files and settings won't be kept after you turn the computer off, so you can skip setup and start right away. " + NX.savingWhy(NX.saving),
+            `<div class="ob-guest"><button type="button" class="btn primary ob-guestgo">Start without setting up</button><button type="button" class="btn ob-guestset">Set up an account anyway</button></div>`, { next: "Set up", art: "fusb" });
+          if (can) { const go = f.querySelector(".ob-next"); setTimeout(() => go.isConnected && go.focus(), 60); }
           f.querySelector(".ob-guestgo").onclick = async () => { try { const u = await NX.addUser("Guest", "", { guest: true }); box.hidden = true; box.innerHTML = ""; done(u); } catch (e) { err(e.message); } };
           f.querySelector(".ob-guestset").onclick = () => draw();
-          f.onsubmit = (e) => { e.preventDefault(); draw(); };
+          f.onsubmit = (e) => { e.preventDefault(); if (can) NX.turnOnSaving({ first: true }); else draw(); };
           return;
         }
       }

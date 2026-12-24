@@ -39,7 +39,9 @@
   NX.browserOK = false; NX.browserRunning = false; NX.persistent = true;
   if (!N) return;
   addEventListener("load", () => NX.api("POST", "/diag", { stage: "page-ready" }).catch(() => {}));
-  NX.api("GET", "/system").then((s) => { NX.persistent = s.persistent !== false && !(N.fake && /[?&]nopersist/.test(location.search)); document.dispatchEvent(new CustomEvent("nx:system")); }).catch(() => {});
+  NX.api("GET", "/system").then(async (s) => { const keeps = s.persistent !== false && !(N.fake && /[?&]nopersist/.test(location.search));
+    if (!keeps) { try { NX.saving = await NX.api("GET", "/saving"); } catch (e) { NX.saving = null; } } // (5.1: whether saving can be turned on for this USB)
+    NX.persistent = keeps; document.dispatchEvent(new CustomEvent("nx:system")); }).catch(() => {});
   document.documentElement.classList.add("native");
   document.addEventListener("nx:winopen", (e) => NX.api("POST", "/diag", { open: e.detail }).catch(() => {}));
   // the boot test's app check (Ctrl + Alt + Shift + F12): Store apps open one after another, each named in the test log
