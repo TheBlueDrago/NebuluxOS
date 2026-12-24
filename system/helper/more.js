@@ -1650,6 +1650,6 @@ module.exports = function more({ api, run, FAKE, event }) {
       const p = spawn("openbox", ["--replace", "--config-file", cfg], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
     } catch (e) { /* the USB's own setup stays */ }
   }
-  const fonts = require("./fonts.js")({ api, run, FAKE, HOME, safe }); require("./share.js")({ api, FAKE, HOME, safe });
+  const fonts = require("./fonts.js")({ api, run, FAKE, HOME, safe }); require("./share.js")({ api, FAKE, HOME, safe, act: wins.act, event: event || (() => {}) });
   return { busy: () => [...(copyJob ? [{ text: (copyJob.move ? "Moving " : "Copying ") + (copyJob.name || "files") }] : []), ...Object.entries(jobs).filter(([, j]) => j.state === "installing").map(([app]) => ({ app }))], wins, fonts, rawFile, upload, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
 };

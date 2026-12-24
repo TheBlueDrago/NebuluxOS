@@ -171,7 +171,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   let locked = false, lockIds = [];
   const tuck = async () => { const L = (await windows()).filter(mine); let n = 0; for (const x of L) { const id = parseInt(x.id, 16); if ((await props(id)).hidden) continue; if (!lockIds.includes(id)) lockIds.push(id); n++; await run("xdotool", ["windowminimize", String(id)], 4000); } if (n) await shellFocus(); };
   api["POST /windows/lock"] = async (b) => {
-    if (FAKE) { fakeLog.push(b.on ? "lock" : "unlock" + (b.back ? " back" : "")); return { ok: true }; }
+    if (FAKE) { locked = !!b.on; fakeLog.push(b.on ? "lock" : "unlock" + (b.back ? " back" : "")); return { ok: true }; }
     if (b.on) { locked = true; uncut(); if (paired) await pair(false); await tuck(); return { ok: true }; }
     locked = false; const ids = lockIds; lockIds = []; if (b.back) { const alive = new Set((await windows()).map((x) => parseInt(x.id, 16))); for (const id of ids) if (alive.has(id)) await run("wmctrl", ["-i", "-a", hex(id)], 4000); } return { ok: true };
   };
@@ -185,6 +185,17 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   if (FAKE) { api["POST /fake/windows"] = async (b) => { if (b.windows) fakeW = b.windows; if (b.shots) fakeShots = b.shots; if ("alt" in b) alt = !!b.alt; if (b.event) event(b.event); const l = fakeLog; if (b.clear) fakeLog = []; return { log: l }; };
     // 5.0.9: a fresh start for each test clears the made-up windows too (a window left from another test was "in front")
     const was = api["POST /fake/reset"]; api["POST /fake/reset"] = async (b) => { const r = was ? await was(b) : { ok: true }; fakeW = []; fakeShots = {}; fakeLog = []; alt = false; return r; }; }
-  return { quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
+  // a phone as the touchpad and keyboard (phone.js): moves, clicks and the wheel go straight to the display server; letters
+  // and keys one after another, and what was typed meanwhile goes along in one go
+  let phoneLog = []; const queue = []; let sending = false; const xd = (...a) => run("xdotool", a, 4000);
+  const send = async () => { if (sending) return; sending = true; try { while (queue.length) { const j = queue.shift(); while (queue.length && queue[0].k === j.k && j.v.length + queue[0].v.length < 1500) j.v = j.v.concat(queue.shift().v); if (j.k === "type") await run("env", ["LC_ALL=C.UTF-8", "xdotool", "type", "--delay", "4", "--", j.v], 30000); else await run("xdotool", ["key", "--delay", "6", ...j.v], 15000); } } finally { sending = false; } };
+  const act = { locked: () => locked,
+    move: (x, y) => { if (FAKE) return void phoneLog.push(["move", x, y]); if (!link.nudge(x, y)) xd("mousemove_relative", "--", String(x), String(y)); },
+    button: (n, on) => { if (FAKE) return void phoneLog.push([on ? "press" : "release", n]); if (!link.button(n, on)) xd(on ? "mousedown" : "mouseup", String(n)); },
+    scroll: (x, y) => { if (FAKE) return void phoneLog.push(["scroll", x, y]); for (const [v, less, more] of [[y, 4, 5], [x, 6, 7]]) for (let i = 0; i < Math.abs(v); i++) { const n = v < 0 ? less : more; if (!link.button(n, true)) { xd("click", String(n)); continue; } link.button(n, false); } },
+    keys: (L) => { if (FAKE) return void phoneLog.push(["keys", ...L]); queue.push({ k: "keys", v: L }); send(); },
+    type: (t) => { if (!t) return; if (FAKE) return void phoneLog.push(["type", t]); queue.push({ k: "type", v: t }); send(); } };
+  if (FAKE) api["POST /fake/phone"] = async () => ({ log: phoneLog.splice(0) });
+  return { act, quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
 };
 Object.assign(module.exports, { nextZone, dropZone, ZONES });

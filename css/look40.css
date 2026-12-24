@@ -3543,3 +3543,7 @@ html.macl .win.tabbed .wt-name{position:static;padding:0}
 @media (max-width:600px){#nx-leave{flex-wrap:wrap;justify-content:flex-end;width:calc(100vw - 24px)}#nx-leave>span{flex:1 1 70%}#nx-leave .btn{min-height:40px}}
 #lock>.nx-ask{position:fixed;z-index:60;color:var(--txt)}#lock>.nx-ask .nx-ask-card{width:min(460px,100%);text-align:left}
 body.nx-going #toasts,body.nx-going #nx-leave{display:none}
+
+/* 5.1.0: a phone as the touchpad and keyboard (Phone Share) */
+.psh-ask{border:1px solid var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--card));border-radius:14px;padding:16px 18px;margin-bottom:20px}.psh-ask[hidden]{display:none}.psh-ask b{font-size:15px}.psh-ask p{margin:6px 0 4px;color:var(--sub);font-size:13px;line-height:1.5}.psh-ask strong{display:block;font-size:44px;line-height:1.25;letter-spacing:.05em;font-variant-numeric:tabular-nums}.psh-ask div{display:flex;gap:8px;margin-top:8px}.psh-pd .psh-f small{white-space:normal}
+@container (max-width:620px){.psh-ask .btn{min-height:44px;flex:1}}

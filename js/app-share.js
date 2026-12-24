@@ -7,15 +7,18 @@
   // ---------- Phone Share ----------
   let waiting = []; // files picked in File Explorer before the app was open
   NX.sendToPhone = (paths) => { const w = NX.wins.get("phoneshare"); if (w && w.share) { w.share.add(paths); NX.open("phoneshare"); } else { waiting = [...paths]; NX.open("phoneshare"); } };
-  NX.apps.phoneshare = { name: "Phone Share", icon: "phoneshare", builtIn: true, category: "Utilities", w: 820, h: 600, minW: 340, minH: 420, desc: "Send photos and files between your phone and this computer by scanning a code.",
+  NX.apps.phoneshare = { name: "Phone Share", icon: "phoneshare", builtIn: true, category: "Utilities", w: 820, h: 600, minW: 340, minH: 420, desc: "Send photos and files between your phone and this computer, or use the phone as a touchpad, keyboard and slide clicker.",
     open(body, win) {
       body.classList.add("psh"); let S = null, timer = null, dead = false, drawn = "", known = null, paths = [...waiting]; waiting = [];
-      body.innerHTML = `<div class="psh-l"><div class="psh-qr" aria-live="polite"></div><b class="psh-h"></b><p class="psh-p"></p><div class="psh-u"></div></div><div class="psh-r"><section><header><h3>For the phone</h3><button class="btn sm" data-a="pick">${NX.ti.plus || "+"} Add a file</button></header><div class="psh-give"></div></section><section><header><h3>From the phone</h3><button class="btn sm" data-a="dir">Open Downloads</button></header><div class="psh-got"></div></section></div>`;
+      body.innerHTML = `<div class="psh-l"><div class="psh-qr" aria-live="polite"></div><b class="psh-h"></b><p class="psh-p"></p><div class="psh-u"></div></div><div class="psh-r"><div class="psh-ask" role="alertdialog" aria-label="A phone wants to connect" hidden></div><section class="psh-pad"><header><h3>Touchpad and keyboard</h3></header><div class="psh-pd"></div></section><section><header><h3>For the phone</h3><button class="btn sm" data-a="pick">${NX.ti.plus || "+"} Add a file</button></header><div class="psh-give"></div></section><section><header><h3>From the phone</h3><button class="btn sm" data-a="dir">Open Downloads</button></header><div class="psh-got"></div></section></div>`;
       const $ = (s) => body.querySelector(s), kind = (n) => (/\.(jpe?g|png|gif|webp|heic|bmp|svg)$/i.test(n) ? "photos" : /\.(mp4|mov|webm|mkv|mp3|m4a|wav|ogg)$/i.test(n) ? "media" : /\.pdf$/i.test(n) ? "pdf" : /\.(docx?|rtf|html?)$/i.test(n) ? "write" : /\.(xlsx|csv)$/i.test(n) ? "sheets" : /\.pptx$/i.test(n) ? "slides" : "ftext");
       const code = (u) => { if (!window.qrcode) return ""; const q = window.qrcode(0, "M"); q.addData(u); q.make(); return q.createSvgTag({ cellSize: 6, margin: 3, scalable: true }); };
       const draw = () => {
-        if (!S) return; const key = JSON.stringify([S.on, S.url, S.phone, S.busy, S.files, S.got, S.texts]); if (key === drawn) return; const first = !drawn; drawn = key;
-        if ($(".psh-qr").dataset.u !== (S.url || "off")) { $(".psh-qr").dataset.u = S.url || "off"; $(".psh-qr").innerHTML = S.url ? code(S.url) : NX.icon("phoneshare", 96); }
+        if (!S) return; const key = JSON.stringify([S.on, S.url, S.phone, S.busy, S.files, S.got, S.texts, S.ask, S.pads]); if (key === drawn) return; const first = !drawn; drawn = key;
+        if ($(".psh-qr").dataset.u !== (S.url || "off")) { $(".psh-qr").dataset.u = S.url || "off"; $(".psh-qr").innerHTML = S.url ? code(S.url + (S.secret ? "#" + S.secret : "")) : NX.icon("phoneshare", 96); }
+        const P = S.pads || [], A = $(".psh-ask"), was = A.hidden; A.hidden = !S.ask;
+        if (S.ask) { A.innerHTML = `<b>Let this ${E(S.ask.name)} control the computer?</b><p>It can move the pointer and type, like a mouse and a keyboard. Allow it only if the phone shows this number:</p><strong>${E(S.ask.code)}</strong><div><button class="btn primary" data-a="allow">Allow</button><button class="btn" data-a="deny">Don't allow</button></div>`; if (was) { NX.open("phoneshare"); A.scrollIntoView({ block: "nearest" }); A.querySelector("[data-a=deny]").focus({ preventScroll: true }); } } else A.innerHTML = "";
+        $(".psh-pd").innerHTML = P.length ? `<div class="psh-f">${NX.icon("phoneshare", 26)}<span><b>${E(P.join(", "))}</b><small>${P.length > 1 ? "They move" : "It moves"} the pointer, ${P.length > 1 ? "type and change" : "types and changes"} slides. Keep this window open.</small></span><button class="btn sm" data-a="drop">Disconnect</button></div>` : `<p class="psh-none">Scan the code, then tap Touchpad and keyboard on the phone. It moves the pointer, types, changes slides and controls music.</p>`;
         $(".psh-h").textContent = !S.on ? "Phone Share is closed" : S.phone ? "Your phone is connected" : "Scan this with your phone's camera"; $(".psh-h").classList.toggle("ok", !!S.phone);
         $(".psh-p").textContent = !S.on ? "It closes by itself when nothing is using it." : S.phone ? (S.busy ? "Getting a file..." : "Send things from the phone, or add files here for it to take.") : "The phone and this computer have to be on the same Wi-Fi. Nothing to install on the phone.";
         $(".psh-u").innerHTML = S.on ? `<small>Or type this on the phone:</small><code>${E(S.url)}</code>` : `<button class="btn primary" data-a="start">Open it again</button>`;
@@ -30,12 +33,19 @@
       const tick = () => { clearTimeout(timer); timer = setTimeout(async () => { if (dead) return; try { S = await NX.api("GET", "/share"); draw(); } catch (e) { /* the next one */ } if (!dead && S && S.on) tick(); }, 1500); };
       body.addEventListener("click", async (e) => {
         const b = e.target.closest("button"); if (!b) return; const d = b.dataset, a = d.a;
+        if (a === "allow" || a === "deny" || a === "drop") { try { S = await NX.api("POST", "/share/phone", a === "drop" ? { drop: true } : { allow: a === "allow" }); draw(); if (a === "allow" && show) sendSlide(); } catch (er) { NX.toast(er.message); } return; }
         if (a === "start") return start(); if (a === "wifi") return NX.open("settings", { page: "wifi" }); if (a === "dir") return NX.open("files", { path: await NX.folder("Downloads") });
         if (a === "pick") { const p = await NX.pick(body, { title: "Pick a file for the phone", ok: "Add", place: "Pictures" }); if (p) give([...paths, p]); return; }
         if (d.x) return give(S.files.filter((f) => f.id !== d.x).map((f) => f.path)); if (d.open) return NX.openFile({ name: NX.fs.base(d.open), path: d.open });
         const t = S && S.texts.find((x) => x.id === (d.cp || d.go)); if (t && d.go) return NX.open("browser", { url: t.text }); if (t) navigator.clipboard.writeText(t.text).then(() => NX.toast("Copied."), () => NX.toast("It couldn't be copied."));
       });
-      const old = win.onclose; win.onclose = (...a) => { dead = true; clearTimeout(timer); if (NX.native) NX.api("POST", "/share/stop").catch(() => {}); return old && old.apply(win, a); };
+      // what a slide show is on goes to the phone: the number, the notes and what comes next
+      let show = null; const sendSlide = () => { if (S && S.on && (S.pads || []).length) NX.api("POST", "/share/slide", { slide: show }).catch(() => {}); }, onSlide = (e) => { show = e.detail; sendSlide(); };
+      const news = async () => { if (dead || !NX.native) return; try { S = await NX.api("GET", "/share"); draw(); if (show) sendSlide(); } catch (e) { /* the next look asks again */ } };
+      document.addEventListener("nx:phone", news); document.addEventListener("nx:slide", onSlide);
+      // closing it ends the phone's touchpad, so that asks first
+      win.mayClose = async () => !(S && S.on && (S.pads || []).length) || !!(await NX.ask(body, { title: "Close Phone Share?", text: "Your phone stops being the touchpad and keyboard.", ok: "Close", cancel: "Keep it open" }));
+      const old = win.onclose; win.onclose = (...a) => { dead = true; clearTimeout(timer); document.removeEventListener("nx:phone", news); document.removeEventListener("nx:slide", onSlide); if (NX.native) NX.api("POST", "/share/stop").catch(() => {}); return old && old.apply(win, a); };
       win.share = { add: (L) => give([...paths, ...L]), state: () => S, start }; start();
     } };
 

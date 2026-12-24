@@ -8,7 +8,7 @@ const fs = require("fs"), net = require("net"), path = require("path"), os = req
 const cookieOf = (b, num) => { let i = 0, any = null; const take = () => { const n = b.readUInt16BE(i); const v = b.subarray(i + 2, i + 2 + n); i += 2 + n; return v; };
   try { while (i < b.length) { i += 2; take(); const d = take().toString(), name = take().toString(), data = take(); if (name === "MIT-MAGIC-COOKIE-1") { if (d === num) return data; any = any || data; } } } catch (e) { /* cut short */ } return any; };
 module.exports = function xlink({ onWindows, onMove }) {
-  const num = (/:(\d+)/.exec(process.env.DISPLAY || "") || [])[1]; let sock = null, root = 0, shapeOp = 0, buf = Buffer.alloc(0), ready = false, waiting = [], tries = 0;
+  const num = (/:(\d+)/.exec(process.env.DISPLAY || "") || [])[1]; let sock = null, root = 0, shapeOp = 0, testOp = 0, buf = Buffer.alloc(0), ready = false, waiting = [], tries = 0;
   const watched = new Map(), frames = new Map(), pad = (b) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
   const fail = () => { ready = false; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
   // events this link wants: 0x400000 (the window list lives in the root window's properties), 0x20000 (a window moved)
@@ -22,7 +22,7 @@ module.exports = function xlink({ onWindows, onMove }) {
     if (!ready) {
       if (buf.length < 8) return; const n = 8 + buf.readUInt16LE(6) * 4; if (buf.length < n) return; if (buf[0] !== 1) return fail();
       const v = buf.readUInt16LE(24), formats = buf[29]; root = buf.readUInt32LE(40 + v + ((4 - (v % 4)) % 4) + formats * 8); buf = buf.subarray(n); ready = true; tries = 0; want(root, 0x400000);
-      { const n = Buffer.from("SHAPE"), r = Buffer.alloc(8); r[0] = 98; r.writeUInt16LE(4, 2); r.writeUInt16LE(5, 4); ask(Buffer.concat([r, pad(n)]), (m) => { shapeOp = m[8] ? m[9] : 0; }); }
+      { const n = Buffer.from("SHAPE"), r = Buffer.alloc(8); r[0] = 98; r.writeUInt16LE(4, 2); r.writeUInt16LE(5, 4); ask(Buffer.concat([r, pad(n)]), (m) => { shapeOp = m[8] ? m[9] : 0; }); const n2 = Buffer.from("XTEST"), r2 = Buffer.from(r); ask(Buffer.concat([r2, pad(n2)]), (m) => { testOp = m[8] ? m[9] : 0; }); }
     }
     while (buf.length >= 32) {
       const k = buf[0] & 127, n = k === 1 ? 32 + buf.readUInt32LE(4) * 4 : 32; if (buf.length < n) return; const m = buf.subarray(0, n); buf = buf.subarray(n);
@@ -52,6 +52,9 @@ module.exports = function xlink({ onWindows, onMove }) {
     shape: (id, rects) => { if (!ready || !shapeOp) return false; let r; if (!rects) { r = Buffer.alloc(20); r[1] = 2; r.writeUInt32LE(id, 8); } else { r = Buffer.alloc(16 + rects.length * 8); r[1] = 1; r.writeUInt32LE(id, 8); rects.forEach((q, i) => { const o = 16 + i * 8, c = (v) => Math.max(-32000, Math.min(32000, Math.round(v))); r.writeInt16LE(c(q[0]), o); r.writeInt16LE(c(q[1]), o + 2); r.writeUInt16LE(Math.max(0, c(q[2])), o + 4); r.writeUInt16LE(Math.max(0, c(q[3])), o + 6); }); } r[0] = shapeOp; r.writeUInt16LE(r.length / 4, 2); sock.write(r); return true; },
     // where the pointer is, the left button, Alt and the Nebulux key (null when the link isn't there)
     pointer: () => { const r = Buffer.alloc(8); r[0] = 38; r.writeUInt16LE(2, 2); r.writeUInt32LE(root, 4); return ask(r, (m) => { const k = m.readUInt16LE(24); return { x: m.readInt16LE(16), y: m.readInt16LE(18), down: !!(k & 0x100), alt: !!(k & 8), neb: !!(k & 0x40) }; }); },
+    // the pointer moves this far, or one of its buttons goes down or up (4 to 7: the wheel); false when that isn't there
+    nudge: (x, y) => { if (!ready || !testOp) return false; const r = Buffer.alloc(36); r[0] = testOp; r[1] = 2; r.writeUInt16LE(9, 2); r[4] = 6; r[5] = 1; r.writeInt16LE(x, 24); r.writeInt16LE(y, 26); sock.write(r); return true; },
+    button: (n, down) => { if (!ready || !testOp) return false; const r = Buffer.alloc(36); r[0] = testOp; r[1] = 2; r.writeUInt16LE(9, 2); r[4] = down ? 4 : 5; r[5] = n; sock.write(r); return true; },
     // how many keys are held down right now
     held: () => { const r = Buffer.alloc(4); r[0] = 44; r.writeUInt16LE(1, 2); return ask(r, (m) => { let n = 0; for (let i = 8; i < 40; i++) for (let b = m[i]; b; b &= b - 1) n++; return n; }); },
     // tell when this window is moved: the window manager moves the frame it put around it, so that's the one to look at
