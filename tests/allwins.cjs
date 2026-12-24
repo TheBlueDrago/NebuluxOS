@@ -15,7 +15,7 @@ const W = +process.argv[2] || 1366, H = +process.argv[3] || 768; let failed = 0;
   await p.goto("http://127.0.0.1:7777/?fast", { waitUntil: "load" }); await wait(500);
   const api = (m, u, body) => p.evaluate((m, u, body) => NX.api(m, u, body), m, u, body), until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < (ms || 5000)) { if (await f()) return true; await wait(80); } return false; };
   const shot = (n) => p.screenshot({ path: path.join(__dirname, "shots", "all-" + n + "-" + W + ".png") }), log = async (clear) => (await api("POST", "/fake/windows", { clear: clear !== false })).log;
-  await api("POST", "/fake/reset"); await api("POST", "/fake/windows", { windows: [], alt: false, clear: true }); await require("./setup.cjs")(p, "Ada", "nebula1"); await wait(1500);
+  await api("POST", "/fake/reset"); await api("POST", "/fake/tv", { on: false }).catch(() => {}); /* (a TV left from the last time keeps messages quiet) */ await api("POST", "/fake/windows", { windows: [], alt: false, clear: true }); await require("./setup.cjs")(p, "Ada", "nebula1"); await wait(1500);
   const set = async (L, active) => { await api("POST", "/fake/windows", { windows: L, event: { windows: 1, active: active || 0 } }); await until(() => p.evaluate((n) => NX.xwins.length === n, L.length)); await wait(150); };
   const A = { id: 101, title: "Cats - Google Chrome", app: "google", hidden: false }, B = { id: 102, title: "Star Game", app: "xw-star", hidden: false };
   await p.evaluate(() => { NX.open("notepad"); NX.open("calculator"); }); await wait(500);
