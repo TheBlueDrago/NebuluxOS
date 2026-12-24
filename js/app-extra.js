@@ -108,9 +108,9 @@
       body.querySelector(".c-hbtn").onclick = () => { hist.hidden = !hist.hidden; if (!hist.hidden) histDraw(); };
       const key = (e) => {
         if (!win.el.classList.contains("active") || /input|textarea/i.test((document.activeElement || {}).tagName)) return;
-        if ((e.ctrlKey || e.metaKey) && /^c$/i.test(e.key)) { e.preventDefault(); navigator.clipboard && navigator.clipboard.writeText(cur).catch(() => {}); if (NX.clip) NX.clip.add(cur); NX.toast("Copied " + cur + "."); return; }
+        if ((NX.ctrl(e)) && /^c$/i.test(e.key)) { e.preventDefault(); navigator.clipboard && navigator.clipboard.writeText(cur).catch(() => {}); if (NX.clip) NX.clip.add(cur); NX.toast("Copied " + cur + "."); return; }
         // Ctrl + V: a number you copied goes in (commas and spaces are ignored), like Windows' Calculator
-        if ((e.ctrlKey || e.metaKey) && /^v$/i.test(e.key)) {
+        if ((NX.ctrl(e)) && /^v$/i.test(e.key)) {
           e.preventDefault();
           const use = (t) => { const v = String(t || "").trim().replace(/[,\s]/g, ""); if (!/^-?(\d+\.?\d*|\.\d+)$/.test(v)) { NX.toast("Copy a number first, then paste it here."); return; } press("c"); for (const ch of v.replace(/^-/, "")) press(ch); if (v.startsWith("-")) press("neg"); };
           const last = () => { const L = NX.clip && NX.clip.list ? NX.clip.list() : []; return L.length ? L[0].t : ""; };

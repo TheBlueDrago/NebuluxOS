@@ -255,6 +255,8 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   NX.setData = (k, v) => { if (NX.me) setPart(NX.me.id, k, v); };
   // 5.1: a locked computer still belongs to the one who locked it: their alarms, timers and reminders go on. fn runs as them
   // (true: the screen is locked); with nobody here it doesn't run
+  // Ctrl + a letter in an app. The Nebulux key (Meta) isn't Ctrl: its shortcuts belong to the desktop (only on a Mac, in the browser, Command is)
+  const MAC = /mac|iphone|ipad/i.test(navigator.platform || ""); NX.ctrl = (e) => !!e.ctrlKey || (!!e.metaKey && MAC && !NX.native);
   NX.here = (fn) => { if (NX.me) return fn(false); const id = NX.shell && NX.shell.heldBy ? NX.shell.heldBy() : null, u = id ? NX.users().find((x) => x.id === id) : null; if (!u) return undefined; NX.me = u; try { return fn(true); } finally { NX.me = null; } };
   NX.keepFor = (id, k, v) => setPart(id, k, v); // (for an account that isn't signed in right now)
   NX.me = null;

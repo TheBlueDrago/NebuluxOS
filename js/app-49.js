@@ -1200,7 +1200,7 @@
       const pend = () => { if (ptr != null) { up(ptr, "p"); ptr = null; } };
       keys.addEventListener("pointerup", pend); keys.addEventListener("pointercancel", pend); keys.addEventListener("lostpointercapture", pend);
       body.tabIndex = -1;
-      const keyIdx = (e) => { if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("select,input")) return -1; return KEYS.indexOf(e.key.toLowerCase()); };
+      const keyIdx = (e) => { if (NX.ctrl(e) || e.altKey || e.target.closest("select,input")) return -1; return KEYS.indexOf(e.key.toLowerCase()); };
       body.addEventListener("keydown", (e) => { const i = keyIdx(e); if (i < 0) return; e.preventDefault(); if (!e.repeat) down(i, "k"); });
       body.addEventListener("keyup", (e) => { const i = keyIdx(e); if (i >= 0) up(i, "k"); });
       win.onblur = () => { [...held.keys()].forEach((k) => { const [i, f] = k.split(":"); up(+i, f); }); };
@@ -2105,7 +2105,7 @@
         const k = $(".gtw-keys"); k.innerHTML = `<div class="tv-endb" style="justify-content:center"><button class="btn primary" data-a="again">${two ? "New secret word" : daily ? "Play more words" : "Next word"}</button><button class="btn" data-a="home2">Change</button></div>`;
         k.onclick = null; k.querySelector("[data-a=again]").onclick = () => { if (two) pickTwo(); else { const p = NX.guessPick(theme); play(p.word, p.theme, false); } }; k.querySelector("[data-a=home2]").onclick = home;
       };
-      body.addEventListener("keydown", (e) => { if (!$(".gtw-play") || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input")) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); press(e.key); } else if (e.key === "Enter" && over) { e.preventDefault(); $("[data-a=again]").click(); } });
+      body.addEventListener("keydown", (e) => { if (!$(".gtw-play") || NX.ctrl(e) || e.altKey || e.target.closest("input")) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); press(e.key); } else if (e.key === "Enter" && over) { e.preventDefault(); $("[data-a=again]").click(); } });
       win.guess = { home, play, press, hint, pickTwo, state: () => ({ word, theme: wTheme, fuel, over, two, daily, got: [...got], bad: [...bad], show: NX.guessShow(word, got) }) };
       if (opts && opts.daily) { if ((NX.data("guess-daily", {}) || {}).day === dayKey()) home(); else { const p = NX.guessDay(); play(p.word, p.theme, false, true); } }
       else if (opts && opts.theme && (NX.huntThemes[opts.theme] || opts.theme === "Any")) { theme = opts.theme; NX.setData("guess-theme", theme); const p = NX.guessPick(theme); play(p.word, p.theme, false); } else home();

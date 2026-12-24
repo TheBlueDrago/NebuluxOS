@@ -276,7 +276,7 @@
         f.querySelector(".ml-fmt").onclick = (e) => { const b = e.target.closest("button[data-x]"); if (b) fmt(b.dataset.x); };
         f.querySelector("[data-x=size]").onchange = (e) => { if (e.target.value) fmt("size", e.target.value); e.target.value = ""; };
         f.querySelector("[data-x=color]").onchange = (e) => fmt("color", e.target.value);
-        ed.onkeydown = (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); fmt("link"); } if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); f.requestSubmit(); } };
+        ed.onkeydown = (e) => { if ((NX.ctrl(e)) && e.key.toLowerCase() === "k") { e.preventDefault(); fmt("link"); } if ((NX.ctrl(e)) && e.key === "Enter") { e.preventDefault(); f.requestSubmit(); } };
         const sel0 = f.querySelector("select[data-k=acct]"); if (sel0) sel0.onchange = () => { d.acct = sel0.value; later(); };
         f.onclick = async (e) => { const rm = e.target.closest("[data-rm]"), ra = e.target.closest("[data-ra]"), rf = e.target.closest("[data-rf]"), c = e.target.closest("[data-c]");
           if (rm) { const [k, i] = rm.dataset.rm.split("."); d[k].splice(+i, 1); chips(k); later(); return; }
@@ -387,7 +387,7 @@
         else if (k === "filter") { const x = b.getBoundingClientRect(); NX.menu(x.left, x.bottom + 4, [["All", () => { filter = "all"; drawList(); }, filter === "all" ? "check" : ""], ["Unread", () => { filter = "unread"; drawList(); }, filter === "unread" ? "check" : ""], ["Flagged", () => { filter = "flagged"; drawList(); }, filter === "flagged" ? "check" : ""]]); } });
       let qt = 0; qi.oninput = () => { clearTimeout(qt); qt = setTimeout(() => (qi.value.trim() ? search(qi.value) : cur && pickFolder(cur.id, cur.folder)), 400); };
       qi.onkeydown = (e) => { if (e.key === "Enter") { clearTimeout(qt); search(qi.value); } if (e.key === "Escape" && qi.value) { e.stopPropagation(); qi.value = ""; pickFolder(cur.id, cur.folder); } };
-      const keys = (e) => { if (e.target.closest && e.target.closest("input,textarea,select,[contenteditable=true],.ml-cmp")) return; const c = e.ctrlKey || e.metaKey, k = e.key.toLowerCase();
+      const keys = (e) => { if (e.target.closest && e.target.closest("input,textarea,select,[contenteditable=true],.ml-cmp")) return; const c = NX.ctrl(e), k = e.key.toLowerCase();
         if (c && k === "n") { e.preventDefault(); compose(); return; } if (c && k === "e") { e.preventDefault(); qi.focus(); qi.select(); return; } if (e.key === "F5") { e.preventDefault(); if (cur) pickFolder(cur.id, cur.folder, true); return; }
         const U = rowsUids(); if (!U.length || !cur) return; const now = open || [...sel][0], i = U.indexOf(now), x = open ? cache.get(key(cur.id, cur.folder, open)) : null;
         if (e.key === "ArrowDown" || e.key === "ArrowUp" || e.key === "j" || e.key === "k") { e.preventDefault(); const n = U[Math.max(0, Math.min(U.length - 1, i < 0 ? 0 : i + (e.key === "ArrowDown" || e.key === "j" ? 1 : -1)))]; sel.clear(); sel.add(n); anchor = n; drawList(); box.focus({ preventScroll: true }); const r = box.querySelector(`[data-uid="${n}"]`); if (r) r.scrollIntoView({ block: "nearest" }); read(n); return; }

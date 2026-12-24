@@ -364,7 +364,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .fx-item.cutting{opacity:.5}
 .fx-empty{grid-column:1/-1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:60px 20px;color:var(--sub)}
 .fx-status{flex:none;padding:5px 12px;font-size:12px;color:var(--sub);border-top:1px solid var(--line)}
-.win[data-app=files] .win-body,.win[data-app=media] .win-body{container-type:inline-size}
+.win[data-app|=files] .win-body,.win[data-app=media] .win-body{container-type:inline-size}
 @container (max-width:560px){.fx-main{flex-direction:column}.fx-side{width:auto;flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:4px 6px;scrollbar-width:none}.fx-side h4,.fx-none{display:none}.fx-place{flex:none;padding:6px 10px}.fx-place.on::before{display:none}.fx-search{width:110px}.fx-t span{display:none}.mp-side{display:none}}
 
 /* a question box inside a window */

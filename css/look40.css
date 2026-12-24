@@ -3525,7 +3525,7 @@ body>.nx-ask{position:fixed;z-index:5200}body>.nx-ask .nx-ask-card{width:min(460
 .wt-tabs .tx-strip{display:flex;align-items:flex-end;align-self:stretch;min-width:0;flex:0 1 auto;overflow:auto hidden;scrollbar-width:none;gap:0;padding:0 8px;margin-right:-8px}
 .wt-tabs .fx-drop{outline:2px solid var(--accent);outline-offset:-2px;background:color-mix(in srgb,var(--accent) 22%,transparent)}
 .wt-tabs.sorting :is(.fx-tab,.np-tab,.tx-tab){transition:transform .16s}.wt-tabs .moving{z-index:3;transition:none!important}.wt-tabs.sorting .moving:not(.on){background:color-mix(in srgb,var(--txt) 12%,var(--bg))}
-.win.tabbed[data-app=files] .fx-top{background:var(--tabon)}.win.tabbed[data-app=notepad] .np-bar{background:var(--tabon)}
+.win.tabbed[data-app|=files] .fx-top{background:var(--tabon)}.win.tabbed[data-app|=notepad] .np-bar{background:var(--tabon)}
 /* many tabs, or a narrow window: the tabs get narrower, and only the open one keeps its close button */
 .wt-tabs :is(.fx-tab,.np-tab,.tx-tab){overflow:visible}.wt-tabs :is(.fx-tab span,.np-tn span,.tx-tab span){flex:1;min-width:0;overflow:hidden;text-overflow:clip;white-space:nowrap;text-align:left;-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 14px),transparent)}
 .wt-tabs[data-n=many] :is(.fx-tab,.np-tab,.tx-tab):not(.on) :is(.fx-tabx,.np-tx,button:not(.np-tn)){display:none}
@@ -3584,3 +3584,7 @@ body.nx-going #toasts,body.nx-going #nx-leave{display:none}
 @media (max-width:760px),(pointer:coarse){.al-btns .btn{min-height:44px}}
 /* on a phone, messages come up at the top, where they don't cover an app's buttons */
 @media (max-width:760px){#toasts{left:10px;right:10px!important;top:10px;bottom:auto;align-items:stretch}#toasts .toast{max-width:none;box-sizing:border-box;width:100%}body:has(#nx-alarm) #toasts{top:auto;bottom:calc(var(--tb) + 14px)}html.macl #toasts{top:38px}}
+/* 5.1: several windows of one app: a second plate behind its taskbar button, and a tab on its way out of the row */
+.tb-app.many::before{content:"";position:absolute;top:4px;bottom:4px;right:-3px;width:5px;border:1px solid var(--line);border-left:0;border-radius:0 7px 7px 0;background:var(--hover);pointer-events:none}.tb-app.many i{width:14px}.tb-app.many.act i{width:20px}
+.pk-one.on{background:var(--hover)}.pk-many.own{flex-wrap:wrap;max-height:calc(100vh - 90px);overflow-y:auto}.pk-many.own .pk-shot{height:136px}@media (max-width:760px){.pk-many.own .pk-one{width:calc(50% - 4px)}.pk-many.own .pk-shot{height:150px}#tb-peek:has(.pk-many.own){width:calc(100vw - 16px)}}.wt-tabs .moving.leaving{opacity:.35}
+#tab-ghost{position:fixed;left:0;top:0;z-index:9500;display:flex;align-items:center;gap:8px;max-width:240px;height:34px;padding:0 14px;border-radius:9px;background:var(--bg2,var(--bg));border:1px solid var(--line);box-shadow:var(--shadow);font-size:13px;pointer-events:none;white-space:nowrap;overflow:hidden}#tab-ghost button{background:none;border:0;color:inherit;font:inherit;display:flex;align-items:center;gap:8px;padding:0}

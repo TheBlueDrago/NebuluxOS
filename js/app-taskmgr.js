@@ -243,7 +243,7 @@
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { const R = [...box.querySelectorAll(".tm-pr")], i = R.findIndex((x) => x.dataset.k === sel), n = R[Math.max(0, Math.min(R.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))]; if (n) { e.preventDefault(); pick(n.dataset.k); n.scrollIntoView({ block: "nearest" }); } }
         else if (e.key === "Delete" && sel && !endB.disabled) { e.preventDefault(); end(sel); } else if (e.key === "Enter" && sel && tab === "procs" && e.target === box) { e.preventDefault(); goTo(items.get(sel)); }
       });
-      body.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "f") { e.preventDefault(); e.stopPropagation(); qi.focus(); } });
+      body.addEventListener("keydown", (e) => { if ((NX.ctrl(e)) && e.key.toLowerCase() === "f") { e.preventDefault(); e.stopPropagation(); qi.focus(); } });
       qi.oninput = () => { const v = qi.value; if (tab === "perf") { setTab("procs"); qi.value = v; qi.focus(); } q = v.trim().toLowerCase(); draw(); };
       // the arrow keys move between the pages, like other tab lists
       $(".tm-nav").addEventListener("keydown", (e) => { const f = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (!f) return; const i = TABS.findIndex((x) => x[0] === tab), n = TABS[(i + f + TABS.length) % TABS.length][0]; e.preventDefault(); e.stopPropagation(); setTab(n); $(`[data-tab="${n}"]`).focus(); });

@@ -55,10 +55,14 @@
       const stamp = () => { const d = new Date(); put(NX.fmtTime(d) + " " + d.toLocaleDateString(), ...picked()); };
 
       // ---------- tabs: each one is a note Notepad keeps for you, or a text file; they come back next time ----------
-      let tabs = (NX.data("np-tabs", null) || [{ id: 1 }]).filter((x) => x && x.id); if (!tabs.length) tabs = [{ id: 1 }];
-      let ti = Math.max(0, Math.min(+NX.data("np-tab", 0) || 0, tabs.length - 1));
-      const keyOf = (tb) => (tb.id === 1 ? "np-text" : "np-text-" + tb.id), newId = () => Math.max(1, ...tabs.map((x) => x.id)) + 1;
-      const tabsSave = () => { NX.setData("np-tabs", tabs.map((x) => (x.file ? { id: x.id, file: x.file } : { id: x.id }))); NX.setData("np-tab", ti); };
+      // 5.1: a second window keeps its own list ("np-tabs-2"). When it was closed, its notes are in the next Notepad that opens.
+      const WN = +((/-(\d+)$/.exec(win.id) || [0, 1])[1]), KT = WN > 1 ? "np-tabs-" + WN : "np-tabs", KI = WN > 1 ? "np-tab-" + WN : "np-tab";
+      let tabs = (NX.data(KT, null) || (WN > 1 ? [] : [{ id: 1 }])).filter((x) => x && x.id);
+      for (let n = 2; n <= 12; n++) { const k = "np-tabs-" + n, L = n === WN || NX.wins.has("notepad-" + n) ? null : NX.data(k, null); if (!L) continue; NX.setData(k, null); tabs.push(...L.filter((x) => x && x.id && (x.file ? !tabs.some((y) => y.file === x.file) : String(NX.data("np-text-" + x.id, "")).trim()))); }
+      if (!tabs.length) tabs = [{ id: WN > 1 ? Date.now() : 1 }];
+      let ti = Math.max(0, Math.min(+NX.data(KI, 0) || 0, tabs.length - 1));
+      const keyOf = (tb) => (tb.id === 1 ? "np-text" : "np-text-" + tb.id), newId = () => (WN > 1 ? Math.max(Date.now(), ...tabs.map((x) => x.id)) : Math.max(1, ...tabs.map((x) => x.id).filter((x) => x < 1e11))) + 1;
+      const tabsSave = () => { NX.setData(KT, tabs.map((x) => (x.file ? { id: x.id, file: x.file } : { id: x.id }))); NX.setData(KI, ti); };
       const tabName = (tb, k) => { if (tb.file) return NX.fs.base(tb.file); const txt = k === ti ? ta.value : NX.data(keyOf(tb), ""); return (txt.split(NL).find((x) => x.trim()) || "").trim().replace(/^#+\s*/, "").slice(0, 24) || "Untitled"; };
       const title = () => { win.el.querySelector(".wt-name").textContent = file ? NX.fs.base(file) : "Notepad"; saveBtn.hidden = !!file; $(".np-eol").textContent = !file ? "Note" : kind.crlf ? "Windows lines" : "Linux lines"; $(".np-eol").disabled = !file; const en = $(".np-enc"); if (en) { en.textContent = file ? encName(kind.enc) : "UTF-8"; en.disabled = !file; } };
       const ENCS = [["utf8", "UTF-8"], ["utf8bom", "UTF-8 with BOM"], ["utf16le", "UTF-16 LE"], ["utf16be", "UTF-16 BE"], ["ansi", "ANSI"]], encName = (k) => (ENCS.find((x) => x[0] === k) || ENCS[0])[1];

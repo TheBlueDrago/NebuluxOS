@@ -74,7 +74,7 @@
       stage.addEventListener("wheel", (e) => { e.preventDefault(); const r = svg.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, wx = mx / view.z + view.x, wy = my / view.z + view.y; view.z = Math.max(0.25, Math.min(4, view.z * (e.deltaY < 0 ? 1.12 : 1 / 1.12))); view.x = wx - mx / view.z; view.y = wy - my / view.z; paint(); save(); }, { passive: false });
       stage.addEventListener("keydown", (e) => {
         if ((e.key === "Delete" || e.key === "Backspace") && sel != null) { e.preventDefault(); snap(); items.splice(sel, 1); sel = null; paint(); save(); }
-        else if ((e.ctrlKey || e.metaKey) && /^z$/i.test(e.key)) { e.preventDefault(); doUndo(); }
+        else if ((NX.ctrl(e)) && /^z$/i.test(e.key)) { e.preventDefault(); doUndo(); }
         else if (e.key === "Escape") { sel = null; paint(); }
       });
       const doUndo = () => { if (!undo.length) return; items = JSON.parse(undo.pop()); sel = null; paint(); save(); };
@@ -755,9 +755,9 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
       const PAIRS = { "(": ")", "[": "]", "{": "}", '"': '"', "'": "'", "`": "`" };
       ta.addEventListener("keydown", (e) => {
         const v = ta.value, a = ta.selectionStart, b = ta.selectionEnd, put = (txt, ca, cb) => { ta.setRangeText(txt, a, b, "end"); if (ca != null) ta.setSelectionRange(ca, cb == null ? ca : cb); ta.dispatchEvent(new Event("input")); };
-        if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "s") { e.preventDefault(); body.querySelector("[data-a=save]").click(); return; }
-        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") { e.preventDefault(); doRun(); return; }
-        if ((e.ctrlKey || e.metaKey) && e.key === "/") { e.preventDefault(); const ls = v.lastIndexOf("\n", a - 1) + 1, le = v.indexOf("\n", b), end = le < 0 ? v.length : le, lines = v.slice(ls, end).split("\n"), mark = LANG(T().name) === "py" ? "# " : LANG(T().name) === "html" ? null : "// "; if (!mark) return; const all = lines.every((l) => l.trim().startsWith(mark.trim())); const out = lines.map((l) => (all ? l.replace(mark.trim() + " ", "").replace(mark.trim(), "") : mark + l)).join("\n"); ta.setRangeText(out, ls, end, "select"); ta.dispatchEvent(new Event("input")); return; }
+        if ((NX.ctrl(e)) && e.key.toLowerCase() === "s") { e.preventDefault(); body.querySelector("[data-a=save]").click(); return; }
+        if ((NX.ctrl(e)) && e.key === "Enter") { e.preventDefault(); doRun(); return; }
+        if ((NX.ctrl(e)) && e.key === "/") { e.preventDefault(); const ls = v.lastIndexOf("\n", a - 1) + 1, le = v.indexOf("\n", b), end = le < 0 ? v.length : le, lines = v.slice(ls, end).split("\n"), mark = LANG(T().name) === "py" ? "# " : LANG(T().name) === "html" ? null : "// "; if (!mark) return; const all = lines.every((l) => l.trim().startsWith(mark.trim())); const out = lines.map((l) => (all ? l.replace(mark.trim() + " ", "").replace(mark.trim(), "") : mark + l)).join("\n"); ta.setRangeText(out, ls, end, "select"); ta.dispatchEvent(new Event("input")); return; }
         if (e.key === "Tab" && !e.metaKey) { e.preventDefault(); if (a === b && !e.shiftKey) return put("  ", a + 2); const ls = v.lastIndexOf("\n", a - 1) + 1, le = v.indexOf("\n", b), end = le < 0 ? v.length : le; const lines = v.slice(ls, end).split("\n").map((l) => (e.shiftKey ? l.replace(/^ {1,2}/, "") : "  " + l)).join("\n"); ta.setRangeText(lines, ls, end, "select"); ta.dispatchEvent(new Event("input")); return; }
         if (e.key === "Enter") { e.preventDefault(); const ls = v.lastIndexOf("\n", a - 1) + 1, ind = (v.slice(ls, a).match(/^\s*/) || [""])[0], prev = v[a - 1], next = v[a]; const more = /[{[(:]$/.test(v.slice(ls, a).trimEnd()) ? "  " : ""; if (more && PAIRS[prev] === next) return put("\n" + ind + more + "\n" + ind, a + 1 + ind.length + more.length); return put("\n" + ind + more, a + 1 + ind.length + more.length); }
         if (PAIRS[e.key] && !e.ctrlKey && !e.metaKey) { if ((e.key === '"' || e.key === "'" || e.key === "`") && v[a] === e.key && a === b) { e.preventDefault(); ta.setSelectionRange(a + 1, a + 1); return; } e.preventDefault(); const sel = v.slice(a, b); return put(e.key + sel + PAIRS[e.key], a + 1, a + 1 + sel.length); }

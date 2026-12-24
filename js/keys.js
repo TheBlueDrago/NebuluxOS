@@ -47,6 +47,7 @@
     const k = e.key.toLowerCase(), w = active(), T = w && w.tabs;
     if (k === "/" || k === "?") { NX.shortcutsSheet(); }
     else if (k === "w" && !e.shiftKey) { if (!w) return; if (T && T.count() > 1) T.close(); else NX.close(w.id); }
+    else if (k === "n" && w && (w.newWin ? !e.shiftKey : e.shiftKey && NX.multi(w.id))) { if (w.newWin) w.newWin(); else NX.openNew(w.base); } // 5.1: another window (Ctrl + N in File Explorer, Ctrl + Shift + N in Notepad, Terminal...)
     else if ((k === "t" || k === "n") && !e.shiftKey) { if (T) T.add(); else return; }
     else if (k === "t" && e.shiftKey) { if (T && T.reopen) T.reopen(); else return; }
     else if (e.key === "Tab") { if (T && T.count() > 1) T.step(e.shiftKey ? -1 : 1); else return; }

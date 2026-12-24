@@ -13,7 +13,7 @@
   const save = () => { if (!on || !NX.me || !live()) return; const L = windows(), s = JSON.stringify(L); if (s !== last) { last = s; NX.setData(KEY, L); } }, soon = () => { clearTimeout(t); t = setTimeout(save, 700); };
   setInterval(save, 10000); addEventListener("pointerup", soon, true); addEventListener("keyup", soon, true); // (moved, resized, minimized, another folder or page)
   document.addEventListener("nx:winopen", (e) => { const w = NX.wins.get(e.detail); if (w && NX._opts) w.gave = NX._opts; soon(); });
-  const open0 = NX.open; NX.open = (id, o) => { NX._opts = o && typeof o === "object" ? o : null; try { const w = NX.wins.get(id); if (w && o) w.gave = Object.assign({}, w.gave, o); return open0(id, o); } finally { NX._opts = null; } };
+  const open0 = NX.open; NX.open = (id, o) => { NX._opts = o && typeof o === "object" ? o : null; try { const w = NX.winsOf(id)[0] || NX.wins.get(id); if (w && o) w.gave = Object.assign({}, w.gave, o); return open0(id, o); } finally { NX._opts = null; } };
   const close0 = NX.close; NX.close = (id, f) => { const r = close0(id, f); soon(); return r; };
   // signing out, restarting and shutting down: nothing to pick up
   const all0 = NX.closeAll; NX.closeAll = (...a) => { const me = NX.me; const r = all0(...a); clearTimeout(t); last = ""; if (me && NX.me && live()) NX.setData(KEY, []); return r; };

@@ -323,7 +323,7 @@
       const atStart = (b) => { const r = inPage(); if (!r || !r.collapsed) return false; const q = before(b); return !q.toString() && !q.cloneContents().querySelector("img,br"); };
       const KEYMAP = { b: () => run("bold"), i: () => run("italic"), u: () => run("underline"), y: () => go(redo, undo), k: () => link(), e: () => align("center"), r: () => align("right"), j: () => align("justify"), enter: pageBreak, "]": () => bump(1), "[": () => bump(-1), ">": () => bump(1), "<": () => bump(-1), " ": clearLook, "\\": clearLook, ".": () => run("superscript"), ",": () => run("subscript"), 1: () => each((b) => { b.style.lineHeight = 1.17; }), 2: () => each((b) => { b.style.lineHeight = 2.34; }), 5: () => each((b) => { b.style.lineHeight = 1.76; }), "%": () => run("strikeThrough") };
       page.addEventListener("keydown", (e) => {
-        const ctl = e.ctrlKey || e.metaKey, k = e.key.toLowerCase(), yes = (f) => { e.preventDefault(); e.stopPropagation(); f(); };
+        const ctl = NX.ctrl(e), k = e.key.toLowerCase(), yes = (f) => { e.preventDefault(); e.stopPropagation(); f(); };
         if (cur && !ctl) { if (e.key === "Delete" || e.key === "Backspace") return yes(() => dropPic(cur)); pickPic(null); if (e.key === "Escape") return yes(() => {}); }
         if (e.key === "Tab" && !ctl && !e.altKey && !e.metaKey) {
           const c = cell(); if (c) return yes(() => { const tb = c.closest("table"), L = [...tb.querySelectorAll("td,th")].filter((x) => x.closest("table") === tb), i = L.indexOf(c) + (e.shiftKey ? -1 : 1); if (i < 0) return; if (L[i]) { const r = document.createRange(); r.selectNodeContents(L[i]); setR(r); seeCaret(); } else act(() => { const tr = addRow(c, true); into(tr.cells[0]); }); });
@@ -335,7 +335,7 @@
         }
         if (!ctl) return; if (e.altKey) { if (/^[1-4]$/.test(k)) return yes(() => styleTo("h" + k)); if (k === "0") return yes(() => styleTo("p")); return; } if (k === "z") return yes(() => (e.shiftKey ? go(redo, undo) : go(undo, redo))); if (k === "l") return yes(() => (e.shiftKey ? list("ul") : align("left"))); if (k === "v") { plain = e.shiftKey; return; } if (KEYMAP[k]) return yes(KEYMAP[k]);
       });
-      body.addEventListener("keydown", (e) => { if (!(e.ctrlKey || e.metaKey) || e.altKey || e.target.closest(".nx-ask")) return; const k = e.key.toLowerCase(), M = { s: () => (e.shiftKey ? F.saveAs() : F.save()), o: () => F.ask(), n: fresh, p: print, f: () => openFind(), h: () => openFind(true), "=": () => zoom(z + 0.1), "+": () => zoom(z + 0.1), "-": () => zoom(z - 0.1), 0: () => zoom(1) }; if (M[k]) { e.preventDefault(); e.stopPropagation(); M[k](); } });
+      body.addEventListener("keydown", (e) => { if (!(NX.ctrl(e)) || e.altKey || e.target.closest(".nx-ask")) return; const k = e.key.toLowerCase(), M = { s: () => (e.shiftKey ? F.saveAs() : F.save()), o: () => F.ask(), n: fresh, p: print, f: () => openFind(), h: () => openFind(true), "=": () => zoom(z + 0.1), "+": () => zoom(z + 0.1), "-": () => zoom(z - 0.1), 0: () => zoom(1) }; if (M[k]) { e.preventDefault(); e.stopPropagation(); M[k](); } });
       const openLink = (h) => { if (h[0] === "#") { const x = page.querySelector("#" + CSS.escape(h.slice(1))); if (x) { into(x); toSee(x); } return; } if (/^https?:/i.test(h)) NX.open("google", { url: h }); else NX.toast(h.replace(/^\w+:/, "")); };
       page.addEventListener("click", (e) => {
         const i = e.target.closest("img"); if (i) { const r = document.createRange(); r.setStartAfter(i); r.collapse(true); setR(r); pickPic(i); return; }

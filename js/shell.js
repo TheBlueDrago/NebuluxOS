@@ -357,18 +357,20 @@
     if (pc == null) { if (s) s.remove(); return; } if (!s) { s = document.createElement("s"); s.className = "tb-prog"; b.appendChild(s); } s.style.setProperty("--p", tbProg.get(id) + "%");
   };
   function taskbar() {
-    if (!NX.me) return; const p = NX.prefs(), running = [...NX.wins.values()].filter(((w) => !w.desk || !NX.desks || NX.prefs().deskTaskbarAll || w.desk === NX.desks.current())).map((w) => w.id), ids = [...p.pinned.filter((id) => NX.apps[id] && (NX.apps[id].builtIn || p.installed.includes(id))), ...running.filter((id) => !p.pinned.includes(id)), ...[...(NX.nativeRunning || [])].filter((id) => NX.apps[id] && !p.pinned.includes(id) && !running.includes(id))];
+    if (!NX.me) return; const p = NX.prefs(), running = [...NX.wins.values()].filter(((w) => !w.desk || !NX.desks || NX.prefs().deskTaskbarAll || w.desk === NX.desks.current())).map((w) => w.base).filter((x, i, L) => L.indexOf(x) === i), ids = [...p.pinned.filter((id) => NX.apps[id] && (NX.apps[id].builtIn || p.installed.includes(id))), ...running.filter((id) => !p.pinned.includes(id)), ...[...(NX.nativeRunning || [])].filter((id) => NX.apps[id] && !p.pinned.includes(id) && !running.includes(id))];
     const top = ((w) => (w && w.el.classList.contains("active") ? w : null))(NX.topWin()); // the one with the keyboard (after a click on the desktop, none)
-    $("#tb-apps").innerHTML = ids.map((id) => { const w = NX.wins.get(id) || (id === "google" && NX.browserRunning ? { browser: true } : null) || (NX.nativeRunning && NX.nativeRunning.has(id) ? { nat: true } : null); return `<button class="tb-app ${w ? "run" : ""} ${w && (top === w || (w.browser && NX.browserShown) || (w.nat && NX.nativeActive.has(id))) ? "act" : ""}" data-app="${id}" title="${NX.esc(NX.apps[id].name)}" aria-label="${NX.esc(NX.apps[id].name)}">${NX.icon(NX.apps[id].icon || id, 26)}<span class="tb-lbl">${NX.esc((w && w.el && w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : NX.apps[id].name).replace(/ - [^-]+$/, ""))}</span><i></i>${NX.appBadge && NX.appBadge(id) ? `<b class="tb-cnt">${NX.appBadge(id)}</b>` : ""}${tbProg.has(id) ? `<s class="tb-prog" style="--p:${tbProg.get(id)}%"></s>` : ""}</button>`; }).join("");
+    $("#tb-apps").innerHTML = ids.map((id) => { const W = hereOf(id), w = W[0] || (id === "google" && NX.browserRunning ? { browser: true } : null) || (NX.nativeRunning && NX.nativeRunning.has(id) ? { nat: true } : null); return `<button class="tb-app ${w ? "run" : ""} ${W.length > 1 ? "many" : ""} ${w && ((top && top === w) || (w.browser && NX.browserShown) || (w.nat && NX.nativeActive.has(id))) ? "act" : ""}" data-app="${id}" title="${NX.esc(NX.apps[id].name)}" aria-label="${NX.esc(NX.apps[id].name)}${W.length > 1 ? ", " + W.length + " windows" : ""}">${NX.icon(NX.apps[id].icon || id, 26)}<span class="tb-lbl">${NX.esc((w && w.el && w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : NX.apps[id].name).replace(/ - [^-]+$/, ""))}</span><i></i>${NX.appBadge && NX.appBadge(id) ? `<b class="tb-cnt">${NX.appBadge(id)}</b>` : ""}${tbProg.has(id) ? `<s class="tb-prog" style="--p:${tbProg.get(id)}%"></s>` : ""}</button>`; }).join("");
     $("#tb-apps").querySelectorAll(".tb-app").forEach((b) => {
-      b.onclick = () => { const id = b.dataset.app, w = NX.wins.get(id); closeFlyouts(); if (id === "google" && NX.browserOK && NX.browserRunning) { NX.browserToggle(); return; }
-        if (NX.nativeRunning && NX.nativeRunning.has(id)) { NX.nativeToggle(id); return; } if (NX.browserHide) NX.browserHide(); if (!w) NX.open(id); else if (!w.min && w === top && !NX.xfront) NX.minimize(id); else NX.focus(id); };
+      b.onmousedown = (e) => { if (e.button === 1) e.preventDefault(); }; b.onauxclick = (e) => { if (e.button !== 1) return; e.preventDefault(); peekHide(); closeFlyouts(); NX.openNew(b.dataset.app); }; // 5.1: the middle button, or Shift + click, opens another window
+      b.onclick = (e) => { const id = b.dataset.app, W = hereOf(id), w = W[0]; closeFlyouts(); if (e.shiftKey && NX.multi(id)) { peekHide(); NX.openNew(id); return; }
+        if (W.length > 1) { if (NX.browserHide) NX.browserHide(); if (!e.detail) return NX.focus(W[W.length - 1].id); /* (Nebulux + its number: one after another) */ clearTimeout(peekOut); clearTimeout(peekT); const P = $("#tb-peek"); if (P && !P.hidden && P.dataset.by === "click" && P.dataset.of === id) peekHide(); else { peek(b); $("#tb-peek").dataset.by = "click"; } return; } if (id === "google" && NX.browserOK && NX.browserRunning) { NX.browserToggle(); return; }
+        if (NX.nativeRunning && NX.nativeRunning.has(id)) { NX.nativeToggle(id); return; } if (NX.browserHide) NX.browserHide(); if (!w) NX.open(id); else if (!w.min && w === top && !NX.xfront) NX.minimize(w.id); else NX.focus(w.id); };
       b.onpointerenter = (e) => { if (e.pointerType === "mouse") peekSoon(b); };
       b.onpointerleave = () => peekLeave();
-      b.oncontextmenu = (e) => { e.preventDefault(); peekHide(); const id = b.dataset.app, w = NX.wins.get(id); const JK = { notepad: ["text"], photos: ["image"], media: ["video", "audio"], files: null }, FIC = { image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf" };
+      b.oncontextmenu = (e) => { e.preventDefault(); peekHide(); const id = b.dataset.app, W = hereOf(id), w = W[0]; const JK = { notepad: ["text"], photos: ["image"], media: ["video", "audio"], files: null }, FIC = { image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf" };
       const EXT = { write: /\.(docx?|docm|dotx|html?)$/i, sheets: /\.(xlsx|xlsm|csv|tsv)$/i, slides: /\.(pptx|ppsx|potx|slides)$/i }; // the office apps list their own recent files
       const jl = (id in JK || id in EXT) && NX.prefs().showrecent !== false ? NX.data("recent-files", []).filter((f) => (EXT[id] ? EXT[id].test(f.name || "") : !JK[id] || JK[id].includes(f.kind))).slice(0, 5) : [];
-      menu(e.clientX, e.clientY - 10, [...(jl.length ? [["Recent", null], ...jl.map((f) => [f.name, () => NX.openFile(f), FIC[f.kind] || "file"]), ["", null]] : []), [NX.apps[id].name, () => NX.open(id)], ...(NX.apps[id].transient ? [] : [[NX.prefs().pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)]]), ...(w ? [["Close window", () => NX.close(id)], ["End task", () => { NX.close(id); NX.toast((NX.apps[id] && NX.apps[id].name || id) + " was closed."); }, "taskmgr"]] : NX.nativeRunning && NX.nativeRunning.has(id) && NX.nativeClose ? [...(NX.webOpened && NX.webOpened.has(id) && NX.webAppReload ? [["Reload", () => NX.webAppReload(id), "reload"], ...(id !== "google" && (NX.apps[id].url || NX.apps[id].browser) ? [["Open in Google", () => NX.open("google", { url: NX.apps[id].url || NX.apps[id].browser })]] : [])] : []), ["Close window", () => NX.nativeClose(id)], ...(NX.nativeEnd ? [["End task", () => NX.nativeEnd(id), "taskmgr"]] : [])] : [])]); };
+      menu(e.clientX, e.clientY - 10, [...(jl.length ? [["Recent", null], ...jl.map((f) => [f.name, () => NX.openFile(f), FIC[f.kind] || "file"]), ["", null]] : []), [NX.apps[id].name, () => NX.open(id)], ...(NX.multi(id) && w ? [["New window", () => NX.openNew(id), "plus"]] : []), ...(NX.apps[id].transient ? [] : [[NX.prefs().pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)]]), ...(w ? [[W.length > 1 ? "Close all windows" : "Close window", () => W.forEach((x) => NX.close(x.id))], ["End task", () => { W.forEach((x) => NX.close(x.id)); NX.toast((NX.apps[id] && NX.apps[id].name || id) + " was closed."); }, "taskmgr"]] : NX.nativeRunning && NX.nativeRunning.has(id) && NX.nativeClose ? [...(NX.webOpened && NX.webOpened.has(id) && NX.webAppReload ? [["Reload", () => NX.webAppReload(id), "reload"], ...(id !== "google" && (NX.apps[id].url || NX.apps[id].browser) ? [["Open in Google", () => NX.open("google", { url: NX.apps[id].url || NX.apps[id].browser })]] : [])] : []), ["Close window", () => NX.nativeClose(id)], ...(NX.nativeEnd ? [["End task", () => NX.nativeEnd(id), "taskmgr"]] : [])] : [])]); };
       // drag a pinned app sideways to put it somewhere else on the taskbar
       b.onpointerdown = (e) => {
         if (e.button !== 0 || !NX.prefs().pinned.includes(b.dataset.app)) return;
@@ -384,26 +386,40 @@
       };
     });
   }
+  // the windows of an app on this desktop, the front one first
+  function hereOf(id) { return NX.winsOf(id).filter((w) => !w.desk || !NX.desks || NX.prefs().deskTaskbarAll || w.desk === NX.desks.current()); }
   // taskbar previews: hovering an open app shows a small picture of its window, its title and a close button
   let peekT = 0, peekOut = 0;
+  document.addEventListener("pointerdown", (e) => { const P = $("#tb-peek"); if (P && !P.hidden && !(e.target.closest && e.target.closest("#tb-peek, .tb-app"))) peekHide(); }, true);
   function peekSoon(b) { clearTimeout(peekOut); clearTimeout(peekT); peekT = setTimeout(() => peek(b), $("#tb-peek") && !$("#tb-peek").hidden ? 0 : 450); }
   function peekLeave() { clearTimeout(peekT); clearTimeout(peekOut); peekOut = setTimeout(peekHide, 250); }
   function peekHide() { clearTimeout(peekT); const P = $("#tb-peek"); if (P) { P.hidden = true; P.innerHTML = ""; } }
+  function peekPic(w, shot, W, r, k) {
+    if (w.el.querySelector("iframe") || w.min || !r.width) shot.innerHTML = `<div class="pk-ico">${NX.icon(w.app.icon || w.base, 44)}</div>`;
+    else { const c = w.el.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("data-app"); c.removeAttribute("role"); c.classList.add("pk-clone"); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.classList.remove("opening", "closing", "minimized", "offdesk"); Object.assign(c.style, { position: "absolute", left: "0", top: "0", width: r.width + "px", height: r.height + "px", transform: "translateX(" + Math.round((W - r.width * k) / 2) + "px) scale(" + k + ")", transformOrigin: "0 0", pointerEvents: "none", zIndex: 0, margin: 0 }); c.setAttribute("aria-hidden", "true"); c.inert = true; shot.appendChild(c); }
+  }
+  // 5.1: an app with several windows: each with its picture, always in the same order
+  function peekMany(b, id, all, P) {
+    const num = (w) => +((/-(\d+)$/.exec(w.id) || [0, 1])[1]), L = [...all].sort((x, y) => num(x) - num(y)), top = NX.topWin();
+    P.innerHTML = `<div class="pk-many own">${L.map((w) => { const t = NX.esc(w.el.querySelector(".wt-name").textContent); return `<div class="pk-one ${w === top && w.el.classList.contains("active") ? "on" : ""}" data-w="${w.id}"><div class="pk-top">${NX.icon(w.app.icon || id, 16)}<span>${t}</span><button class="pk-x" aria-label="Close ${t}">${NX.icon("close", 12)}</button></div><div class="pk-shot"></div></div>`; }).join("")}</div>`; P.hidden = false;
+    for (const w of L) { const r = w.el.getBoundingClientRect(); const o = P.querySelector(`[data-w="${w.id}"] .pk-shot`), pw = o.clientWidth || 220; peekPic(w, o, pw, r, Math.min(pw / Math.max(1, r.width), (o.clientHeight || 136) / Math.max(1, r.height))); }
+    const place = () => { const br = b.getBoundingClientRect(); P.hidden = false; const pw = P.offsetWidth; P.style.left = Math.round(Math.max(8, Math.min(innerWidth - pw - 8, br.left + br.width / 2 - pw / 2))) + "px"; P.style.bottom = Math.round(innerHeight - br.top + 8) + "px"; };
+    P.onclick = (e) => { const o = e.target.closest(".pk-one"); if (!o) return; if (e.target.closest(".pk-x")) { e.stopPropagation(); NX.close(o.dataset.w); if (!NX.wins.has(o.dataset.w)) o.remove(); if (!P.querySelector(".pk-one")) return peekHide(); b = document.querySelector(`#tb-apps .tb-app[data-app="${id}"]`) || b; place(); return; } peekHide(); if (NX.browserHide) NX.browserHide(); NX.focus(o.dataset.w); };
+    place();
+  }
   function peek(b) {
-    const id = b.dataset.app, w = NX.wins.get(id); if ((!w && !(NX.native && NX.xwins.length)) || !document.body.contains(b)) { peekHide(); return; }
+    const id = b.dataset.app, all = hereOf(id), w = all[0]; if ((!w && !(NX.native && NX.xwins.length)) || !document.body.contains(b)) { peekHide(); return; }
     let P = $("#tb-peek"); if (!P) { P = document.createElement("div"); P.id = "tb-peek"; P.hidden = true; document.body.appendChild(P); } if (!P.onpointerenter) { P.onpointerenter = () => clearTimeout(peekOut); P.onpointerleave = peekLeave; }
-    if (!w) return peekReal(b, id, P);
+    P.dataset.of = id; P.dataset.by = ""; if (!w) return peekReal(b, id, P); if (all.length > 1) return peekMany(b, id, all, P); const id2 = w.id;
     const title = w.el.querySelector(".wt-name").textContent, W = 220, r = w.el.getBoundingClientRect(), k = Math.min(W / Math.max(1, r.width), 140 / Math.max(1, r.height)), H = Math.round(Math.max(60, Math.min(140, r.height * k)));
     P.innerHTML = `<div class="pk-top">${NX.icon(w.app.icon || id, 16)}<span>${NX.esc(title)}</span><button class="pk-x" aria-label="Close ${NX.esc(w.app.name)}">${NX.icon("close", 12)}</button></div><div class="pk-shot" style="height:${H}px"></div>`;
     // a still picture of the window (a copy, so nothing in it runs); web pages show the app's icon instead
-    const shot = P.querySelector(".pk-shot");
-    if (w.el.querySelector("iframe") || w.min || !r.width) shot.innerHTML = `<div class="pk-ico">${NX.icon(w.app.icon || id, 44)}</div>`;
-    else { const c = w.el.cloneNode(true); c.removeAttribute("id"); c.removeAttribute("data-app"); c.removeAttribute("role"); c.classList.add("pk-clone"); c.querySelectorAll("[id]").forEach((x) => x.removeAttribute("id")); c.classList.remove("opening", "closing", "minimized", "offdesk"); Object.assign(c.style, { position: "absolute", left: "0", top: "0", width: r.width + "px", height: r.height + "px", transform: "translateX(" + Math.round((W - r.width * k) / 2) + "px) scale(" + k + ")", transformOrigin: "0 0", pointerEvents: "none", zIndex: 0, margin: 0 }); c.setAttribute("aria-hidden", "true"); c.inert = true; shot.appendChild(c); }
-    const grp = NX.snapGroupOf && NX.snapGroupOf(id);
+    peekPic(w, P.querySelector(".pk-shot"), W, r, k);
+    const grp = NX.snapGroupOf && NX.snapGroupOf(id2);
     if (grp) { const names = grp.ids.map((i) => NX.wins.get(i)).filter(Boolean); P.insertAdjacentHTML("beforeend", `<button class="pk-grp" aria-label="Bring back the snap group: ${NX.esc(names.map((x) => x.app.name).join(", "))}"><span class="pk-gi">${names.map((x) => NX.icon(x.app.icon || x.id, 16)).join("")}</span><span>Snap group</span></button>`);
-      P.querySelector(".pk-grp").onclick = (e) => { e.stopPropagation(); peekHide(); if (NX.browserHide) NX.browserHide(); NX.restoreGroup(id); }; }
-    P.querySelector(".pk-x").onclick = (e) => { e.stopPropagation(); peekHide(); NX.close(id); };
-    P.onclick = () => { peekHide(); if (NX.browserHide) NX.browserHide(); NX.focus(id); };
+      P.querySelector(".pk-grp").onclick = (e) => { e.stopPropagation(); peekHide(); if (NX.browserHide) NX.browserHide(); NX.restoreGroup(id2); }; }
+    P.querySelector(".pk-x").onclick = (e) => { e.stopPropagation(); peekHide(); NX.close(id2); };
+    P.onclick = () => { peekHide(); if (NX.browserHide) NX.browserHide(); NX.focus(id2); };
     const br = b.getBoundingClientRect(); P.hidden = false; const pw = P.offsetWidth;
     P.style.left = Math.round(Math.max(8, Math.min(innerWidth - pw - 8, br.left + br.width / 2 - pw / 2))) + "px"; P.style.bottom = Math.round(innerHeight - br.top + 8) + "px";
   }
@@ -982,7 +998,7 @@
     const swWatch = async (mine) => { while (sw === mine) { let r = null; try { r = await NX.api("GET", "/alt"); } catch (e) { r = null; } if (sw !== mine) return; if (!r || !r.down) { swEnd(); return; } await new Promise((ok) => setTimeout(ok, 45)); } };
     const winKeys = (key) => {
       if (key === "alttab") swKey(1); if (key === "altback") swKey(-1);
-      if (key === "desk") NX.showDesktop(); if (key === "lock") lockKeep(); if (key === "files") NX.open("files");
+      if (key === "desk") NX.showDesktop(); if (key === "lock") lockKeep(); if (key === "files") NX.openNew("files"); // (each time a new window, like people are used to)
       if (key === "shot" && NX.screenshot) NX.screenshot().catch((er) => NX.toast(er.message));
       if (key === "snip" && NX.snipArea) NX.snipArea();
       if (key === "tm") NX.open("taskmgr");

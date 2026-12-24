@@ -110,7 +110,7 @@
       let page = opts.page || "home", q = "", qRaw = ""; // qRaw keeps the spaces you type
       body.classList.add("settings");
       // Ctrl + F or Ctrl + E: straight to "Find a setting"
-      body.addEventListener("keydown", (e) => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && /^[fe]$/i.test(e.key)) { const s = body.querySelector(".s-search input"); if (s) { e.preventDefault(); e.stopPropagation(); s.focus(); s.select(); } return; }
+      body.addEventListener("keydown", (e) => { if ((NX.ctrl(e)) && !e.shiftKey && !e.altKey && /^[fe]$/i.test(e.key)) { const s = body.querySelector(".s-search input"); if (s) { e.preventDefault(); e.stopPropagation(); s.focus(); s.select(); } return; }
         // 5.1: just start typing: it goes into "Find a setting"
         if (e.key.length === 1 && e.key.trim() && !e.ctrlKey && !e.altKey && !e.metaKey && !e.target.closest("input,select,textarea,[contenteditable=true],.nx-ask")) { const s = body.querySelector(".s-search input"); if (s && s.getClientRects().length) { e.preventDefault(); s.focus(); s.setRangeText(e.key, s.value.length, s.value.length, "end"); s.dispatchEvent(new Event("input", { bubbles: true })); } } });
       let drawnPage = null; // 5.0.0: redrawing the same page keeps its scroll place (Apply, Reset, Clear...)

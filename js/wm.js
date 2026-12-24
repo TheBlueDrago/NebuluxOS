@@ -17,7 +17,7 @@
     w.x = clamp(w.x, -w.w + 120, A.w - 120); w.y = clamp(w.y, 0, A.h - 40);
   }
   // minimize and restore glide into and out of the app's taskbar button
-  const toTaskbar = (w) => { const b = document.querySelector(`#tb-apps [data-app="${w.id}"]`), r = w.el.getBoundingClientRect(); if (!b || !r.width) return "translateY(60px) scale(.6)"; const t = b.getBoundingClientRect(); return `translate(${t.left + t.width / 2 - (r.left + r.width / 2)}px, ${t.top + t.height / 2 - (r.top + r.height / 2)}px) scale(.08)`; };
+  const toTaskbar = (w) => { const b = document.querySelector(`#tb-apps [data-app="${w.base}"]`), r = w.el.getBoundingClientRect(); if (!b || !r.width) return "translateY(60px) scale(.6)"; const t = b.getBoundingClientRect(); return `translate(${t.left + t.width / 2 - (r.left + r.width / 2)}px, ${t.top + t.height / 2 - (r.top + r.height / 2)}px) scale(.08)`; };
   const animOK = () => typeof Element.prototype.animate === "function" && !(NX.me && NX.prefs().anim === false) && !matchMedia("(prefers-reduced-motion: reduce)").matches;
   // the keyboard follows the window in front, and the cursor is back where you were when you return to it (js/keyhome.js)
   const keepPlace = (but) => { const a = document.activeElement; if (!a || a === document.body || !a.closest) return; const el = a.closest(".win"); if (!el || el === but) return; if (NX.placeNote) NX.placeNote(); a.blur(); };
@@ -131,7 +131,21 @@
   let hot = null; const cool = () => { if (hot) hot.el.style.cursor = hot.was; hot = null; };
   addEventListener("pointermove", (e) => { if (e.buttons || e.pointerType === "touch") return; const h = edgeAt(e); if (hot && (!h || hot.el !== e.target)) cool(); if (!h) return; if (!hot) hot = { el: e.target, was: e.target.style.cursor }; e.target.style.cursor = EDGE[h[1]] + "-resize"; }, { passive: true, capture: true });
   addEventListener("pointerdown", (e) => { if (e.button !== 0) return; const h = edgeAt(e); if (!h) return; cool(); if (NX.shell) NX.shell.closeFlyouts(); NX.focus(h[0].id); resize(h[0], h[1], e); }, true);
+  // 5.1: several windows of one app, for the apps made for it (File Explorer, Notepad, Terminal, Calculator, Photos,
+  // PDF): the second window of "files" is "files-2". Its app entry is made when it's needed, and lists of apps never show it.
+  NX.baseApp = (id) => (NX.apps[id] && NX.apps[id].base) || id;
+  NX.winsOf = (id) => [...wins.values()].filter((w) => w.base === id).sort((a, b) => (+b.el.style.zIndex) - (+a.el.style.zIndex)); // the front one first
+  const MULTI = new Set(["files", "notepad", "terminal", "calculator", "photos", "pdf"]); NX.multi = (id) => MULTI.has(NX.baseApp(id));
+  let fresh = false;
+  NX.openNew = (id, opts) => {
+    const base = NX.baseApp(id), app = NX.apps[base]; if (!app || !NX.multi(base) || !NX.winsOf(base).length) return NX.open(base, opts);
+    let key = base, n = 1; while (wins.has(key)) key = base + "-" + ++n;
+    if (n > 12) { NX.toast("That's as many " + app.name + " windows as fit. Close one first."); return null; }
+    if (key !== base && !NX.apps[key]) Object.defineProperty(NX.apps, key, { value: Object.assign(Object.create(app), { base, icon: app.icon || base }), enumerable: false, configurable: true });
+    fresh = true; try { return NX.open(key, opts); } finally { fresh = false; }
+  };
   NX.open = (id, opts) => {
+    if (!fresh && !wins.has(id) && /-\d+$/.test(id) && !Object.keys(NX.apps).includes(id)) id = id.replace(/-\d+$/, ""); // (a second window that isn't open any more)
     const app = NX.apps[id]; if (!app) return null;
     if (app.winprog && NX.openWinprog) { NX.openWinprog(id); NX.shell && NX.shell.recent(id); return null; }
     if (app.transient) { if (app.again) app.again(); else NX.nativeShow && NX.nativeShow(id); return null; } // a window of no known app: bring it forward
@@ -145,6 +159,7 @@
     if (NX.browserOK && (app.url || app.browser)) { NX.browserOpen((opts && opts.url) || (opts && opts.q && "https://www.google.com/search?q=" + encodeURIComponent(opts.q)) || app.url || app.browser, !!app.webapp && !(opts && (opts.url || opts.q))); NX.shell && NX.shell.recent(id); return null; }
     if (NX.browserHide) NX.browserHide();
     if (app.url && !NX.webFrames) { if (NX.netOK && !NX.netOK()) { NX.toast(app.name + " needs the internet. " + NX.netWhy()); return null; } window.open(app.url, "_blank", "noopener"); NX.shell && NX.shell.recent(id); return null; }
+    if (!fresh && !app.base) { const f = NX.winsOf(id)[0]; if (f) id = f.id; } fresh = false; // (with several windows: the one used last)
     if (wins.has(id)) { NX.focus(id); const w = wins.get(id); if (opts && w.onopts) w.onopts(opts); return w; }
     desk = desk || document.getElementById("windows");
     const A = area(), small = A.w < 700;
@@ -152,7 +167,7 @@
     el.innerHTML = `<div class="titlebar"><span class="wt-ico">${NX.icon(app.icon || id, 16)}</span><span class="wt-name">${NX.esc(app.name)}</span><span class="wt-btns"><button class="wb wb-min" title="Minimize" aria-label="Minimize">${NX.icon("min", 16)}</button><button class="wb wb-max" title="Maximize" aria-label="Maximize">${NX.icon("max", 16)}</button><button class="wb wb-close" title="Close" aria-label="Close">${NX.icon("close", 16)}</button></span></div><div class="win-body"></div>` +
       ["n", "s", "e", "w", "ne", "nw", "se", "sw"].map((d) => `<div class="rz rz-${d}" data-d="${d}"></div>`).join("");
     desk.appendChild(el);
-    const n = wins.size, w = { id, el, app, min: false, max: small, minW: Math.min(app.minW || 360, A.w), minH: Math.min(app.minH || 260, A.h),
+    const n = wins.size, w = { id, base: app.base || id, el, app, min: false, max: small, minW: Math.min(app.minW || 360, A.w), minH: Math.min(app.minH || 260, A.h),
       w: Math.min(app.w || 900, A.w - 40), h: Math.min(app.h || 600, A.h - 40), x: 0, y: 0 };
     // 5.1: what an app listens to and repeats through these two ends when its window closes, so closed windows leave the memory
     w.offs = []; w.on = (t, ev, f, o) => { t.addEventListener(ev, f, o); w.offs.push(() => t.removeEventListener(ev, f, o)); }; w.every = (ms, f) => { const i = setInterval(f, ms); w.offs.push(() => clearInterval(i)); return i; };
@@ -186,16 +201,20 @@
       const mo = new MutationObserver(many), ro = new ResizeObserver(many); mo.observe(s, { childList: true, subtree: true }); ro.observe(tb); w.offs.push(() => { mo.disconnect(); ro.disconnect(); }); setTimeout(many, 0);
       s.addEventListener("pointerdown", (e) => {
         const t = e.target.closest(sel), L = [...s.querySelectorAll(sel)], from = L.indexOf(t); if (from < 0 || e.button !== 0 || L.length < 2) return;
-        const sx = e.clientX, Q = L.map((x) => x.getBoundingClientRect()), mid = (r) => r.left + r.width / 2; let to = from, on = false;
+        const sx = e.clientX, Q = L.map((x) => x.getBoundingClientRect()), mid = (r) => r.left + r.width / 2; let to = from, on = false, ghost = null;
+        const out = (ev) => { const r = tb.getBoundingClientRect(); return !!w.tabOut && (ev.clientY < r.top - 34 || ev.clientY > r.bottom + 34 || ev.clientX < r.left - 34 || ev.clientX > r.right + 34); }; // (far enough from the title bar: it becomes its own window)
         const mv = (ev) => {
-          let dx = ev.clientX - sx; if (!on && Math.abs(dx) < 6) return; if (!on) { on = true; t.classList.add("moving"); s.classList.add("sorting"); }
+          let dx = ev.clientX - sx; if (!on && Math.abs(dx) < 6 && !out(ev)) return; if (!on) { on = true; t.classList.add("moving"); s.classList.add("sorting"); }
+          const o = out(ev); t.classList.toggle("leaving", o); if (o) { to = from; t.style.transform = ""; L.forEach((x) => (x.style.transform = "")); if (!ghost) { ghost = document.createElement("div"); ghost.id = "tab-ghost"; ghost.innerHTML = t.innerHTML; ghost.querySelectorAll("button.fx-tabx,button.np-tx,button.tx-x,[data-tabx]").forEach((x) => x.remove()); document.body.appendChild(ghost); } ghost.style.transform = "translate(" + (ev.clientX - 40) + "px," + (ev.clientY - 16) + "px)"; return; }
+          if (ghost) { ghost.remove(); ghost = null; }
           dx = clamp(dx, Q[0].left - Q[from].left, Q[L.length - 1].right - Q[from].right); t.style.transform = "translateX(" + dx + "px)"; to = from; const by = Q[from].width;
           L.forEach((x, i) => { if (x === t) return; const d = i > from && Q[from].right + dx > mid(Q[i]) ? 1 : i < from && Q[from].left + dx < mid(Q[i]) ? -1 : 0; to += d; x.style.transform = d ? "translateX(" + -d * by + "px)" : ""; });
         };
         const up = (ev) => {
           removeEventListener("pointermove", mv); removeEventListener("pointerup", up); removeEventListener("pointercancel", up); if (!on) return;
-          s.classList.remove("sorting"); t.classList.remove("moving"); for (const x of L) x.style.transform = "";
+          if (ghost) ghost.remove(); const o = ev.type === "pointerup" && out(ev); s.classList.remove("sorting"); t.classList.remove("moving", "leaving"); for (const x of L) x.style.transform = "";
           const no = (c) => { c.stopPropagation(); c.preventDefault(); }; addEventListener("click", no, { capture: true, once: true }); setTimeout(() => removeEventListener("click", no, true), 0); // letting go isn't a click
+          if (o) { const n = w.tabOut(from); Promise.resolve(n).then((v) => { if (!v || !v.el || v.max) return; v.x = Math.round(ev.clientX - desk.getBoundingClientRect().left - Math.min(160, v.w / 3)); v.y = Math.round(ev.clientY - desk.getBoundingClientRect().top - 18); fit(v); place(v); }); return; }
           if (to !== from && ev.type === "pointerup" && move) move(from, to);
         };
         addEventListener("pointermove", mv); addEventListener("pointerup", up); addEventListener("pointercancel", up);
@@ -246,7 +265,7 @@
     // resize
     el.querySelectorAll(".rz").forEach((h) => h.addEventListener("pointerdown", (e) => resize(w, h.dataset.d, e)));
     try { if (app.open) app.open(el.querySelector(".win-body"), w, opts || {}); else NX.webView(el.querySelector(".win-body"), w, Object.assign({ url: app.url }, opts || {})); } catch (e) { console.error(e); el.querySelector(".win-body").innerHTML = `<div class="app-error">${NX.esc(app.name)} couldn't start: ${NX.esc(e.message)}${id !== "feedback" && NX.apps.feedback ? `<br><button class="btn sm" data-fbk>Tell us about it</button>` : ""}</div>`; const fb = el.querySelector("[data-fbk]"); if (fb) fb.onclick = () => NX.open("feedback", { area: "Apps", title: app.name + " doesn't start", text: app.name + " showed: " + String(e && e.message || e).slice(0, 300) }); }
-    NX.shell && NX.shell.recent(id); NX.shell && NX.shell.taskbar();
+    NX.shell && NX.shell.recent(w.base); NX.shell && NX.shell.taskbar();
     document.dispatchEvent(new CustomEvent("nx:winopen", { detail: id }));
     return w;
   };

@@ -424,7 +424,7 @@
       body.tabIndex = 0;
       body.addEventListener("keydown", (e) => {
         if (e.key === "Escape" && slideT) { e.stopPropagation(); slideStop(); return; } const slider = e.target.type === "range"; if (/input|textarea/i.test(e.target.tagName) && !slider) return;
-        const G = body.classList.contains("ph-g"), k = e.key, c = e.ctrlKey || e.metaKey, go = (f) => { e.preventDefault(); e.stopPropagation(); f(); }, press = (n) => go(() => $("[data-p=" + n + "]").click());
+        const G = body.classList.contains("ph-g"), k = e.key, c = NX.ctrl(e), go = (f) => { e.preventDefault(); e.stopPropagation(); f(); }, press = (n) => go(() => $("[data-p=" + n + "]").click());
         if (k === "F5") return press("slide");
         if (G) {
           if (c && /^a$/i.test(k)) return go(() => { shown.forEach((x) => sel.add(x.path)); picking = true; selDraw(); }); if (k === "Escape" && (picking || sel.size)) return go(() => selEnd()); if (k === "Delete" && sel.size) return go(async () => { if (await trash(picked())) { selEnd(true); gallery(true); } }); if (c && /^f$/i.test(k)) return go(() => sb.focus());
