@@ -1,5 +1,5 @@
 // Family (4.9.9): websites while a child's account is signed in.
-// - The rules (SafeSearch on Google, Bing and DuckDuckGo, YouTube's Restricted Mode, grown-up sites, sites a grown-up
+// - The rules (SafeSearch on Google and Bing, YouTube's Restricted Mode, grown-up sites, sites a grown-up
 //   blocked) go to the web windows' add-on in Nebulux OS's own browser, and to a small add-on that app windows and the
 //   Google window load while it's on.
 // - On the 4.9.9 USB the whole computer also looks up websites through a family-safe address book (Cloudflare for
@@ -20,8 +20,9 @@ function rules({ yt, block }) {
   add(20, redirect("safe", "active"), { regexFilter: "^https?://(www\\.)?google\\.[a-z.]{2,8}/search\\?", resourceTypes: FRAMES });
   add(30, { type: "allow" }, { regexFilter: "^https?://(www\\.)?bing\\.com/(images/|videos/)?search\\?(.*&)?adlt=strict", resourceTypes: FRAMES });
   add(20, redirect("adlt", "strict"), { regexFilter: "^https?://(www\\.)?bing\\.com/(images/|videos/)?search\\?", resourceTypes: FRAMES });
-  add(30, { type: "allow" }, { regexFilter: "^https?://(html\\.)?duckduckgo\\.com/.*[?&]kp=1", resourceTypes: FRAMES });
-  add(20, redirect("kp", "1"), { regexFilter: "^https?://(html\\.)?duckduckgo\\.com/(html/?)?\\?(.*&)?q=", resourceTypes: FRAMES });
+  // Nebulux OS searches with Google, so the search site the browser engine came with doesn't open for a child at all
+  // (owner 2026-12-23: no DuckDuckGo in Nebulux OS). Its subdomains are covered too.
+  add(40, { type: "redirect", redirect: { url: BLOCKED } }, { requestDomains: ["duckduckgo.com"], resourceTypes: FRAMES });
   // grown-up sites
   // six words to a rule: the browser refuses a longer one (its 2 KB limit for a compiled pattern), and one refused rule
   // would stop the whole set going in. The word only counts in the site name, never in the rest of the address.

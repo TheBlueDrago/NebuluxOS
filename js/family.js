@@ -3,7 +3,7 @@
 //   computer locks, and the sign-in screen says so; a grown-up can type their password there to give more time.
 // - Apps: a grown-up picks apps a child can't open (Terminal and Windows programs are off at first), and new apps from
 //   the Store need a grown-up's OK.
-// - Websites: SafeSearch on Google, Bing and DuckDuckGo, YouTube's Restricted Mode, grown-up sites blocked, plus sites a
+// - Websites: SafeSearch on Google and Bing, YouTube's Restricted Mode, grown-up sites blocked, plus sites a
 //   grown-up picks; on the 4.9.9 USB the whole computer also uses a family-safe address book while a child is signed in.
 // - Activity: how long the child used the computer and each app, for the last 7 days.
 // Kept on this computer only: "family-rules" { kidId: rules }, "family-used" { kidId: { day, secs, until, warned } }
@@ -211,7 +211,7 @@
             <section class="famy-box"><h2>Apps</h2><p class="famy-sub">Turn off the apps ${esc(k.name)} can't open. Terminal starts off, because it can change the whole computer.</p><input class="famy-find" type="search" placeholder="Find an app" aria-label="Find an app">
               <div class="famy-apps">${list.map(([id, a]) => `<div class="famy-app" data-name="${esc(a.name.toLowerCase())}">${NX.icon(a.icon || id, 22)}<b>${esc(a.name)}</b><span class="famy-sp"></span>${tog("app:" + id, !r.apps.includes(id), a.name)}</div>`).join("")}</div></section>`;
         } else if (tab === "web") {
-          html = `<section class="famy-box"><div class="famy-line"><div><h2>Block grown-up websites</h2><p class="famy-sub">Searches on Google, Bing and DuckDuckGo stay safe, and grown-up websites don't open. The Nebulux OS 4.9.9 USB also filters every app on the computer.</p></div>${tog("web", r.web, "Block grown-up websites")}</div>
+          html = `<section class="famy-box"><div class="famy-line"><div><h2>Block grown-up websites</h2><p class="famy-sub">Searches on Google and Bing stay safe, and grown-up websites don't open. The Nebulux OS 4.9.9 USB also filters every app on the computer.</p></div>${tog("web", r.web, "Block grown-up websites")}</div>
               <div class="famy-line"><div><h2>YouTube Restricted Mode</h2><p class="famy-sub">Hides videos that may be for grown-ups.</p></div>${tog("yt", r.yt, "YouTube Restricted Mode")}</div></section>
             <section class="famy-box"><h2>Blocked websites</h2><p class="famy-sub">These never open for ${esc(k.name)}, in any app.</p>
               <form class="famy-row famy-addsite"><input name="s" placeholder="example.com" aria-label="Website to block" maxlength="120" spellcheck="false"><button class="btn primary" type="submit">Block</button></form>
