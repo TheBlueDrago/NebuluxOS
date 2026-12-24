@@ -116,6 +116,8 @@ boot() { # BIOS or UEFI
   for _ in $(seq 1 20); do grep -aq "NEBULUX-DIAG cleanrec=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   KR=$(grep -ao "NEBULUX-DIAG keyrep=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$KR" in ok) echo "ok   ($MODE): Keyboard repeat delay and rate change on the real keyboard" ;; *) echo "note ($MODE): Keyboard repeat didn't change (${KR:-no answer})" ;; esac
+  WA=$(grep -ao "NEBULUX-DIAG wakealarm=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
+  case "$WA" in ok) echo "ok   ($MODE): an alarm sets the computer's own clock to wake it up, and takes it back";; no-clock) echo "ok   ($MODE): (this virtual computer has no clock that can wake it up)";; *) echo "FAIL ($MODE): an alarm can't set the computer to wake up (${WA:-nothing})"; FAILS=$((FAILS+1));; esac
   CR=$(grep -ao "NEBULUX-DIAG cleanrec=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   case "$CR" in ok-*) echo "ok   ($MODE): Cleanup recommendations look through the folders ($CR)" ;; *) echo "note ($MODE): Cleanup recommendations didn't answer (${CR:-no answer})" ;; esac
   for _ in $(seq 1 20); do grep -aq "NEBULUX-DIAG appimage=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done

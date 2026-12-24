@@ -902,8 +902,16 @@ NX.noteIcon = (text) => {
     o.querySelectorAll("[data-as]").forEach((b) => winPic(NX.wins.get(b.dataset.as), b.querySelector(".as-face")));
     o.querySelectorAll("[data-as]").forEach((b) => (b.onclick = (ev) => { ev.stopPropagation(); const oid = b.dataset.as; close(); NX.snapRect(oid, side === "left" ? .5 : 0, 0, .5, 1); const w2 = NX.wins.get(oid); if (w2) w2.snap = side === "left" ? "right" : "left"; }));
     o.addEventListener("pointerdown", (ev) => { if (ev.target === o) close(); });
+    // 5.1: with the keyboard: the first one is picked, the arrows go on, Enter fills the half with it. Esc, or just typing on, goes back to your window
+    const back = () => { close(); const w = NX.wins.get(id); if (w && NX.placeBack) NX.placeBack(w); }, L = [...o.querySelectorAll(".as-card")];
+    o.addEventListener("keydown", (ev) => {
+      if (ev.metaKey || ev.ctrlKey || ev.altKey || /^(Control|Shift|Alt|Meta|OS|Enter| )$/.test(ev.key)) return;
+      const i = L.indexOf(document.activeElement), cols = L.filter((x) => Math.abs(x.offsetTop - L[0].offsetTop) < 4).length || 1, to = { ArrowRight: i + 1, ArrowLeft: i - 1, ArrowDown: i + cols, ArrowUp: i - cols, Tab: ev.shiftKey ? i - 1 : i + 1 }[ev.key];
+      if (to === undefined) return back(); ev.preventDefault(); ev.stopPropagation(); const b = L[ev.key === "Tab" ? (to + L.length) % L.length : to]; if (b) { b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest" }); }
+    });
+    L[0].focus({ preventScroll: true });
   });
-  addEventListener("keydown", (e) => { if (e.key === "Escape") close(); }, true);
+  addEventListener("keydown", (e) => { const o = document.getElementById("nx-assist"); if (!o || o.classList.contains("out")) return; if (e.key === "Escape" && !o.contains(document.activeElement)) close(); if (e.metaKey && /^(ArrowUp|ArrowDown|[a-z])$/i.test(e.key)) close(); }, true); // (another shortcut: it's not needed any more)
   document.addEventListener("pointerdown", (e) => { if (!e.target.closest || !e.target.closest("#nx-assist")) close(); }, true);
 })();
 

@@ -70,6 +70,14 @@
   { const W = document.getElementById("windows"); let t = 0; if (W) new MutationObserver((L) => { for (const m of L) if (m.target === W) for (const n of m.addedNodes) if (n.classList && n.classList.contains("win")) settle(n); if (document.activeElement === document.body && !t) t = setTimeout(() => { t = 0; home(); }, 0); }).observe(W, { childList: true, subtree: true }); }
   addEventListener("nx:key", note, true); document.addEventListener("nx:signin", () => { setTimeout(home, 60); setTimeout(home, 450); });
 
+  // apps where you look something up: just start typing, it goes into their search box (Settings does this itself)
+  const FINDS = { store: ".st-search input", weather: ".wa-in input", contacts: ".cts-q input", maps: ".mp-find input", radio: ".rd-find input", recipes: ".rc-find input", podcasts: ".pc-find input", elements: ".ptb-find input", atlas: ".atl-find input", space: ".sp-find input", photos: ".ph-sb input", sysinfo: ".tls-q", eventvwr: ".ev-find input", taskmgr: ".tm-q" };
+  addEventListener("keydown", (e) => {
+    if (e.defaultPrevented || e.ctrlKey || e.altKey || e.metaKey || e.isComposing || e.key.length !== 1 || !/[\p{L}\p{N}]/u.test(e.key) || !NX.me) return;
+    const a = document.activeElement, win = winOf(a), k = win && FINDS[win.dataset.app]; if (!k || !win.classList.contains("active") || a.closest("input,select,textarea,[contenteditable=true],iframe,.nx-ask,.nx-fly") || open()) return;
+    const s = win.querySelector(k); if (!s || !alive(s) || s.readOnly) return; e.preventDefault(); s.focus(); s.setRangeText(e.key, s.value.length, s.value.length, "end"); s.dispatchEvent(new Event("input", { bubbles: true }));
+  });
+
   // a button beside the text you're writing (bold, save, a menu) doesn't take the keyboard out of the text
   addEventListener("mousedown", (e) => {
     const a = document.activeElement; if (e.button !== 0 || !a || !words(a) || !e.target.closest) return; const b = e.target.closest("button,[role=button]"), win = winOf(a);
