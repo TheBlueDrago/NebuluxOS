@@ -176,5 +176,8 @@
       done(u);
     }
     draw();
+    // the computer's answer that this USB doesn't save changes can come after this first page is drawn: the offer to
+    // start without setting up still shows then, unless someone is already typing a name
+    if (first && NX.native) document.addEventListener("nx:system", () => { if (NX.persistent === false && !box.hidden && steps[i] === "name" && !back && !(box.querySelector("[name=n]") || {}).value) draw(); }, { once: true });
   };
 })();

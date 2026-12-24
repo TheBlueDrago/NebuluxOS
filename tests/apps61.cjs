@@ -596,5 +596,18 @@ async function part(b, name, fn) {
     await p.evaluate(() => { NX.wallpaperURL = window.__wu; document.dispatchEvent(new CustomEvent("nx:prefs", { detail: "wallpaper-time" })); }); await wait(800);
     ok(/img\/wall-\d+\.jpg\)?$/.test(await W()), "and the normal background comes back afterwards", await W());
   });
+  await part(b, "Setup offers a guest start on a USB that doesn't save changes, however late the computer answers", async (p, H) => {
+    let delay = 0; await p.setRequestInterception(true);
+    p.on("request", (r) => { if (delay && /\/api\/system(\?|$)/.test(r.url())) setTimeout(() => r.continue().catch(() => {}), delay); else r.continue().catch(() => {}); });
+    const h1 = () => p.evaluate(() => (document.querySelector("#oobe h1") || {}).textContent || "");
+    const setup = async (ms, q) => { delay = 0; await p.evaluate((x) => fetch("/api/fake/reset", { method: "POST", headers: x }), H).catch(() => {}); await p.evaluate(() => localStorage.clear()); delay = ms; await p.goto(OS + "?fast" + q, { waitUntil: "load" }); await wait(700); };
+    const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < ms) { if (await f()) return true; await wait(100); } return false; };
+    for (const ms of [0, 1500]) { await setup(ms, "&nopersist"); ok(await until(async () => /doesn't save changes/.test(await h1()), 5000), "setup offers to start without setting up" + (ms ? ", also when the answer comes 1.5 seconds late" : ""), await h1()); }
+    await setup(1500, "&nopersist"); await p.focus("#oobe [name=n]"); await p.keyboard.type("Sam"); await wait(1800);
+    ok(/Who's going to use/.test(await h1()) && await p.evaluate(() => document.querySelector("#oobe [name=n]").value === "Sam"), "a name that's being typed stays", await h1());
+    await setup(0, ""); await wait(800);
+    ok(/Who's going to use/.test(await h1()), "a USB that saves changes goes straight to setup", await h1());
+    delay = 0; await p.setRequestInterception(false);
+  });
   console.log(failed ? failed + " FAILED" : "all passed"); b.disconnect(); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.error(e); process.exit(1); });
