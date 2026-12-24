@@ -151,6 +151,8 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
       const r = text ? await run("env", ["LC_ALL=C.UTF-8", "xdotool", "type", "--clearmodifiers", "--delay", "20", "--", text], 8000) : await run("xdotool", ["key", "--clearmodifiers", term && b.keys === "paste" ? "ctrl+shift+v" : KEYS[b.keys]], 5000); return { ok: r.ok }; });
   };
   // every window there is, the one in front first (apps: which windows belong to which app)
+  // frames a second of a program, for Game Bar
+  api["POST /fps"] = async (b) => (FAKE ? { fps: 60 } : { fps: link ? link.draws(+b.id || 0) : null });
   api["POST /windows/list"] = async (b) => {
     if (FAKE) return { windows: fakeW, active: (fakeW[0] || {}).id || 0 };
     const root = (await run("xprop", ["-root", "_NET_CLIENT_LIST_STACKING", "_NET_CURRENT_DESKTOP"], 3000)).out || "", cur = curDesk(root), all = (await windows()).filter((x) => mine(x) && x.desk === cur), act = await activeId(), order = (root.match(/0x[0-9a-f]+/g) || []).map((x) => parseInt(x, 16)).reverse(), P = await Promise.all(all.map((x) => props(x.id)));

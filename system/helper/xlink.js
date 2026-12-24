@@ -10,7 +10,12 @@ const cookieOf = (b, num) => { let i = 0, any = null; const take = () => { const
 module.exports = function xlink({ onWindows, onMove, hide }) {
   const num = (/:(\d+)/.exec(process.env.DISPLAY || "") || [])[1]; let sock = null, root = 0, shapeOp = 0, testOp = 0, buf = Buffer.alloc(0), ready = false, waiting = [], tries = 0;
   const watched = new Map(), frames = new Map(), pad = (b) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
-  const fail = () => { ready = false; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); fresh.clear(); pages.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
+  // 5.1: how often a window's picture changes (frames a second in Game Bar): the display server says so once, and again after it's
+  // told that this was noticed. What's in the picture is never read.
+  let dmgOp = 0, dmgEv = 0, base = 0, dmgN = 0, drawn = null;
+  const dmg = (minor, id, a, b) => { if (!ready || !dmgOp) return; const r = Buffer.alloc(minor === 2 ? 8 : 16); r[0] = dmgOp; r[1] = minor; r.writeUInt16LE(r.length / 4, 2); r.writeUInt32LE(id, 4); if (minor !== 2) { r.writeUInt32LE(a || 0, 8); r.writeUInt32LE(b || 0, 12); } sock.write(r); };
+  const drawnEnd = () => { if (!drawn) return; clearTimeout(drawn.off); dmg(2, drawn.id); drawn = null; };
+  const fail = () => { ready = false; drawn = null; dmgOp = dmgEv = 0; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); fresh.clear(); pages.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
   // events this link wants: 0x400000 (the window list lives in the root window's properties), 0x20000 (a window moved)
   const want = (win, mask) => { const r = Buffer.alloc(16); r[0] = 2; r.writeUInt16LE(4, 2); r.writeUInt32LE(win, 4); r.writeUInt32LE(0x800, 8); r.writeUInt32LE(mask, 12); sock.write(r); };
   function open() {
@@ -21,13 +26,14 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
   function read() {
     if (!ready) {
       if (buf.length < 8) return; const n = 8 + buf.readUInt16LE(6) * 4; if (buf.length < n) return; if (buf[0] !== 1) return fail();
-      const v = buf.readUInt16LE(24), formats = buf[29]; root = buf.readUInt32LE(40 + v + ((4 - (v % 4)) % 4) + formats * 8); buf = buf.subarray(n); ready = true; tries = 0; want(root, hide ? 0x480000 : 0x400000);
-      { const n = Buffer.from("SHAPE"), r = Buffer.alloc(8); r[0] = 98; r.writeUInt16LE(4, 2); r.writeUInt16LE(5, 4); ask(Buffer.concat([r, pad(n)]), (m) => { shapeOp = m[8] ? m[9] : 0; }); const n2 = Buffer.from("XTEST"), r2 = Buffer.from(r); ask(Buffer.concat([r2, pad(n2)]), (m) => { testOp = m[8] ? m[9] : 0; }); if (hide) for (const a of ATOMS) { const n = Buffer.from(a), r = Buffer.alloc(8); r[0] = 16; r.writeUInt16LE(2 + Math.ceil(n.length / 4), 2); r.writeUInt16LE(n.length, 4); ask(Buffer.concat([r, pad(n)]), (m) => { A[a] = m.readUInt32LE(8); }); } }
+      const v = buf.readUInt16LE(24), formats = buf[29]; base = buf.readUInt32LE(12); root = buf.readUInt32LE(40 + v + ((4 - (v % 4)) % 4) + formats * 8); buf = buf.subarray(n); ready = true; tries = 0; want(root, hide ? 0x480000 : 0x400000);
+      { const n = Buffer.from("SHAPE"), r = Buffer.alloc(8); r[0] = 98; r.writeUInt16LE(4, 2); r.writeUInt16LE(5, 4); ask(Buffer.concat([r, pad(n)]), (m) => { shapeOp = m[8] ? m[9] : 0; }); const n2 = Buffer.from("XTEST"), r2 = Buffer.from(r); ask(Buffer.concat([r2, pad(n2)]), (m) => { testOp = m[8] ? m[9] : 0; }); if (hide) { const n3 = Buffer.from("DAMAGE"), r3 = Buffer.from(r); r3.writeUInt16LE(6, 4); ask(Buffer.concat([r3, pad(n3)]), (m) => (m[8] ? [m[9], m[10]] : null)).then((d) => { if (!d || !ready) return; const q = Buffer.alloc(12); q[0] = d[0]; q.writeUInt16LE(3, 2); q.writeUInt32LE(1, 4); q.writeUInt32LE(1, 8); ask(q, () => true).then((y) => { if (y) [dmgOp, dmgEv] = d; }); }); } if (hide) for (const a of ATOMS) { const n = Buffer.from(a), r = Buffer.alloc(8); r[0] = 16; r.writeUInt16LE(2 + Math.ceil(n.length / 4), 2); r.writeUInt16LE(n.length, 4); ask(Buffer.concat([r, pad(n)]), (m) => { A[a] = m.readUInt32LE(8); }); } }
     }
     while (buf.length >= 32) {
       const k = buf[0] & 127, n = k === 1 ? 32 + buf.readUInt32LE(4) * 4 : 32; if (buf.length < n) return; const m = buf.subarray(0, n); buf = buf.subarray(n);
       if (k === 1) { const w = waiting.shift(); if (w) w(m); }
       else if (k === 0) { if ([3, 14, 15, 20, 73, 98].includes(m[10])) { const w = waiting.shift(); if (w) w(null); } } // (a window that's already gone)
+      else if (dmgEv && k === dmgEv) { const d = drawn; if (d && m.readUInt32LE(8) === d.id) { d.n++; setTimeout(() => { if (drawn === d) dmg(3, d.id); }, 1); } } // (everything drawn within a moment is one picture)
       else if (k === 28 && m.readUInt32LE(4) === root) onWindows && onWindows();
       else if (k === 28) { if (m.readUInt32LE(8) === 67 && fresh.has(m.readUInt32LE(4))) look(m.readUInt32LE(4)); }
       else if (k === 16) { const w = m.readUInt32LE(8); if (m.readUInt32LE(4) === root && !m[22]) { fresh.add(w); want(w, 0x400000); look(w); } } // a new window (menus and tips are left alone)
@@ -74,6 +80,9 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
     through: (id, on) => { if (!ready || !shapeOp) return; const r = Buffer.alloc(on ? 16 : 20); r[0] = shapeOp; r[1] = on ? 1 : 2; r.writeUInt16LE(r.length / 4, 2); r[5] = 2; r.writeUInt32LE(id, 8); sock.write(r); },
     // does it fill the screen? (null: this can't be known here)
     fills: (id) => { if (!ready || !A._NET_WM_STATE_FULLSCREEN) return null; const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(A._NET_WM_STATE, 8); r.writeUInt32LE(4, 12); r.writeUInt32LE(32, 20); return ask(r, (m) => { const n = m.readUInt32LE(16); for (let i = 0; i < n && 36 + i * 4 <= m.length; i++) if (m.readUInt32LE(32 + i * 4) === A._NET_WM_STATE_FULLSCREEN) return true; return false; }); },
+    // new pictures a second in this window, since it was asked for the last time (null: not known yet, or it can't be known here)
+    draws: (id) => { if (!ready || !dmgOp || !id) { drawnEnd(); return null; } const now = performance.now(); if (!drawn || drawn.win !== id) { drawnEnd(); drawn = { win: id, id: base + 1 + (dmgN = (dmgN + 1) % 4096), n: 0, from: now, last: null }; dmg(1, drawn.id, id, 3); }
+      const d = drawn; clearTimeout(d.off); d.off = setTimeout(() => { if (drawn === d) drawnEnd(); }, 5000); if (d.off.unref) d.off.unref(); if (now - d.from >= 500) { d.last = Math.round((d.n * 1000) / (now - d.from)); d.n = 0; d.from = now; } return d.last; },
     // it's drawn again after it was put away together with the window it belonged to
     show: (id) => { if (ready) sock.write(req(8, id)); },
     // under every other window of its layer (the window manager does it; Debian's xdotool has no command for this)

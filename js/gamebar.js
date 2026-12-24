@@ -11,21 +11,26 @@
   const pct = (n) => (n == null || isNaN(n) ? "--" : Math.round(n) + "%");
   const LBL = { cpu: "Processor", gpu: "Graphics", ram: "Memory", fps: "Frames a second" };
 
-  // ---------- numbers: from the helper on the real computer; frames a second are counted here ----------
+  // ---------- numbers: from the helper on the real computer ----------
+  // Frames a second: of the program in front, or the one the bar is open over (5.1; before, a game's own were never counted). On the
+  // desktop, those of Nebulux OS, counted here; not while a game is in front, because that only takes power from the game.
+  let prog = 0;
   const countFrames = (now) => { frames++; if (now - fpsAt >= 1000) { fps = Math.round((frames * 1000) / (now - fpsAt)); frames = 0; fpsAt = now; } fpsRaf = requestAnimationFrame(countFrames); };
   async function sample() {
     if (!NX.me && bar) close(); // locked or signed out
     let p = null;
-    if (NX.native) { try { p = await NX.api("GET", "/perf"); } catch (e) { p = null; } }
+    const of = (NX.native && NX.me && (NX.xfront || (NX.overApp && NX.overApp()))) || 0; let own = null; if (of !== prog) { prog = of; hist.fps.length = 0; }
+    if (of) { cancelAnimationFrame(fpsRaf); fpsRaf = 0; } else if (!fpsRaf && poll) { fps = null; frames = 0; fpsAt = performance.now(); fpsRaf = requestAnimationFrame(countFrames); }
+    if (NX.native) { const f = of ? NX.api("POST", "/fps", { id: of }).catch(() => ({})) : {}; try { p = await NX.api("GET", "/perf"); } catch (e) { p = null; } own = (await f).fps; }
     const th = p && p.threads ? p.threads.filter((x) => x != null) : [];
     const cpu = th.length ? th.reduce((a, b) => a + b, 0) / th.length : null;
     const gpu = p && p.gpu && p.gpu.busy != null ? p.gpu.busy : null;
     const ram = p && p.mem && p.mem.total ? (p.mem.used / p.mem.total) * 100 : performance.memory ? (performance.memory.usedJSHeapSize / performance.memory.jsHeapSizeLimit) * 100 : null;
-    last = { cpu, gpu, ram, fps, ghz: p && p.ghz, temp: p && p.temp, memUsed: p && p.mem && p.mem.used, memTotal: p && p.mem && p.mem.total, gpuName: p && p.gpu && p.gpu.name };
+    last = { cpu, gpu, ram, fps: of ? own : fps, ghz: p && p.ghz, temp: p && p.temp, memUsed: p && p.mem && p.mem.used, memTotal: p && p.mem && p.mem.total, gpuName: p && p.gpu && p.gpu.name };
     for (const k of Object.keys(hist)) { hist[k].push(last[k]); if (hist[k].length > N) hist[k].shift(); }
     drawPerf(); drawPin();
   }
-  const gb = (n) => (n / 1073741824).toFixed(1);
+  const gb = (n) => (n / 1073741824).toFixed(1), progName = () => { const w = (NX.xwins || []).find((x) => x.id === prog), a = w && NX.apps[w.app]; return (a && a.name) || (w && w.title) || "the program in front"; };
   function spark(c, k) {
     if (!c) return; const r = c.getBoundingClientRect(), d = devicePixelRatio || 1; if (!r.width) return;
     c.width = r.width * d; c.height = r.height * d; const g = c.getContext("2d"); g.scale(d, d);
@@ -41,7 +46,7 @@
     const w = bar && $(".gb-perf", bar); if (!w || !last) return; const m = st().metric;
     w.querySelectorAll("[data-m]").forEach((b) => { const k = b.dataset.m; b.querySelector("b").textContent = k === "fps" ? (last.fps == null ? "--" : last.fps) : pct(last[k]); b.classList.toggle("on", k === m); b.setAttribute("aria-pressed", k === m); });
     const big = $(".gb-big", w); big.querySelector("b").textContent = m === "fps" ? (last.fps == null ? "--" : last.fps) : pct(last[m]); big.querySelector("small").textContent = LBL[m];
-    const more = $(".gb-more", w); more.textContent = m === "cpu" ? [last.ghz ? last.ghz.toFixed(2) + " GHz" : "", last.temp ? last.temp + " C" : ""].filter(Boolean).join(" · ") : m === "ram" && last.memTotal ? gb(last.memUsed) + " of " + gb(last.memTotal) + " GB" : m === "gpu" ? (last.gpuName || (last.gpu == null ? "This graphics chip doesn't say how busy it is" : "")) : "Counted on the Nebulux OS screen";
+    const more = $(".gb-more", w); more.textContent = m === "cpu" ? [last.ghz ? last.ghz.toFixed(2) + " GHz" : "", last.temp ? last.temp + " C" : ""].filter(Boolean).join(" · ") : m === "ram" && last.memTotal ? gb(last.memUsed) + " of " + gb(last.memTotal) + " GB" : m === "gpu" ? (last.gpuName || (last.gpu == null ? "This graphics chip doesn't say how busy it is" : "")) : prog ? "Counted in " + progName() : "Counted on the Nebulux OS screen";
     spark($("canvas", w), m);
   }
   function drawPin() {
