@@ -47,7 +47,7 @@
       };
       const stop = () => { clearInterval(qrT); clearInterval(docT); if (rec && rec.state !== "inactive") rec.stop(); if (stream) stream.getTracks().forEach((t) => t.stop()); stream = null; clearInterval(tick); clearInterval(draw); };
       // Space takes the photo or starts and stops the video, also when no button has the focus
-      const keyCam = (e) => { if (!win.el.classList.contains("active") || NX.ctrl(e) || e.altKey || /input|textarea|select|button/i.test((document.activeElement || {}).tagName)) return; if (e.key === " " || e.key === "Enter") { e.preventDefault(); shoot.click(); } else if (e.key === "+" || e.key === "=") setZoom(zoom + .5); else if (e.key === "-") setZoom(zoom - .5); };
+      const keyCam = (e) => { if (!win.el.classList.contains("active") || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select|button/i.test((document.activeElement || {}).tagName)) return; if (e.key === " " || e.key === "Enter") { e.preventDefault(); shoot.click(); } else if (e.key === "+" || e.key === "=") setZoom(zoom + .5); else if (e.key === "-") setZoom(zoom - .5); };
       addEventListener("keydown", keyCam); win.onclose = () => { removeEventListener("keydown", keyCam); stop(); };
       const countdown = (n) => new Promise((done) => { if (!n) return done(); count.hidden = false; let k = n; count.textContent = k; const t = setInterval(() => { k--; if (k <= 0) { clearInterval(t); count.hidden = true; done(); } else count.textContent = k; }, 1000); });
       const photo = async () => {

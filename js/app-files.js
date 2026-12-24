@@ -560,7 +560,7 @@
       }
       $(".fx-crumbs").addEventListener("click", (e) => { if (e.target === e.currentTarget) editPath(); });
       body.addEventListener("keydown", (e) => {
-        const c = (NX.ctrl(e)) && !e.shiftKey && !e.altKey, low = (e.key || "").toLowerCase();
+        if (NX.nxKey(e)) return; const c = (NX.ctrl(e)) && !e.shiftKey && !e.altKey, low = (e.key || "").toLowerCase();
         if ((c && low === "l") || (e.altKey && !e.ctrlKey && low === "d") || (e.key === "F4" && !e.altKey && !e.ctrlKey)) { e.preventDefault(); e.stopPropagation(); editPath(); }
         else if (c && (low === "f" || low === "e")) { e.preventDefault(); e.stopPropagation(); const s = $(".fx-search input"); s.focus(); s.select(); }
       });

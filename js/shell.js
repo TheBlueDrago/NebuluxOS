@@ -588,7 +588,7 @@
       t.ondragstart = (e) => { e.dataTransfer.setData("text/nx-pin", keyOf(t)); e.dataTransfer.effectAllowed = "move"; t.classList.add("dragging"); };
       t.ondragend = () => t.classList.remove("dragging");
       t.ondragover = (e) => { e.preventDefault(); t.classList.add("drop"); }; t.ondragleave = () => t.classList.remove("drop");
-      t.ondrop = (e) => { e.preventDefault(); t.classList.remove("drop"); const from = e.dataTransfer.getData("text/nx-pin"), to = keyOf(t); if (!from || from === to) return;
+      t.ondrop = (e) => { e.preventDefault(); e.stopPropagation(); /* (Start is drawn again, so the desktop below couldn't tell it was dropped in Start) */ t.classList.remove("drop"); const from = e.dataTransfer.getData("text/nx-pin"), to = keyOf(t); if (!from || from === to) return;
         const r = t.getBoundingClientRect(), mid = Math.abs(e.clientX - (r.left + r.width / 2)) < r.width * 0.28;
         if (mid && !from.startsWith("fld:")) { NX.setPref("startOrder", list.slice()); NX.startFolder(to, from); startDraw(""); return; }
         const cur = list.filter((x) => x !== from); cur.splice(cur.indexOf(to), 0, from); NX.setPref("startOrder", cur); startDraw(""); };

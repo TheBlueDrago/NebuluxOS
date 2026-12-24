@@ -90,7 +90,7 @@
   // ---------- dragging ----------
   let drag = null, lifted = false, mark = null, spot = null;
   const isFolder = (b) => !!b.dataset.dir;
-  const outside = (el) => !el || !el.closest || !!el.closest(".win,#taskbar,.flyout,#ctx,#taskview,#snapfly,#nx-dwidgets .dw"); // a window, the taskbar or a menu: not the desktop
+  const outside = (el) => !el || !el.closest || !el.isConnected || !!el.closest(".win,#taskbar,.flyout,#ctx,#taskview,#snapfly,#nx-dwidgets .dw"); // a window, the taskbar or a menu: not the desktop
   const fileOf = (p) => ({ path: p, name: NX.fs.base(p), kind: NX.fs.kindOf ? NX.fs.kindOf(p) : undefined, dir: false });
   const opener = (b, files) => { if (!b.dataset.app || files.length !== 1 || !NX.openWith) return null; const n = NX.apps[b.dataset.app].name; return (NX.openWith(fileOf(files[0]), []) || []).find((x) => x[0] === n || x[2] === b.dataset.app || (n.length > 4 && x[0].startsWith(n))) || null; };
   // what's under the pointer that can take it: a folder, the Recycle Bin, or an app that opens the file

@@ -132,9 +132,9 @@
   let hoverT = 0, hoverEl = null;
   addEventListener("pointerover", (e) => {
     if (!N.on()) return; const el = e.target.closest && e.target.closest("button, a, [role=button], [role=tab], input, select, .fx-item, .tb-app, .sm-app");
-    if (!el || el === hoverEl) return; hoverEl = el; clearTimeout(hoverT); hoverT = setTimeout(() => { if (el.matches(":hover") && document.activeElement !== el) N.speak(N.describe(el)); }, 450);
+    if (!el || el === hoverEl) return; hoverEl = el; clearTimeout(hoverT); hoverT = setTimeout(() => { if (N.on() && el.matches(":hover") && document.activeElement !== el) N.speak(N.describe(el)); }, 450); // (it may be off by then)
   }, true);
-  document.addEventListener("nx:winopen", (e) => { if (!N.on()) return; const w = NX.wins && NX.wins.get(e.detail); if (w && w.app) setTimeout(() => N.speak(w.app.name + " window", false), 120); });
+  document.addEventListener("nx:winopen", (e) => { if (!N.on()) return; const w = NX.wins && NX.wins.get(e.detail); if (w && w.app) setTimeout(() => { if (N.on()) N.speak(w.app.name + " window", false); }, 120); });
   // NX.toast and NX.beep come from shell.js, which loads after this file: wrap them once every script has run
   const later = () => {
     { const t0 = NX.toast; if (typeof t0 === "function" && !t0.nxN) { NX.toast = function (text) { if (N.on()) N.speak(text, false); return t0.apply(this, arguments); }; NX.toast.nxN = 1; } }
@@ -153,7 +153,7 @@
   document.addEventListener("nx:prefs", (e) => {
     if (e.detail !== "narrator" || !NX.me) return; const on = !!NX.prefs().narrator;
     if (on) { N.speak("Narrator is on. Press Control, Nebulux and Enter to turn it off."); setTimeout(() => { if (SS && SS.getVoices && !SS.getVoices().length && NX.prefs().narrator) NX.toast("Narrator can't find a voice on this computer. It speaks on the Nebulux OS 4.4 USB and newer."); }, 1500); }
-    else { if (SS) SS.cancel(); N.last = "Narrator is off."; if (SS && typeof SpeechSynthesisUtterance !== "undefined") try { SS.speak(new SpeechSynthesisUtterance("Narrator is off.")); } catch (e) { /* no voice */ } }
+    else { if (SS) SS.cancel(); clearTimeout(hoverT); N.last = "Narrator is off."; if (SS && typeof SpeechSynthesisUtterance !== "undefined") try { SS.speak(new SpeechSynthesisUtterance("Narrator is off.")); } catch (e) { /* no voice */ } }
   });
   addEventListener("keydown", (e) => { if (e.key === "Enter" && !e.repeat && e.ctrlKey && (e.metaKey || (e.getModifierState && e.getModifierState("OS")))) { e.preventDefault(); N.toggle(); } }, true);
   document.addEventListener("nx:key", (e) => { if (e.detail === "narrator") N.toggle(); });
