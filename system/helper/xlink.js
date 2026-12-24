@@ -7,7 +7,7 @@ const fs = require("fs"), net = require("net"), path = require("path"), os = req
 // the display's key, from ~/.Xauthority (big-endian: family, address, display number, name, data)
 const cookieOf = (b, num) => { let i = 0, any = null; const take = () => { const n = b.readUInt16BE(i); const v = b.subarray(i + 2, i + 2 + n); i += 2 + n; return v; };
   try { while (i < b.length) { i += 2; take(); const d = take().toString(), name = take().toString(), data = take(); if (name === "MIT-MAGIC-COOKIE-1") { if (d === num) return data; any = any || data; } } } catch (e) { /* cut short */ } return any; };
-module.exports = function xlink({ onWindows, onMove, hide }) {
+module.exports = function xlink({ onWindows, onMove, onWm, hide }) {
   const num = (/:(\d+)/.exec(process.env.DISPLAY || "") || [])[1]; let sock = null, root = 0, shapeOp = 0, testOp = 0, buf = Buffer.alloc(0), ready = false, waiting = [], tries = 0;
   const watched = new Map(), frames = new Map(), pad = (b) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
   // 5.1: how often a window's picture changes (frames a second in Game Bar): the display server says so once, and again after it's
@@ -15,7 +15,7 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
   let dmgOp = 0, dmgEv = 0, base = 0, dmgN = 0, drawn = null;
   const dmg = (minor, id, a, b) => { if (!ready || !dmgOp) return; const r = Buffer.alloc(minor === 2 ? 8 : 16); r[0] = dmgOp; r[1] = minor; r.writeUInt16LE(r.length / 4, 2); r.writeUInt32LE(id, 4); if (minor !== 2) { r.writeUInt32LE(a || 0, 8); r.writeUInt32LE(b || 0, 12); } sock.write(r); };
   const drawnEnd = () => { if (!drawn) return; clearTimeout(drawn.off); dmg(2, drawn.id); drawn = null; };
-  const fail = () => { ready = false; drawn = null; dmgOp = dmgEv = 0; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); fresh.clear(); pages.clear(); for (const t of bare.values()) clearTimeout(t); bare.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
+  const fail = () => { ready = false; drawn = null; wmWin = 0; dmgOp = dmgEv = 0; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); fresh.clear(); pages.clear(); for (const t of bare.values()) clearTimeout(t); bare.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
   // events this link wants: 0x400000 (the window list lives in the root window's properties), 0x20000 (a window moved)
   const want = (win, mask) => { const r = Buffer.alloc(16); r[0] = 2; r.writeUInt16LE(4, 2); r.writeUInt32LE(win, 4); r.writeUInt32LE(0x800, 8); r.writeUInt32LE(mask, 12); sock.write(r); };
   function open() {
@@ -41,7 +41,7 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
       else if (k === 16) { const w = m.readUInt32LE(8); if (m.readUInt32LE(4) === root && !m[22]) { fresh.add(w); want(w, 0x400000); look(w); } } // a new window (menus and tips are left alone)
       else if (k === 21) { const w = m.readUInt32LE(8); if (m.readUInt32LE(4) === w && m.readUInt32LE(12) !== root) tame(w); } // the window manager has it now
       else if (k === 22) { const id = m.readUInt32LE(4) === root ? 0 : frames.get(m.readUInt32LE(8)); if (id && onMove) onMove(id, m.readUInt16LE(20), m.readUInt16LE(22)); }
-      else if (k === 17) { const f = m.readUInt32LE(8), id = frames.get(f); frames.delete(f); fresh.delete(f); pages.delete(f); if (bare.has(f)) { clearTimeout(bare.get(f)); bare.delete(f); } if (id && watched.get(id) === f) watched.delete(id); } // the window is gone
+      else if (k === 17) { const f = m.readUInt32LE(8), id = frames.get(f); if (f === wmWin) { wmWin = 0; if (onWm) onWm(); } frames.delete(f); fresh.delete(f); pages.delete(f); if (bare.has(f)) { clearTimeout(bare.get(f)); bare.delete(f); } if (id && watched.get(id) === f) watched.delete(id); } // the window is gone
     }
   }
   // 5.1: the small windows of Nebulux OS itself (messages, the keyboard) are made by the browser as big as the screen and in front
@@ -68,7 +68,7 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
   // 5.1: the window manager says who it is on a window of its own; when it's gone, that's gone too. And only one program can have
   // a shortcut: when this one gets the Nebulux key, the window manager doesn't have its shortcuts. (It's given back right away.)
   const first = (id, p) => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(1, 20); return ask(r, (m) => (m.readUInt32LE(16) ? m.readUInt32LE(32) : 0)); }, ping = () => { const r = Buffer.alloc(4); r[0] = 43; r.writeUInt16LE(1, 2); return ask(r, () => true); };
-  let keyMin = 8, keyMax = 255, metaKey = 0, denied = false; const META = 0xffeb;
+  let keyMin = 8, keyMax = 255, metaKey = 0, denied = false, wmWin = 0; const META = 0xffeb;
   const keyOf = (sym) => { const n = keyMax - keyMin + 1, r = Buffer.alloc(8); r[0] = 101; r.writeUInt16LE(2, 2); r[4] = keyMin; r[5] = n; return ask(r, (m) => { const per = m[1]; for (let c = 0; c < per; c++) for (let i = 0; i < n; i++) { const o = 32 + (i * per + c) * 4; if (o + 4 <= m.length && m.readUInt32LE(o) === sym) return keyMin + i; } return 0; }); };
   const req = (op, win) => { const r = Buffer.alloc(8); r[0] = op; r.writeUInt16LE(2, 2); r.writeUInt32LE(win, 4); return r; };
   const frameOf = async (id) => { let f = id; for (let i = 0; i < 5; i++) { const up = await ask(req(15, f), (m) => m.readUInt32LE(12)); if (!up) return 0; if (up === root) return f; f = up; } return 0; };
@@ -76,7 +76,7 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
   const where = async (f) => { const [a, g] = await Promise.all([ask(req(3, f), (m) => m[26] === 2 && m.readUInt16LE(12) === 1), ask(req(14, f), (m) => { const b = m.readUInt16LE(20); return { x: m.readInt16LE(12), y: m.readInt16LE(14), w: m.readUInt16LE(16) + 2 * b, h: m.readUInt16LE(18) + 2 * b }; })]); return g && a !== null ? Object.assign(g, { seen: a }) : null; };
   const set = { ok: () => ready,
     // the window manager's own window (0: there's none, null: this can't be known here); does it have the Nebulux key?
-    wm: async () => { const a = A._NET_SUPPORTING_WM_CHECK; if (!ready || !a) return null; const w = await first(root, a); if (w && (await first(w, a)) === w) return w; return (await ping()) ? 0 : null; },
+    wm: async () => { const a = A._NET_SUPPORTING_WM_CHECK; if (!ready || !a) return null; const w = await first(root, a); if (w && (await first(w, a)) === w) { if (w !== wmWin && ready) { wmWin = w; want(w, 0x20000); } return w; } return (await ping()) ? 0 : null; },
     metaTaken: async () => { if (!ready) return null; const k = metaKey || (metaKey = (await keyOf(META)) || 0); if (!k || !ready) return null; denied = false; const g = Buffer.alloc(16), u = Buffer.alloc(12); g[0] = 33; g.writeUInt16LE(4, 2); g.writeUInt32LE(root, 4); g[10] = k; g[11] = 1; g[12] = 1; u[0] = 34; u[1] = k; u.writeUInt16LE(3, 2); u.writeUInt32LE(root, 4); sock.write(Buffer.concat([g, u])); return (await ping()) ? denied : null; },
      canShape: () => ready && !!shapeOp, frameOf, where, screen: () => where(root),
     // one of those windows, as soon as it exists (0: not there yet; null: this can't be known here); where the next one goes

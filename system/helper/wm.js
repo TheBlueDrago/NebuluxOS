@@ -9,7 +9,7 @@
 "use strict";
 const fs = require("fs"), path = require("path"), { spawn } = require("child_process"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 
-module.exports = ({ run, HOME, wins, margins, activeId }) => {
+module.exports = ({ run, HOME, wins, margins, activeId, shellFocus }) => {
   const OWN = path.join(HOME, ".config", "nebulux-openbox.xml"), base = path.resolve(__dirname, ".."), upd = /nebulux-update/.test(base), SYSTEM = (!upd && process.env.NX_WM) || "/etc/nebulux/openbox.xml";
   const src = upd ? path.join(base, "wm", "openbox.xml") : SYSTEM, key = upd ? path.join(base, "wm", "nebulux-key") : "/usr/local/bin/nebulux-key";
   const put = (f, data) => { fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f + ".new", data); fs.renameSync(f + ".new", f); };
@@ -24,11 +24,12 @@ module.exports = ({ run, HOME, wins, margins, activeId }) => {
     const from = path.join(base, "wm", "themes", "Nebulux", "openbox-3"), to = path.join(HOME, ".themes", "Nebulux", "openbox-3"); if (!fs.existsSync(path.join(from, "themerc"))) return false; let news = false;
     for (const n of fs.readdirSync(from)) { const a = fs.readFileSync(path.join(from, n)), t = path.join(to, n); if (!fs.existsSync(t) || !fs.readFileSync(t).equals(a)) { put(t, a); news = true; } } return news;
   };
-  // starts it (again) with this file, and waits until it's there. The program you're using keeps the keyboard.
+  // starts it (again) with this file, and waits until it's there. The program you're using keeps the keyboard (what was in use is
+  // asked from what was seen last: nobody is in front any more when it stopped. While the screen is locked it's Nebulux OS).
   const start = async (file) => {
-    const was = await activeId().catch(() => 0), old = await wins.wm(), p = spawn("openbox", ["--replace", "--config-file", file], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
+    const was = wins.isLocked() ? 0 : wins.last() || (await activeId().catch(() => 0)), old = await wins.wm(), p = spawn("openbox", ["--replace", "--config-file", file], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
     for (let i = 0; i < 80; i++) { await wait(50); const id = await wins.wm(); if (id === null || (id && id !== old)) break; }
-    await wait(120); if (was) await run("wmctrl", ["-i", "-a", "0x" + (+was).toString(16)], 3000);
+    await wait(120); if (was) await run("wmctrl", ["-i", "-a", "0x" + (+was).toString(16)], 3000); else await shellFocus();
   };
   const running = async () => ((await run("pgrep", ["-af", "openbox"], 3000)).out || "").includes(OWN);
   // fresh: the settings are written again and it's started again, whatever there is
@@ -53,6 +54,6 @@ module.exports = ({ run, HOME, wins, margins, activeId }) => {
       const r = line.then(() => change(true)).catch(() => {}); line = r; await r; bad = 0; await wait(700); if (there && (await wins.wm()) && !(await good())) keys = false; // (nobody has that key here, also when everything is right: only look whether it's there)
     } catch (e) { /* the next time */ } finally { busy = false; }
   }
-  setTimeout(() => { look(); setInterval(look, 4000).unref(); }, 12000).unref();
+  setTimeout(() => { look(); setInterval(look, 4000).unref(); }, 12000).unref(); wins.onWm(() => setTimeout(look, 250).unref()); // (the display says at once when it's gone)
   return { apply };
 };
