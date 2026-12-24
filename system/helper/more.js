@@ -609,8 +609,8 @@ module.exports = function more({ api, run, FAKE, event }) {
       await new Promise((ok) => setTimeout(ok, 300)); return ids;
   }
   async function second(o) {
-    let ids = await secondIds(); if (!ids.length) ids = await openPage("second.html", secondIds);
-    for (const id of ids) { await place(id, o, false); await run("wmctrl", ["-i", "-r", "0x" + (+id).toString(16), "-b", "add,below"], 4000); await wins.unveil(id); }
+    let ids = await secondIds(); if (!ids.length) { wins.goes("second", [o.x, o.y, o.w, o.h + 1]); ids = await openPage("second.html", secondIds); }
+    for (const id of ids) { await place(id, o, false); await run("wmctrl", ["-i", "-r", "0x" + (+id).toString(16), "-b", "add,below"], 4000); }
     const s = (await shellIds(true))[0]; if (s) await run("xdotool", ["windowfocus", s], 4000);
   }
   // Messages, volume and brightness in front of an app: a small window that waits behind everything (pops.js, pop.html)
@@ -623,13 +623,14 @@ module.exports = function more({ api, run, FAKE, event }) {
   };
   // these two never take the keyboard: not by themselves, and not by a click
   const never = async (id) => { wins.noKeys(id); await run("xprop", ["-id", hx(id), "-remove", "WM_PROTOCOLS"], 3000); };
-  // from as big as the screen to its own place; it's seen when it's there, and not before
-  const small = async (id, first, at) => { for (let i = 0; i < 8; i++) { await run("wmctrl", ["-i", "-r", hx(id), "-b", "remove,fullscreen"], 3000); if (first) await first(); const { main } = await geo(); if (main) await run("wmctrl", ["-i", "-r", hx(id), "-e", "1," + at(main).join(",")], 3000); for (let j = 0; main && j < 8; j++) { if (await wins.unveil(id, main)) return true; await new Promise((ok) => setTimeout(ok, 40)); } if (!main) await new Promise((ok) => setTimeout(ok, 300)); } return false; };
+  // to its own size and place (the direct link to the display did that already; this is for computers where it isn't there)
+  const small = async (id, first, at) => { for (let i = 0; i < 8; i++) { await run("wmctrl", ["-i", "-r", hx(id), "-b", "remove,fullscreen"], 3000); if (first) await first(); const { main } = await geo(); if (main) await run("wmctrl", ["-i", "-r", hx(id), "-e", "1," + at(main).join(",")], 3000); for (let j = 0; main && j < 8; j++) { if (!(await wins.big(id, main))) return true; await new Promise((ok) => setTimeout(ok, 40)); } if (!main) await new Promise((ok) => setTimeout(ok, 300)); } return false; };
   const popMake = () => quietly("pop", popIds, popSet);
-  const popSet = async (ids) => { if (!ids.length) ids = await openPage("pop.html", popIds); popId = ids[0] || ""; if (!popId) return; await never(popId); if (!(await small(popId, () => run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000), (m) => [m.x + m.w - 400, m.y + m.h - 200, 340, 60]))) popId = ""; };
+  const popAt = (m) => [m.x + m.w - 400, m.y + m.h - 200, 340, 60];
+  const popSet = async (ids) => { if (!ids.length) { const { main } = await geo(); if (main) wins.goes("pop", popAt(main)); ids = await openPage("pop.html", popIds); } popId = ids[0] || ""; if (!popId) return; await never(popId); if (!(await small(popId, () => run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000), popAt))) popId = ""; };
   api["POST /pop/ready"] = async () => { if (FAKE) { popLog.push("ready"); return { ok: true }; } popMaking = popMaking || popMake().finally(() => (popMaking = null)); await popMaking; return { ok: !!popId }; };
   api["POST /pop"] = async (b) => {
-    if (FAKE) { popLog.push(b.on ? b.kind : "off"); return { ok: true }; } if (!popId) { if (b.on) api["POST /pop/ready"]().catch(() => {}); /* (it came too late, or the helper started again: ready for the next message) */ return { ok: false }; }
+    if (FAKE) { popLog.push(b.on ? b.kind : "off"); return { ok: true }; } if (b.on && popId && (await wins.gone(popId))) popId = ""; if (!popId) { if (b.on) api["POST /pop/ready"]().catch(() => {}); /* (it came too late, or the helper started again: ready for the next message) */ return { ok: false }; }
     if (!b.on) { await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,above"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); return { ok: true }; }
     const { main } = await geo(), w = Math.max(120, Math.min(900, Math.round(+b.w) || 340)), h = Math.max(36, Math.min(400, Math.round(+b.h) || 60)); if (!main) return { ok: false };
     const r = await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + [b.kind === "bar" ? main.x + Math.round((main.w - w) / 2) : main.x + main.w - w - 14, main.y + main.h - margins.bottom - h - (b.kind === "bar" ? 18 : 14), w, h].join(",")], 3000); if (!r.ok) { popId = ""; return { ok: false }; }
@@ -639,7 +640,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   let oskSeq = Promise.resolve(), oskNow = null; const oskIds = async () => idsOf(await run("xdotool", ["search", "--name", "^Nebulux OS keyboard$"], 5000)), OKEYS = { bs: "BackSpace", enter: "Return", left: "Left", right: "Right", space: "space", tab: "Tab" };
   const oskShow = async (b) => {
     const at = (m) => { const w = Math.max(300, Math.min(m.w, Math.round(+b.w) || 860)), h = Math.max(180, Math.min(Math.round(m.h * 0.6), Math.round(+b.h) || 300)); return [m.x + Math.round((m.w - w) / 2), m.y + m.h - margins.bottom - h - 10, w, h]; };
-    await quietly("osk", oskIds, async (ids) => { if (!ids.length) ids = await openPage("osk.html", oskIds); oskId = ids[0] || ""; if (!oskId) return; await never(oskId); if (!(await small(oskId, null, at))) oskId = ""; });
+    await quietly("osk", oskIds, async (ids) => { if (!ids.length) { const { main } = await geo(); if (main) wins.goes("osk", at(main)); ids = await openPage("osk.html", oskIds); } oskId = ids[0] || ""; if (!oskId) return; await never(oskId); if (!(await small(oskId, null, at))) oskId = ""; });
     if (!oskId) throw new Error("The keyboard couldn't open."); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "remove,below"], 3000); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "add,above"], 3000);
   };
   api["POST /osk"] = async (b) => {

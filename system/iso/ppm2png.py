@@ -85,8 +85,18 @@ def browser_front(w, h, rgb):
             r, g, b = rgb[(y * w + x) * 3:(y * w + x) * 3 + 3]; k = (r >> 4, g >> 4, b >> 4); counts[k] = counts.get(k, 0) + 1
     return total and light / total > 0.6 and len(counts) > 12
 
+def one_color(w, h, rgb):
+    # one plain color nearly everywhere: something empty covers the desktop, or the screen is black
+    counts, total = {}, 0
+    for y in range(0, h, 5):
+        for x in range(0, w, 7):
+            k = bytes(rgb[(y * w + x) * 3:(y * w + x) * 3 + 3]); total += 1; counts[k] = counts.get(k, 0) + 1
+    return total and max(counts.values()) / total > 0.95
+
 if __name__ == "__main__":
     try:
+        if sys.argv[1] == "--plain":
+            w, h, rgb = read_ppm(sys.argv[2]); sys.exit(0 if one_color(w, h, rgb) else 1)
         if sys.argv[1] == "--full":
             w, h, rgb = read_ppm(sys.argv[2]); sys.exit(0 if fills_screen(w, h, rgb) else 1)
         if sys.argv[1] == "--app":

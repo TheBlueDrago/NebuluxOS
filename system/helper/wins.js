@@ -196,6 +196,6 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     keys: (L) => { if (FAKE) return void phoneLog.push(["keys", ...L]); queue.push({ k: "keys", v: L }); send(); },
     type: (t) => { if (!t) return; if (FAKE) return void phoneLog.push(["type", t]); queue.push({ k: "type", v: t }); send(); } };
   if (FAKE) api["POST /fake/phone"] = async () => ({ log: phoneLog.splice(0) });
-  return { act, quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), page: (n) => (link ? link.page(n) : null), isPage: (id) => !!link && link.isPage(+id), unveil: async (id, on) => (link ? link.unveil(+id, on) : true), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
+  return { act, quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), page: (n) => (link ? link.page(n) : null), isPage: (id) => !!link && link.isPage(+id), goes: (n, r) => { if (link) link.goes(n, r); }, big: async (id, on) => !!link && link.big(+id, on), gone: async (id) => !!link && link.ok() && !(await link.frameOf(+id)), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
 };
 Object.assign(module.exports, { nextZone, dropZone, ZONES });
