@@ -67,6 +67,7 @@
     // where a window you drag would snap to: only its outline, so the program stays in view
     const h = $("snaphint"); if (stay && h && h.classList.contains("show")) { const r = h.getBoundingClientRect(), [x, y, w, t, c, b] = [r.left, r.top, r.width, r.height, 10, 3].map((v) => Math.round(v * k)); out.push([x + c, y, w - 2 * c, b, 0], [x + c, y + t - b, w - 2 * c, b, 0], [x, y + c, b, t - 2 * c, 0], [x + w - b, y + c, b, t - 2 * c, 0]); }
     if (NX.paired || stay) for (const e of document.querySelectorAll("#windows .win:not(.minimized)")) if (!add(e) && stay) return null;
+    if (holds.size && !stay) for (const w of NX.wins.values()) if (w.asking && !add(w.el)) return null; // (the window with work that isn't saved, before the computer turns off)
     return out;
   }
   const ownSeen = () => [...document.querySelectorAll("#windows .win:not(.minimized)")].some((e) => e.getBoundingClientRect().width > 2);
