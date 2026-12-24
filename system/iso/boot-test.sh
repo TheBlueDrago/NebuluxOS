@@ -1,7 +1,9 @@
 #!/bin/bash
 # Boots the Nebulux OS .iso in a virtual computer (QEMU), once the old way (BIOS) and once the new way (UEFI), and
 # takes screenshots: the boot, the lock screen, making an account with the keyboard, the desktop, Google and Settings.
-# Fails if the virtual computer never reaches the Nebulux OS screens.
+# Fails if the virtual computer never reaches the Nebulux OS screens. What the desktop and its helper do goes into the log too
+# (NEBULUX-T: the virtual computer says it's "nx-trace", see nebulux-helper.js), so a check that fails once can be looked at.
+# NX_UNTIL=weburl stops after the web address typed in Start (start-test.sh).
 #   bash system/iso/boot-test.sh out/nebulux-os.iso out/screens
 set -uo pipefail
 ISO="${1:?the .iso}"; SHOTS="${2:-out/screens}"; mkdir -p "$SHOTS"
@@ -38,7 +40,7 @@ boot() { # BIOS or UEFI
   rm -f /tmp/nxfmt.img; truncate -s 64M /tmp/nxfmt.img; mkfs.vfat -n FORMATME /tmp/nxfmt.img >/dev/null # a second stick, for Format (made new for each start)
   local fw=""; [ "$MODE" = uefi ] && fw="-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd"
   qemu-system-x86_64 $ACCEL -m 4096 -smp 2 $fw -cdrom "$ISO" -boot d -vga std -display none \
-    -device qemu-xhci -device usb-tablet -nic user,model=virtio-net-pci \
+    -smbios type=1,family=nx-trace -device qemu-xhci -device usb-tablet -nic user,model=virtio-net-pci \
     -drive if=none,id=stick,format=raw,file=/tmp/nxusb.img -device usb-storage,drive=stick,removable=on \
     -drive if=none,id=stick2,format=raw,file=/tmp/nxfmt.img -device usb-storage,drive=stick2,removable=on \
     -monitor unix:/tmp/qmon,server,nowait -qmp unix:/tmp/qmp,server,nowait -serial file:"$SHOTS/$MODE-serial.log" &
@@ -158,6 +160,7 @@ boot() { # BIOS or UEFI
   # a web address typed in Start opens that website (in Google's full browser window, with its address bar)
   keys meta_l; sleep 2; typeword "nebuluxai.com"; sleep 2; keys ret; sleep 25; shot 5e-weburl
   if python3 "$(dirname "$0")/ppm2png.py" --browser /tmp/nx.ppm; then echo "ok   ($MODE): nebuluxai.com typed in Start opens the website"; else echo "FAIL ($MODE): nebuluxai.com typed in Start didn't open the website"; FAILS=$((FAILS + 1)); fi
+  if [ "${NX_UNTIL:-}" = weburl ]; then kill $QPID 2>/dev/null; wait $QPID 2>/dev/null; return; fi
   keys meta_l; sleep 2; typeword "settings"; sleep 1; keys ret; sleep 6; shot 6-settings
   keys meta_l; sleep 2; typeword "file explorer"; sleep 1; keys ret; sleep 5; shot 7-files
   # Ctrl + W closes the window in front (File Explorer, then Settings) and never the whole Nebulux OS screen:
