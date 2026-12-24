@@ -549,7 +549,7 @@ handle = (req, res) => {
     if (k === "start") { extra.wins.alone().catch(() => true).then((yes) => { if (yes) pushEvent({ key: "start" }); }); return send(res, 200, '{"ok":true}'); }
     if (k === "crash-page" || k === "crash-helper" || k === "power-test") { // the boot test's virtual computer only: does Nebulux OS come back by itself?
       send(res, 200, '{"ok":true}'); let vm = ""; try { vm = fs.readFileSync("/sys/class/dmi/id/sys_vendor", "utf8"); } catch (e) { /* no */ } if (FAKE || !/QEMU/i.test(vm)) return;
-      if (k === "power-test") run("systemctl", ["poweroff"], 9000); /* like the power button when it's set to Shut down: the page isn't asked */ else if (k === "crash-page") run("pkill", ["-9", "-f", "type=renderer"], 4000); else setTimeout(() => process.kill(process.pid, "SIGKILL"), 200); return;
+      if (k === "power-test") run("systemctl", ["poweroff"], 9000).then((r) => fs.appendFile("/dev/ttyS0", "NEBULUX-POWERTEST " + (r.ok ? "ok" : String(r.err || r.out || "no answer").replace(/\s+/g, " ").slice(0, 200)) + "\n", () => {})); /* like the power button when it's set to Shut down: the page isn't asked */ else if (k === "crash-page") run("pkill", ["-9", "-f", "type=renderer"], 4000); else setTimeout(() => process.kill(process.pid, "SIGKILL"), 200); return;
     }
     if (k === "sec" && guard) guard.sec();
     extra.wins.shortcut();

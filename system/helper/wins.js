@@ -109,7 +109,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
       if (!cutOn && ax && mine(ax) && link.canShape()) above().then((a) => { if (!cutOn && a.length) seen = a; });
       if (act) picSoon(); if (act && act !== lastAct) { T("active", act); lastAct = act; const x = all.find((w) => parseInt(w.id, 16) === act); if (x && mine(x)) { before = act; const L = await snappedNow(); if (L.includes(act)) { if (!paired) { await pair(true); for (const id of L) if (id !== act) await run("xdotool", ["windowraise", String(id)], 3000); } } else if (paired && !(await props(act)).dialog) await pair(false); } }
     } catch (e) { /* the next change asks again */ } }, 90); };
-  if (!FAKE) link = require("./xlink.js")({ onWindows: changed, onMove: moved });
+  if (!FAKE) link = require("./xlink.js")({ onWindows: changed, onMove: moved, hide: true });
   // small pictures of real windows, for the taskbar, Alt + Tab and Task View (shots.js)
   const pics = FAKE ? null : require("./shots.js")({ link, size: () => link.screen(), over: async (f) => { const L = (await link.tree()) || [], R = await Promise.all(L.slice(L.indexOf(f) + 1).map((x) => link.where(x))); return R.filter((g) => g && g.seen && g.w > 1 && g.h > 1); } }); let picT = null;
   const picSoon = (ms) => { if (!pics) return; clearTimeout(picT); picT = setTimeout(async () => { if (locked || dragging) return picSoon(4000); let id = 0; try { id = await front(); if (id) { const g = await link.where(await link.frameOf(id)), S = await link.screen(); if (!(g && S && pics.get(id) && g.w >= S.w && g.h >= S.h)) await pics.take(id); } } catch (e) { /* the next time */ } if (id) picSoon(20000); }, ms || 1100); if (picT.unref) picT.unref(); };
@@ -196,6 +196,6 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     keys: (L) => { if (FAKE) return void phoneLog.push(["keys", ...L]); queue.push({ k: "keys", v: L }); send(); },
     type: (t) => { if (!t) return; if (FAKE) return void phoneLog.push(["type", t]); queue.push({ k: "type", v: t }); send(); } };
   if (FAKE) api["POST /fake/phone"] = async () => ({ log: phoneLog.splice(0) });
-  return { act, quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
+  return { act, quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), page: (n) => (link ? link.page(n) : null), isPage: (id) => !!link && link.isPage(+id), unveil: async (id, on) => (link ? link.unveil(+id, on) : true), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
 };
 Object.assign(module.exports, { nextZone, dropZone, ZONES });
