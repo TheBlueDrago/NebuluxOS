@@ -1087,8 +1087,8 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   // the keyboard goes back to Nebulux OS when the browser steps aside (otherwise typing in Start went nowhere)
   // (only the visible window: Chromium also makes hidden windows with the same name, and focusing one of those last
   // left the keyboard nowhere)
-  const shellFocus = async () => {
-    let s2 = await shellIds(true); if (!s2.length) s2 = await shellIds(false);
+  const shellFocus = async (still) => {
+    let s2 = await shellIds(true); if (!s2.length) s2 = await shellIds(false); if (still && !(await still())) return; // (something came in front while this was looked up)
     // raised as well as focused, so an app window can never stay drawn over Start or the OS's own windows
     for (const id of s2) { await run("xdotool", ["windowactivate", "--sync", id], 4000); await run("xdotool", ["windowraise", id], 3000); await run("xdotool", ["windowfocus", id], 3000); }
   };
@@ -1216,7 +1216,7 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   require("./rdp.js")({ api, FAKE, HOME, event: event || (() => {}) });
   require("./tasks.js")({ api, run, FAKE });
   require("./printers.js")({ api, run, FAKE, HOME });
-  const wins = require("./wins.js")({ api, run, FAKE, event: event || (() => {}), windows, mineOf, shellIds, secondIds, shellFocus: () => shellFocus(), activeId, loosen, screens });
+  const wins = require("./wins.js")({ api, run, FAKE, event: event || (() => {}), windows, mineOf, shellIds, secondIds, shellFocus: (still) => shellFocus(still), activeId, loosen, screens });
   quick = wins.quick; wins.quiet(() => [+popId, +oskId, wins.page("pop"), wins.page("osk")]);
   require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, comeFront: (...a) => wins.comeFront(...a), jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null });
   // which real apps have windows open (for the taskbar), and showing or hiding them from the taskbar

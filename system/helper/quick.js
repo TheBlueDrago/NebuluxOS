@@ -67,7 +67,7 @@ module.exports = (link) => {
     if (a[0] === "search") return search(x, a.slice(1));
     if (a[0] === "windowactivate") { const sync = a[1] === "--sync", id = idOf(a[sync ? 2 : 1]); if (!id || a.length !== (sync ? 3 : 2)) return null;
       await toDesk(x, id); x.tell(id, A._NET_ACTIVE_WINDOW, [2, 0, 0, 0, 0]); const r = await done(x, id); if (!sync || !r.ok) return r;
-      for (const end = Date.now() + (ms || 4000); Date.now() < end; await wait(12)) if ((await front(x)) === id) return r; return { ok: false, out: "", err: "", lost: true }; }
+      for (const end = Date.now() + (ms || 4000); Date.now() < end; await wait(12)) { if ((await front(x)) === id) return r; if (!sure(await x.size(id))) return GONE; } return { ok: false, out: "", err: "", lost: true }; }
     const id = idOf(a[1]); if (!id) return null;
     if (a[0] === "windowmove" && a.length === 4) { const n = [Number(a[2]), Number(a[3])]; if (!whole(n)) return null; x.move(id, n[0], n[1]); return done(x, id); }
     if (a.length !== 2) return null;
