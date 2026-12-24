@@ -677,7 +677,7 @@
       win.habits = { draw, add: (name, days) => { const n = { id: uid(), name, color: COLORS[D.list.length % COLORS.length], days: days || [], done: {}, made: Date.now() }; D.list.push(n); save(); draw(); return n.id; }, toggle: (id, k) => toggle(id, k || key(today())), data: () => D, form, open: (id) => { sel = id; draw(); } };
       draw();
       // a new day starts while the window is open
-      let day = key(today()); const tick = setInterval(() => { if (!body.isConnected) return clearInterval(tick); if (key(today()) !== day) { day = key(today()); draw(); } }, 30000);
+      let day = key(today()); win.every(30000, () => { if (key(today()) !== day) { day = key(today()); draw(); } });
     } };
 })();
 
@@ -794,8 +794,8 @@
         catch (e) { NX.toast("The file couldn't be saved."); return null; }
       };
       $("[data-a=csv]").onclick = csv;
-      const onMoney = () => { if (!body.isConnected) return document.removeEventListener("nx:money", onMoney); D = NX.moneyLoad(); draw(); };
-      document.addEventListener("nx:money", onMoney);
+      const onMoney = () => { D = NX.moneyLoad(); draw(); };
+      win.on(document, "nx:money", onMoney);
       win.money = { draw, add: (t) => { D.tx.push(Object.assign({ id: uid(), day: key(new Date()), cat: "Other", note: "", kind: "out" }, t)); save(); draw(); }, month: (s) => { ym = s; draw(); }, data: () => D, csv, budgets };
       if (NX.moneyRepeat(D)) save();
       draw(); setTimeout(() => amt.focus(), 50);
@@ -1404,7 +1404,7 @@
       };
       $("[data-a=add]").onclick = () => form(null); $("[data-a=hol]").onclick = holidays;
       // a new day starts while it's open
-      let dk = key(new Date()); const tk = setInterval(() => { if (!body.isConnected) return clearInterval(tk); if (key(new Date()) !== dk) { dk = key(new Date()); draw(); } }, 30000);
+      let dk = key(new Date()); win.every(30000, () => { if (key(new Date()) !== dk) { dk = key(new Date()); draw(); } });
       win.countdowns = { draw, form, holidays, data: () => L, add: (e) => { L.push(Object.assign({ id: uid(), yearly: false, color: COLORS[L.length % COLORS.length] }, e)); save(); draw(); } };
       draw();
     } };

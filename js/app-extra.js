@@ -104,7 +104,7 @@
         const cl = hist.querySelector(".c-hclear"); if (cl) cl.onclick = () => { NX.setData("calc-history", []); histDraw(); }; };
       // a wide window keeps the history in view, at the side
       const wideLook = () => { const was = body.classList.contains("c-wide"), now = body.clientWidth >= 620; if (was !== now) { body.classList.toggle("c-wide", now); if (now) histDraw(); hist.hidden = true; } };
-      new ResizeObserver(wideLook).observe(body); document.addEventListener("nx:calc", () => { if (body.isConnected && body.classList.contains("c-wide")) histDraw(); });
+      new ResizeObserver(wideLook).observe(body); const onCalc = () => { if (body.isConnected && body.classList.contains("c-wide")) histDraw(); }; document.addEventListener("nx:calc", onCalc);
       body.querySelector(".c-hbtn").onclick = () => { hist.hidden = !hist.hidden; if (!hist.hidden) histDraw(); };
       const key = (e) => {
         if (!win.el.classList.contains("active") || /input|textarea/i.test((document.activeElement || {}).tagName)) return;
@@ -120,7 +120,7 @@
         const m = { Enter: "=", "=": "=", Backspace: "bs", Escape: "c", Delete: "ce", "%": "pct" }[e.key] || (/^[0-9.+\-*/]$/.test(e.key) ? e.key : null);
         if (m) { e.preventDefault(); press(m); }
       };
-      addEventListener("keydown", key); win.onclose = () => removeEventListener("keydown", key);
+      addEventListener("keydown", key); win.onclose = () => { removeEventListener("keydown", key); document.removeEventListener("nx:calc", onCalc); };
       // the unit converter: length, weight, temperature, volume, speed and time
       const U = {
         Length: { Millimeters: .001, Centimeters: .01, Meters: 1, Kilometers: 1000, Inches: .0254, Feet: .3048, Yards: .9144, Miles: 1609.344 },

@@ -61,8 +61,9 @@
         if (e.key === "ArrowDown" || e.key === "ArrowUp") { const L = [...body.querySelectorAll(".dm-vr")]; if (!L.length) return; e.preventDefault(); const i = L.findIndex((x) => x.dataset.p === sel); const n = L[Math.max(0, Math.min(L.length - 1, i < 0 ? 0 : i + (e.key === "ArrowDown" ? 1 : -1)))]; sel = n.dataset.p; note(); n.scrollIntoView({ block: "nearest" }); }
       });
       const fit = () => body.classList.toggle("one", body.clientWidth < 620); new ResizeObserver(fit).observe(body); fit();
-      const onDrives = () => load(); document.addEventListener("nx:drives", onDrives);
-      const poll = setInterval(() => { if (!body.isConnected) { clearInterval(poll); document.removeEventListener("nx:drives", onDrives); return; } if (!document.hidden) NX.api("GET", "/disks").then((r) => { if (JSON.stringify(r.disks) !== JSON.stringify(disks)) { disks = r.disks; if (sel && !all().some((p) => p.dev === sel)) sel = null; draw(); } }).catch(() => {}); }, 4000);
+      const onDrives = () => { if (body.isConnected) load(); }; document.addEventListener("nx:drives", onDrives);
+      const oc = win.onclose; win.onclose = () => { oc && oc(); clearInterval(poll); document.removeEventListener("nx:drives", onDrives); };
+      const poll = setInterval(() => { if (!document.hidden) NX.api("GET", "/disks").then((r) => { if (JSON.stringify(r.disks) !== JSON.stringify(disks)) { disks = r.disks; if (sel && !all().some((p) => p.dev === sel)) sel = null; draw(); } }).catch(() => {}); }, 4000);
       load();
     } };
 })();

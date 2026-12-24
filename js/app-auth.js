@@ -99,7 +99,7 @@
         f.onsubmit = async (e) => { e.preventDefault(); if (!b32(f.secret.value)) { err.textContent = "That key isn't right. Check it: it has only the letters A to Z and the numbers 2 to 7."; f.secret.focus(); return; }
           try { NX.toast(await add({ issuer: f.issuer.value, account: f.account.value, secret: f.secret.value })); d.remove(); draw(); } catch (er) { err.textContent = er.message; } };
       }
-      document.addEventListener("nx:auth", () => { if (body.isConnected) draw(); });
+      const again = () => { if (body.isConnected) draw(); }; document.addEventListener("nx:auth", again); const ac = win.onclose; win.onclose = () => { ac && ac(); document.removeEventListener("nx:auth", again); };
       win.auth = { draw, add };
       draw();
     } };

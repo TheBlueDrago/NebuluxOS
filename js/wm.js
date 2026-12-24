@@ -41,6 +41,7 @@
     // 4.9.1: an app with changes that aren't in their file yet may ask first (Save, Don't save or Cancel)
     if (w.mayClose && !force) { if (w.asking) return; w.asking = true; if (w.min || !w.el.classList.contains("active")) NX.focus(id); Promise.resolve().then(() => w.mayClose()).then((ok) => { w.asking = false; if (ok) NX.close(id, true); }, () => { w.asking = false; NX.close(id, true); }); return; }
     try { w.onclose && w.onclose(); } catch (e) { console.error(e); }
+    for (const f of w.offs.splice(0)) f();
     const wasActive = w.el.classList.contains("active");
     w.el.classList.add("closing"); w.el.classList.remove("active"); wins.delete(id);
     // like Windows: the window behind takes over, so the keyboard (Ctrl + W again, typing) goes to it
@@ -121,6 +122,8 @@
     desk.appendChild(el);
     const n = wins.size, w = { id, el, app, min: false, max: small, minW: Math.min(app.minW || 360, A.w), minH: Math.min(app.minH || 260, A.h),
       w: Math.min(app.w || 900, A.w - 40), h: Math.min(app.h || 600, A.h - 40), x: 0, y: 0 };
+    // 5.1: what an app listens to and repeats through these two ends when its window closes, so closed windows leave the memory
+    w.offs = []; w.on = (t, ev, f, o) => { t.addEventListener(ev, f, o); w.offs.push(() => t.removeEventListener(ev, f, o)); }; w.every = (ms, f) => { const i = setInterval(f, ms); w.offs.push(() => clearInterval(i)); return i; };
     w.x = Math.round((A.w - w.w) / 2 + (n % 5) * 26 - 52); w.y = Math.round((A.h - w.h) / 2.4 + (n % 5) * 22 - 44);
     // a new window opens fully on screen (on a narrow screen the step down and left used to push it past the left edge)
     w.x = Math.max(0, Math.min(w.x, A.w - w.w)); w.y = Math.max(0, Math.min(w.y, A.h - w.h)); fit(w);

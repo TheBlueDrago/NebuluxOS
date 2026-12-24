@@ -615,7 +615,7 @@
       // 4.8.5: Home shows the drives with how much room is left: this computer (where your files are kept) and each USB drive
       let homeDisk = null, homeDiskAt = 0;
       // a download finishing (or starting) shows up in Downloads by itself
-      const onDl = () => { if (!win.el.isConnected) { document.removeEventListener("nx:download", onDl); return; } if (isDl()) load(); }; document.addEventListener("nx:download", onDl);
+      const onDl = () => { if (isDl()) load(); }; document.addEventListener("nx:download", onDl);
       function homeDrives() {
         if (!NX.native || !isHome() || q || listEl.classList.contains("cols")) return;
         const old = listEl.querySelector(".fx-homedrv"); if (old) old.remove();
@@ -916,7 +916,7 @@
       const onFs = () => { if (!loading && !selfFs) load(); }; document.addEventListener("nx:files", onFs);
       // a window made narrower keeps the current folder in view in the address bar (not while a place is being typed)
       const crumbRO = new ResizeObserver(() => { const c = $(".fx-crumbs"); if (c && !c.querySelector(".fx-pathin")) c.scrollLeft = c.scrollWidth; }); crumbRO.observe($(".fx-crumbs"));
-      win.onclose = () => { document.removeEventListener("nx:drives", onDr); document.removeEventListener("nx:files", onFs); crumbRO.disconnect(); };
+      win.onclose = () => { document.removeEventListener("nx:drives", onDr); document.removeEventListener("nx:files", onFs); document.removeEventListener("nx:download", onDl); crumbRO.disconnect(); };
       win.onopts = (o) => { if (o.path) go(o.path); else if (o.place) NX.folder(o.place).then(go); }; win.shows = () => ({ path: cur });
       win.tabs = { list: () => tabs.map((t, i) => ({ name: tabName(i === ti ? cur : t.cur), on: i === ti })), add: (p) => tabNew(p), to: tabTo, close: (i) => tabClose(i == null ? ti : i),
         // for the keyboard shortcuts (js/keys.js): Ctrl + Tab, 1 to 9, Shift + T

@@ -34,7 +34,7 @@ It runs on the computer itself, not inside Windows. It never touches the compute
 3. **Open Rufus** and choose these settings:
    - **Device:** your USB stick, and nothing else. **Do not pick your computer's main drive.** Check the name and size, because whatever you pick here gets erased.
    - **Boot selection:** click **SELECT** and pick the `.iso` file you downloaded.
-   - **Persistent partition size:** slide it to about **4 GB** or more. This makes Nebulux OS **remember your accounts, settings, Wi-Fi passwords and notes** between restarts. Without it, Nebulux OS starts fresh every time.
+   - **Persistent partition size:** you can leave it at 0. When Nebulux OS starts for the first time, click **Turn on saving**: it uses the empty room on the USB to **remember your accounts, files, settings and Wi-Fi passwords** between restarts. (Before version 5.1, slide this to about 4 GB or more instead.)
    - **Partition scheme:** **GPT** for most computers from 2013 or later. Pick **MBR** for older ones.
    - Leave everything else as it is.
 4. Click **START**.
@@ -43,7 +43,7 @@ It runs on the computer itself, not inside Windows. It never touches the compute
    - Confirm the erase warning.
 5. When the bar says **READY**, close Rufus and safely remove the USB.
 
-*(Also works:* **balenaEtcher** from etcher.balena.io: Flash from file → pick the USB → Flash. Etcher has no persistence option, so with it Nebulux OS starts fresh each time.)
+*(Also works:* **balenaEtcher** from etcher.balena.io: Flash from file → pick the USB → Flash. At the first start, click **Turn on saving**, and it remembers your things too.)
 
 ## Part 3: Start a computer from the USB
 
@@ -189,12 +189,13 @@ Then start Nebulux OS like this (all on one line):
   - After you sign in (and every few hours) it checks for an update, reminds you, then asks: **Later** installs it tonight (between 2 and 4 in the morning, with the computer on), **Remind me** asks again in 30 minutes, **Never** skips it.
   - **Settings > Nebulux Update** shows the version, **Check for updates** and **Update now**, even for a skipped update.
   - Only the Nebulux OS part updates (its screens, apps, helper and browser add-on). It's checked against its fingerprint before it's used, and if an update ever doesn't start, Nebulux OS goes back to the version on the USB.
-  - On a USB that doesn't save changes, an update lasts until the computer restarts.
+  - On a USB that doesn't save changes, an update lasts until the computer restarts. Settings > System > Storage can turn on saving.
 - **What's new:** after an update, everyone sees what was added the first time they sign in.
 - **Real apps in the Nebulux Store (3.1):** Steam, Minecraft, Spotify, Discord, Zoom, Slack, Telegram, VLC, OBS Studio, GIMP, Krita, Blender, LibreOffice, Firefox, Google Chrome, Visual Studio Code, Signal and Audacity install as real apps (from Flathub) and open in their own windows. About 70 more open as web apps. Real apps need internet and a USB that saves changes.
 - **Window buttons:** app windows and real apps have minimize, maximize/restore and close, with a Nebulux title bar.
 - **Pin apps your way:** press the Nebulux key (or use the taskbar Search box), search for an app, and the details on the right have **Pin to taskbar**, **Show on desktop** or **Hide from desktop**, and **Uninstall**. Or right-click an app on the desktop. Apps stay on the desktop unless you hide them.
-- **Guest start:** on a USB that doesn't save changes (Rufus persistent partition 0), Nebulux OS offers **Start without setting up**, as Guest.
+- **Turn on saving (5.1):** a USB that doesn't save changes can start saving them, from inside Nebulux OS: at the first setup, or in **Settings > System > Storage**. It uses the empty room on the USB, erases nothing, and keeps what you did so far. It only ever changes the USB that Nebulux OS started from. If there are files of your own on that USB, copy them to another drive first, to be safe. Before the computer turns off with things on it that would be lost, Nebulux OS names them and asks.
+- **Guest start:** on a USB that doesn't save changes you can also pick **Just try it, without saving**, as Guest.
 - **Battery:** the bar inside the battery icon goes down with the charge: green while charging, orange at 20%, red at 10%. **Battery saver** (quick settings, or Settings > System > Power & battery) turns it yellow and turns off effects and animations; it turns on by itself at 20%.
 - **Mouse speed:** Settings > Bluetooth & devices > Mouse, from Slower to Faster. The Store's rows have arrow buttons, so you don't need to aim at a thin scroll bar.
 - **The Nebulux logo** is the Nebulux nebula, on the Start button, the start-up screen and the sign-in screen.
