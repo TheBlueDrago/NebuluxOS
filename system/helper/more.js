@@ -8,7 +8,9 @@ const fs = require("fs"), path = require("path"), os = require("os");
 const { spawn } = require("child_process");
 const drivekind = require("./drivekind.js");
 
-module.exports = function more({ api, run, FAKE, event }) {
+module.exports = function more({ api, run: start, FAKE, event }) {
+  // 5.1: what four small programs did with the windows goes over the direct link to the display (quick.js), without starting them
+  let quick = null; const run = async (cmd, args, ms) => (quick && (cmd === "wmctrl" || cmd === "xdotool" || cmd === "xprop" || cmd === "xwininfo") && (await quick(cmd, args, ms))) || start(cmd, args, ms);
   // ---------- where files may live ----------
   const HOME = FAKE ? path.join(os.tmpdir(), "nx-fake-home") : os.homedir();
   const MEDIA = FAKE ? path.join(os.tmpdir(), "nx-fake-media") : path.join("/media", os.userInfo().username);
@@ -1130,7 +1132,8 @@ module.exports = function more({ api, run, FAKE, event }) {
   // a full browser window with its own profile can name itself with a space ("chromium (/home/.../google).NebuluxApp-google"),
   // so the class is read past the brackets, and the rest of the line is kept for a second look
   const { keyOf, parseWindow } = require("./winapps.js");
-  const windows = async () => FAKE ? [] : (await run("wmctrl", ["-lx"], 4000)).out.split("\n").map(parseWindow).filter(Boolean);
+  // (no answer in time isn't "there are none": then it's the list from before, marked as lost)
+  let lastWindows = []; const windows = async () => { if (FAKE) return []; const r = await run("wmctrl", ["-lx"], 4000); return r.lost ? Object.assign(lastWindows.slice(), { lost: true }) : (lastWindows = r.out.split("\n").map(parseWindow).filter(Boolean)); };
   // a class with dots in it ("org.remmina.Remmina.org.remmina.Remmina") is matched whole as well as by its parts
   const mineOf = (all, wm) => { const w = String(wm || "").toLowerCase(); if (!w) return []; if (w.startsWith("xw-")) return all.filter((x) => keyOf(x.cls) === w);
     if (w === "sober_services") return all.filter((x) => /(^|\.)sober(_services)?(\.|$)/.test(x.cls)); // Sober's own window, and the game it opens
@@ -1143,7 +1146,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     for (const x of all) { if (x.desk < 0 || known.has(x.id) || /nebulux(app|shell|web)/.test(x.cls + " " + x.rest) || (x.exe && /^(explorer|winedevice|services|plugplay|svchost|rpcss)\.exe$/.test(x.cls))) continue; if (!x.title && !x.exe) continue;
       const k = keyOf(x.cls), o = out.get(k) || { key: k, name: "", exe: !!x.exe, cls: x.cls, ids: [] }; o.ids.push(x.id); o.name = x.title || x.cls; out.set(k, o); }
     return [...out.values()].slice(0, 20); };
-  const activeId = async () => +(await run("xdotool", ["getactivewindow"], 3000)).out.trim() || 0;
+  const activeId = async () => { const r = await run("xdotool", ["getactivewindow"], 3000); return r.lost ? null : +r.out.trim() || 0; }; // (null: no answer in time)
   // the class of the window in front, straight from the window (a second way to know which app it is). Debian's xdotool has no
   // command for this: until 5.1 the answer was always empty, so Alt + F4 over an app closed something else.
   const clsOf = async (id) => { if (!id) return ""; const m = /WM_CLASS[^=]*=(.*)/.exec((await run("xprop", ["-id", String(id), "WM_CLASS"], 3000)).out || ""), L = m ? [...m[1].matchAll(/"([^"]*)"/g)].map((x) => x[1]) : []; return L[1] || L[0] || ""; };
@@ -1204,7 +1207,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   require("./tasks.js")({ api, run, FAKE });
   require("./printers.js")({ api, run, FAKE, HOME });
   const wins = require("./wins.js")({ api, run, FAKE, event: event || (() => {}), windows, mineOf, shellIds, secondIds, shellFocus: () => shellFocus(), activeId, loosen, screens });
-  wins.quiet(() => [+popId, +oskId, wins.page("pop"), wins.page("osk")]);
+  quick = wins.quick; wins.quiet(() => [+popId, +oskId, wins.page("pop"), wins.page("osk")]);
   require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, comeFront: (...a) => wins.comeFront(...a), jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null });
   // which real apps have windows open (for the taskbar), and showing or hiding them from the taskbar
   api["POST /native/running"] = async (b) => {
@@ -1266,12 +1269,14 @@ module.exports = function more({ api, run, FAKE, event }) {
   };
 
   // ---------- the clipboard (for clipboard history): text copied in any app on the screen ----------
-  let fakeClip = "";
+  let fakeClip = "", clipWas = null;
   api["GET /clip"] = async () => {
     if (FAKE) return { text: fakeClip };
+    // (5.1: the display says when something new is on it, so it isn't read again and again. Twice a minute it is, to be sure)
+    const n = wins.clip(); if (n !== null && clipWas && clipWas.n === n && Date.now() - clipWas.at < 30000) return { text: clipWas.text };
     const r = await run("xclip", ["-o", "-selection", "clipboard", "-t", "UTF8_STRING"], 2500);
     // (a copied picture is handed out as if it were text too: that's not something for the history)
-    return { text: r.ok && !r.out.includes("\u0000") && !/^.{0,2}(PNG\r?\n|JFIF)/.test(r.out) ? r.out.slice(0, 20000) : "" };
+    const text = r.ok && !r.out.includes("\u0000") && !/^.{0,2}(PNG\r?\n|JFIF)/.test(r.out) ? r.out.slice(0, 20000) : ""; clipWas = r.lost ? null : { n, at: Date.now(), text }; return { text };
   };
   // a picture on the clipboard (a screenshot, like Windows), so Ctrl + V pastes it in any app
   let fakeClipImg = "";

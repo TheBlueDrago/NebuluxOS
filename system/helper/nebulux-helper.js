@@ -41,7 +41,7 @@ function run(cmd, args, timeout) {
   if (process.env.NX_TRACE === "2") console.log(Date.now() % 1e6, "run", cmd, (args || []).join(" ").slice(0, 160)); // (only the tests ask for it)
   return new Promise((resolve) => {
     execFile(cmd, args, { timeout: timeout || 15000, maxBuffer: 1 << 20, env: Object.assign({}, process.env, { LC_ALL: "C" }) }, (err, stdout, stderr) => {
-      resolve({ ok: !err, out: String(stdout || ""), err: String(stderr || (err && err.message) || "") });
+      resolve({ ok: !err, out: String(stdout || ""), err: String(stderr || (err && err.message) || ""), lost: !!err && (err.killed || typeof err.code === "string") }); // (lost: it had no time to answer, or it couldn't start, so its answer isn't "no")
     });
   });
 }
