@@ -420,6 +420,11 @@ const api = {
       if (api["POST /rdp/selftest"]) api["POST /rdp/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW remote-desktop: " + s + "\n", () => {})).catch(() => {});
       if (api["POST /vpn/selftest"]) api["POST /vpn/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW vpn: " + s + "\n", () => {})).catch(() => {});
       if (api["POST /family/selftest"]) api["POST /family/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW family-filter: " + s + "\n", () => {})).catch(() => {});
+      // 5.1: accounts and app data are kept on the drive, an app closes first when memory runs out, and the tool that turns on saving answers
+      setTimeout(async () => { const D = path.join(os.homedir(), ".local", "share", "nebulux-state"); let s = "none", o = "", t = ""; try { const L = fs.readdirSync(D); s = L.includes("base.json") && L.some((f) => /^u-.+\.json$/.test(f) && fs.statSync(path.join(D, f)).size > 40) ? "ok" : "files " + L.join(" ").slice(0, 80); } catch (e) { s = "no " + e.message.slice(0, 80); }
+        try { o = (await run("systemctl", ["is-active", "nebulux-oom"], 5000)).out.trim(); const P = (await run("pgrep", ["-f", "type=renderer"], 4000)).out.trim().split("\n").filter(Boolean).map((p) => { try { return +fs.readFileSync("/proc/" + p + "/oom_score_adj", "utf8"); } catch (e) { return NaN; } }).filter((x) => x === x); o += " " + (P.length ? Math.min(...P) : "none"); } catch (e) { o = "no"; }
+        try { t = JSON.parse((await run("sudo", ["-n", "/usr/local/sbin/nebulux-persist", "check"], 30000)).out.trim().split("\n").pop()); t = t.state + " " + (t.why || ""); } catch (e) { t = "no answer"; }
+        fs.appendFile("/dev/ttyS0", "NEBULUX-HW saving-store: " + s + "\nNEBULUX-HW oom-guard: " + o + "\nNEBULUX-HW saving-tool: " + t + "\n", () => {}); }, 20000);
       api["POST /scan/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW scanner: " + s + "\n", () => {})).catch(() => {});
       api["POST /sec/selftest"]().then((s) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW firewall: " + s.firewall + "\nNEBULUX-HW virus-scan: " + s.scan + "\n", () => {})).catch((e) => fs.appendFile("/dev/ttyS0", "NEBULUX-HW virus-scan: error " + e.message + "\n", () => {}));
       fs.appendFile("/dev/ttyS0", "NEBULUX-HW heic: " + (fs.existsSync("/usr/bin/heif-convert") ? "ok" : "missing") + "\n", () => {});
@@ -534,6 +539,10 @@ handle = (req, res) => {
     const k = url.searchParams.get("k") || "";
     if (k === "close") { extra.wins.shortcut(); extra.closeActive().then((done) => { if (!done) pushEvent({ key: "close" }); }).catch(() => pushEvent({ key: "close" })); return send(res, 200, '{"ok":true}'); }
     if (k === "start") { extra.wins.alone().catch(() => true).then((yes) => { if (yes) pushEvent({ key: "start" }); }); return send(res, 200, '{"ok":true}'); }
+    if (k === "crash-page" || k === "crash-helper") { // the boot test's virtual computer only: does Nebulux OS come back by itself?
+      send(res, 200, '{"ok":true}'); let vm = ""; try { vm = fs.readFileSync("/sys/class/dmi/id/sys_vendor", "utf8"); } catch (e) { /* no */ } if (FAKE || !/QEMU/i.test(vm)) return;
+      if (k === "crash-page") run("pkill", ["-9", "-f", "type=renderer"], 4000); else setTimeout(() => process.kill(process.pid, "SIGKILL"), 200); return;
+    }
     if (k === "sec" && guard) guard.sec();
     extra.wins.shortcut();
     if (k === "drag") { extra.wins.drag().catch(() => {}); return send(res, 200, '{"ok":true}'); }

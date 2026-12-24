@@ -24,7 +24,7 @@ module.exports = ({ api, run, pushEvent, FAKE }) => {
     const now = Date.now(); again = again.filter((t) => now - t < 600000); if (again.length >= 3 && now - again[again.length - 1] < 6 * T.dead) return false; // it keeps happening: not all the time
     again.push(now); crash = { at: now, why, again }; goneAt = askedAt = now; console.error(new Date().toISOString() + " the OS page " + (why === "stuck" ? "was stuck" : "stopped") + "; starting it again (" + again.length + " in 10 minutes)");
     try { fs.writeFileSync(FILE, JSON.stringify(crash)); } catch (e) { /* only for the message */ }
-    if (FAKE) { fakeKills++; return true; }
+    if (FAKE) { fakeKills++; return true; } fs.appendFile("/dev/ttyS0", "NEBULUX-GUARD " + why + "\n", () => {}); // (the boot test reads it)
     if (again.length > 1) try { if (fs.readFileSync(GPU, "utf8").trim() === "on") fs.writeFileSync(GPU, "failed"); } catch (e) { /* safe graphics already */ }
     await run("pkill", ["-f", "class=NebuluxShell"], 5000); return true; // the session starts it again
   }

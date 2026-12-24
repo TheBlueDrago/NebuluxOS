@@ -39,7 +39,10 @@ jobs:
           for f in system/browser-ext/*.json system/iso/root/etc/chromium/policies/managed/*.json; do node -e "JSON.parse(require('fs').readFileSync('$f'))"; done
           bash -n system/iso/build.sh system/iso/boot-test.sh system/iso/root/usr/local/bin/nebulux-session
           sh -n system/iso/nebulux.hook.chroot
-          sh -n system/iso/root/usr/local/sbin/nebulux-format
+          bash -n system/iso/root/usr/local/bin/nebulux-keep system/iso/root/usr/local/bin/nebulux-key
+          sh -n system/iso/root/usr/local/sbin/nebulux-format; bash -n system/iso/root/usr/local/sbin/nebulux-oom; sh -n system/iso/root/usr/lib/live/boot/9999-nebulux
+          cp system/iso/root/usr/local/sbin/nebulux-persist /tmp/persist.js && node --check /tmp/persist.js
+          node tests/state.cjs       # accounts and app data survive a power cut and damaged files
           node tests/drivekind.cjs   # only USB drives and SD cards can be changed, never a laptop's built-in eMMC
 
       # the Debian packages downloaded last time (saves downloading about 1,500 packages again)

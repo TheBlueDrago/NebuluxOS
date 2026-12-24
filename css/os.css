@@ -710,7 +710,7 @@ button.s-row.s-link{width:100%;text-align:left;cursor:pointer}button.s-row.s-lin
 .s-stlist{display:flex;flex-direction:column;gap:8px}
 .s-str{display:grid;grid-template-columns:minmax(120px,1.2fr) 2fr 70px;align-items:center;gap:12px;font-size:13px}
 .s-str b{font-weight:500;text-align:right}.s-strb{height:6px;border-radius:3px;background:var(--card2);overflow:hidden}.s-strb i{display:block;height:100%;background:color-mix(in srgb,var(--accent) 70%,#fff)}
-#s-store .s-dacts{display:flex;gap:8px;margin-top:12px}
+#s-store .s-dacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
 /* Get Started */
 .gs{display:grid;grid-template-columns:180px 1fr;height:100%}
 .gs-nav{display:flex;flex-direction:column;gap:2px;padding:14px 10px;border-right:1px solid var(--line)}
