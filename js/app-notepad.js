@@ -160,7 +160,7 @@
       win.tabs = { count: () => tabs.length, add: () => newTab(), close: () => closeTab(ti), go: (i) => loadTab(i), step: (d) => loadTab((ti + d + tabs.length) % tabs.length), reopen }; win.print = print;
       win.save = async () => { if (file) { await flush(); NX.toast("Saved " + NX.fs.base(file) + "."); } else save(); };
       win.np2 = { tabs: () => tabs.map((x, k) => ({ file: x.file || null, name: tabName(x, k), on: k === ti })), newTab, closeTab, loadTab, menu: (m) => MENUS[m](), setNums, setWrap, setSize, font: (k) => { font = k; NX.setData("np-font", k); setFont(); }, mdShow, kind: () => kind, openFile, flush, lead, around, onLines }; win.npKeep = keepVersion; win.npGoLine = goLine; win.np = { findOpen, findNext, replaceAll, ta };
-      win.onopts = (o) => { if (o && o.file) openFile(o.file); }; const oc = win.onclose; win.onclose = () => { flush(); ro.disconnect(); cancelAnimationFrame(raf); if (oc) oc(); };
+      win.onopts = (o) => { if (o && o.file) openFile(o.file); }; win.flush = flush; const oc = win.onclose; win.onclose = () => { flush(); ro.disconnect(); cancelAnimationFrame(raf); if (oc) oc(); };
       ta.spellcheck = NX.data("np-spell", true); $(".np-status").hidden = !NX.data("np-status", true); setFont(); setSize(size); setWrap(NX.data("np-wrap", true)); setNums(nums);
       loadTab(ti).then(() => { if (opts && opts.file) openFile(opts.file); }); setTimeout(() => { if (!ta.hidden && document.activeElement !== fi) ta.focus(); }, 60);
     } };

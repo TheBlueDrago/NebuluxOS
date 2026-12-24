@@ -253,5 +253,6 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   document.addEventListener("nx:signin", () => { const L = NX.restorePoints(); if (!L[0] || Date.now() - L[0].at > 20 * 3600e3) NX.makeRestorePoint("Made by itself"); });
   NX.data = (k, d) => (NX.me ? NX.dataOf(NX.me.id, k, d) : d);
   NX.setData = (k, v) => { if (NX.me) setPart(NX.me.id, k, v); };
+  NX.keepFor = (id, k, v) => setPart(id, k, v); // (for an account that isn't signed in right now)
   NX.me = null;
 })();

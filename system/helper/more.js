@@ -1651,5 +1651,5 @@ module.exports = function more({ api, run, FAKE, event }) {
     } catch (e) { /* the USB's own setup stays */ }
   }
   const fonts = require("./fonts.js")({ api, run, FAKE, HOME, safe }); require("./share.js")({ api, FAKE, HOME, safe });
-  return { wins, fonts, rawFile, upload, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
+  return { busy: () => [...(copyJob ? [{ text: (copyJob.move ? "Moving " : "Copying ") + (copyJob.name || "files") }] : []), ...Object.entries(jobs).filter(([, j]) => j.state === "installing").map(([app]) => ({ app }))], wins, fonts, rawFile, upload, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
 };

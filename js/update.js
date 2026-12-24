@@ -25,7 +25,9 @@
     const o = $("#off"); if (!o) return;
     o.hidden = false; o.innerHTML = `<div class="off-msg upd-installing"><div class="upd-logo big"><span class="upd-ring"></span>${NX.icon("logo", 72)}</div><b>Updating to Nebulux OS ${NX.esc(v || "")}</b><div class="upd-bar"><i></i></div><small>Keep the computer on. It starts again by itself.</small></div>`;
   }
-  async function install(onMsg) {
+  async function install(onMsg, by) {
+    if (!by && NX.leaving && !(await NX.leaving("update"))) throw new Error("Not updated. Your work is still open."); // 5.1: unsaved work asks first
+    if (by === "night" && NX.rescueAll) { await NX.flushAll(); await NX.rescueAll(NX.me ? NX.me.id : NX.shell.heldBy()); } // nobody is there: copies are kept
     const v = info && info.latest;
     const say = (t) => onMsg && onMsg(t);
     if (NX.makeRestorePoint) NX.makeRestorePoint("Before updating to " + (v || "a new version"));
@@ -98,7 +100,7 @@
       const h = new Date().getHours(); if (paused() || !nightOK(h) || Date.now() - lastUse < 20 * 60000 || (NX.gameMode && NX.gameMode.active())) return;
       const u = await check(); if (!u || !u.available || NX.get("upd-skip", null) === u.latest) return;
       if (await metered()) return;
-      clearInterval(nightT); install().catch(() => night());
+      clearInterval(nightT); install(null, "night").catch(() => night());
     }, 60000);
   }
   // the computer just started: install a waiting update before anyone signs in (shown as the Updating screen)
@@ -106,7 +108,7 @@
     if (paused()) return;
     const u = await check(); if (!u || !u.available || u.configured === false || NX.get("upd-skip", null) === u.latest || NX.me) return;
     if (await metered()) return;
-    installing(u.latest); install().catch(() => { const o = $("#off"); if (o) { o.hidden = true; o.innerHTML = ""; } });
+    installing(u.latest); install(null, "start").catch(() => { const o = $("#off"); if (o) { o.hidden = true; o.innerHTML = ""; } });
   }
 
   // after sign-in and every few hours: is there an update, and what did the person choose before?

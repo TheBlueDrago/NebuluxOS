@@ -403,7 +403,7 @@
         if (o2.to || o2.files || o2.compose || o2.subject) return compose({ to: (o2.to ? (Array.isArray(o2.to) ? o2.to : [o2.to]) : []).map((x) => (typeof x === "string" ? parseAddr(x) : x)), subject: o2.subject || "", files: o2.files || [], html: o2.text ? esc(o2.text).replace(/\n/g, "<br>") + "<br>" + sig(acc((cur && cur.id) || accts[0].id)) : undefined });
         if (o2.show && acc(o2.show.id)) { if (!cur || cur.id !== o2.show.id || cur.folder !== (o2.show.folder || "INBOX")) await pickFolder(o2.show.id, o2.show.folder || "INBOX"); else await refresh(); sel.clear(); sel.add(o2.show.uid); drawList(); read(o2.show.uid); } };
       win.onopts = opts;
-      win.onclose = () => { alive = false; ro.disconnect(); document.removeEventListener("nx:mail", onMail); document.removeEventListener("nx:mail-later", onLater); if (cmp) cmp.saveNow(); };
+      win.flush = () => { if (cmp) cmp.saveNow(); }; win.onclose = () => { alive = false; ro.disconnect(); document.removeEventListener("nx:mail", onMail); document.removeEventListener("nx:mail-later", onLater); if (cmp) cmp.saveNow(); };
       const start = async () => {
         try { const r = await NX.api("GET", "/mail/accounts"); accts = r.accounts; presets = r.presets; } catch (e) { pane.innerHTML = `<div class="ml-none"><p>${esc(e.message)}</p></div>`; return; }
         body.classList.toggle("noacc", !accts.length); drawNav(); if (!accts.length) { box.innerHTML = ""; $(".ml-ft").textContent = ""; return addAccount(); }

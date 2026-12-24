@@ -199,6 +199,8 @@
     }));
   }
   function enter(u) {
+    // 5.1: someone else signs in while your apps are open behind the lock screen: a copy of what isn't saved is kept for you
+    if (lockedBy && lockedBy !== u.id && !enter.kept && NX.unsavedWork().length) { enter.kept = true; Promise.race([NX.rescueAll(lockedBy), new Promise((r) => setTimeout(r, 8000))]).catch(() => {}).then(() => { enter(u); enter.kept = false; }); return; }
     const back = lockedBy === u.id; if (lockedBy && !back) NX.closeAll(); lockedBy = null; // someone else signing in doesn't see your apps
     NX.me = u; NX.set("lastUser", u.id); clearInterval(lockT);
     const L = $("#lock"); L.className = "out"; setTimeout(() => { L.hidden = true; }, 350);
@@ -208,7 +210,12 @@
     NX.unread = 0; const bd = document.getElementById("tb-badge"); if (bd) bd.hidden = true;
     if (!back) setTimeout(() => { const h = new Date().getHours(); const hol = NX.holidayGreeting ? NX.holidayGreeting() : ""; NX.toast((hol || (h < 5 ? "Welcome back" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening")) + ", " + u.name + "."); }, 500); // a greeting for the time of day
   }
-  function signOut() { lockedBy = null; NX.set("lk-next", null); closeFlyouts(); NX.closeAll(); setTimeout(() => { NX.saveNow(); lock(); }, 160); }
+  async function signOut() {
+    if (signOut.on || !NX.me) return; signOut.on = true; closeFlyouts();
+    try { if (NX.leaving && !(await NX.leaving("out"))) return; } finally { signOut.on = false; }
+    lockedBy = null; NX.set("lk-next", null); closeFlyouts(); const kept = NX.flushAll(); NX.closeAll();
+    setTimeout(async () => { await Promise.race([kept, new Promise((r) => setTimeout(r, 3000))]); await NX.jobsDone(15000); NX.saveNow(); lock(); }, 160);
+  }
   // Lock: the lock screen comes up, and your apps stay open behind it
   let lockedBy = null;
   // after the computer sleeps, sign in again (Guest has no password, so it just carries on)
@@ -217,7 +224,7 @@
   // 5.0.2: Settings > Accounts > "Ask me to sign in again" can be Never, so waking up goes straight back to the desktop
   const wakeAsks = () => NX.prefs().wakeSignIn !== "never";
   document.addEventListener("nx:resumed", () => { if (NX.me && !NX.me.guest && $("#lock").hidden && wakeAsks()) lockKeep(); });
-  function lockKeep() { if (!NX.me) return; lockedBy = NX.me.id; if (NX.lockNextSave) NX.lockNextSave(); closeFlyouts(); lock(true); NX.saveNow(); }
+  function lockKeep() { if (!NX.me) return; NX.flushAll(); lockedBy = NX.me.id; if (NX.lockNextSave) NX.lockNextSave(); closeFlyouts(); lock(true); NX.saveNow(); }
   // 5.1: changes that can't be saved (a full drive, or one that can't be written to) are said once, and again when it works
   let noSave = "";
   document.addEventListener("nx:nosave", (e) => { const w = e.detail.why; if (noSave || !NX.me || (e.detail.tries < 3 && !/^(full|readonly|browser)$/.test(w))) return; noSave = w;
@@ -229,24 +236,28 @@
   // Sleep: the computer sleeps (on the real OS); press a key or click to wake it, then sign in again
   function sleep() {
     closeFlyouts(); if (wakeAsks() || (NX.me && NX.me.guest)) lockKeep();
-    if (NX.native) { setTimeout(async () => { await NX.saveNow(3000); NX.api("POST", "/power", { kind: "sleep" }).catch((e) => NX.toast(e.message)); }, 400); return; }
+    if (NX.native) { setTimeout(async () => { await NX.flushAll(); await NX.saveNow(3000); NX.api("POST", "/power", { kind: "sleep" }).catch((e) => NX.toast(e.message)); }, 400); return; }
     const o = $("#off"); o.hidden = false; o.innerHTML = ""; o.classList.add("sleeping");
     const wake = () => { o.hidden = true; o.classList.remove("sleeping"); removeEventListener("keydown", wake, true); o.removeEventListener("pointerdown", wake); };
     setTimeout(() => { addEventListener("keydown", wake, true); o.addEventListener("pointerdown", wake); }, 300);
   }
-  function power(kind, sure) {
-    // 5.1: on a USB that doesn't save changes, what would be gone is named first
-    if (!sure && NX.native && NX.persistent === false && !NX.savingMade && NX.loseAll) { if (power.asks) return; power.asks = true; closeFlyouts(); NX.loseAll(kind).catch(() => true).then((go) => { power.asks = false; if (go) power(kind, true); }); return; }
-    closeFlyouts(); NX.closeAll(); NX.me = null;
+  async function power(kind, sure) {
+    if (power.asks) return;
+    if (!sure) { // 5.1: work that isn't saved, things still running, and on a USB that doesn't save changes what would be gone: all said first
+      power.asks = true; closeFlyouts(); let go = true;
+      try { go = await NX.leaving(kind, lockedBy); if (go && NX.screenRec && NX.screenRec.on()) await NX.screenRec.stop(); if (go && NX.native && NX.persistent === false && !NX.savingMade && NX.loseAll) go = await NX.loseAll(kind).catch(() => true); } finally { power.asks = false; }
+      if (!go) return;
+    }
+    closeFlyouts(); const kept = NX.flushAll(); NX.closeAll(); document.body.classList.add("nx-going"); setTimeout(() => { NX.me = null; }, 700); // (an app that finishes saving a moment later still can)
     const o = $("#off"); o.hidden = false; o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<span class="spin"></span><b>${kind === "restart" ? "Restarting" : "Shutting down"}</b>${NX.savingMade ? "<small>Saving your things to the USB. Keep it plugged in.</small>" : ""}</div>`;
     $("#desktop").hidden = true; $("#lock").hidden = true;
     if (NX.native) { // the real computer restarts or turns off
-      setTimeout(async () => { await NX.saveNow(6000); NX.api("POST", "/power", { kind }).catch((e) => { // (everything is on the drive first)
-        o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<b>Couldn't ${kind === "restart" ? "restart" : "shut down"}: ${NX.esc(e.message)}</b></div>`; setTimeout(() => { o.hidden = true; boot(); }, 2500); }); }, 900);
+      setTimeout(async () => { await Promise.race([kept, new Promise((r) => setTimeout(r, 6000))]); await NX.jobsDone(20000); await NX.saveNow(6000); NX.api("POST", "/power", { kind }).catch((e) => { // (everything is on the drive first)
+        o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<b>Couldn't ${kind === "restart" ? "restart" : "shut down"}: ${NX.esc(e.message)}</b></div>`; setTimeout(() => { o.hidden = true; document.body.classList.remove("nx-going"); boot(); }, 2500); }); }, 900);
       return;
     }
     setTimeout(() => {
-      if (kind === "restart") { o.hidden = true; boot(); return; }
+      document.body.classList.remove("nx-going"); if (kind === "restart") { o.hidden = true; boot(); return; }
       o.innerHTML = `<button class="off-on" aria-label="Turn on">${NX.icon("power", 34)}<span>Turn on</span></button>`; $(".off-on", o).onclick = () => { o.hidden = true; boot(); };
     }, 1400);
   }
@@ -1045,6 +1056,6 @@
     closeFlyouts(); NX.open("settings", { page: "network" });
     let n = 0; const t = setInterval(() => { const b = document.querySelector(".win[data-app=settings] #s-diag"); if (b) { clearInterval(t); b.scrollIntoView({ block: "center" }); b.click(); } else if (++n > 40) clearInterval(t); }, 100);
   }
-  NX.shell = { qsRedraw: () => { if (qsMain()) qsDraw(); }, sleep, troubleshoot, nightTick, nightHours: inHours, openWifi, closeFlyouts, toggleStart, icons, lockKeep, taskbar, refresh: () => { icons(); taskbar(); if (!$("#start").hidden) startDraw($(".sm-search input") ? $(".sm-search input").value : ""); }, recent: (id) => { if (!NX.me) return; NX.setPref("recent", [id, ...NX.prefs().recent.filter((x) => x !== id)].slice(0, 8)); } /* (5.0.9: 8, enough for More recommendations) */, signOut, power, lock };
+  NX.shell = { heldBy: () => lockedBy, qsRedraw: () => { if (qsMain()) qsDraw(); }, sleep, troubleshoot, nightTick, nightHours: inHours, openWifi, closeFlyouts, toggleStart, icons, lockKeep, taskbar, refresh: () => { icons(); taskbar(); if (!$("#start").hidden) startDraw($(".sm-search input") ? $(".sm-search input").value : ""); }, recent: (id) => { if (!NX.me) return; NX.setPref("recent", [id, ...NX.prefs().recent.filter((x) => x !== id)].slice(0, 8)); } /* (5.0.9: 8, enough for More recommendations) */, signOut, power, lock };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

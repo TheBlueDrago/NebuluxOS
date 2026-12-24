@@ -264,6 +264,7 @@
       };
       document.addEventListener("keydown", onKey, true); let rt = 0; const ro = new ResizeObserver(() => { if (mode !== "write" || !fit || !P || ta) return; clearTimeout(rt); rt = setTimeout(() => { if (!gone && mode === "write" && !ta) sheets(); }, 120); }); ro.observe(body);
       const go = async (o) => { o = o || {}; if (o.join && can) return join(o.join); if (o.pics && can) return fromPics(o.pics); await load(o.path); if (o.edit && file && can && mode === "read") await edit(o.edit === true ? "write" : o.edit); };
+      win.unsaved = () => (P && dirty ? file.name : ""); win.rescue = async () => { endText(); return NX.apiUpload(file.path ? NX.fs.parent(file.path) : file.dir || await NX.folder("Documents"), file.name.replace(/\.pdf$/i, "") + " (not saved yet).pdf", new Blob([await make(P.pages)], { type: "application/pdf" })); };
       win.mayClose = async () => { endText(); return !P || !dirty ? true : ask(); }; win.onopts = async (o) => { if (!o || !(o.path || o.join || o.pics)) return; endText(); if (dirty && P && !(await ask())) return; go(o); };
       win.onclose = () => { gone = true; off(); clearTimeout(rt); ro.disconnect(); document.removeEventListener("keydown", onKey, true); };
       win.pv = { p: () => P, put, setTool, save, make, show, grid, sheets, insert, pageDo, addDoc, picPage, pick: (L) => { pick = new Set(L.map((i) => P.pages[i].id)); marks(); }, sel: () => sel, z: () => z, mode: () => mode, dirty: () => dirty, busy: () => !!$(".pdx-busy") };

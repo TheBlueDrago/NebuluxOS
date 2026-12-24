@@ -3535,3 +3535,11 @@ body>.nx-ask{position:fixed;z-index:5200}body>.nx-ask .nx-ask-card{width:min(460
 @media (max-width:700px){.win.tabbed .titlebar{height:44px}.wt-tabs :is(.fx-tab,.np-tab,.tx-tab){height:40px}.wt-tabs .np-tn{min-height:40px}.wt-tabs :is(.fx-tabadd,.np-tadd),.titlebar .tx-tabs>.wv-b{width:40px;height:40px;margin-bottom:0}.wt-tabs :is(.fx-tabx,.np-tx,.tx-tab button){width:30px;height:32px}.win.tabbed .wt-name{min-width:12px}}
 html[data-ct] .wt-tabs .on{outline:2px solid var(--ct-hl);outline-offset:-2px}html[data-ct] .wt-tabs .on::before,html[data-ct] .wt-tabs .on::after{display:none!important}
 html.macl .win.tabbed .wt-name{position:static;padding:0}
+
+/* ---------- 5.1: before the computer turns off: what isn't saved asks first ---------- */
+#nx-leave{position:fixed;left:50%;top:14px;transform:translateX(-50%);z-index:5150;display:flex;align-items:center;gap:10px;max-width:calc(100vw - 24px);box-sizing:border-box;padding:9px 10px 9px 16px;border-radius:12px;background:var(--bg2);color:var(--txt);border:1px solid var(--line);box-shadow:0 14px 40px #0006;font-size:13.5px;animation:nxLeave .22s cubic-bezier(.2,.8,.2,1)}
+#nx-leave>svg{flex:none;color:var(--accent)}#nx-leave>span{min-width:0}#nx-leave .btn{flex:none}#nx-leave .btn:first-of-type{margin-left:6px}
+@keyframes nxLeave{from{opacity:0;transform:translate(-50%,-14px)}}html.noanim #nx-leave{animation:none}
+@media (max-width:600px){#nx-leave{flex-wrap:wrap;justify-content:flex-end;width:calc(100vw - 24px)}#nx-leave>span{flex:1 1 70%}#nx-leave .btn{min-height:40px}}
+#lock>.nx-ask{position:fixed;z-index:60;color:var(--txt)}#lock>.nx-ask .nx-ask-card{width:min(460px,100%);text-align:left}
+body.nx-going #toasts,body.nx-going #nx-leave{display:none}

@@ -1042,6 +1042,7 @@ NX.holidayGreeting = () => {
   document.addEventListener("nx:key", (e) => { if (e.detail === "record") toggle(); });
   addEventListener("keydown", (e) => { if (e.metaKey && e.shiftKey && !e.ctrlKey && !e.altKey && /^r$/i.test(e.key)) { e.preventDefault(); toggle(); } });
   NX.screenRec = {
+    on: () => !!pill,
     async start() {
       try { if (NX.shell) NX.shell.closeFlyouts(); NX.minimize && NX.wins.has("snip") && NX.minimize("snip"); const c = document.createElement("div"); c.id = "nx-count"; c.setAttribute("role", "status"); document.body.appendChild(c); for (let k = 3; k > 0; k--) { c.innerHTML = `<b>${k}</b><span>Recording starts</span>`; if (NX.popEl) NX.popEl(c, 850); await new Promise((r) => setTimeout(r, 1000)); } c.remove(); await new Promise((r) => setTimeout(r, 120)); // (gone before the first picture)
 

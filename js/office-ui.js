@@ -57,7 +57,7 @@
       async open(p) { try { if (!(await F.safe())) return; o.saved("Opening..."); const r = (await o.load(p)) || {}; F.path = can(p) ? p : null; F.lost = r.lost || []; F.dirty = false; F.named(); if (!F.path) { o.body.querySelector(".sh-name").textContent = NX.fs.base(p); } o.changed(); o.saved(""); if (F.lost.length) NX.toast(`Opened ${NX.fs.base(p)}. ${o.app} can't keep these exactly as they are: ${and(F.lost).replace(/^[A-Z][a-z]/, (c) => c.toLowerCase()).replace(/, [A-Z]| and [A-Z]/g, (c) => c.toLowerCase())}.`, { ms: 9000 }); } catch (er) { o.saved(""); NX.toast(er.message || "That file couldn't be opened."); } },
       async ask() { const p = await NX.pick(o.body, { rx: o.rx, title: "Open" }); if (p) return F.open(p); },
       fresh() { F.path = null; F.lost = []; F.dirty = false; F.named(); } };
-    o.win.mayClose = async () => (!F.path || !F.dirty ? true : F.safe()); return F;
+    o.win.mayClose = async () => (!F.path || !F.dirty ? true : F.safe()); o.win.unsaved = () => (F.path && F.dirty && !o.empty() ? NX.fs.base(F.path) : ""); return F;
   };
   NX.bytesOf = async (p) => new Uint8Array(await (await fetch(await NX.fs.url(p))).arrayBuffer());
 })();

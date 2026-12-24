@@ -64,7 +64,10 @@ const fakeStart = () => ({ wifiOn: true, conn: "Home Wi-Fi", nets: [{ ssid: "Hom
 let fake = fakeStart();
 
 // ---------- the API ----------
+// 5.1: what takes a while and stops in the middle when the computer turns off. The page asks for it before turning off (GET /busy).
+const doing = new Set(), LONG = { "/files/zip": "Making a zip file", "/files/unzip": "Unpacking a zip file", "/files/compress": "Making a smaller copy", "/drives/format": "Erasing a drive", "/mail/send": "Sending an email", "/scan/go": "Scanning a page" };
 const api = {
+  async "GET /busy"() { return { list: [...doing, ...(extra && extra.busy ? extra.busy() : [])].map((x) => (x.app ? { app: x.app } : { text: x.text })) }; },
   async "GET /info"() {
     const cpu = (os.cpus()[0] || {}).model || "Unknown";
     return { kernel: FAKE ? "6.1.0-nebulux" : os.release(), arch: os.arch(), cpu: cpu.replace(/\s+/g, " ").trim(), threads: os.cpus().length, memoryGB: Math.round(os.totalmem() / 1073741824 * 10) / 10, host: os.hostname(), uptime: Math.round(os.uptime()) };
@@ -512,6 +515,7 @@ async function btList(pairedOnly) {
 // ---------- files, USB drives, displays and TV, sound output, casting, screenshots ----------
 // (loaded as soon as the port is open, see the top. If it can't load, the helper stops, as it always did, so an update
 // that can't start is still noticed and Nebulux OS goes back to its built-in copy.)
+if (FAKE) api["POST /fake/busy"] = async (b) => { doing.forEach((x) => x.fake && doing.delete(x)); if (b.text) { const x = { text: String(b.text), fake: 1 }; doing.add(x); if (b.ms) setTimeout(() => doing.delete(x), b.ms); } return { ok: true }; };
 let extra = null, state = null, guard = null, saving = null;
 function loadRest() {
   try { guard = require("./guard.js")({ api, run, pushEvent, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
@@ -570,7 +574,8 @@ handle = (req, res) => {
     let raw = ""; req.on("data", (c) => { raw += c; if (raw.length > limit) req.destroy(); });
     req.on("end", async () => {
       let body = {}; try { body = raw ? JSON.parse(raw) : {}; } catch (e) { return send(res, 400, '{"error":"Bad request"}'); }
-      try { send(res, 200, JSON.stringify(await fn(body || {}))); } catch (e) { send(res, 400, JSON.stringify({ error: String(e && e.message || e) })); }
+      const long = LONG[url.pathname.slice(4)], mine = long && { text: long }; if (mine) doing.add(mine); // (5.1: said when the computer is about to turn off)
+      try { send(res, 200, JSON.stringify(await fn(body || {}))); } catch (e) { send(res, 400, JSON.stringify({ error: String(e && e.message || e) })); } finally { if (mine) doing.delete(mine); }
     });
     return;
   }

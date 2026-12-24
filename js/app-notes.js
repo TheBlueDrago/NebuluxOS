@@ -8,7 +8,7 @@
   let saveT = 0, pending = null;
   const now = () => pending || NX.data("sticky-notes", []) || [], put = () => { clearTimeout(saveT); if (pending) { NX.setData("sticky-notes", pending); pending = null; } };
   const save = (L) => { pending = L; clearTimeout(saveT); saveT = setTimeout(put, 250); }, one = (id) => now().find((n) => n.id === id), set = (id, p) => save(now().map((n) => (n.id === id ? Object.assign({}, n, p) : n)));
-  addEventListener("pagehide", put);
+  document.addEventListener("nx:flush", put);
 
   // ---------- what a note is made of ----------
   const URLS = new Map(), picKey = (id) => "sticky-pic:" + id;

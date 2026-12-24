@@ -723,12 +723,32 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
         <div class="cd-status"><span class="cd-pos">Ln 1, Col 1</span><span class="cd-lang"></span><span class="cd-saved"></span></div>`;
       const ta = body.querySelector(".cd-ta"), hl = body.querySelector(".cd-hl"), gut = body.querySelector(".cd-gut"), tabsEl = body.querySelector(".cd-tabs"), run = body.querySelector(".cd-run"), frame = body.querySelector(".cd-frame"), con = body.querySelector(".cd-con");
       const T = () => tabs[cur];
-      const keep = () => { clearTimeout(t); t = setTimeout(() => NX.setData("code-tabs", { tabs: tabs.map((x) => ({ name: x.name, path: x.path, text: x.text.length < 400000 ? x.text : "", dirty: x.dirty })), cur }), 500); };
+      // 5.1: a very long text is kept apart (it used to come back as an empty tab, and saving that emptied the file)
+      const BIG = 400000, big = (x) => x.big || x.text.length >= BIG; let hadBig = tabs.some((x) => x.big);
+      const put = () => { clearTimeout(t); t = 0; NX.setData("code-tabs", { tabs: tabs.map((x) => (big(x) ? { name: x.name, path: x.path, text: "", dirty: x.dirty, big: 1 } : { name: x.name, path: x.path, text: x.text, dirty: x.dirty })), cur });
+        if (!NX.bigData || tabs.some((x) => x.big)) return; const B = tabs.map((x, i) => [i, x.text]).filter(([i, s]) => s.length >= BIG && (tabs[i].dirty || !tabs[i].path)); if (B.length || hadBig) { hadBig = B.length > 0; return NX.bigData.set("code-big", B); } };
+      const keep = () => { clearTimeout(t); t = setTimeout(put, 500); };
+      // opening again: files without changes are read from the drive (another app may have changed them), long texts come back
+      const bring = async () => {
+        const B = new Map((tabs.some((x) => x.big) && NX.bigData && (await NX.bigData.get("code-big").catch(() => null))) || []), gone = [];
+        for (const [i, x] of tabs.map((x, i) => [i, x])) {
+          const was = x.text; let s = null; if (x.big && B.has(i)) s = B.get(i); else if (x.path && !x.dirty) try { s = await NX.fs.read(x.path); } catch (er) { if (!x.big) x.dirty = true; }
+          if (s != null && x.text === was && (x.big || !x.dirty)) { x.text = s; if (T() === x && !x.big && s === was) { delete x.big; continue; } }
+          if (x.big && s == null) { gone.push(x); continue; } delete x.big; if (T() === x && s !== was) show();
+        }
+        if (gone.length) { tabs = tabs.filter((x) => !gone.includes(x)); if (!tabs.length) tabs.push({ name: "untitled.js", path: null, text: "", dirty: false }); cur = Math.min(cur, tabs.length - 1); show(); NX.toast(gone.map((x) => x.name).join(", ") + " couldn't be opened again."); }
+        if (body.isConnected) drawTabs();
+      };
+      async function saveTab() {
+        const x = T(); if (x.big) { NX.toast("This file is still opening."); return false; }
+        let p = x.path; if (!p) { const n = await NX.ask(body, { title: "Save in Documents", input: true, value: x.name, ok: "Save" }); if (!n) return false; p = NX.fs.join(await NX.folder("Documents"), String(n).trim().replace(/[\\/:*?"<>|]/g, "") || x.name); }
+        try { await NX.fs.write(p, x.text); x.path = p; x.name = NX.fs.base(p); x.dirty = false; keep(); drawTabs(); paint(); NX.toast("Saved " + x.name + "."); return true; } catch (er) { NX.toast(er.message || "It couldn't be saved."); return false; }
+      }
       function paint() { const tx = ta.value, lang = LANG(T().name); hl.innerHTML = color(tx, lang) + "\n"; const n = tx.split("\n").length; let g = ""; for (let k = 1; k <= n; k++) g += k + "\n"; gut.textContent = g; body.querySelector(".cd-lang").textContent = { html: "HTML", css: "CSS", js: "JavaScript", json: "JSON", py: "Python", md: "Markdown", txt: "Plain text" }[lang]; sync(); }
       const sync = () => { hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; gut.scrollTop = ta.scrollTop; };
       const pos = () => { const before = ta.value.slice(0, ta.selectionStart).split("\n"); body.querySelector(".cd-pos").textContent = "Ln " + before.length + ", Col " + (before[before.length - 1].length + 1); };
       function drawTabs() { tabsEl.innerHTML = tabs.map((x, k) => `<button class="cd-tab${k === cur ? " on" : ""}" data-k="${k}" role="tab" aria-selected="${k === cur}">${NX.esc(x.name)}${x.dirty ? '<i class="cd-dot"></i>' : ""}<span class="cd-x" data-x="${k}" aria-label="Close ${NX.esc(x.name)}">${NX.icon("close", 10)}</span></button>`).join(""); body.querySelector(".cd-saved").textContent = T().path ? NX.fs.base(T().path) + (T().dirty ? " - not saved" : " - saved") : T().dirty ? "Not saved to a file yet" : ""; }
-      function show() { ta.value = T().text; paint(); drawTabs(); pos(); }
+      function show() { ta.value = T().text; ta.readOnly = !!T().big; paint(); drawTabs(); pos(); }
       ta.addEventListener("input", () => { T().text = ta.value; if (!T().dirty) { T().dirty = true; drawTabs(); } paint(); keep(); pos(); });
       ta.addEventListener("scroll", sync); ta.addEventListener("click", pos); ta.addEventListener("keyup", pos);
       // keys like a code editor: Tab indents (Shift + Tab takes it back), Enter keeps the indent, brackets close themselves, Ctrl + S saves, Ctrl + Enter runs
@@ -755,22 +775,21 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
       }
       const onMsg = (e) => { if (e.source !== frame.contentWindow || !e.data || !e.data.nxcode) return; const d = document.createElement("div"); d.className = "cd-ln " + e.data.k; d.textContent = e.data.t; con.appendChild(d); while (con.children.length > 300) con.firstChild.remove(); con.scrollTop = con.scrollHeight; };
       addEventListener("message", onMsg);
-      const cl = win.onclose; win.onclose = () => { removeEventListener("message", onMsg); if (cl) cl(); };
+      win.flush = () => (t ? put() : null); const cl = win.onclose; win.onclose = () => { win.flush(); removeEventListener("message", onMsg); if (cl) cl(); };
       async function openPath(p) { try { const text = await NX.fs.read(p); const ex = tabs.findIndex((x) => x.path === p); if (ex >= 0) cur = ex; else { tabs.push({ name: NX.fs.base(p), path: p, text, dirty: false }); cur = tabs.length - 1; } keep(); show(); } catch (er) { NX.toast(er.message || "That file couldn't be opened."); } }
       body.querySelector(".cd-top").addEventListener("click", async (e) => {
-        const x = e.target.closest("[data-x]"); if (x) { e.stopPropagation(); const k = +x.dataset.x; if (tabs[k].dirty && !(await NX.ask(body, { title: "Close " + tabs[k].name + "?", text: "It has changes that aren't saved.", ok: "Close it" }))) return; tabs.splice(k, 1); if (!tabs.length) tabs.push({ name: "untitled.js", path: null, text: "", dirty: false }); cur = Math.min(cur, tabs.length - 1); keep(); show(); return; }
+        const x = e.target.closest("[data-x]"); if (x) { e.stopPropagation(); const k = +x.dataset.x; const it = tabs[k]; if (it.dirty && it.text.trim()) { cur = k; show(); const a = await NX.ask(body, { title: "Save changes to " + it.name + "?", text: "", ok: "Save", alt: "Don't save" }); if (!a || (a === true && !(await saveTab()))) return; } const at = tabs.indexOf(it); if (at < 0) return; tabs.splice(at, 1); if (!tabs.length) tabs.push({ name: "untitled.js", path: null, text: "", dirty: false }); cur = Math.min(cur, tabs.length - 1); keep(); show(); return; }
         const tb = e.target.closest(".cd-tab"); if (tb) { cur = +tb.dataset.k; keep(); show(); ta.focus(); return; }
         const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a;
         if (a === "newtab") { const n = await NX.ask(body, { title: "New file", input: true, value: "script.js", ok: "Make it" }); if (!n) return; tabs.push({ name: String(n).trim() || "untitled.js", path: null, text: "", dirty: false }); cur = tabs.length - 1; keep(); show(); ta.focus(); }
         if (a === "run") doRun();
-        if (a === "save") { let p = T().path; if (!p) { const n = await NX.ask(body, { title: "Save in Documents", input: true, value: T().name, ok: "Save" }); if (!n) return; p = NX.fs.join(await NX.folder("Documents"), String(n).trim().replace(/[\\/:*?"<>|]/g, "") || T().name); }
-          try { await NX.fs.write(p, ta.value); T().path = p; T().name = NX.fs.base(p); T().dirty = false; keep(); drawTabs(); paint(); NX.toast("Saved " + T().name + "."); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }
+        if (a === "save") saveTab();
         if (a === "open") { const L = await NX.docFiles(/\.(html?|css|js|mjs|json|py|md|txt)$/i); if (!L.length) { NX.toast("There are no code files in Documents, Desktop or Downloads yet."); return; } const r = b.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, L.slice(0, 20).map((x2) => [x2.where !== "Documents" ? x2.name + " (" + x2.where + ")" : x2.name, () => openPath(x2.path), "code"])); }
       });
       body.querySelector(".cd-runbar").addEventListener("click", (e) => { const b = e.target.closest("[data-a]"); if (!b) return; if (b.dataset.a === "rerun") doRun(); if (b.dataset.a === "closerun") { run.hidden = true; body.classList.remove("cd-split"); frame.srcdoc = ""; } });
       win.onopts = (o) => { if (o && o.file) openPath(o.file); }; if (opts && opts.file) openPath(opts.file);
       win.code = { ta, run: doRun, tabs: () => tabs, cur: () => cur, hl: () => hl.innerHTML, console: () => con.innerText, type: (s2) => { ta.focus(); ta.setRangeText(s2, ta.selectionStart, ta.selectionEnd, "end"); ta.dispatchEvent(new Event("input")); } };
-      show(); setTimeout(() => ta.focus(), 50);
+      show(); bring(); setTimeout(() => ta.focus(), 50);
     },
   };
   const ow0 = NX.openWith; if (ow0) NX.openWith = (e, list) => { const O = ow0(e, list); if (!e.dir && /\.(html?|css|js|mjs|cjs|json|py|md|txt)$/i.test(e.name)) O.push(["Nebulux Code", () => NX.open("code", { file: e.path }), "code"]); return O; };

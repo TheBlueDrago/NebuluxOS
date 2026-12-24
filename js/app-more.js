@@ -70,8 +70,8 @@
         chunks = []; rec = new MediaRecorder(s, recType("video") ? { mimeType: recType("video") } : undefined);
         rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
         rec.onstop = async () => { const secs = (recMs + (recT0 ? Date.now() - recT0 : 0)) / 1000;
-          s.getAudioTracks().forEach((t) => t.stop()); clearInterval(tick); clearInterval(draw); recBox.hidden = true; shoot.classList.remove("recording"); shoot.setAttribute("aria-label", "Start recording");
-          try { const r = await save("Videos", "Video " + stamp() + ".webm", await NX.fixWebm(new Blob(chunks, { type: "video/webm" }), secs)); NX.toast("Saved in Videos as " + r.name + ".", () => NX.openFile({ name: r.name, path: r.path, kind: "video" })); } catch (e) { NX.toast(e.message || "The video couldn't be saved."); }
+          NX.job("camera", "Saving your video"); s.getAudioTracks().forEach((t) => t.stop()); clearInterval(tick); clearInterval(draw); recBox.hidden = true; shoot.classList.remove("recording"); shoot.setAttribute("aria-label", "Start recording");
+          try { const r = await save("Videos", "Video " + stamp() + ".webm", await NX.fixWebm(new Blob(chunks, { type: "video/webm" }), secs)); NX.toast("Saved in Videos as " + r.name + ".", () => NX.openFile({ name: r.name, path: r.path, kind: "video" })); } catch (e) { NX.toast(e.message || "The video couldn't be saved."); } finally { NX.job("camera"); }
         };
         rec.start(1000); recT0 = Date.now(); recMs = 0; recBox.hidden = false; recBox.classList.remove("held"); $(".cam-pause", body).textContent = "Pause"; shoot.classList.add("recording"); shoot.setAttribute("aria-label", "Stop recording");
         tick = setInterval(() => { const s2 = Math.floor((recMs + (rec.state === "recording" ? Date.now() - recT0 : 0)) / 1000); $("span", recBox).textContent = Math.floor(s2 / 60) + ":" + String(s2 % 60).padStart(2, "0"); }, 250);

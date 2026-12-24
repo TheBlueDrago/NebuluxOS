@@ -430,7 +430,7 @@ Money|PMT(rate, payments, loan)|The payment on a loan, like =PMT(5%/12, 360, -20
 
       // ---------- starting and ending ----------
       const ro = new ResizeObserver(() => paint()); ro.observe(grid); const onLook = () => look(); document.addEventListener("nx:prefs", onLook);
-      win.mayClose = async () => { commit(); if (!file || !dirty) return true; return safeToGo(); };
+      win.mayClose = async () => { commit(); if (!file || !dirty) return true; return safeToGo(); }; win.unsaved = () => (file && dirty && B.sheets.some((s) => Object.keys(s.cells).length) ? NX.fs.base(file) : ""); win.flush = () => { clearTimeout(t); store(); };
       const oc = win.onclose; win.onclose = () => { if (!dead) { commit(); clearTimeout(t); store(); } dead = true; ro.disconnect(); clearInterval(scrollT); document.removeEventListener("nx:prefs", onLook); document.removeEventListener("paste", onPaste); if (oc) oc(); };
       win.onopts = (o) => { if (o && o.file) openPath(o.file); };
       // for the checks
