@@ -524,7 +524,7 @@ function loadRest() {
   try { state = require("./state.js")({ api, FAKE }); } catch (e) { console.error("Nebulux helper: saving to the drive is off:", e && e.stack || e); } // (5.1: accounts, settings and what apps keep; without it the browser's own storage does it, as before)
   try { saving = require("./saving.js")({ api, run, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); } // (5.1: turning on saving on the start-up USB)
   try { lastcall = require("./lastcall.js")({ api, pushEvent, FAKE, listening: () => listeners.size > 0, before: async (done) => { // (5.1: the power button turns it off: what isn't saved is kept first)
-    if (!done) { if (guard) guard.off(60000); return; } if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); if (saving) await saving.last(); if (!FAKE) await run("sync", [], 6000); } }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
+    if (!done) { if (guard) guard.off(60000); return; } if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); if (saving) await saving.last(); if (!FAKE) await run("sync", [], 4000); } }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
   try { extra = require("./more.js")({ api, run, FAKE, event: pushEvent }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); process.exit(1); }
 }
 

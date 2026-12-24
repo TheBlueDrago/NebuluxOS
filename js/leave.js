@@ -37,12 +37,13 @@
   NX.lastCall = async (kind) => {
     const o = document.getElementById("off"), sh = NX.shell || {};
     if (kind === "back") { if (offBy) { offBy = false; o.hidden = true; o.innerHTML = ""; } return; } // (turning off was called off)
+    NX.api("POST", "/lastcall", { here: true }).catch(() => {}); const t0 = performance.now(), T = [], mark = (k) => T.push(k + " " + Math.round(performance.now() - t0)); // (how long each step took goes into the start-up log)
     try {
       const who = (sh.heldBy && sh.heldBy()) || (NX.me && NX.me.id); if (o.hidden) { offBy = true; o.hidden = false; o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<span class="spin"></span><b>Shutting down</b><small>Keeping your work first.</small></div>`; }
-      if (NX.screenRec && NX.screenRec.on()) await Promise.race([NX.screenRec.stop(), sleep(3000)]); if (who) await Promise.race([NX.rescueAll(who), sleep(6000)]);
-      await Promise.race([NX.flushAll(), sleep(2000)]); await NX.saveNow(3000);
-    } catch (e) { console.error(e); }
-    NX.api("POST", "/lastcall", {}).catch(() => {});
+      if (NX.screenRec && NX.screenRec.on()) await Promise.race([NX.screenRec.stop(), sleep(3000)]); mark("shown"); if (who) await Promise.race([NX.rescueAll(who), sleep(6000)]); mark("copies");
+      await Promise.race([NX.flushAll(), sleep(2000)]); mark("apps"); await NX.saveNow(3000); mark("saved");
+    } catch (e) { console.error(e); mark("error"); }
+    NX.api("POST", "/lastcall", { t: T.join(", ") }).catch(() => {});
   };
 
   // ---------- asking before the computer turns off ----------
