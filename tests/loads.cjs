@@ -1,5 +1,6 @@
-// Does the page always load? (5.1.0) The saving test waited 30 seconds for a page load now and then. This repeats those page loads and
-// says what is being waited for as soon as one takes too long. node tests/loads.cjs [rounds] (port 9333, muted; cloud: loads.sh)
+// Does the page always load? (5.1.0) A page that was left kept its line to the helper open (js/native.js), and after six page loads in a
+// short time the browser had no connection free for the next one: it waited up to 30 seconds. This repeats such page loads, and says what
+// is being waited for as soon as one takes too long. node tests/loads.cjs [rounds] (port 9333, muted; many rounds in the cloud: loads.sh)
 const puppeteer = require("C:/nebulux-orbit/node_modules/puppeteer-core"), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OS = "http://127.0.0.1:" + (process.env.NX_PORT || 7777) + "/", N = +process.argv[2] || 40; let failed = 0;
 const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x).slice(0, 600)); } else console.log("ok  ", m); };
 const until = async (f, ms = 9000) => { const t = Date.now(); for (;;) { let v = null; try { v = await f(); } catch (e) { /* not yet */ } if (v || Date.now() - t > ms) return v; await wait(60); } };
@@ -25,5 +26,8 @@ const until = async (f, ms = 9000) => { const t = Date.now(); for (;;) { let v =
     await ask("/fake/saving", { reset: true }); await go("about:blank", n % 3 ? "leaving with saving on" : "leaving a restart"); await go(OS + "?fast", "starting with saving"); await wait(300);
   }
   for (const [k, L] of Object.entries(times)) { L.sort((a, b) => a - b); console.log("     " + k + ": " + L.length + " times, usually " + L[L.length >> 1] + " ms, longest " + L[L.length - 1] + " ms"); }
+  // going back to a page that was kept: its line is opened again, so news still arrives
+  await go(OS + "?fast&nopersist", "before going back"); await p.evaluate(() => { window.kept = 1; addEventListener("pageshow", (e) => { window.back = e.persisted ? "kept" : "new"; }); }); await go("about:blank", "away"); await p.goBack({ waitUntil: "load", timeout: 15000 }).catch((e) => note("back", e.message)); await wait(700);
+  const heard = p.evaluate(() => new Promise((ok) => { document.addEventListener("nx:resumed", () => ok(true), { once: true }); setTimeout(() => ok(false), 4000); })); await wait(200); await ask("/fake/resume"); const back = await p.evaluate(() => window.back || "loaded again"); ok(await heard, "going back to the page (" + back + "): it hears the news from the system again");
   ok(!failed, n + " rounds, every page loaded"); await ask("/fake/reset"); await c.close(); await b.disconnect(); console.log(failed ? failed + " FAILED" : "all passed"); process.exit(failed ? 1 : 0);
 })().catch((e) => { console.log("FAIL", e.message); process.exit(1); });
