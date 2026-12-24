@@ -350,19 +350,21 @@
     if (d) d.classList.toggle("accent-bars", !!(NX.me && NX.prefs().accentBars));
     if (d) d.dataset.wfit = NX.me && NX.prefs().wallpaper === "custom" ? NX.prefs().wallFit || "fill" : "fill";
     if (d) { const P = NX.me ? NX.prefs() : {}; d.dataset.tbsearch = P.tbSearch || "box"; d.classList.toggle("tb-notv", P.tbTaskView === false); d.classList.toggle("tb-nowg", P.tbWidgets === false); }
-    const p = NX.me ? NX.prefs() : null, w = p ? p.wallpaper : 0, key = String(w) + (w === "custom" ? NX.data("wall-custom", "").length : "");
+    const p = NX.me ? NX.prefs() : null, w = p ? p.wallpaper : 0, key = String(w) + (w === "custom" ? NX.data("wall-custom", "").length : typeof w === "number" && NX.wallpapers[w] && NX.wallpapers[w].dynamic ? "@" + NX.wallNow() : "");
     if (key === auraFor) return; auraFor = key;
-    if (w !== "custom") { const col = (NX.wallAura || [])[typeof w === "number" ? (NX.wallpapers[w] && NX.wallpapers[w].dynamic ? NX.wallNow() : w) : 0]; if (col) root.style.setProperty("--aura", col); if (p && p.accent === "auto") root.style.setProperty("--accent", NX.autoAccent()); return; }
+    if (w !== "custom") { const col = (NX.wallAura || [])[typeof w === "number" ? (NX.wallpapers[w] && NX.wallpapers[w].dynamic ? NX.wallNow() : w) : 0]; if (col) { root.style.setProperty("--aura", col); if (d) labels(d, [1, 3, 5].map((k) => parseInt(col.slice(k, k + 2), 16))); } if (p && p.accent === "auto") root.style.setProperty("--accent", NX.autoAccent()); return; }
     const src = NX.data("wall-custom", null); if (!src || !/^data:image\//.test(src)) return; // your own picture is kept as a data: picture, which can be read
     const img = new Image();
     img.onload = () => { try {
       const c = document.createElement("canvas"); c.width = c.height = 24; const g = c.getContext("2d"); g.drawImage(img, 0, 0, 24, 24);
       const px = g.getImageData(0, 0, 24, 24).data; let r = 0, gg = 0, b = 0, n = 0;
       for (let k = 0; k < px.length; k += 4) { const w = 1 + (Math.max(px[k], px[k + 1], px[k + 2]) - Math.min(px[k], px[k + 1], px[k + 2])) / 40; r += px[k] * w; gg += px[k + 1] * w; b += px[k + 2] * w; n += w; } // colorful pixels count more
-      root.style.setProperty("--aura", "rgb(" + Math.round(r / n) + "," + Math.round(gg / n) + "," + Math.round(b / n) + ")"); if (NX.prefs().accent === "auto") root.style.setProperty("--accent", NX.autoAccent());
+      root.style.setProperty("--aura", "rgb(" + Math.round(r / n) + "," + Math.round(gg / n) + "," + Math.round(b / n) + ")"); if (d) labels(d, [r / n, gg / n, b / n]); if (NX.prefs().accent === "auto") root.style.setProperty("--accent", NX.autoAccent());
     } catch (e) { /* a picture we can't read: the default aura stays */ } };
     img.src = src;
   };
+  // 5.1: the names under the desktop icons are dark on a light background (white ones were hard to read there)
+  const labels = (d, c) => { const [r, g, b] = c.map((v) => { v /= 255; return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }); d.dataset.names = 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.4 ? "dark" : "light"; };
   NX.auraApply = auraApply;
   // the accent color from your background: the wallpaper's color, made bright and colorful enough for buttons
   NX.autoAccent = () => {

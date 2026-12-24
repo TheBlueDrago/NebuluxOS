@@ -544,6 +544,7 @@
     const aa = $("[data-allapps]", S); if (aa) aa.onclick = (e) => { e.stopPropagation(); startDraw("", "all"); };
     S.querySelectorAll("[data-rfile]").forEach((b) => (b.onclick = () => { const f = NX.data("recent-files", [])[+b.dataset.rfile]; closeFlyouts(); if (f) NX.openFile(f); }));
     S.querySelectorAll("[data-rfile]").forEach((b) => { const f = NX.data("recent-files", [])[+b.dataset.rfile]; if (f && f.kind === "image" && NX.fs && NX.fs.url) NX.fs.url(f.path).then((u) => { const i = b.querySelector("svg"); if (i) i.outerHTML = `<img class="sm-thumb" src="${NX.esc(u)}" alt="">`; }).catch(() => {}); });
+    S.querySelectorAll("[data-tip]").forEach((b) => (b.onclick = () => { const t = TIPS.find((x) => x.id === b.dataset.tip); closeFlyouts(); if (t.go) t.go(); else NX.open(t.app); }));
     $("[data-me]", S).onclick = (e) => { e.stopPropagation(); acctCard(S); };
     smFootWire(S);
     S.querySelectorAll("[data-pg]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); smPage = +b.dataset.pg; startDraw(""); const d = S.querySelector(".sm-dot.on"); if (d) d.focus(); }));
@@ -565,6 +566,17 @@
   // Recommended: recently opened files first (like Windows 11), then recently used apps
   const ago = (t) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? "Just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : new Date(t).toLocaleDateString(); };
   const FICON = { image: "fimage", video: "fvideo", audio: "faudio", text: "ftext", pdf: "fpdf" };
+  const TIPS = [
+    { id: "look", icon: "settings", name: "Make it yours", text: "Background, colors, dark or light", go: () => NX.open("settings", { page: "personal" }), done: () => { const p = NX.prefs(); return p.wallpaper !== NX.defaultWall || !!p.lockPic; } },
+    { id: "basics", icon: "tips", name: "Get to know Nebulux OS", text: "Short tips with pictures", app: "tips" },
+    { id: "store", icon: "store", name: "Find more apps", text: "Free, in the Nebulux Store", app: "store" },
+    { id: "write", icon: "write", name: "Write something", text: "Letters, homework and reports", app: "write" },
+    { id: "photos", icon: "photos", name: "See your photos", text: "From a camera, phone or USB drive", app: "photos" },
+    { id: "calendar", icon: "calendar", name: "Plan your week", text: "Add a class, a game or a birthday", app: "calendar" },
+    { id: "help", icon: "help", name: "Need a hand?", text: "Answers and fixes in Get Help", app: "help" },
+  ];
+  // a tip goes away once that app has been opened (or the thing has been done)
+  const startTips = () => { const seen = NX.prefs().recent || []; return TIPS.filter((t) => (!t.app || (NX.apps[t.app] && visibleApps().includes(t.app) && !seen.includes(t.app))) && !(t.done && t.done())); };
   function recHTML(rec) {
     const N = smRecs(), nf = Math.ceil(N * 2 / 3), files = NX.prefs().showrecent === false ? [] : NX.data("recent-files", []).slice(0, nf), out = []; // (6 places: up to 4 files)
     // 5.0.3, like Windows: apps added in the last 3 days come first, marked Recently added, until they have been opened
@@ -572,11 +584,13 @@
     added.forEach((id) => out.push(`<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 30)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>Recently added</small></span></button>`));
     files.slice(0, Math.max(0, nf - added.length)).forEach((f, i) => out.push(`<button class="sm-res" data-rfile="${i}">${NX.icon(FICON[f.kind] || "file", 30)}<span><b>${NX.esc(f.name)}</b><small>${ago(f.at)}</small></span></button>`));
     rec = rec.filter((id) => !added.includes(id)); rec.slice(0, Math.max(0, N - out.length)).forEach((id) => out.push(`<button class="sm-res" data-app="${id}">${NX.icon(NX.apps[id].icon || id, 30)}<span><b>${NX.esc(NX.apps[id].name)}</b><small>Recently opened</small></span></button>`));
+    // 5.1: while there is little to show (a new account), things worth trying fill the places
+    if (NX.prefs().startTips !== false) startTips().slice(0, Math.max(0, N - out.length)).forEach((t) => out.push(`<button class="sm-res" data-tip="${t.id}">${NX.icon(t.icon, 30)}<span><b>${t.name}</b><small>${t.text}</small></span></button>`));
     return out.length ? out.join("") : `<p class="sm-empty">The apps and files you open will show up here.</p>`;
   }
   // the bottom of Start: you, the folder shortcuts and the power button (both Start views)
   // 5.0.6: the folders next to the power button are your choice (Settings > Personalization > Start), in this order
-  NX.startPlaces = [["Settings", "settings"], ["File Explorer", "files"], ["Documents", "file"], ["Downloads", "download"], ["Music", "sound"], ["Pictures", "folder"], ["Videos", "play"], ["Personal folder", "user"]];
+  NX.startPlaces = [["Settings", "gear"], ["File Explorer", "files"], ["Documents", "file"], ["Downloads", "download"], ["Music", "sound"], ["Pictures", "folder"], ["Videos", "play"], ["Personal folder", "user"]];
   NX.startPlacesOn = () => { const v = NX.prefs().startPlaces; return Array.isArray(v) ? v : ["Documents", "Downloads", "Pictures", "Settings"]; };
   const smFoot = (me) => `<div class="sm-foot"><button class="sm-me" data-me="1">${NX.avatar(me, "av")}<span>${NX.esc(me.name)}</span></button><div class="sm-right"><div class="sm-places">${((on) => NX.startPlaces.filter(([n]) => on.includes(n)))(NX.startPlacesOn()).map(([n, ic]) => `<button data-place="${n}" title="${n}" aria-label="${n}">${NX.icon(ic, 17)}</button>`).join("")}</div><div class="sm-pw"><button class="sm-pwb" aria-label="Power" title="Power">${NX.icon("power", 18)}</button><div class="sm-pwm" hidden><button data-pw="lock">${NX.icon("lock", 16)}Lock</button><button data-pw="out">${NX.icon("signout", 16)}Sign out</button><button data-pw="sleep">${NX.icon("moon", 16)}Sleep</button>${NX.update && NX.update.info && NX.update.info.available ? `<button data-pw="update">${NX.icon("download", 16)}Update and restart</button>` : ""}<button data-pw="restart">${NX.icon("restart", 16)}Restart</button><button data-pw="off">${NX.icon("power", 16)}Shut down</button></div></div></div></div>`;
   // 5.0.8: the account card. Your picture in Start shows your account, Manage my account, Lock, Sign out, and the
@@ -721,7 +735,7 @@
     $("#qs").innerHTML = `<div class="qs-grid ${qsEdit ? "qs-editing" : ""}">${tiles.filter(([k]) => qsEdit || !hide.includes(k)).map(([k, h]) => qsEdit ? h.replace(/class="qs-t/, `class="qs-t ${hide.includes(k) ? "qs-hid" : "qs-shown"}`) : h).join("")}</div>
       <label class="qs-sl">${NX.icon("sun", 18)}<input type="range" min="30" max="100" value="${p.brightness}" data-s="brightness" aria-label="Brightness"></label><label class="qs-sl">${NX.icon("volume", 18)}<input type="range" min="0" max="100" value="${p.volume}" data-s="volume" aria-label="Volume"><button class="qs-slm" data-qsnd="1" aria-label="Sound output and volume mixer" title="Sound output and volume mixer">${NX.icon("chevron", 14)}</button></label>
       ${NX.mediaCard ? NX.mediaCard() : ""}
-      <div class="qs-foot"><button class="qs-batt" aria-label="Power and battery settings" ${batt() ? "" : "hidden"}>${batt() ? `${NX.battIcon(20)} ${batt().percent}%${batt().charging ? " (charging)" : ""}${NX.battLeft() ? `<small class="qs-left">${NX.battLeft()}</small>` : ""}` : ""}</button>${qsEdit ? `<button class="btn primary qs-done">Done</button>` : `<button class="qs-editb" aria-label="Edit quick settings" title="Edit quick settings">${NX.icon("rename", 18)}</button>`}<button class="qs-set" aria-label="All settings">${NX.icon("settings", 18)}</button></div>`;
+      <div class="qs-foot"><button class="qs-batt" aria-label="Power and battery settings" ${batt() ? "" : "hidden"}>${batt() ? `${NX.battIcon(20)} ${batt().percent}%${batt().charging ? " (charging)" : ""}${NX.battLeft() ? `<small class="qs-left">${NX.battLeft()}</small>` : ""}` : ""}</button>${qsEdit ? `<button class="btn primary qs-done">Done</button>` : `<button class="qs-editb" aria-label="Edit quick settings" title="Edit quick settings">${NX.icon("rename", 18)}</button>`}<button class="qs-set" aria-label="All settings">${NX.icon("gear", 18)}</button></div>`;
     const Q = $("#qs");
     if (NX.mediaWire) NX.mediaWire(Q, qsDraw);
     Q.querySelectorAll("[data-k]").forEach((b) => (b.onclick = (ev) => {

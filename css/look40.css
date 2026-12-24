@@ -1256,7 +1256,7 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 
 /* Nebulux Vault (4.7.1) */
 .vt{display:flex;height:100%;min-height:0}
-.vt-lock{flex:1;display:grid;place-items:center;padding:20px;background:radial-gradient(90% 80% at 50% 0%,#064e3b55,transparent)}
+.vt-lock{flex:1;display:grid;place-items:center;padding:20px;background:radial-gradient(90% 80% at 50% 0%,color-mix(in srgb,#10b981 16%,transparent),transparent)}
 .vt-card{width:min(400px,100%);display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}.vt-card h2{margin:6px 0 0}.vt-card p{margin:0;color:var(--sub);font-size:14px}
 .vt-form{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:10px}.vt-form input{padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--txt);font:inherit}.vt-err{color:#f87171;min-height:18px;font-size:13px}
 .vt-meter{position:relative;height:8px;border-radius:4px;background:var(--hover);overflow:visible;margin:4px 0 16px;width:100%}.vt-meter i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#ef4444;transition:width .2s}.vt-meter span{position:absolute;right:0;top:11px;font-size:11px;color:var(--sub)}
@@ -1500,7 +1500,7 @@ html.macl #lk-time{font-family:var(--font);font-weight:700;letter-spacing:-4px;f
 /* Nebulux Recipes */
 .rc{display:flex;flex-direction:column;height:100%;overflow:hidden;position:relative}
 .rc-top{display:flex;gap:8px;align-items:center;padding:14px 18px 8px}
-.rc-find{flex:1;display:flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--card)}.rc-find span{color:var(--sub);display:flex}
+.rc-find{flex:1;display:flex;align-items:center;gap:8px;height:38px;padding:0 14px;border-radius:19px;border:1px solid var(--line);background:var(--card)}.rc-find:focus-within{border-color:var(--accent)}.rc-find span{color:var(--sub);display:flex}
 .rc-find input{flex:1;min-width:0;border:0;background:none;color:var(--txt);font:inherit;font-size:14px;outline:0}
 .rc-chips{padding:0 18px 8px;flex:none}
 .rc-body{flex:1;overflow-y:auto;padding:4px 18px 18px}
@@ -1858,7 +1858,10 @@ button.s-str{all:unset;box-sizing:border-box;display:grid;grid-template-columns:
 .st-rowwrap{content-visibility:auto;contain-intrinsic-size:auto 213px}
 /* 4.8.6: Start's Pinned is one page of three rows with page dots on the right; Recommended always shows below it */
 #start .sm-body{overflow:auto}
-#start{height:min(680px,calc(100vh - var(--tb) - 24px))}
+#start{height:min(684px,calc(100vh - var(--tb) - 24px))}
+/* 5.1: short screens (1280 x 720): a little less room between the parts, so everything still fits without scrolling */
+@media (max-height:750px) and (min-width:701px){#start .sm-body{padding-top:0;padding-bottom:4px}#start .sm-h{margin:6px 6px 4px}#start .sm-foot{height:56px}}
+#desktop[data-names=dark] .dicon{color:#16131f;text-shadow:0 0 3px #fff,0 0 7px #fff,0 0 12px #fffc}#desktop[data-names=dark] .dicon:hover{background:#ffffff66}#desktop[data-names=dark] .dicon .ico{filter:drop-shadow(0 3px 7px #0004)}
 .sm-pins{position:relative;padding-right:22px}
 .sm-pins .sm-grid{grid-auto-rows:90px;min-height:calc(90px * 3 + 8px);align-content:start;margin-bottom:6px}
 .sm-dots{position:absolute;right:0;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:6px;align-items:center}
@@ -3162,7 +3165,7 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .fb-prev summary{cursor:pointer;font-size:13px;color:var(--accent)}
 .fb-prev pre{margin:8px 0 0;padding:10px 12px;border-radius:8px;background:var(--card);border:1px solid var(--line);font-size:12px;white-space:pre-wrap}
 .fb-msg{margin:0;min-height:18px;font-size:13px;color:var(--accent)}
-.fb-btns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap}
+.fb-btns{display:flex;gap:10px;justify-content:flex-end;flex-wrap:wrap;position:sticky;bottom:0;padding:10px 0;margin:-6px 0;background:linear-gradient(transparent,var(--bg) 10px)}
 .fb-btns .btn{display:inline-flex;align-items:center;gap:6px;min-height:40px}
 .fb-note{margin:0;font-size:12px;color:var(--sub)}
 .fb-in h2{margin:26px 0 10px;font-size:16px;font-weight:600}
@@ -3370,7 +3373,7 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 .au-more{border:0;background:none;color:var(--sub);width:30px;height:30px;border-radius:6px;display:flex;align-items:center;justify-content:center}
 .au-more:hover{background:var(--hover)}
 .au-empty{margin:auto;text-align:center;color:var(--sub);max-width:340px;padding:30px 10px}
-.au-empty b{display:block;color:var(--text);font-size:16px;margin:10px 0 6px}.au-empty p{margin:0;font-size:13px;line-height:1.5}
+.au-empty .ico{margin:0 auto}.au-empty b{display:block;color:var(--text);font-size:16px;margin:10px 0 6px}.au-empty p{margin:0;font-size:13px;line-height:1.5}
 .au-none{color:var(--sub);text-align:center;margin:30px 0}
 .au-key .nx-ask-card{width:min(420px,100%)}
 .au-key p{margin:4px 0 6px;color:var(--sub);font-size:13px}
