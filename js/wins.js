@@ -132,8 +132,10 @@
   document.addEventListener("nx:snapped", (e) => { const w = NX.wins.get(e.detail && e.detail.id); if (w && NX.native && NX.xwins.length) beside(w, true); });
 
   // Show desktop, Nebulux + M and Nebulux + Shift + M: all windows
-  let hid = null; const showing = () => NX.xwins.some((x) => !x.hidden), ownUp = () => [...NX.wins.values()].some((w) => !w.min);
-  const hideReal = () => api("/windows/hide-all").then((r) => { if (r.ids && r.ids.length) hid = r.ids; }), showReal = () => { const L = hid; hid = null; if (L && L.length) api("/windows/show", { ids: L }); };
+  // (5.1: what was put away is noted at once, not when the list of windows comes back: the keys pressed twice quickly hid everything
+  // again instead of bringing it back)
+  let hid = null, hiding = null; const mark = (on, L) => { for (const x of NX.xwins) if (!L || L.includes(x.id)) x.hidden = on; }, showing = () => NX.xwins.some((x) => !x.hidden), ownUp = () => [...NX.wins.values()].some((w) => !w.min);
+  const hideReal = () => { mark(true); return (hiding = api("/windows/hide-all").then((r) => { if (r.ids && r.ids.length) hid = r.ids; })); }, showReal = async () => { await hiding; const L = hid; hid = null; if (L && L.length) { mark(false, L); return api("/windows/show", { ids: L }); } };
   const toggleDesk = NX.showDesktop; NX.showDesktop = () => { went = Date.now(); if (stay) finish(); if (showing()) { hideReal(); if (ownUp()) toggleDesk(); return; } const own = ownUp(); toggleDesk(); if (!own) showReal(); };
   const minAll = NX.minAll, restoreAll = NX.restoreAll;
   if (minAll) NX.minAll = () => { if (stay) finish(); minAll(); if (showing()) hideReal(); }; if (restoreAll) NX.restoreAll = () => { showReal(); restoreAll(); };
