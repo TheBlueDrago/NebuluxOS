@@ -27,9 +27,11 @@ module.exports = ({ run, HOME, wins, margins, activeId, shellFocus }) => {
   // starts it (again) with this file, and waits until it's there. The program you're using keeps the keyboard (what was in use is
   // asked from what was seen last: nobody is in front any more when it stopped. While the screen is locked it's Nebulux OS).
   const start = async (file) => {
-    const was = wins.isLocked() ? 0 : wins.last() || (await activeId().catch(() => 0)), old = await wins.wm(), p = spawn("openbox", ["--replace", "--config-file", file], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
+    const was = wins.isLocked() ? 0 : wins.last() || (await activeId().catch(() => 0)); wins.calm(9000); const old = await wins.wm(), p = spawn("openbox", ["--replace", "--config-file", file], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
     for (let i = 0; i < 80; i++) { await wait(50); const id = await wins.wm(); if (id === null || (id && id !== old)) break; }
-    await wait(120); if (was) await run("wmctrl", ["-i", "-a", "0x" + (+was).toString(16)], 3000); else await shellFocus();
+    await wait(120); const has = async () => (await activeId().catch(() => 0)) === was;
+    for (let i = 0; was && i < 3; i++) { await run("wmctrl", ["-i", "-a", "0x" + (+was).toString(16)], 3000); await wait(120); if (await has()) break; }
+    if (!was || !(await has())) await shellFocus(); wins.calm(400);
   };
   const running = async () => ((await run("pgrep", ["-af", "openbox"], 3000)).out || "").includes(OWN);
   // fresh: the settings are written again and it's started again, whatever there is
