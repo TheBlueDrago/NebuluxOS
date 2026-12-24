@@ -3471,3 +3471,12 @@ html:not([data-wbtn=dots]):not(.macl) .win:not(.maxed) .wt-btns .wb-close{border
 #nx-again.out{opacity:0;transform:translateY(12px)}#nx-again b{display:block;font-size:15px;margin:10px 0 3px}#nx-again p{margin:0 0 14px;font-size:13.5px;color:var(--sub);line-height:1.45}
 #nx-again .ag-ic{display:flex;gap:8px}#nx-again .ag-b{display:flex;gap:8px;flex-wrap:wrap}
 @media (max-width:760px){#nx-again{left:14px;right:14px;width:auto}#nx-again .btn{min-height:40px;flex:1}}
+
+/* 5.1: bring back lost things (js/timeback.js) */
+.tb-card{gap:12px}.tb-days{display:flex;gap:8px;overflow-x:auto;padding:2px 2px 8px;scrollbar-width:thin}
+.tb-days button{flex:none;display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:8px 14px;border-radius:10px;background:var(--card2);border:1px solid var(--line);font-size:13.5px}
+.tb-days button:hover{background:var(--hover)}.tb-days button.on{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}.tb-days b{font-weight:600}.tb-days small{color:var(--sub);font-size:12px}
+.tb-list{display:flex;flex-direction:column;gap:6px;min-height:150px;max-height:min(46vh,420px);overflow-y:auto}
+.tb-row{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:10px;background:var(--card)}.tb-ic{flex:none}.tb-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}.tb-t b{font-weight:600;font-size:14px}.tb-t small{color:var(--sub);font-size:12.5px;line-height:1.4;overflow-wrap:anywhere}
+.tb-row .s-sel{flex:none;max-width:210px}.tb-same{display:flex;align-items:center;justify-content:center;gap:8px;margin:auto;color:var(--sub)}.tb-keep{margin-right:auto}
+@media (max-width:600px){.tb-row{flex-wrap:wrap}.tb-row .s-sel{max-width:none;width:100%;min-height:40px}.tb-card .nx-pbtns .btn{min-height:40px}.tb-keep{margin-right:0}}
