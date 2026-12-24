@@ -239,7 +239,7 @@ Then start Nebulux OS like this (all on one line):
 - **Nebulux Store:**
   - Notepad, Calculator, Paint, Clock and Comet Snake;
   - Nebulux AI and Nebulux Arcade, which open in their own windows.
-- **Power:** Restart and Shut down really restart and turn off the computer. The power button shuts down cleanly, and closing a laptop lid puts it to sleep.
+- **Power:** Restart and Shut down really restart and turn off the computer. The power button and closing a laptop lid put it to sleep, with the screen locked. In Settings > System > Power & battery you can choose something else.
 - **Battery:** the real battery level shows in the taskbar on laptops.
 
 ## How it's built
