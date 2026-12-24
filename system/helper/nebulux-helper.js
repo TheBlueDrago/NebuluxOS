@@ -277,7 +277,7 @@ const api = {
     if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); // what's being saved is on the drive first
     if (saving && kind !== "suspend") await saving.last(); // (saving was just turned on: what's done since then goes to the USB)
     if (kind !== "suspend") await run("sync", [], 6000);
-    setTimeout(() => run("systemctl", [kind]), 300); return { ok: true };
+    if (lastcall) lastcall.mine(); setTimeout(() => run("systemctl", [kind]), 300); return { ok: true };
   },
   // the time zone: read it, set it, or look it up once from this computer's internet address (when asked)
   async "GET /timezone"() {
@@ -518,11 +518,13 @@ async function btList(pairedOnly) {
 // (loaded as soon as the port is open, see the top. If it can't load, the helper stops, as it always did, so an update
 // that can't start is still noticed and Nebulux OS goes back to its built-in copy.)
 if (FAKE) api["POST /fake/busy"] = async (b) => { doing.forEach((x) => x.fake && doing.delete(x)); if (b.text) { const x = { text: String(b.text), fake: 1 }; doing.add(x); if (b.ms) setTimeout(() => doing.delete(x), b.ms); } return { ok: true }; };
-let extra = null, state = null, guard = null, saving = null;
+let extra = null, state = null, guard = null, saving = null, lastcall = null;
 function loadRest() {
   try { guard = require("./guard.js")({ api, run, pushEvent, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
   try { state = require("./state.js")({ api, FAKE }); } catch (e) { console.error("Nebulux helper: saving to the drive is off:", e && e.stack || e); } // (5.1: accounts, settings and what apps keep; without it the browser's own storage does it, as before)
   try { saving = require("./saving.js")({ api, run, FAKE }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); } // (5.1: turning on saving on the start-up USB)
+  try { lastcall = require("./lastcall.js")({ api, pushEvent, FAKE, listening: () => listeners.size > 0, before: async (k, done) => { // (5.1: the power button or the lid: what isn't saved is kept first)
+    if (!done) { if (guard) guard.off(k === "sleep" ? 60000 : 600000); return; } if (state) await Promise.race([state.idle(), new Promise((r) => setTimeout(r, 4000))]); if (k !== "sleep") { if (saving) await saving.last(); if (!FAKE) await run("sync", [], 6000); } } }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); }
   try { extra = require("./more.js")({ api, run, FAKE, event: pushEvent }); } catch (e) { console.error("Nebulux helper:", e && e.stack || e); process.exit(1); }
 }
 

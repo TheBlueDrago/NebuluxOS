@@ -194,7 +194,11 @@ boot() { # BIOS or UEFI
   if grep -aq "NEBULUX-GUARD gone" "$L" && [ "$(grep -ac "NEBULUX-BOOT page-ready at" "$L")" -gt "$R0" ]; then echo "ok   ($MODE): Nebulux OS comes back by itself after its page crashes"; else echo "FAIL ($MODE): Nebulux OS didn't come back after its page crashed ($(grep -a "NEBULUX-GUARD" "$L" | tail -1))"; FAILS=$((FAILS + 1)); fi
   keys ret; sleep 2; typeword "nebula1"; keys ret; for _ in $(seq 1 25); do [ "$(grep -ac "NEBULUX-DIAG open=settings" "$L")" -gt "$O5" ] && break; sleep 1; done; sleep 3; shot 10d-windows-back
   if [ "$(grep -ac "NEBULUX-DIAG open=settings" "$L")" -gt "$O5" ]; then echo "ok   ($MODE): and after signing in, the open windows are back"; else echo "FAIL ($MODE): the open windows didn't come back after signing in"; FAILS=$((FAILS + 1)); fi
-  echo "system_powerdown" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null 2>&1
+  # 5.1: the power button (it sleeps, unless you choose something else): the page is told first, locks the screen, and then the computer sleeps
+  echo "system_powerdown" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null 2>&1; for _ in $(seq 1 25); do grep -aq "NEBULUX-LASTCALL sleep" "$L" && break; sleep 1; done
+  if grep -aq "NEBULUX-LASTCALL sleep ok" "$L"; then echo "ok   ($MODE): the power button waits until Nebulux OS has locked the screen and saved ($(grep -a "NEBULUX-LASTCALL sleep" "$L" | tail -1 | tr -d '\r' | sed 's/.* //') ms)"; else echo "FAIL ($MODE): the power button didn't wait for Nebulux OS ($(grep -a "NEBULUX-LASTCALL" "$L" | tail -1 | tr -d '\r'))"; FAILS=$((FAILS + 1)); fi
+  sleep 8; echo "system_wakeup" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null 2>&1; for _ in $(seq 1 25); do grep -aq "NEBULUX-LASTCALL awake" "$L" && break; sleep 1; done; sleep 3; shot 11-awake
+  if grep -aq "NEBULUX-LASTCALL awake" "$L"; then echo "ok   ($MODE): and it wakes up again"; else echo "note ($MODE): this made-up computer didn't wake up from sleep"; fi
   for _ in $(seq 1 30); do kill -0 $QPID 2>/dev/null || break; sleep 2; done
   kill $QPID 2>/dev/null; wait $QPID 2>/dev/null
 }

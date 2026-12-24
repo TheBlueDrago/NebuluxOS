@@ -30,6 +30,24 @@
       NX.toast(n === 1 ? `Your work in ${a.app} wasn't saved before the computer turned off, so a copy was kept: ${a.name}.` : `${n} things weren't saved before the computer turned off, so copies were kept. The newest is ${a.name}.`, { label: "Show it", go, ms: 15000 }); }, 2500);
   });
 
+  // ---------- the power button, the lid or a program turns the computer off or puts it to sleep ----------
+  // Nobody can be asked any more. For sleep the screen locks first, so your desktop doesn't show for a moment when it wakes up.
+  // Before turning off, copies of what isn't saved are kept. Then the computer goes on (system/helper/lastcall.js waits for it).
+  let offBy = false;
+  NX.lastCall = async (kind) => {
+    const o = document.getElementById("off"), sh = NX.shell || {};
+    if (kind === "back") { if (offBy) { offBy = false; o.hidden = true; o.innerHTML = ""; } return; } // (turning off was called off)
+    try {
+      if (kind === "sleep") { if (NX.me && sh.lockKeep && (NX.me.guest || NX.prefs().wakeSignIn !== "never")) sh.lockKeep(); }
+      else {
+        const who = (sh.heldBy && sh.heldBy()) || (NX.me && NX.me.id); if (o.hidden) { offBy = true; o.hidden = false; o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<span class="spin"></span><b>Shutting down</b><small>Keeping your work first.</small></div>`; }
+        if (NX.screenRec && NX.screenRec.on()) await Promise.race([NX.screenRec.stop(), sleep(3000)]); if (who) await Promise.race([NX.rescueAll(who), sleep(6000)]);
+      }
+      await Promise.race([NX.flushAll(), sleep(2000)]); await NX.saveNow(3000);
+    } catch (e) { console.error(e); }
+    NX.api("POST", "/lastcall", {}).catch(() => {});
+  };
+
   // ---------- asking before the computer turns off ----------
   function strip(text, btns) {
     let s = document.getElementById("nx-leave"); if (!s) { s = document.createElement("div"); s.id = "nx-leave"; s.setAttribute("role", "status"); document.body.appendChild(s); }
