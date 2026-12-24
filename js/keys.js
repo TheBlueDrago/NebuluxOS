@@ -106,7 +106,7 @@
   };
   // what a screen reader says about an element: its name, then what it is and its state
   N.describe = (el) => {
-    if (!el || el === document.body || el === document.documentElement) return "";
+    if (!el || el === document.body || el === document.documentElement || el.classList.contains("win-body")) return "";
     const tag = el.tagName.toLowerCase(), role = el.getAttribute("role") || "", type = (el.getAttribute("type") || "").toLowerCase();
     let name = el.getAttribute("aria-label") || (el.labels && el.labels[0] && el.labels[0].innerText) || el.getAttribute("alt") || "";
     if (!name && (tag === "input" || tag === "textarea")) name = el.getAttribute("placeholder") || "";
@@ -327,7 +327,7 @@
     if (key === "F11" || key === "F7" || key === "BrowserBack" || key === "BrowserForward" || key === "BrowserRefresh" || (e.altKey && !e.ctrlKey && (key === "ArrowLeft" || key === "ArrowRight" || key === "Home"))) {
       e.preventDefault(); // 5.0.9: an app with pages (Settings) goes back and forward with these, wherever you are in its window
       const w = active(), b = key === "BrowserBack" || (e.altKey && key === "ArrowLeft"), f = key === "BrowserForward" || (e.altKey && key === "ArrowRight");
-      if (w && !e.metaKey && (b || f) && (b ? w.goBack : w.goForward)) (b ? w.goBack : w.goForward)();
+      if (w && !e.metaKey && (b || f)) NX.winBack(w, b);
       return;
     }
     if (c && low === "s") { e.preventDefault(); const w = active(); if (w && w.save) w.save(); return; } // Ctrl + S saves in Notepad and Paint
@@ -338,7 +338,12 @@
   addEventListener("load", () => addEventListener("keydown", guard));
   // "back" (the mouse's back button, Alt + Left) stays on Nebulux OS
   try { history.pushState({ nx: 1 }, "", location.href); addEventListener("popstate", () => history.pushState({ nx: 1 }, "", location.href)); } catch (e) { /* file: pages in tests */ }
-  addEventListener("mouseup", (e) => { if (e.button === 3 || e.button === 4) e.preventDefault(); }, true);
+  // the mouse's back and forward buttons: the window under the pointer goes a page back or forward (5.1: every app with a Back button)
+  NX.winBack = (w, back) => {
+    const go = back ? w.goBack : w.goForward; if (go) { go(); return true; }
+    const b = [...w.el.querySelectorAll(back ? '.win-body [data-a=back],.win-body [data-n=back],.win-body button[aria-label^="Back"]' : '.win-body [data-n=fwd],.win-body button[aria-label^="Forward"]')].find((x) => !x.disabled && x.getClientRects().length); if (b) b.click(); return !!b;
+  };
+  addEventListener("mouseup", (e) => { if (e.button !== 3 && e.button !== 4) return; e.preventDefault(); const el = e.target.closest && e.target.closest("#windows > .win"), w = el && [...NX.wins.values()].find((x) => x.el === el); if (w && !document.querySelector("#ctx:not([hidden])")) NX.winBack(w, e.button === 3); }, true);
 
   // ---------- Nebulux + M minimizes every window, Nebulux + Shift + M brings them back, Nebulux + Home keeps only the one
   // you're in (like shaking it), as in Windows ----------

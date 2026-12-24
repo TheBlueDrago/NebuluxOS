@@ -118,7 +118,6 @@
       const go = (to) => { if (!to || to === page) return; hist.push(page); if (hist.length > 40) hist.shift(); fwd.length = 0; page = to; };
       const step = (back) => { const from = back ? hist : fwd, to = back ? fwd : hist; if (!from.length) return false; to.push(page); page = from.pop(); q = ""; qRaw = ""; draw(); const m = body.querySelector(".s-main"); if (m) m.scrollTop = 0; return true; };
       win.goBack = () => step(true); win.goForward = () => step(false); // Alt + Left / Right and the keyboard's Back key (keys.js)
-      body.addEventListener("mouseup", (e) => { if (e.button === 3 || e.button === 4) step(e.button === 3); });
       // 5.0.9: Recently changed on Home: the last settings you changed, to find one again (or put it back)
       const noteChange = (el) => {
         if (!NX.me || !el || page === "home") return; const r = el.closest && el.closest(".s-main .s-row"); if (!r || r.classList.contains("s-link")) return;

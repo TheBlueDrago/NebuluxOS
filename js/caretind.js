@@ -34,7 +34,7 @@
     return { x: r.left, y: r.top, h: r.height || 16 };
   }
   function where() {
-    const el = document.activeElement; if (!el || el === document.body) return null;
+    const el = document.activeElement; if (!el || el === document.body || el.classList.contains("win-body")) return null;
     if (el.closest && el.closest("[data-nocaret], .xterm, .tm-screen")) return null;
     const cs = getComputedStyle(el); if (+cs.opacity < 0.2 || cs.visibility === "hidden" || el.offsetWidth < 8 || el.offsetHeight < 8) return null;
     let c = null; if (el.tagName === "TEXTAREA" || (el.tagName === "INPUT" && TYPES.test(el.type))) { if (el.readOnly || el.disabled) return null; c = fieldCaret(el); } else if (el.isContentEditable) c = editCaret();

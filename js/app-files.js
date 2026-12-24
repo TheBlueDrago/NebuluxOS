@@ -876,6 +876,7 @@
           if (hit) { ev.preventDefault(); sel = new Set([hit.dataset.k]); lastClick = hit.dataset.k; marks(); hit.focus({ preventScroll: true }); hit.scrollIntoView({ block: "nearest" }); }
           return;
         }
+        if (!/^(Control|Shift|Alt|Meta|AltGraph)$/.test(k)) typed = ""; // (after any other key, a name starts anew)
         // the arrow keys move between files (Shift picks a range), Home and End go to the first and last, like Windows
         if (/^Arrow|^Home$|^End$/.test(k) && !c && !ev.altKey) {
           const L = [...listEl.querySelectorAll(".fx-item")]; if (!L.length) return; ev.preventDefault();
@@ -899,7 +900,7 @@
         else if (k === "Backspace" && !c) { ev.preventDefault(); nav("up"); }
         // like Windows: Esc lets go of the selection, Alt + Left / Right / Up go back, forward and up, Alt + Enter shows Properties
         else if (k === "Escape" && sel.size) { ev.preventDefault(); ev.stopPropagation(); sel.clear(); marks(); }
-        else if (ev.altKey && !c && (k === "ArrowLeft" || k === "ArrowRight" || k === "ArrowUp")) { ev.preventDefault(); nav(k === "ArrowLeft" ? "back" : k === "ArrowRight" ? "fwd" : "up"); }
+        else if (ev.altKey && !c && k === "ArrowUp") { ev.preventDefault(); nav("up"); } // (Alt + Left and Right, and the mouse's buttons: win.goBack)
         else if (ev.altKey && k === "Enter" && sel.size === 1 && !isTrash()) { ev.preventDefault(); props(selected()[0]); }
         else if (c && /^[acxv]$/i.test(k)) { ev.preventDefault(); const l = k.toLowerCase(); if (l === "a") { sel = new Set((q ? all().filter((e) => e.name.toLowerCase().includes(q)) : items).map((e) => e.path || e.id)); marks(); } else if (!isTrash()) act(l === "c" ? "copy" : l === "x" ? "cut" : "paste"); }
       });
@@ -909,7 +910,7 @@
         if (k === "up") { if (parentPath) go(parentPath); else if (!isHome()) go(HOME); }
         if (k === "reload") load();
       }
-      body.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => nav(b.dataset.n)));
+      body.querySelectorAll("[data-n]").forEach((b) => (b.onclick = () => nav(b.dataset.n))); win.goBack = () => nav("back"); win.goForward = () => nav("fwd");
       let findT = 0;
       $(".fx-search input").oninput = (e) => {
         q = e.target.value.trim().toLowerCase(); deep = []; sel.clear(); render(); clearTimeout(findT);
