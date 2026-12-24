@@ -6,7 +6,7 @@ const OS = "http://127.0.0.1:7777/";
 let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m); } else console.log("ok  ", m); };
 (async () => {
   const b = await puppeteer.connect({ browserURL: "http://127.0.0.1:" + (process.env.PORT || 9334), protocolTimeout: 120000 });
-  for (const pg of await b.pages()) if (pg.url().startsWith(OS)) await pg.close();
+  for (let i = 0; ; i++) try { for (const pg of await b.pages()) if (pg.url().startsWith(OS)) await pg.close(); break; } catch (e) { if (i > 4) throw e; await wait(500); } // (a page that is only just being made has no address yet)
   const p = await b.newPage(), errs = [];
   p.on("pageerror", (e) => errs.push(e.message));
   await p.setViewport({ width: 1366, height: 768 });

@@ -431,7 +431,9 @@ module.exports = function more({ api, run, FAKE, event }) {
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", d.dev, fsys, name], 15 * 60000);
     if (!r.ok) throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be formatted.");
     // the system looks at the stick again after formatting, so opening it can fail for a few seconds: try again for a while
-    let mount = null; for (let k = 0; k < 10 && !mount; k++) { if (k) await new Promise((ok) => setTimeout(ok, 800)); try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* not ready yet */ } }
+    // (5.1: it may have looked while the drive was still being formatted, and then it never looks again. The tool on a USB made with an
+    // older Nebulux OS doesn't tell it to, but giving the drive the same name once more does)
+    let mount = null; for (let k = 0; k < 10 && !mount; k++) { if (k) await new Promise((ok) => setTimeout(ok, 800)); if (k === 2 || k === 6) await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", "--label", d.dev, name], 60000); try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* not ready yet */ } }
     const now = (await drives()).find((x) => x.dev === d.dev) || {};
     return { ok: true, label: now.label || name, mount };
   };

@@ -72,5 +72,7 @@ if ! mk; then
   udevadm settle -t 10 >/dev/null 2>&1 || true; sleep 2; letgo || true
   mk || no 6 "The drive couldn't be formatted. It may be locked, or broken. ($(grep -v -e '^\s*$' -e 'format fail' -e '^exfatprogs version' -e '^mkfs\.fat [0-9]' "$ERR" | tail -2 | tr '\n' ' ' | cut -c1-120))"
 fi
-udevadm settle -t 10 >/dev/null 2>&1 || true
+# 5.1: the system looks at the drive by itself, and when it did while the formatter was still writing, it never looked again: it
+# knew nothing of the new file system, and the drive was gone from File Explorer until it was plugged in again. So it's told to
+udevadm trigger --action=change "$DEV" >/dev/null 2>&1; udevadm settle -t 10 >/dev/null 2>&1 || true
 echo ok
