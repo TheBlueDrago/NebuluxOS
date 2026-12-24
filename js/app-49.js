@@ -376,7 +376,7 @@
           const r = $(".sd-res"); r.className = "sd-res " + (good ? "ok" : "no"); r.textContent = good ? "Right! " + (norm(inp.value) === norm(cur.a) ? "" : "The answer is " + cur.a + ".") : "Not quite. The answer is " + cur.a + ".";
           $(".sd-ans").dataset.done = "1"; $(".sd-ans button").textContent = queue.length ? "Next" : "See score"; inp.readOnly = true; $(".sd-ans button").focus(); };
       };
-      body.tabIndex = -1; body.onkeydown = (e) => { if (mode !== "study" || e.target.tagName === "INPUT") return; if (e.key === " ") { e.preventDefault(); flip(); } else if (flipped && e.key === "1") grade("again"); else if (flipped && e.key === "2") grade("good"); else if (flipped && e.key === "3") grade("easy"); };
+      body.tabIndex = -1; body.onkeydown = (e) => { if (mode !== "study" || e.target.tagName === "INPUT" || NX.nxKey(e)) return; if (e.key === " ") { e.preventDefault(); flip(); } else if (flipped && e.key === "1") grade("again"); else if (flipped && e.key === "2") grade("good"); else if (flipped && e.key === "3") grade("easy"); };
       win.study = { home, study, quiz, edit, flip, grade, state: () => ({ mode, cur, queue: queue.length, right, done }), data: () => D };
       home();
     } };
@@ -1200,7 +1200,7 @@
       const pend = () => { if (ptr != null) { up(ptr, "p"); ptr = null; } };
       keys.addEventListener("pointerup", pend); keys.addEventListener("pointercancel", pend); keys.addEventListener("lostpointercapture", pend);
       body.tabIndex = -1;
-      const keyIdx = (e) => { if (e.ctrlKey || e.metaKey || e.altKey || e.target.closest("select,input")) return -1; return KEYS.indexOf(e.key.toLowerCase()); };
+      const keyIdx = (e) => { if (NX.ctrl(e) || NX.nxKey(e) || e.altKey || e.target.closest("select,input")) return -1; return KEYS.indexOf(e.key.toLowerCase()); };
       body.addEventListener("keydown", (e) => { const i = keyIdx(e); if (i < 0) return; e.preventDefault(); if (!e.repeat) down(i, "k"); });
       body.addEventListener("keyup", (e) => { const i = keyIdx(e); if (i >= 0) up(i, "k"); });
       win.onblur = () => { [...held.keys()].forEach((k) => { const [i, f] = k.split(":"); up(+i, f); }); };
@@ -1320,7 +1320,7 @@
         $("[data-a=again]").onclick = start; $("[data-a=home]").onclick = home;
       };
       body.tabIndex = -1;
-      body.addEventListener("keydown", (e) => { if (!Q.length || !body.querySelector(".tv-opts")) return; const n = +e.key; if (!answered && n >= 1 && n <= Q[i].opts.length) { e.preventDefault(); pick(n - 1); } else if (answered && (e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); next(); } });
+      body.addEventListener("keydown", (e) => { if (!Q.length || !body.querySelector(".tv-opts")) return; const n = NX.nxKey(e) ? 0 : +e.key; if (!answered && n >= 1 && n <= Q[i].opts.length) { e.preventDefault(); pick(n - 1); } else if (answered && (e.key === "Enter" || e.key === " ") && !e.target.closest("button")) { e.preventDefault(); next(); } });
       win.onclose = () => clearInterval(timer);
       win.trivia = { start, pick, next, home, state: () => ({ i, score, right, streak, n: Q.length, own, q: Q[i] }), questions: () => Q };
       home();
@@ -1547,7 +1547,7 @@
         side.querySelector("[data-a=x]").onclick = () => { side.hidden = true; };
       };
       $("[data-a=formula]").onclick = () => formula();
-      body.addEventListener("keydown", (ev) => { const host = $(".ptb-quiz"); if (!host || answered) return; const n = +ev.key; if (n >= 1 && n <= 4 && Q[qi]) { ev.preventDefault(); pick(n - 1); } });
+      body.addEventListener("keydown", (ev) => { const host = $(".ptb-quiz"); if (!host || answered) return; const n = NX.nxKey(ev) ? 0 : +ev.key; if (n >= 1 && n <= 4 && Q[qi]) { ev.preventDefault(); pick(n - 1); } });
       if (opts && opts.z) show(NX.elements[opts.z - 1]);
       win.elements = { formula, show: (z) => show(NX.elements[z - 1]), highlight: (k) => { hi = k; mark(); }, quiz, pick, state: () => ({ sel: sel && sel.z, hi, qi, qright, q: Q[qi] }) };
     } };
@@ -1750,7 +1750,7 @@
         host.querySelector("[data-a=qagain]").onclick = () => { host.remove(); quiz(qkind); }; host.querySelector("[data-a=qx]").onclick = () => host.remove();
       };
       $("[data-a=qflag]").onclick = () => quiz("flag"); $("[data-a=qcap]").onclick = () => quiz("capital");
-      body.addEventListener("keydown", (e) => { if (!$(".ptb-quiz") || answered || e.target.closest("input")) return; const n = +e.key; if (n >= 1 && n <= 4 && Q[qi]) { e.preventDefault(); pick(n - 1); } });
+      body.addEventListener("keydown", (e) => { if (!$(".ptb-quiz") || answered || e.target.closest("input")) return; const n = NX.nxKey(e) ? 0 : +e.key; if (n >= 1 && n <= 4 && Q[qi]) { e.preventDefault(); pick(n - 1); } });
       win.atlas = { show: (code) => show(NX.countries.find((c) => c.code === code)), quiz, pick, state: () => ({ sel: sel && sel.code, cont, qi, qright, q: Q[qi], n: list.querySelectorAll("[data-k]").length }) };
       draw(); if (opts && opts.code) { const c = NX.countries.find((x) => x.code === opts.code); if (c) show(c); }
     } };
@@ -1915,7 +1915,7 @@
         tip.querySelector("[data-a=again]").onclick = play; tip.querySelector("[data-a=home2]").onclick = home;
       };
       body.tabIndex = -1;
-      body.addEventListener("keydown", (e) => { const n = +e.key; if ($(".f4-board") && n >= 1 && n <= 7) { e.preventDefault(); human(n - 1); } });
+      body.addEventListener("keydown", (e) => { const n = NX.nxKey(e) ? 0 : +e.key; if ($(".f4-board") && n >= 1 && n <= 7) { e.preventDefault(); human(n - 1); } });
       win.four = { play, home, human, undo, board: () => B.map((r) => r.slice()), state: () => ({ turn, over, mode, level }) };
       home();
     } };
@@ -2105,7 +2105,7 @@
         const k = $(".gtw-keys"); k.innerHTML = `<div class="tv-endb" style="justify-content:center"><button class="btn primary" data-a="again">${two ? "New secret word" : daily ? "Play more words" : "Next word"}</button><button class="btn" data-a="home2">Change</button></div>`;
         k.onclick = null; k.querySelector("[data-a=again]").onclick = () => { if (two) pickTwo(); else { const p = NX.guessPick(theme); play(p.word, p.theme, false); } }; k.querySelector("[data-a=home2]").onclick = home;
       };
-      body.addEventListener("keydown", (e) => { if (!$(".gtw-play") || e.ctrlKey || e.metaKey || e.altKey || e.target.closest("input")) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); press(e.key); } else if (e.key === "Enter" && over) { e.preventDefault(); $("[data-a=again]").click(); } });
+      body.addEventListener("keydown", (e) => { if (!$(".gtw-play") || NX.ctrl(e) || NX.nxKey(e) || e.altKey || e.target.closest("input")) return; if (/^[a-z]$/i.test(e.key)) { e.preventDefault(); press(e.key); } else if (e.key === "Enter" && over) { e.preventDefault(); $("[data-a=again]").click(); } });
       win.guess = { home, play, press, hint, pickTwo, state: () => ({ word, theme: wTheme, fuel, over, two, daily, got: [...got], bad: [...bad], show: NX.guessShow(word, got) }) };
       if (opts && opts.daily) { if ((NX.data("guess-daily", {}) || {}).day === dayKey()) home(); else { const p = NX.guessDay(); play(p.word, p.theme, false, true); } }
       else if (opts && opts.theme && (NX.huntThemes[opts.theme] || opts.theme === "Any")) { theme = opts.theme; NX.setData("guess-theme", theme); const p = NX.guessPick(theme); play(p.word, p.theme, false); } else home();

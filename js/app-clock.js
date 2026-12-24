@@ -97,7 +97,7 @@
         else if (a === "tgo") return T.toggle(id); else if (a === "treset") return T.reset(id); else if (a === "tdel") return T.remove(id); else if (a === "tplus") return T.more(id, 60000); else if (/^tq/.test(a)) return T.add(a === "tq60" ? "1 hour" : a.slice(2) + " min", +a.slice(2) * 60000, true);
         else if (/^fo\d+$/.test(a)) { endPlan(); NX.focusSession.start(+a.slice(2)); } else if (a === "fostop") NX.focusPlan.stop(); else if (a === "foskip") NX.focusPlan.skip(); draw();
       };
-      const key = (e) => { if (v !== "sw" || !win.el.classList.contains("active") || e.ctrlKey || e.metaKey || e.altKey || /input|textarea|select/i.test((e.target && e.target.tagName) || "")) return; const k = e.key === " " ? "sws" : /^l$/i.test(e.key) ? "swl" : /^r$/i.test(e.key) ? "swr" : null, b = k && $(`[data-a="${k}"]`); if (!b || b.disabled) return; e.preventDefault(); b.click(); };
+      const key = (e) => { if (v !== "sw" || !win.el.classList.contains("active") || NX.ctrl(e) || NX.nxKey(e) || e.altKey || /input|textarea|select/i.test((e.target && e.target.tagName) || "")) return; const k = e.key === " " ? "sws" : /^l$/i.test(e.key) ? "swl" : /^r$/i.test(e.key) ? "swr" : null, b = k && $(`[data-a="${k}"]`); if (!b || b.disabled) return; e.preventDefault(); b.click(); };
       addEventListener("keydown", key);
       // the stopwatch moves with the screen; the rest only a few times a second, and nothing while the window is away
       let dead = false, last = 0; const loop = (n) => { if (dead) return; requestAnimationFrame(loop); if (win.min || document.hidden) return; if ((v === "sw" && SW.on) || n - last > 250) { last = n - last > 250 ? n : last; tick(); if (last === n) nav(); } }; requestAnimationFrame(loop);
