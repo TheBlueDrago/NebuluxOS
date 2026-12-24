@@ -8,11 +8,12 @@ const where = () => { const m = /x:(\d+) y:(\d+)/.exec(sh("xdotool getmouselocat
 // a phone: the same messages as its page sends
 const phone = (url, secret, id) => new Promise((done, no) => {
   const u = new URL(url + "/ws"), r = http.request({ host: u.hostname, port: u.port, path: u.pathname, headers: { Connection: "Upgrade", Upgrade: "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": crypto.randomBytes(16).toString("base64") } }); r.on("error", no); r.on("response", (x) => no(new Error("refused " + x.statusCode)));
-  r.on("upgrade", (res, sock) => {
+  setTimeout(() => no(new Error("no answer")), 8000).unref(); r.on("upgrade", (res, sock, head) => {
     let out = null, n = 0, buf = Buffer.alloc(0); const P = { said: [], gone: false, send: (o) => { const b = Buffer.from(seal(out, ++n, JSON.stringify(o))), m = crypto.randomBytes(4), h = b.length < 126 ? Buffer.from([129, 128 | b.length]) : Buffer.from([129, 254, b.length >> 8, b.length & 255]); for (let i = 0; i < b.length; i++) b[i] ^= m[i & 3]; sock.write(Buffer.concat([h, m, b])); }, close: () => sock.destroy() }; sock.on("close", () => (P.gone = true)); sock.on("error", () => {});
-    sock.on("data", (d) => { buf = Buffer.concat([buf, d]); while (buf.length >= 2) { let l = buf[1] & 127, i = 2; if (l === 126) { if (buf.length < 4) return; l = buf.readUInt16BE(2); i = 4; } if (buf.length < i + l) return; const t = buf.subarray(i, i + l).toString(), op = buf[0] & 15; buf = buf.subarray(i + l); if (op !== 1) continue; const m = JSON.parse(t); P.said.push(m); if (m.t === "hi") { out = keys(secret, m.n, "p"); P.send({ id, name: "test phone" }); done(P); } } });
+    const read = (d) => { buf = Buffer.concat([buf, d]); while (buf.length >= 2) { let l = buf[1] & 127, i = 2; if (l === 126) { if (buf.length < 4) return; l = buf.readUInt16BE(2); i = 4; } if (buf.length < i + l) return; const t = buf.subarray(i, i + l).toString(), op = buf[0] & 15; buf = buf.subarray(i + l); if (op !== 1) continue; const m = JSON.parse(t); P.said.push(m); if (m.t === "hi") { out = keys(secret, m.n, "p"); P.send({ id, name: "test phone" }); done(P); } } }; sock.on("data", read); if (head && head.length) read(head); // (the first message can come along with the greeting)
   }); r.end();
 });
+setTimeout(() => { console.log("FAIL it took too long"); process.exit(1); }, 240000).unref();
 (async () => {
   const b = await puppeteer.connect({ browserURL: "http://127.0.0.1:9333", defaultViewport: null }), p = (await b.pages()).find((x) => /7777/.test(x.url())), errs = []; p.on("pageerror", (e) => errs.push(e.message)); const ev = (f, ...a) => p.evaluate(f, ...a);
   await until(() => ev(() => !!document.querySelector("#oobe .ob-guestset, #oobe input[name=n]")), 15000); await ev(() => { const g = document.querySelector("#oobe .ob-guestset"); if (g) g.click(); }); await wait(300); await require("./setup.cjs")(p, "Ada", "nebula1"); await wait(2500);

@@ -149,6 +149,9 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
 
   // sign out, wrong password, sign in again: settings and data are still there
   await p.click("#tb-start"); await wait(250); await p.click(".sm-pwb"); await p.evaluate(() => document.querySelector("[data-pw=out]").click()); await wait(900);
+  // (5.1.0) the drawing in Paint isn't saved, so it asks first
+  ok(await p.evaluate(() => /Paint/.test((document.querySelector("#nx-leave") || {}).textContent) && !!document.querySelector(".win[data-app=paint] .nx-ask")) && (await vis("#desktop")), "signing out asks about the drawing that isn't saved");
+  await p.evaluate(() => [...document.querySelectorAll(".win[data-app=paint] .nx-ask button")].find((b) => /Don.t save/.test(b.textContent)).click()); await wait(1100);
   ok(await vis("#lock") && !(await vis("#desktop")), "Sign out goes back to the lock screen");
   await p.mouse.click(W / 2, H / 2); await wait(400);
   await p.type("#lk-panel input[name=p]", "nebula1"); await p.keyboard.press("Enter"); await wait(1200);

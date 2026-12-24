@@ -37,5 +37,5 @@
   NX.wallpaperURL = (i, ...r) => (i === "custom" ? own() || builtIn(NX.defaultWall) : builtIn(i, ...r));
   // w: how wide it will be shown. Up to 400 it is a preview and gets the small copy; over 2048 dots it gets the 4K one (not in the mode for slow computers)
   const SHARP = [0, 1, 2, 3, 4, 5, 6, 8, 12, 13, 14, 15, 16];
-  const builtIn = (i, w) => { i = ((i | 0) % NX.wallpapers.length + NX.wallpapers.length) % NX.wallpapers.length; if (NX.wallpapers[i].dynamic) i = NX.wallNow(); const kind = w && w <= 400 ? "-s.jpg" : w > 2048 && SHARP.includes(i) && !document.documentElement.classList.contains("nx-lite") ? "-4k.webp" : ".jpg"; return new URL("img/wall-" + i + kind, location.href).href; }; // a full address: CSS would read a short one from the css folder
+  const builtIn = (i, w, h) => { if (w && h) w = Math.max(w, (h * 16) / 9); /* (it covers the whole screen, so a tall one needs a wider picture) */ i = ((i | 0) % NX.wallpapers.length + NX.wallpapers.length) % NX.wallpapers.length; if (NX.wallpapers[i].dynamic) i = NX.wallNow(); const kind = w && w <= 400 ? "-s.jpg" : w > 2048 && SHARP.includes(i) && !document.documentElement.classList.contains("nx-lite") ? "-4k.webp" : ".jpg"; return new URL("img/wall-" + i + kind, location.href).href; }; // a full address: CSS would read a short one from the css folder
 })();

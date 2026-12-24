@@ -7,6 +7,21 @@
 // Also here: accessibility extras (a bold keyboard focus outline, flashing the screen for alerts).
 "use strict";
 (function () {
+  // ---------- a click isn't lost when a list is drawn again (5.1) ----------
+  // Between pressing the mouse button and letting go, a list may change (new mail, a Wi-Fi scan, a file that was added), and a
+  // browser then drops the click. When the same thing is still under the pointer, it gets its click after all.
+  {
+    const PART = "button,a,label,summary,li,tr,[role=option],[role=tab],[role=button],[role=menuitem],[role=row],[role=treeitem],[role=switch],[role=radio],[data-i],[data-uid],[data-path],[data-app]";
+    const face = (el) => { const b = el.closest(PART) || el, w = b.closest(".win"); return [w ? w.id || w.dataset.app : "", b.tagName, b.id, JSON.stringify(b.dataset), b.getAttribute("aria-label") || "", b.childElementCount > 60 ? "" : (b.textContent || "").trim().slice(0, 90)].join("\u0001"); };
+    let down = null, clicked = false;
+    addEventListener("pointerdown", (e) => { down = e.button === 0 && e.pointerType !== "touch" && e.target.closest ? { el: e.target, face: face(e.target), x: e.clientX, y: e.clientY } : null; clicked = false; }, true);
+    addEventListener("click", () => { clicked = true; }, true);
+    addEventListener("pointerup", (e) => {
+      const p = down; down = null; if (!p || e.button !== 0 || p.el.isConnected || Math.hypot(e.clientX - p.x, e.clientY - p.y) > 8) return;
+      const at = { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX: e.clientX, clientY: e.clientY, ctrlKey: e.ctrlKey, shiftKey: e.shiftKey, altKey: e.altKey, metaKey: e.metaKey };
+      setTimeout(() => { if (clicked) return; const n = document.elementFromPoint(at.clientX, at.clientY); if (n && face(n) === p.face) { NX.savedClicks = (NX.savedClicks || 0) + 1; n.dispatchEvent(new MouseEvent("click", at)); } }, 0);
+    }, true);
+  }
   const blocked = () => !NX.me || [...document.querySelectorAll("#lock, #oobe")].some((x) => !x.hidden);
   const active = () => { const w = NX.topWin && NX.topWin(); return w && w.el.classList.contains("active") ? w : null; };
   const isBrowserKey = (e) => e.ctrlKey && !e.metaKey && !e.altKey && (/^[wtn]$/i.test(e.key) || e.key === "Tab" || /^[=+\-0]$/.test(e.key) || e.key === "_");

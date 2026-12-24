@@ -122,6 +122,7 @@
             <div class="ml-fl" role="group">${F ? F.map((f) => `<button class="ml-f${cur && cur.id === a.id && cur.folder === f.path && !q ? " on" : ""}" data-id="${a.id}" data-f="${esc(f.path)}" style="--d:${Math.min(3, f.depth || 0)}">${ic(FICON[f.special] || "folder", 17)}<span>${esc(f.name)}</span>${f.special === "drafts" && dn ? `<b class="dr">${dn}</b>` : f.unread && f.special !== "sent" && f.special !== "trash" ? `<b>${f.unread}</b>` : ""}</button>`).join("") : `<div class="ml-wait">Loading folders...</div>`}
             ${F ? `<button class="ml-f ml-nf" data-nf="${a.id}">${ic("plus", 15)}<span>New folder</span></button>` : ""}</div></div>`; }).join("");
       };
+      const moved = new Map(), hid = (id, folder, uid) => id + "|" + folder + "|" + uid, still = (id, folder, L) => L.filter((m) => !((moved.get(hid(id, folder, m.uid)) || 0) > Date.now())); // what was just moved or deleted here
       const loadFolders = async (id) => { try { fold[id] = (await NX.api("POST", "/mail/folders", { id })).folders; } catch (e) { fold[id] = fold[id] || [{ path: "INBOX", name: "Inbox", special: "inbox", depth: 0 }]; if (alive) noteErr(e); } drawNav(); };
       const noteErr = (e) => { const m = $(".ml-head .ml-cnt"); if (m) m.textContent = ""; NX.toast(e.message); };
 
@@ -146,12 +147,12 @@
       const pickFolder = async (id, folder, keepOpen) => {
         cur = { id, folder }; q = ""; qi.value = ""; list = []; page = 0; more = false; sel.clear(); if (!keepOpen) { open = null; if (!cmp) showEmpty(); } body.classList.remove("navo"); drawNav();
         const k = "mail-cache-" + id; if (folder === "INBOX") { const c = NX.data(k, null); if (c && c.list) list = c.list; } loading++; drawList();
-        try { const r = await NX.api("POST", "/mail/list", { id, folder, page: 0 }); if (!cur || cur.id !== id || cur.folder !== folder) return; list = r.messages; more = r.more; if (folder === "INBOX") NX.setData(k, { at: Date.now(), list: list.slice(0, 50) }); }
+        try { const r = await NX.api("POST", "/mail/list", { id, folder, page: 0 }); if (!cur || cur.id !== id || cur.folder !== folder) return; list = still(id, folder, r.messages); more = r.more; if (folder === "INBOX") NX.setData(k, { at: Date.now(), list: list.slice(0, 50) }); }
         catch (e) { if (cur && cur.id === id) { box.innerHTML = `<div class="ml-empty">${ic("mail", 40)}<p>${esc(e.message)}</p><button class="ml-btn" data-a="sync">Try again</button></div>`; } loading--; return; }
         loading--; drawList();
       };
       const refresh = async () => { if (!cur) return; const id = cur.id, folder = cur.folder; $(".ml-top [data-a=sync]").classList.add("spin");
-        try { const r = await NX.api("POST", "/mail/list", { id, folder, page: 0 }); if (cur && cur.id === id && cur.folder === folder && !q) { const keep = page > 0 ? list.filter((m) => !r.messages.some((x) => x.uid === m.uid) && m.uid < Math.min(...r.messages.map((x) => x.uid))) : []; list = [...r.messages, ...keep]; if (!page) more = r.more; drawList(); if (folder === "INBOX") NX.setData("mail-cache-" + id, { at: Date.now(), list: list.slice(0, 50) }); } loadFolders(id); }
+        try { const r = await NX.api("POST", "/mail/list", { id, folder, page: 0 }); if (cur && cur.id === id && cur.folder === folder && !q) { const keep = page > 0 ? list.filter((m) => !r.messages.some((x) => x.uid === m.uid) && m.uid < Math.min(...r.messages.map((x) => x.uid))) : []; list = still(id, folder, [...r.messages, ...keep]); if (!page) more = r.more; drawList(); if (folder === "INBOX") NX.setData("mail-cache-" + id, { at: Date.now(), list: list.slice(0, 50) }); } loadFolders(id); }
         catch (e) { err(e); } finally { const b = $(".ml-top [data-a=sync]"); if (b) b.classList.remove("spin"); } };
       const search = async (text) => { q = text.trim(); if (!q) return pickFolder(cur.id, cur.folder); loading++; list = []; drawList();
         try { const r = await NX.api("POST", "/mail/search", { id: cur.id, folder: cur.folder, q }); if (q === text.trim()) list = r.messages; } catch (e) { err(e); } loading--; drawList(); };
@@ -216,11 +217,11 @@
         try {
           if (k === "flag") { const on = !M.every((m) => m.flagged); M.forEach((m) => (m.flagged = on)); drawList(); if (open && uids.includes(open)) { const b = pane.querySelector("[data-r=flag]"); if (b) { b.classList.toggle("on", on); b.querySelector("span").textContent = on ? "Flagged" : "Flag"; } } await NX.api("POST", "/mail/flag", { id, folder, uids, flag: "flagged", on }); return; }
           if (k === "seen" || k === "read" || k === "unread") { const on = k === "read" ? true : k === "unread" ? false : !M.every((m) => m.seen); M.forEach((m) => (m.seen = on)); drawList(); await NX.api("POST", "/mail/flag", { id, folder, uids, flag: "seen", on }); loadFolders(id); return; }
-          const gone = () => { const i = list.findIndex((m) => m.uid === uids[0]); list = list.filter((m) => !uids.includes(m.uid)); sel.clear(); if (open && uids.includes(open)) { const nx = list[Math.min(i, list.length - 1)]; if (nx && !body.classList.contains("one")) { sel.add(nx.uid); read(nx.uid); } else { open = null; showEmpty(); } } drawList(); };
+          const gone = () => { const i = list.findIndex((m) => m.uid === uids[0]); for (const u of uids) moved.set(hid(id, folder, u), Date.now() + 60000); list = list.filter((m) => !uids.includes(m.uid)); sel.clear(); if (open && uids.includes(open)) { const nx = list[Math.min(i, list.length - 1)]; if (nx && !body.classList.contains("one")) { sel.add(nx.uid); read(nx.uid); } else { open = null; showEmpty(); } } drawList(); };
           if (k === "del") { gone(); const r = await NX.api("POST", "/mail/delete", { id, folder, uids }); NX.toast(r.gone ? (uids.length > 1 ? uids.length + " messages deleted for good." : "Deleted for good.") : (uids.length > 1 ? uids.length + " messages moved to Trash." : "Moved to Trash.")); }
           else { const to = k === "archive" ? "archive" : k === "junk" ? "junk" : k; gone(); const r = await NX.api("POST", "/mail/move", { id, folder, uids, to }); NX.toast((uids.length > 1 ? uids.length + " messages moved to " : "Moved to ") + (k === "archive" ? "Archive" : k === "junk" ? "Junk" : (fOf(id, r.to) || { name: r.to }).name) + "."); }
           loadFolders(id);
-        } catch (e) { err(e); refresh(); } };
+        } catch (e) { for (const u of uids) moved.delete(hid(id, folder, u)); err(e); refresh(); } };
       const snooze = (uids, t) => { if (!cur) return; const id = cur.id, folder = cur.folder, M = uids.map(msgOf).filter(Boolean); if (!M.length) return;
         setSnz([...snz().filter((x) => !(x.acct === id && x.folder === folder && uids.includes(x.uid))), ...M.map((m) => ({ acct: id, folder, uid: m.uid, until: t, subject: m.subject || "", from: who(m.from) }))]);
         sel.clear(); if (open && uids.includes(open)) { open = null; body.classList.remove("reading"); showEmpty(); } drawList(); NX.toast((M.length > 1 ? M.length + " emails snoozed" : "Snoozed") + " until " + sendWhen(t) + "."); };
