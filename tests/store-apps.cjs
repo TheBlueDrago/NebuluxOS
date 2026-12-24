@@ -16,6 +16,7 @@ let counted = false;
     const done = await until(async () => { const r = await api["GET /native"](); const j = (r.jobs || {})[app] || {}; return (r.installed || []).includes(app) ? { ok: 1 } : j.state === "failed" ? j : null; }, 900);
     if (!ok(done && done.ok, `${id}: installs (${Math.round((Date.now() - t0) / 1000)} s) ${(done && done.msg) || ""}`)) continue;
     await same(id, "installed"); if (!counted) { counted = true; await room(); }
+    if (wm === "xw-none") { await api["POST /native/uninstall"]({ app }); await run("flatpak", ["uninstall", "--user", "--unused", "-y", "--noninteractive"], 300000); await same(id, "removed"); continue; } // (no window of its own: it opens Windows programs, and windows-programs.cjs checks that)
     const t1 = Date.now(); await api["POST /native/open"]({ app, wm });
     if (id === "signal") { await until(async () => /Warning/.test((await run("wmctrl", ["-l"])).out), 40); await wait(1500); await run("xdotool", ["key", "alt+y"]); } if (id === "steam") { await until(async () => /Missing/.test((await run("wmctrl", ["-l"])).out), 40); await wait(1000); await run("xdotool", ["key", "Return"]); } // each app's own first question
     if (id === "chrome") { await until(async () => /Terms of Service/.test((await run("wmctrl", ["-l"])).out), 40); await wait(2500); await run("scrot", ["-o", "out/chrome-terms.png"]); await run("xdotool", ["key", "Return"]); }
