@@ -27,5 +27,6 @@ const { spawn } = require("child_process");
     await rows("closing it", [100, 400], async (ms) => { await desk(); await openWeb(); if (!(await until(webThere, 25000))) return ["never", how()]; await wait(ms); for (const id of web()) sh("wmctrl -i -c " + id); await wait(2500); return active() === S && !web().length ? "" : how(); });
   });
   console.log("     asked again:\n" + sh("grep 'it took more than once' \"$OUT/helper.log\" | cut -c12-140 | tail -60"));
+  const often = sh("grep -c 'it took more.* asked=[3-9]' \"$OUT/helper.log\"") || "0"; ok(often === "0", "nothing had to be asked for more than twice", often);
   X.end();
 })().catch((e) => { console.log("FAIL", e.stack || e.message); process.exit(1); });

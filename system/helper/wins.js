@@ -191,7 +191,8 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     let ids = o.ids || (await list()); const from = ids.length ? t0 + (o.wait || 0) : 0; while (!ids.length) { if (Date.now() - t0 > (o.ms || 20000)) return done(false); await sleep(200); ids = await list(); }
     let told = false, asked = 0, askAt = 0, since = 0, last = null, gone = 0, good = false; const tell = () => { if (told) return; told = true; if (o.first) o.first(); done(true); }, stop = Date.now() + 12000;
     while (!locked && Date.now() < stop) {
-      const s = await stand(), now = Date.now(), desk = own ? own.id : 0, at = (id) => s.order.indexOf(id), there = ids.includes(s.act), behind = there && desk && at(desk) > at(s.act); // (behind: it has the keyboard, but the desktop is drawn over it)
+      const s = await stand(), now = Date.now(), desk = own ? own.id : 0, at = (id) => s.order.indexOf(id); if (at(s.act) < 0) s.act = 0; // (a window that was closed is still called the one in front for a while)
+      const there = ids.includes(s.act), behind = there && desk && at(desk) > at(s.act); // (behind: it has the keyboard, but the desktop is drawn over it)
       if (there && !behind && (asked || !o.all)) { since = since || now; last = s; gone = 0; if (my === wish) coming = s.act; tell(); if (now - since >= 700) { good = true; break; } }
       else {
         since = 0; if (my !== wish && (asked || last)) break; // something else was chosen
