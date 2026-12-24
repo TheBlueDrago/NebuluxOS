@@ -429,6 +429,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     }
     if (d.mount) await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000);
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", d.dev, fsys, name], 15 * 60000);
+    if (!r.ok && fsys === "ntfs" && /entire device/.test(r.err || "")) throw new Error("NTFS doesn't work on this drive with the Nebulux OS on your USB. Pick exFAT, or write the newest Nebulux OS to your USB."); // (fixed in the 5.1.0 tool)
     if (!r.ok) throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be formatted.");
     // the system looks at the stick again after formatting, so opening it can fail for a few seconds: try again for a while
     // (5.1: it may have looked while the drive was still being formatted, and then it never looks again. The tool on a USB made with an

@@ -65,7 +65,8 @@ mk() {
     fat32) L=$(printf '%s' "${LABEL:-USB DRIVE}" | tr '[:lower:]' '[:upper:]' | cut -c1-11)
            if [ "${SIZE:-0}" -ge 268435456 ]; then mkfs.vfat -F 32 -n "$L" "$DEV" >/dev/null 2>"$ERR"; else mkfs.vfat -n "$L" "$DEV" >/dev/null 2>"$ERR"; fi ;;
     exfat) mkfs.exfat -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-11)" "$DEV" >"$ERR" 2>&1 ;;
-    ntfs)  mkfs.ntfs -f -Q -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-32)" "$DEV" >/dev/null 2>"$ERR" ;;
+    # (5.1: -F for a drive without partitions. Without it, NTFS was refused there: "entire device, not just one partition")
+    ntfs)  mkfs.ntfs $([ "$TYPE" = disk ] && echo -F) -f -Q -L "$(printf '%s' "${LABEL:-USB Drive}" | cut -c1-32)" "$DEV" >/dev/null 2>"$ERR" ;;
   esac
 }
 if ! mk; then
