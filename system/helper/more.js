@@ -582,8 +582,11 @@ module.exports = function more({ api, run, FAKE, event }) {
   const idsOf = (o) => (o.out || "").split("\n").map((x) => x.trim()).filter((x) => /^\d+$/.test(x));
   // (xdotool gives up with an error when any window goes away while it's looking: then it looks again)
   const xfind = async (...a) => { for (let i = 0; ; i++) { const r = await run("xdotool", ["search", ...a], 5000); if (i > 3 || !/BadWindow|X Error/i.test(r.err || "")) return idsOf(r); } };
-  const secondIds = () => xfind("--name", "^Nebulux OS second screen$");
-  const pageIds = () => xfind("--name", "^Nebulux OS (second screen|messages|keyboard)$"), popIds = () => xfind("--name", "^Nebulux OS messages$");
+  // One of these windows: the direct link to the display knows it (5.1). While programs open and close all the time xdotool can fail five
+  // times in a row, and then a second window for messages was made. (It has its title once its page is there.)
+  const pageFind = (name, title) => async () => { const id = wins.page(name), t = id ? await wins.title(id) : null; return t === null ? xfind("--name", "^" + title + "$") : t === title ? [String(id)] : []; };
+  const secondIds = pageFind("second", "Nebulux OS second screen"), popIds = pageFind("pop", "Nebulux OS messages"), oskIds = pageFind("osk", "Nebulux OS keyboard");
+  const pageIds = () => xfind("--name", "^Nebulux OS (second screen|messages|keyboard)$");
   const shellIds = async (vis) => { const all = await xfind(...(vis ? ["--onlyvisible"] : []), "--class", "NebuluxShell"), two = all.length > 1 ? await pageIds() : []; return all.filter((x) => !two.includes(x) && !wins.isPage(x)); }; // (a page that's still loading has no title yet)
   const geo = async () => { const on = parseXrandr((await run("xrandr", ["--current"], 6000)).out || "").outs.filter((o) => o.connected && o.active), main = on.find((o) => o.primary) || on[0]; return { main, ext: on.find((o) => o !== main && main && (o.x !== main.x || o.y !== main.y)) }; };
   const place = async (id, o, full) => {
@@ -626,7 +629,8 @@ module.exports = function more({ api, run, FAKE, event }) {
   // these two never take the keyboard: not by themselves, and not by a click
   const never = async (id) => { wins.noKeys(id); await run("xprop", ["-id", hx(id), "-remove", "WM_PROTOCOLS"], 3000); };
   // to its own size and place (the direct link to the display did that already; this is for computers where it isn't there)
-  const small = async (id, first, at) => { for (let i = 0; i < 8; i++) { await run("wmctrl", ["-i", "-r", hx(id), "-b", "remove,fullscreen"], 3000); if (first) await first(); const { main } = await geo(); if (main) await run("wmctrl", ["-i", "-r", hx(id), "-e", "1," + at(main).join(",")], 3000); for (let j = 0; main && j < 8; j++) { if (!(await wins.big(id, main))) return true; await new Promise((ok) => setTimeout(ok, 40)); } if (!main) await new Promise((ok) => setTimeout(ok, 300)); } return false; };
+  const small = async (id, first, at) => { const r = await smaller(id, first, at); wins.bare(id); return r; }; // (from now on it's drawn)
+  const smaller = async (id, first, at) => { for (let i = 0; i < 8; i++) { await run("wmctrl", ["-i", "-r", hx(id), "-b", "remove,fullscreen"], 3000); if (first) await first(); const { main } = await geo(); if (main) await run("wmctrl", ["-i", "-r", hx(id), "-e", "1," + at(main).join(",")], 3000); for (let j = 0; main && j < 8; j++) { if (!(await wins.big(id, main))) return true; await new Promise((ok) => setTimeout(ok, 40)); } if (!main) await new Promise((ok) => setTimeout(ok, 300)); } return false; };
   const popMake = () => quietly("pop", popIds, popSet);
   const popAt = (m) => [m.x + m.w - 400, m.y + m.h - 200, 340, 60];
   const popSet = async (ids) => { if (!ids.length) { const { main } = await geo(); if (main) wins.goes("pop", popAt(main)); ids = await openPage("pop.html", popIds); } popId = ids[0] || ""; if (!popId) return; await never(popId); if (!(await small(popId, () => run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000), popAt))) popId = ""; };
@@ -647,7 +651,7 @@ module.exports = function more({ api, run, FAKE, event }) {
     await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,below"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,above"], 3000); return { ok: true };
   };
   // the on-screen keyboard over apps: a window that never takes the keyboard itself, so what it types goes to the app
-  let oskSeq = Promise.resolve(), oskNow = null; const oskIds = () => xfind("--name", "^Nebulux OS keyboard$"), OKEYS = { bs: "BackSpace", enter: "Return", left: "Left", right: "Right", space: "space", tab: "Tab" };
+  let oskSeq = Promise.resolve(), oskNow = null; const OKEYS = { bs: "BackSpace", enter: "Return", left: "Left", right: "Right", space: "space", tab: "Tab" };
   const oskShow = async (b) => {
     const at = (m) => { const w = Math.max(300, Math.min(m.w, Math.round(+b.w) || 860)), h = Math.max(180, Math.min(Math.round(m.h * 0.6), Math.round(+b.h) || 300)); return [m.x + Math.round((m.w - w) / 2), m.y + m.h - margins.bottom - h - 10, w, h]; };
     await quietly("osk", oskIds, async (ids) => { if (!ids.length) { const { main } = await geo(); if (main) wins.goes("osk", at(main)); ids = await openPage("osk.html", oskIds); } oskId = ids[0] || ""; if (!oskId) return; await never(oskId); if (!(await small(oskId, null, at))) oskId = ""; });

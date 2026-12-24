@@ -53,6 +53,18 @@
     sh(`wmctrl -i -r ${app} -b add,maximized_vert,maximized_horz`); await wait(700); await front(); const d0 = (await look()).desk; key("ctrl+super+d"); ok(await until(async () => (await look()).desk !== d0, 3000), "Ctrl + Nebulux + D: a new desktop", [d0, (await look()).desk]); await wait(700); ok(hidden() || at(300, 300) !== frameOf(app), "without the program"); key("ctrl+super+Left"); ok(await until(async () => /^1 /.test((await look()).desk) || (await look()).desk.split(" ")[0] === d0.split(" ")[0], 3000), "Ctrl + Nebulux + Left: back to the first", (await look()).desk); ok(await until(() => at(300, 300) === frameOf(app), 3000), "where the program is"); await front(); ok(await types(1500), "and typing goes to it");
     key("ctrl+super+Right"); await wait(900); key("ctrl+super+F4"); ok(await until(async () => (await look()).desk === d0, 3000), "Ctrl + Nebulux + F4 closes it", (await look()).desk); await front(); ok(await types(1500), "the program has the keyboard again");
   });
+  // Pressed again and again, slowly and quickly: at the end Start is there with the keyboard, or it's closed and typing goes to the program
+  await part("the Nebulux key pressed quickly", async () => {
+    const bad = []; let n = 0; for (const [taps, gap] of [[2, 30], [2, 90], [2, 150], [2, 220], [2, 300], [2, 420], [2, 650], [3, 60], [3, 160], [3, 280], [3, 450], [4, 90], [4, 210], [4, 360], [5, 140], [5, 330], [6, 180], [6, 500], [2, 150], [2, 200], [2, 250], [2, 350]]) {
+      await clean(); await front(); for (let i = 0; i < taps; i++) { key("Super_L"); await wait(gap); } await wait(1500); n++;
+      const open = await ev(() => !document.getElementById("start").hidden), who = active(), behind = open ? await seen("#start") : "", types1 = open ? null : await types(1500), good = open ? who === S && !behind : who === app && types1; if (open) { key("Super_L"); await until(() => active() === app, 2500); } const after = active() === app && (await types(1500));
+      if (!good || !after) { bad.push([taps, gap, open, who === S ? "Nebulux OS" : who === app ? "the program" : who, behind, types1, after]); shot("quick-" + taps + "-" + gap); await ev(() => NX.realRefresh()); }
+    }
+    ok(!bad.length, "at the end it's what it looks like, " + n + " times", bad);
+    // a menu, and at once something in it or another one
+    await clean(); await front(); key("super+a"); await wait(120); key("super+n"); await wait(120); key("super+n"); await wait(1200); { const open = await ev(() => ["qs", "cal", "start"].filter((x) => !document.getElementById(x).hidden)); if (open.length) { key("Escape"); await wait(900); } ok(active() === app && (await types(1500)), "one menu after the other, then none: the program has the keyboard", [open, active()]); }
+    await front(); await ev(() => NX.realFocus(NX.xfront)); key("Super_L"); await until(() => ev(() => !document.getElementById("start").hidden), 2000); await wait(900); ok(active() === S && !(await seen("#start")), "Start right after switching to a program is in front of it", [active(), await seen("#start")]); key("Super_L"); ok(await until(() => active() === app, 2500), "and gives the keyboard back");
+  });
   await part("locking", async () => { await front(); key("super+l"); ok(await until(() => ev(() => { const l = document.getElementById("lock"); return !!l && !l.hidden; }), 3000), "Nebulux + L locks"); await wait(600); ok(at(300, 300) !== frameOf(app) && active() === S, "the program is covered, and the lock screen has the keyboard", active()); const n = typed().length; sh("xdotool type abc"); await wait(400); ok(typed().length === n, "nothing you type goes to the program"); shot("locked"); });
   X.end();
 })().catch((e) => { console.log("FAIL", e.stack || e.message); process.exit(1); });

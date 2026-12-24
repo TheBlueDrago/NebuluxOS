@@ -15,7 +15,7 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
   let dmgOp = 0, dmgEv = 0, base = 0, dmgN = 0, drawn = null;
   const dmg = (minor, id, a, b) => { if (!ready || !dmgOp) return; const r = Buffer.alloc(minor === 2 ? 8 : 16); r[0] = dmgOp; r[1] = minor; r.writeUInt16LE(r.length / 4, 2); r.writeUInt32LE(id, 4); if (minor !== 2) { r.writeUInt32LE(a || 0, 8); r.writeUInt32LE(b || 0, 12); } sock.write(r); };
   const drawnEnd = () => { if (!drawn) return; clearTimeout(drawn.off); dmg(2, drawn.id); drawn = null; };
-  const fail = () => { ready = false; drawn = null; dmgOp = dmgEv = 0; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); fresh.clear(); pages.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
+  const fail = () => { ready = false; drawn = null; dmgOp = dmgEv = 0; for (const w of waiting.splice(0)) w(null); watched.clear(); frames.clear(); fresh.clear(); pages.clear(); for (const t of bare.values()) clearTimeout(t); bare.clear(); if (sock) { sock.destroy(); sock = null; } if (tries++ < 20) setTimeout(open, 5000).unref(); };
   // events this link wants: 0x400000 (the window list lives in the root window's properties), 0x20000 (a window moved)
   const want = (win, mask) => { const r = Buffer.alloc(16); r[0] = 2; r.writeUInt16LE(4, 2); r.writeUInt32LE(win, 4); r.writeUInt32LE(0x800, 8); r.writeUInt32LE(mask, 12); sock.write(r); };
   function open() {
@@ -27,7 +27,7 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
     if (!ready) {
       if (buf.length < 8) return; const n = 8 + buf.readUInt16LE(6) * 4; if (buf.length < n) return; if (buf[0] !== 1) return fail();
       const v = buf.readUInt16LE(24), formats = buf[29]; base = buf.readUInt32LE(12); root = buf.readUInt32LE(40 + v + ((4 - (v % 4)) % 4) + formats * 8); buf = buf.subarray(n); ready = true; tries = 0; want(root, hide ? 0x480000 : 0x400000);
-      { const n = Buffer.from("SHAPE"), r = Buffer.alloc(8); r[0] = 98; r.writeUInt16LE(4, 2); r.writeUInt16LE(5, 4); ask(Buffer.concat([r, pad(n)]), (m) => { shapeOp = m[8] ? m[9] : 0; }); const n2 = Buffer.from("XTEST"), r2 = Buffer.from(r); ask(Buffer.concat([r2, pad(n2)]), (m) => { testOp = m[8] ? m[9] : 0; }); if (hide) { const n3 = Buffer.from("DAMAGE"), r3 = Buffer.from(r); r3.writeUInt16LE(6, 4); ask(Buffer.concat([r3, pad(n3)]), (m) => (m[8] ? [m[9], m[10]] : null)).then((d) => { if (!d || !ready) return; const q = Buffer.alloc(12); q[0] = d[0]; q.writeUInt16LE(3, 2); q.writeUInt32LE(1, 4); q.writeUInt32LE(1, 8); ask(q, () => true).then((y) => { if (y) [dmgOp, dmgEv] = d; }); }); } if (hide) for (const a of ATOMS) { const n = Buffer.from(a), r = Buffer.alloc(8); r[0] = 16; r.writeUInt16LE(2 + Math.ceil(n.length / 4), 2); r.writeUInt16LE(n.length, 4); ask(Buffer.concat([r, pad(n)]), (m) => { A[a] = m.readUInt32LE(8); }); } }
+      { const n = Buffer.from("SHAPE"), r = Buffer.alloc(8); r[0] = 98; r.writeUInt16LE(4, 2); r.writeUInt16LE(5, 4); ask(Buffer.concat([r, pad(n)]), (m) => { shapeOp = m[8] ? m[9] : 0; }); const n2 = Buffer.from("XTEST"), r2 = Buffer.from(r); ask(Buffer.concat([r2, pad(n2)]), (m) => { testOp = m[8] ? m[9] : 0; }); if (hide) { const n3 = Buffer.from("DAMAGE"), r3 = Buffer.from(r); r3.writeUInt16LE(6, 4); ask(Buffer.concat([r3, pad(n3)]), (m) => (m[8] ? [m[9], m[10]] : null)).then((d) => { if (!d || !ready) return; const q = Buffer.alloc(12); q[0] = d[0]; q.writeUInt16LE(3, 2); q.writeUInt32LE(1, 4); q.writeUInt32LE(1, 8); ask(q, () => true).then((y) => { if (y) [dmgOp, dmgEv] = d; }); }); } if (hide) for (const a of ATOMS) { const n = Buffer.from(a), r = Buffer.alloc(8); r[0] = 16; r.writeUInt16LE(2 + Math.ceil(n.length / 4), 2); r.writeUInt16LE(n.length, 4); ask(Buffer.concat([r, pad(n)]), (m) => { A[a] = m.readUInt32LE(8); if (a === "WM_PROTOCOLS") known(); }); } }
     }
     while (buf.length >= 32) {
       const k = buf[0] & 127, n = k === 1 ? 32 + buf.readUInt32LE(4) * 4 : 32; if (buf.length < n) return; const m = buf.subarray(0, n); buf = buf.subarray(n);
@@ -39,7 +39,7 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
       else if (k === 16) { const w = m.readUInt32LE(8); if (m.readUInt32LE(4) === root && !m[22]) { fresh.add(w); want(w, 0x400000); look(w); } } // a new window (menus and tips are left alone)
       else if (k === 21) { const w = m.readUInt32LE(8); if (m.readUInt32LE(4) === w && m.readUInt32LE(12) !== root) tame(w); } // the window manager has it now
       else if (k === 22) { const id = m.readUInt32LE(4) === root ? 0 : frames.get(m.readUInt32LE(8)); if (id && onMove) onMove(id, m.readUInt16LE(20), m.readUInt16LE(22)); }
-      else if (k === 17) { const f = m.readUInt32LE(8), id = frames.get(f); frames.delete(f); fresh.delete(f); pages.delete(f); if (id && watched.get(id) === f) watched.delete(id); } // the window is gone
+      else if (k === 17) { const f = m.readUInt32LE(8), id = frames.get(f); frames.delete(f); fresh.delete(f); pages.delete(f); if (bare.has(f)) { clearTimeout(bare.get(f)); bare.delete(f); } if (id && watched.get(id) === f) watched.delete(id); } // the window is gone
     }
   }
   // 5.1: the small windows of Nebulux OS itself (messages, the keyboard) are made by the browser as big as the screen and in front
@@ -47,15 +47,21 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
   // the empty message window covered the screen when it woke up. So as soon as one exists it becomes a kind of window that can't
   // fill the screen and never gets the keyboard, and it goes behind everything, to its place (second: only that last part).
   const fresh = new Set(), pages = new Map(), spot = {}, A = {}; // new windows that didn't say yet what they are; id -> pop, osk or second; where each goes
-  const ATOMS = ["_NET_WM_STATE", "_NET_WM_STATE_FULLSCREEN", "_NET_WM_STATE_BELOW", "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_UTILITY", "_NET_MOVERESIZE_WINDOW", "WM_PROTOCOLS"];
+  const ATOMS = ["_NET_WM_STATE", "_NET_WM_STATE_FULLSCREEN", "_NET_WM_STATE_BELOW", "_NET_WM_WINDOW_TYPE", "_NET_WM_WINDOW_TYPE_UTILITY", "_NET_MOVERESIZE_WINDOW", "_NET_CLIENT_LIST", "WM_PROTOCOLS"];
   const prop = (id, p, type, L) => { const r = Buffer.alloc(24 + L.length * 4); r[0] = 18; r.writeUInt16LE(6 + L.length, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(type, 12); r[16] = 32; r.writeUInt32LE(L.length, 20); L.forEach((v, i) => r.writeUInt32LE(v, 24 + i * 4)); sock.write(r); };
   const tell = (id, type, L) => { const r = Buffer.alloc(44); r[0] = 25; r.writeUInt16LE(11, 2); r.writeUInt32LE(root, 4); r.writeUInt32LE(0x180000, 8); r[12] = 33; r[13] = 32; r.writeUInt32LE(id, 16); r.writeUInt32LE(type, 20); L.forEach((v, i) => r.writeInt32LE(v, 24 + i * 4)); sock.write(r); };
   const tame = (id) => { const n = pages.get(id); if (!n || !ready || !A.WM_PROTOCOLS) return;
     if (n !== "second") { prop(id, A._NET_WM_WINDOW_TYPE, 4, [A._NET_WM_WINDOW_TYPE_UTILITY]); set.noKeys(id); const r = Buffer.alloc(12); r[0] = 19; r.writeUInt16LE(3, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(A.WM_PROTOCOLS, 8); sock.write(r); }
     tell(id, A._NET_WM_STATE, [0, A._NET_WM_STATE_FULLSCREEN, 0, 1]); tell(id, A._NET_WM_STATE, [1, A._NET_WM_STATE_BELOW, 0, 1]); if (spot[n]) tell(id, A._NET_MOVERESIZE_WINDOW, [0xf01, ...spot[n]]); };
-  const look = async (id) => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(67, 8); r.writeUInt32LE(31, 12); r.writeUInt32LE(64, 20); const t = await ask(r, (m) => m.subarray(32, 32 + m.readUInt32LE(16)).toString("latin1")); if (!t || !fresh.delete(id)) return;
-    const p = /NebuluxShell/.test(t) && /(pop|osk|second)\.html/.exec(t); if (!p) { if (!frames.has(id)) want(id, 0); return; }
-    pages.set(id, p[1]); want(id, 0x20000); tame(id); const f = await frameOf(id); if (f && f !== id) tame(id); else if (f && A._NET_WM_STATE_BELOW) prop(id, A._NET_WM_STATE, 4, [A._NET_WM_STATE_BELOW]); }; // (again when the window manager was quicker)
+  const text = (id, p) => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(64, 20); return ask(r, (m) => m.subarray(32, 32 + m.readUInt32LE(16)).toString("utf8")); }, which = (t) => (/NebuluxShell/.test(t || "") && /(pop|osk|second)\.html/.exec(t) || [])[1];
+  // Until it's small and in its place nothing of it is drawn, however long the window manager and the browser take for that (bare takes that
+  // off again: when it's ready, and in any case after a while).
+  const bare = new Map(), show = (id) => { const t = bare.get(id); if (!t) return; clearTimeout(t); bare.delete(id); set.shape(id, null); };
+  const known = async () => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(root, 4); r.writeUInt32LE(A._NET_CLIENT_LIST, 8); r.writeUInt32LE(1024, 20); const L = await ask(r, (m) => { const n = m.readUInt32LE(16), l = []; for (let i = 0; i < n && 36 + i * 4 <= m.length; i++) l.push(m.readUInt32LE(32 + i * 4)); return l; });
+    for (const id of L || []) { const n = pages.has(id) || frames.has(id) ? "" : which(await text(id, 67)); if (n && ready && !pages.has(id)) { pages.set(id, n); want(id, 0x20000); if (n !== "second") set.shape(id, null); } } };
+  const look = async (id) => { const t = await text(id, 67); if (!t || !fresh.delete(id)) return;
+    const p = which(t); if (!p) { if (!frames.has(id)) want(id, 0); return; }
+    pages.set(id, p); want(id, 0x20000); if (p !== "second" && set.shape(id, [])) { const t = setTimeout(() => show(id), 25000); if (t.unref) t.unref(); bare.set(id, t); } tame(id); const f = await frameOf(id); if (f && f !== id) tame(id); else if (f && A._NET_WM_STATE_BELOW) prop(id, A._NET_WM_STATE, 4, [A._NET_WM_STATE_BELOW]); }; // (again when the window manager was quicker)
   const ask = (r, f) => new Promise((ok) => { if (!ready) return ok(null); const t = setTimeout(() => ok(null), 800); waiting.push((m) => { clearTimeout(t); ok(m && f(m)); }); sock.write(r); });
   const req = (op, win) => { const r = Buffer.alloc(8); r[0] = op; r.writeUInt16LE(2, 2); r.writeUInt32LE(win, 4); return r; };
   const frameOf = async (id) => { let f = id; for (let i = 0; i < 5; i++) { const up = await ask(req(15, f), (m) => m.readUInt32LE(12)); if (!up) return 0; if (up === root) return f; f = up; } return 0; };
@@ -63,7 +69,7 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
   const where = async (f) => { const [a, g] = await Promise.all([ask(req(3, f), (m) => m[26] === 2 && m.readUInt16LE(12) === 1), ask(req(14, f), (m) => { const b = m.readUInt16LE(20); return { x: m.readInt16LE(12), y: m.readInt16LE(14), w: m.readUInt16LE(16) + 2 * b, h: m.readUInt16LE(18) + 2 * b }; })]); return g && a !== null ? Object.assign(g, { seen: a }) : null; };
   const set = { ok: () => ready, canShape: () => ready && !!shapeOp, frameOf, where, screen: () => where(root),
     // one of those windows, as soon as it exists (0: not there yet; null: this can't be known here); where the next one goes
-    page: (name) => { if (!hide || !ready || !A.WM_PROTOCOLS) return null; for (const [id, n] of pages) if (n === name) return id; return 0; }, isPage: (id) => pages.has(id), goes: (name, r) => { spot[name] = r.map(Math.round); },
+    page: (name) => { if (!hide || !ready || !A.WM_PROTOCOLS) return null; for (const [id, n] of pages) if (n === name) return id; return 0; }, isPage: (id) => pages.has(id), title: (id) => text(id, 39), bare: (id) => show(id), goes: (name, r) => { spot[name] = r.map(Math.round); },
     // still as big as the screen it's on
     big: async (id, on) => { const f = ready && (await frameOf(id)), w = f && (await where(f)); return !!w && w.w >= on.w * 0.9 && w.h >= on.h * 0.9; },
     // what a window shows in this box, 4 bytes a dot (blue, green, red, nothing); null when it can't be read

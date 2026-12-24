@@ -8,7 +8,9 @@
   const api = (p, b) => (NX.native ? NX.api("POST", p, b || {}).catch(() => ({})) : Promise.resolve({}));
   const touch = (k) => stamp.set(k, ++t);
   // the real window in front, or the one that was until a moment ago (a click on the taskbar takes the front from it)
-  const frontNow = () => NX.xfront || (Date.now() - left.at < 700 ? left.id : 0);
+  // (coming: the one that was just asked to come in front. The news that it's there takes a moment, and a key pressed meanwhile is about it)
+  let coming = { id: 0, at: 0 }; const comes = (id) => { if (id) coming = { id, at: Date.now() }; };
+  const frontNow = () => (Date.now() - coming.at < 700 && coming.id) || NX.xfront || (Date.now() - left.at < 700 ? left.id : 0);
   NX.realRefresh = async () => {
     if (!NX.native || !NX.me) return; if (busy) { again = true; return; } busy = true;
     try { const r = await NX.api("POST", "/windows/list", { apps: NX.nativeWm ? NX.nativeWm() : {} }); NX.xwins = r.windows || []; front(NX.xwins.some((x) => x.id === r.active) ? r.active : 0);
@@ -16,7 +18,7 @@
       const s = NX.xwins.some((x) => x.id === NX.xfront && x.app === "google"); if (s !== !!NX.browserShown && NX.browserOK) { NX.browserShown = s; NX.shell && NX.shell.taskbar(); }
     } catch (e) { /* the next change asks again */ } finally { busy = false; if (again) { again = false; NX.realRefresh(); } }
   };
-  const front = (id) => { if (NX.xfront && !id) left = { id: NX.xfront, at: Date.now() }; NX.xfront = id || 0; };
+  const front = (id) => { if (id) coming.id = 0; if (NX.xfront && !id) left = { id: NX.xfront, at: Date.now() }; NX.xfront = id || 0; };
   // pictures of real windows (the last one taken of each), put into el(id) as soon as they're here; icons stay until then
   NX.realShots = async (ids, put) => { ids = [...new Set(ids)].filter(Boolean); if (!NX.native || !ids.length) return; const r = await api("/windows/shots", { ids }), S = r.shots || {}; for (const id of ids) { const s = S[id]; if (!s || !/^data:image\/png;base64,/.test(s.src)) continue; const im = new Image(); im.alt = ""; im.className = "x-shot"; im.draggable = false; im.src = s.src; try { await im.decode(); } catch (e) { continue; } const box = put(id); if (box && box.isConnected) { box.innerHTML = ""; box.classList.add("x-has"); box.appendChild(im); } } };
   // all windows on this desktop, the one used last first
@@ -28,7 +30,7 @@
   NX.realWas = frontNow;
   NX.frontKey = () => { if (NX.xfront) return "x:" + NX.xfront; const w = NX.topWin(); return w ? w.id : ""; };
   NX.goWin = (it) => { if (it.x) NX.realFocus(it.x); else NX.focus(it.w.id); };
-  NX.realFocus = (id) => { went = Date.now(); realAt = went + 1; touch("x:" + id); return api("/windows/focus", { id }); };
+  NX.realFocus = (id) => { went = Date.now(); realAt = went + 1; touch("x:" + id); comes(id); return api("/windows/focus", { id }); };
   NX.realSnap = (id, zone) => { went = Date.now(); return api("/windows/snap", { id, zone }); };
   NX.realClose = (id) => api("/windows/close", { id });
 
@@ -41,7 +43,7 @@
   const enter = () => { if (!NX.native || !NX.me || NX.paired || open || innerWidth < 600) return false; const a = frontNow(); if (!a) return stay; base = a; stay = true; stayAt = Date.now(); desk = false; begin(); return true; };
   // (over: a menu or Alt + Tab, in front of windows that sit side by side too; a window of its own goes beside them)
   let upAt = 0; NX.shellUp = (over) => { over = over === true; if (NX.native && NX.me && (frontNow() || NX.paired) && (over || Date.now() - upAt > 200)) { upAt = Date.now(); const L = over || enter() ? float && spots() : null; if (L) { told = JSON.stringify(L); toldAt = Date.now(); } api("/shell/up", L ? { over, rects: L } : { over }); } };
-  NX.shellBack = (id) => api("/shell/down", { to: id || 0 });
+  NX.shellBack = (id) => { comes(id); return api("/shell/down", { to: id || 0 }); };
   if (NX.native) NX.browserHide = NX.nativeHideActive = () => NX.shellUp();
   if (!$("tb-peek")) { const P = document.createElement("div"); P.id = "tb-peek"; P.hidden = true; document.body.appendChild(P); } // (here from the start, so it's watched like the other menus)
   // Everything that opens in front of the windows of Nebulux OS is a direct part of the page, and each of these things is in one
@@ -81,8 +83,11 @@
   const finish = (quiet) => { clearTimeout(hold); if (!float) return; float = stay = desk = fromStay = false; clearInterval(tick); tick = 0; document.documentElement.classList.remove("nx-float"); if (told && !quiet) api("/shell/shape", { low: !!NX.xfront }); told = ""; };
   const settle = () => {
     if (open) return; if (!NX.me) return finish(); if (fromStay) { fromStay = false; if (went < since && !NX.xfront) { document.documentElement.classList.remove("nx-float"); return; } }
-    if (!NX.xfront && !NX.paired && float && innerWidth >= 600 && ownAt >= since && ownAt > realAt) { base = was || base; was = 0; stay = true; desk = false; stayAt = Date.now(); document.documentElement.classList.remove("nx-float"); return tell2(); } // a window of Nebulux OS's own: over the app
-    const back = went < since && !NX.xfront ? was : 0; was = 0;
+    // 5.1: when a menu is closed again right after it opened, the news that Nebulux OS came in front isn't here yet, so the app still
+    // seems to be there. It was taken for that, and stayed behind the desktop, without the keyboard (the Nebulux key pressed twice quickly).
+    const other = NX.xfront && NX.xfront !== was;
+    if (!other && !NX.paired && float && innerWidth >= 600 && ownAt >= since && ownAt > realAt) { base = was || base; was = 0; stay = true; desk = false; stayAt = Date.now(); document.documentElement.classList.remove("nx-float"); return tell2(); } // a window of Nebulux OS's own: over the app
+    const back = went < since && !other ? was : 0; was = 0;
     if (back || NX.xfront || NX.paired) { finish(true); NX.shellBack(back); return; } // (the window is whole again once the app is in front)
     if (float && realAt >= since && realAt > ownAt) { clearTimeout(hold); hold = setTimeout(() => finish(), $("nx-launch") && $("nx-launch").children.length ? 12000 : 2500); return; } // an app is on its way: the others stay in view until it's there
     finish();
