@@ -234,7 +234,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   api["POST /files/compress"] = async (b) => {
     const kind = b.kind === "7z" ? "7z" : b.kind === "tar" ? "tar" : ""; if (!kind) throw new Error("Pick ZIP, 7z or TAR.");
     const ps = list(b.paths), dir = path.dirname(ps[0]); if (ps.some((p) => path.dirname(p) !== dir)) throw new Error("Pick things that are in the same folder.");
-    if (FAKE ? process.platform !== "win32" : !fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't make that kind of file.");
+    if (process.platform !== "win32" && !fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't make that kind of file.");
     let total = 0; for (const p of ps) { const st = fs.lstatSync(p); if (st.isFile()) total += st.size; } if (total > 4 * 1073741824) throw new Error("That's too much to put in one file (over 4 GB).");
     const first = path.basename(ps[0]), stem = ps.length === 1 && fs.statSync(ps[0]).isFile() ? first.replace(/\.[^.]+$/, "") || first : first;
     const dest = unique(dir, stem + (kind === "7z" ? ".7z" : ".tar.gz"));
@@ -246,7 +246,7 @@ module.exports = function more({ api, run, FAKE, event }) {
   const ARCH = /\.(rar|7z|tar|tgz|tbz2?|txz|tar\.(gz|bz2|xz|zst)|cab|iso)$/i;
   api["POST /files/unzip"] = async (b) => {
     if (ARCH.test(String(b.path || "")) && !/\.zip$/i.test(String(b.path || ""))) {
-      const p = safe(b.path); if (FAKE && process.platform !== "win32") throw new Error("Extracting this kind of file works on the real Nebulux OS.");
+      const p = safe(b.path); if (FAKE && process.platform !== "win32" && !fs.existsSync("/usr/bin/bsdtar")) throw new Error("Extracting this kind of file works on the real Nebulux OS.");
       if (!FAKE && !fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't extract that kind of file.");
       const dest = unique(path.dirname(p), path.basename(p).replace(ARCH, "") || "Extracted"); fs.mkdirSync(dest);
       const r = await run(TARTOOL(), ["-x", "-f", p, "-C", dest, ...(FAKE ? [] : ["--no-same-owner", "--no-same-permissions"])], 600000);

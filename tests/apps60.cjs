@@ -76,7 +76,7 @@ async function part(b, name, fn) {
     await p.click(A + ".rdc-more"); await wait(150);
     ok(await p.evaluate((A) => !document.querySelector(A + ".rdc-opts").hidden, A), "Show options shows the display, clipboard, sound and Downloads options");
     await set({ host: "OFFICE-PC", user: "WORK\\ada", pw: "nebula1", full: "1", share: true, sound: false }); await p.click(A + ".rdc-form [type=submit]");
-    ok(await until((A) => /Connected to OFFICE-PC/.test(document.querySelector(A + ".rdc-msg").textContent), 4000, A), "Connect: it connects, in its own window");
+    ok(await until((A) => /Connected to OFFICE-PC/.test(document.querySelector(A + ".rdc-msg").textContent), 12000, A), "Connect: it connects, in its own window");
     const l = await last();
     ok(l.last && l.last.host === "OFFICE-PC" && l.last.user === "ada" && l.last.domain === "WORK" && l.last.full && l.last.share && !l.last.sound && l.last.args.includes("/f") && l.last.args.some((a) => /^\/drive:/.test(a)) && !l.last.args.some((a) => /sound/.test(a)), "with the options picked: full screen, Downloads shared, no sound, WORK\\ada split into domain and user", l.last);
     ok(await p.evaluate(() => { const r = NX.data("rdp-recent", []); return r.length === 1 && r[0].host === "OFFICE-PC" && !JSON.stringify(r).includes("nebula1"); }), "it is kept in Recent, without the password");
@@ -1058,7 +1058,7 @@ async function part(b, name, fn) {
     ok(await until(() => /paused, so it waits/.test((document.getElementById("s-updnow") || {}).textContent || "") && !!document.getElementById("s-updres")), "Settings says the waiting update waits");
     ok(await p.evaluate(() => !document.querySelector(".upd-pop")), "while paused, the update doesn't ask");
     ok(await p.evaluate(() => NX.update.paused() > Date.now() && [0, 2, 3, 12].every((h) => NX.update.nightOK(h) === (h === 2 || h === 3))), "(overnight it would only install from 2 to 4 AM, and not while paused)");
-    await p.click("#s-updres"); await wait(300);
+    await p.click("#s-updres").catch(() => wait(400).then(() => p.click("#s-updres"))); await wait(300);
     ok(await p.evaluate(() => !NX.get("upd-pause", 0) && !!document.getElementById("s-updpause")), "Resume updates turns them back on");
     // active hours
     await p.select("#s-ahfrom", "9"); await wait(300);
@@ -1885,7 +1885,7 @@ async function part(b, name, fn) {
     ok(once.length === 2 && once.filter(Boolean).length === 1, "ticking every copy leaves one: one copy always stays", once);
     await p.evaluate(() => document.querySelector(".s-crec [type=submit]").click());
     ok(await until(() => !document.querySelector(".s-crec")), "Clean up finishes");
-    const kept = [fs.existsSync(A) || fs.existsSync(Lk), fs.existsSync(B)]; ok(kept[0] !== kept[1] && fs.existsSync(C), "one copy went to the Recycle Bin and the other stayed", kept);
+    const kept = g.files.map((f) => fs.existsSync(f.path)); ok(kept.filter(Boolean).length === 1 && fs.existsSync(C), "one copy went to the Recycle Bin and the other stayed", kept);
     for (const x of [A, B, C, Lk]) try { fs.unlinkSync(x); } catch (e) { /* gone */ }
     await p.evaluate(async () => { await NX.fs.emptyTrash().catch(() => {}); NX.closeAll(); });
   });

@@ -1245,7 +1245,7 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => NX.open("clock")); await p.waitForFunction(() => { const w = document.querySelector(".win[data-app=clock]"); return w && w.contains(document.activeElement); }, { timeout: 5000 }).catch(() => {}); await wait(300);
   await p.keyboard.down("CapsLock"); await p.keyboard.press("w"); await p.keyboard.up("CapsLock"); await wait(100);
   ok(await p.evaluate(() => /^Clock window./.test(NX.narrator.last)), "Narrator: Caps Lock + W reads the window");
-  await p.keyboard.down("CapsLock"); await p.keyboard.press("t"); await p.keyboard.up("CapsLock"); await wait(100);
+  await p.keyboard.down("CapsLock"); await p.keyboard.press("t"); await p.keyboard.up("CapsLock"); for (let i = 0; i < 20 && !(await p.evaluate(() => /20[0-9][0-9]$/.test(NX.narrator.last))); i++) await wait(100);
   ok(await p.evaluate(() => /20[0-9][0-9]$/.test(NX.narrator.last)), "and Caps Lock + T reads the time and date");
   await p.keyboard.down("Control"); await p.keyboard.down("Meta"); await p.keyboard.press("Enter"); await p.keyboard.up("Meta"); await p.keyboard.up("Control"); await wait(200);
   ok(await p.evaluate(() => !NX.prefs().narrator && NX.narrator.last === "Narrator is off."), "Ctrl + Nebulux + Enter turns Narrator off");
