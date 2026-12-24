@@ -45,8 +45,9 @@ module.exports = function phone({ act, event }) {
     const k = req.headers["sec-websocket-key"], from = String(req.headers.origin || ""); if (!secret || !k || (from && from !== "http://" + req.headers.host) || on.size >= 4) return sock.destroy();
     sock.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + crypto.createHash("sha1").update(k + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64") + "\r\n\r\n"); sock.setNoDelay(true); sock.setTimeout(0);
     const nonce = crypto.randomBytes(16).toString("hex"), c = { sock, in: keys(secret, nonce, "p"), out: keys(secret, nonce, "c"), last: 0, sent: 0, held: new Set(), at: 0, n: 0, seen: Date.now() }; on.add(c); say(c, { t: "hi", n: nonce });
-    let buf = Buffer.alloc(0), part = []; const t = setInterval(() => { if (Date.now() - c.seen > 25000) return end(c); try { sock.write(Buffer.from([137, 0])); } catch (e) { end(c); } }, 8000); if (t.unref) t.unref();
-    sock.on("error", () => end(c)); sock.on("close", () => { clearInterval(t); end(c); });
+    // is it still there? Asked every 8 seconds, and every second while it holds a button down (a drag mustn't go on without it)
+    let buf = Buffer.alloc(0), part = [], asked = Date.now(); const t = setInterval(() => { const now = Date.now(), drag = c.held.size > 0; if (now - c.seen > (drag ? 5000 : 25000)) return end(c); if (!drag && now - asked < 7500) return; asked = now; try { sock.write(Buffer.from([137, 0])); } catch (e) { end(c); } }, 1200); if (t.unref) t.unref();
+    sock.on("error", () => end(c)); sock.on("end", () => end(c)); sock.on("close", () => { clearInterval(t); end(c); });
     sock.on("data", (d) => {
       c.seen = Date.now(); buf = Buffer.concat([buf, d]); if (buf.length > 3e5) return end(c);
       for (;;) {
