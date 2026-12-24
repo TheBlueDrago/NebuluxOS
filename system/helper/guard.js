@@ -15,10 +15,11 @@ module.exports = ({ api, run, pushEvent, FAKE }) => {
   let on = !FAKE, goneAt = 0, askedAt = 0, offUntil = 0, again = [], crash = null, busy = false, hereAt = 0; // (the pretend system only watches when a test asks: its pages come and go)
   let fakeAge = 1e6, fakeKills = 0;
   try { const c = JSON.parse(fs.readFileSync(FILE, "utf8")); if (c && Date.now() - c.at < 180000 && Date.now() >= c.at) { crash = c; again = Array.isArray(c.again) ? c.again : []; } fs.unlinkSync(FILE); } catch (e) { /* it never happened */ }
-  // how long the browser engine of the OS page has been running, in milliseconds; -1 when it isn't
+  // how long the browser engine of the OS page has been running, in milliseconds; -1 when it isn't, and null when there was no answer
+  // in time (that's no "it isn't": when memory is full everything is slow, and that's just when this is needed)
   async function age() {
-    if (FAKE) return fakeAge; const p = (await run("pgrep", ["-o", "-f", "class=NebuluxShell"], 4000)).out.trim(); if (!p) return -1;
-    const s = parseInt((await run("ps", ["-o", "etimes=", "-p", p], 4000)).out, 10); return s >= 0 ? s * 1000 : -1;
+    if (FAKE) return fakeAge; const r = await run("pgrep", ["-o", "-f", "class=NebuluxShell"], 8000), p = r.out.trim(); if (r.lost) return null; if (!p) return -1;
+    const q = await run("ps", ["-o", "etimes=", "-p", p], 8000), s = parseInt(q.out, 10); return q.lost ? null : s >= 0 ? s * 1000 : -1;
   }
   async function restart(why) {
     const now = Date.now(); again = again.filter((t) => now - t < 600000); if (again.length >= 3 && now - again[again.length - 1] < 6 * T.dead) return false; // it keeps happening: not all the time
@@ -26,14 +27,14 @@ module.exports = ({ api, run, pushEvent, FAKE }) => {
     try { fs.writeFileSync(FILE, JSON.stringify(crash)); } catch (e) { /* only for the message */ }
     if (FAKE) { fakeKills++; return true; } fs.appendFile("/dev/ttyS0", "NEBULUX-GUARD " + why + "\n", () => {}); // (the boot test reads it)
     if (again.length > 1) try { if (fs.readFileSync(GPU, "utf8").trim() === "on") fs.writeFileSync(GPU, "failed"); } catch (e) { /* safe graphics already */ }
-    await run("pkill", ["-f", "class=NebuluxShell"], 5000); return true; // the session starts it again
+    for (let i = 0; i < 3 && (await run("pkill", ["-f", "class=NebuluxShell"], 10000)).lost; i++); return true; // the session starts it again
   }
   // the line closed a while ago; a page that was asked for again since (a reload) gets time to load
   const dead = (now) => !!goneAt && now >= offUntil && (askedAt >= goneAt ? now - askedAt > 4.5 * T.dead : now - goneAt > T.dead);
   async function look() {
     if (!on || busy || !dead(Date.now())) return; busy = true;
     try {
-      const a = await age(); if (a < 0 || a < Date.now() - goneAt + 1500) { if (a < 0) goneAt = 0; return; } // not running, or started since then: the session looks after that
+      const a = await age(); if (a === null) return; /* the next look asks again */ if (a < 0 || a < Date.now() - goneAt + 1500) { if (a < 0) goneAt = 0; return; } // not running, or started since then: the session looks after that
       if (dead(Date.now())) await restart("gone");
     } finally { busy = false; }
   }

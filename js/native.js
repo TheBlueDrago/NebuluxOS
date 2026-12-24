@@ -46,7 +46,8 @@
     for (const k of ["focus", "blur"]) addEventListener(k, (e) => { if (e.target === window) say(k); }); document.addEventListener("nx:key", (e) => say("shortcut " + e.detail + " (" + at() + ")"));
     addEventListener("load", () => { const s = document.getElementById("start"); if (s) new MutationObserver(() => say("start " + (s.hidden ? "closed" : "open") + " (" + at() + ")")).observe(s, { attributes: true, attributeFilter: ["hidden"] }); });
   }
-  NX.api("GET", "/system").then(async (s) => { const keeps = s.persistent !== false && !(N.fake && /[?&]nopersist/.test(location.search));
+  const system = () => NX.api("GET", "/system").catch((e) => new Promise((ok) => setTimeout(ok, 15000)).then(system)); // (a computer that's still busy starting: it's asked again)
+  system().then(async (s) => { const keeps = s.persistent !== false && !(N.fake && /[?&]nopersist/.test(location.search));
     if (!keeps) { try { NX.saving = await NX.api("GET", "/saving"); } catch (e) { NX.saving = null; } } // (5.1: whether saving can be turned on for this USB)
     NX.persistent = keeps; document.dispatchEvent(new CustomEvent("nx:system")); }).catch(() => {});
   document.documentElement.classList.add("native");
@@ -176,8 +177,8 @@
       if (lastDl === null) lastDl = dls.reduce((m, x) => Math.max(m, x.seq), 0);
       else for (const x of dls) if (x.seq > lastDl) { lastDl = x.seq; const f = { name: x.name, path: x.path, dir: false }; NX.toast("Downloaded " + x.name + ". Click here to open it.", () => (/\.(zip|tar|gz|tgz|xz|bz2|7z|rar|deb|rpm|appimage|iso|img|bin|dmg|apk|jar)$/i.test(x.name) ? NX.open("files", { path: x.path.slice(0, x.path.length - x.name.length - 1) }) : NX.openFile(f))); document.dispatchEvent(new CustomEvent("nx:download", { detail: f })); }
       const d = await NX.api("POST", "/display/get", { probe: false });
-      const ext = d.ext || null; NX.dupNow = !!ext && d.mode === "mirror"; // (5.0.9: the screen is duplicated: notifications wait)
-      if (lastExt !== null || ext) {
+      const ext = d.error ? lastExt || null : d.ext || null; if (!d.error) NX.dupNow = !!ext && d.mode === "mirror"; // (5.0.9: the screen is duplicated: notifications wait)
+      if (!d.error && (lastExt !== null || ext)) {
         if (ext && ext !== lastExt && d.mode === "internal") { // your last choice, or the same picture on both (like Windows)
           const m = NX.data("tv-mode", "mirror");
           try { const dr = await NX.api("POST", "/display/set", { mode: m, side: NX.data("tv-side", "right") }); NX.toast(m === "extend" ? "A TV or monitor is connected and gives you extra room. Nebulux + Shift + Left or Right moves an app there." : m === "external" ? "A TV or monitor is connected, and Nebulux OS shows on it only." : "A TV or monitor is connected and shows the same picture. Change it in Settings > System."); NX.dupNow = !!(dr && dr.ext) && dr.mode === "mirror"; } catch (e) { NX.toast(e.message); }
@@ -192,7 +193,7 @@
       }
       if (knownDrives && (ids.length !== knownDrives.length || ids.some((x) => !knownDrives.includes(x)))) document.dispatchEvent(new CustomEvent("nx:drives"));
       knownDrives = ids;
-    } catch (e) { /* the system will answer next time */ } finally { watching = false; }
+    } catch (e) { lastSig = null; /* (no answer: the next look asks again) */ } finally { watching = false; }
   }
   // 5.0.6: AutoPlay, like Windows: a plugged-in drive opens, has its photos imported, or a small card asks what to do
   // (Settings > Bluetooth & devices > AutoPlay). "Take no action" still leaves a message that opens it.

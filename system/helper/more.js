@@ -370,12 +370,16 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   }
 
   // ---------- USB drives ----------
+  // (5.1: on a very busy computer no answer in time isn't "there's no drive": every drive seemed unplugged and plugged in again. And
+  // the USB that Nebulux OS started from stays the same, so that's looked up once: without it, it looked like one of your drives)
+  const LATE = "The drives didn't answer in time. Try again in a moment."; let liveWas = null;
+  const livePart = async () => { if (liveWas !== null) return liveWas; const r = await run("findmnt", ["-n", "-o", "SOURCE", "/run/live/medium"], 8000); if (r.lost) throw new Error(LATE); return (liveWas = r.out.trim()); };
   let fakeDrive = { dev: "/dev/sdb1", label: "MY USB", size: 16e9, fs: "vfat", mounted: path.join(MEDIA, "MY USB"), plugged: true };
   async function drives() {
     if (FAKE) return fakeDrive.plugged ? [{ dev: fakeDrive.dev, label: fakeDrive.label, size: fakeDrive.size, fs: fakeDrive.fs, mount: fakeDrive.mounted, total: fakeDrive.mounted ? 15.9e9 : 0, free: fakeDrive.mounted ? 11.4e9 : 0 }] : [];
-    const r = await run("lsblk", ["-J", "-b", "-o", "NAME,PATH,PKNAME,RM,HOTPLUG,TRAN,TYPE,LABEL,SIZE,MOUNTPOINT,FSTYPE"], 6000);
+    const r = await run("lsblk", ["-J", "-b", "-o", "NAME,PATH,PKNAME,RM,HOTPLUG,TRAN,TYPE,LABEL,SIZE,MOUNTPOINT,FSTYPE"], 10000); if (r.lost) throw new Error(LATE);
     let j; try { j = JSON.parse(r.out); } catch (e) { return []; }
-    const live = await run("findmnt", ["-n", "-o", "SOURCE", "/run/live/medium"], 4000), bootPart = live.out.trim();
+    const bootPart = await livePart();
     const out = [], flat = [];
     (function walk(list, parent) { for (const d of list || []) { flat.push(Object.assign({ parentDisk: parent }, d)); walk(d.children, parent || d); } })(j.blockdevices, null);
     const bootDisk = (flat.find((d) => d.path === bootPart) || {}).parentDisk;
@@ -485,9 +489,9 @@ module.exports = function more({ api, run: start, FAKE, event }) {
   ];
   api["GET /disks"] = async () => {
     if (FAKE) return { disks: fakeDisks() };
-    const r = await run("lsblk", ["-J", "-b", "-o", "NAME,PATH,TYPE,SIZE,FSTYPE,LABEL,MOUNTPOINT,RM,HOTPLUG,TRAN,MODEL,PARTTYPENAME,FSUSED,PKNAME"], 8000);
+    const r = await run("lsblk", ["-J", "-b", "-o", "NAME,PATH,TYPE,SIZE,FSTYPE,LABEL,MOUNTPOINT,RM,HOTPLUG,TRAN,MODEL,PARTTYPENAME,FSUSED,PKNAME"], 12000); if (r.lost) throw new Error(LATE);
     let j; try { j = JSON.parse(r.out); } catch (e) { return { disks: [] }; }
-    const live = (await run("findmnt", ["-n", "-o", "SOURCE", "/run/live/medium"], 4000)).out.trim();
+    const live = await livePart();
     const usb = new Set((await drives()).map((x) => x.dev));
     const disks = [];
     for (const d of j.blockdevices || []) {
@@ -506,7 +510,7 @@ module.exports = function more({ api, run: start, FAKE, event }) {
     if (FAKE) return { persistent: process.env.NX_FAKE_PERSIST !== "0" };
     let persistent = false;
     try { persistent = fs.readdirSync("/run/live/persistence").length > 0; } catch (e) { persistent = false; }
-    if (!persistent) { const m = await run("findmnt", ["-n", "-o", "TARGET", "-t", "ext4,ext3,ext2,btrfs"], 4000); persistent = /\/run\/live\/persistence/.test(m.out); }
+    if (!persistent) { const m = await run("findmnt", ["-n", "-o", "TARGET", "-t", "ext4,ext3,ext2,btrfs"], 8000); if (m.lost) throw new Error("The computer didn't answer in time."); persistent = /\/run\/live\/persistence/.test(m.out); }
     return { persistent };
   };
 
@@ -573,7 +577,8 @@ module.exports = function more({ api, run: start, FAKE, event }) {
       if (fakeDisp.tv) o.push({ name: "HDMI-1", label: "TV or monitor (HDMI-1)", builtIn: false, active: fakeDisp.mode !== "internal", w: 3840, h: 2160 });
       return { outputs: o, mode: fakeDisp.tv ? fakeDisp.mode : "single", side: fakeDisp.mode === "extend" ? fakeDisp.side : undefined, inner: "eDP-1", ext: fakeDisp.tv ? "HDMI-1" : undefined };
     }
-    const r = await run("xrandr", probe ? ["--query"] : ["--current"], 8000); if (!r.ok) return { outputs: [], mode: "single", error: "Display control isn't available." };
+    const ask = () => run("xrandr", probe ? ["--query"] : ["--current"], 8000); let r = await ask(); if (r.lost) r = await ask(); if (r.lost) throw new Error("The screens didn't answer in time. Try again in a moment."); // (that isn't "the TV was unplugged")
+    if (!r.ok) return { outputs: [], mode: "single", error: "Display control isn't available." };
     const { outs } = parseXrandr(r.out); const con = outs.filter((o) => o.connected);
     const inner = con.find((o) => isBuiltIn(o.name)) || con.find((o) => o.primary) || con[0], ext = con.find((o) => o !== inner);
     const label = (o) => o === inner ? (isBuiltIn(o.name) ? "Built-in screen" : "Main screen (" + o.name + ")") : "TV or monitor (" + o.name + ")";
@@ -975,12 +980,12 @@ module.exports = function more({ api, run: start, FAKE, event }) {
       const has = (n) => { try { fs.lstatSync(path.join(dir, n)); return true; } catch (e) { return false; } }; // the lock is a link to nothing, so lstat
       if (!has("SingletonLock") && !has("SingletonSocket")) return;
       const ps = await run("pgrep", ["-f", "--", "--user-data-dir=" + dir], 3000);
-      if (ps.out.trim()) return; // really open: leave it
+      if (ps.lost || ps.out.trim()) return; // really open (or that isn't known): leave it, two engines with one profile would spoil it
       for (const n of ["SingletonLock", "SingletonSocket", "SingletonCookie"]) { try { fs.unlinkSync(path.join(dir, n)); } catch (e) { /* not there */ } }
     } catch (e) { /* the engine copes on its own */ }
   };
   // Google as the search engine (search.js), written only while no engine has the profile open
-  const useGoogle = async (dir) => { try { const ps = await run("pgrep", ["-f", "--", "--user-data-dir=" + dir], 3000); if (!ps.out.trim()) require("./search.js").googleSearch(dir); } catch (e) { /* the window opens either way */ } };
+  const useGoogle = async (dir) => { try { const ps = await run("pgrep", ["-f", "--", "--user-data-dir=" + dir], 3000); if (!ps.lost && !ps.out.trim()) require("./search.js").googleSearch(dir); } catch (e) { /* the window opens either way */ } };
   // counts app windows brought forward: a close that finishes after another app has opened must not cover that app
   let appShownGen = 0;
   // graphics chip for apps (see /webapp/open): known-good drivers only; GPU_BAD remembers a chip that didn't work
