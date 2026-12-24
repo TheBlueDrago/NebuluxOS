@@ -67,6 +67,15 @@ module.exports = function xlink({ onWindows, onMove, hide }) {
     // where one of those is, and whether it can be seen (null: it's gone)
     // this window never gets the keyboard, also not by a click
     noKeys: (id) => { if (!ready) return; const r = Buffer.alloc(60); r[0] = 18; r.writeUInt16LE(15, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(35, 8); r.writeUInt32LE(35, 12); r[16] = 32; r.writeUInt32LE(9, 20); r.writeUInt32LE(1, 24); sock.write(r); },
+    // right above this window, also when it fills the screen (nothing else is drawn over a game or a video then): it says it belongs to
+    // it. 0: it doesn't any more
+    belongs: (id, to) => { if (!ready) return; if (to) return prop(id, 68, 33, [to]); const r = Buffer.alloc(12); r[0] = 19; r.writeUInt16LE(3, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(68, 8); sock.write(r); },
+    // clicks go through this window to what's behind it, or not any more
+    through: (id, on) => { if (!ready || !shapeOp) return; const r = Buffer.alloc(on ? 16 : 20); r[0] = shapeOp; r[1] = on ? 1 : 2; r.writeUInt16LE(r.length / 4, 2); r[5] = 2; r.writeUInt32LE(id, 8); sock.write(r); },
+    // does it fill the screen? (null: this can't be known here)
+    fills: (id) => { if (!ready || !A._NET_WM_STATE_FULLSCREEN) return null; const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(A._NET_WM_STATE, 8); r.writeUInt32LE(4, 12); r.writeUInt32LE(32, 20); return ask(r, (m) => { const n = m.readUInt32LE(16); for (let i = 0; i < n && 36 + i * 4 <= m.length; i++) if (m.readUInt32LE(32 + i * 4) === A._NET_WM_STATE_FULLSCREEN) return true; return false; }); },
+    // it's drawn again after it was put away together with the window it belonged to
+    show: (id) => { if (ready) sock.write(req(8, id)); },
     // under every other window of its layer (the window manager does it; Debian's xdotool has no command for this)
     lower: (id) => { if (!ready) return; const r = Buffer.alloc(16); r[0] = 12; r.writeUInt16LE(4, 2); r.writeUInt32LE(id, 4); r.writeUInt16LE(64, 8); r.writeUInt32LE(1, 12); sock.write(r); },
     // only these parts of the window are drawn and can be clicked (null: all of it again)

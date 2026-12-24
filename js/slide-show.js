@@ -74,7 +74,7 @@
       if (k === "Home") return use(() => go(0)); if (k === "End") return use(() => go(order.length - 1)); if (low === "b" || k === ".") return use(() => dark("#000")); if (low === "w" || k === ",") return use(() => dark("#fff")); if (low === "e") return use(wipe); if (low === "g") return use(grid); if (low === "s") return use(speak); if (k === "F5" || k === "F1") return use(() => {}); e.stopPropagation(); };
     function end() { if (dead) return; dead = true; if (busy) busy.skip(); stopAll(); clearInterval(clock); clearTimeout(hideT); removeEventListener("keydown", key, true); removeEventListener("resize", fit); document.removeEventListener("fullscreenchange", full); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); ov.remove(); tell(null); if (o.onend) o.onend(order[i]); }
     let wasFull = false; const full = () => { if (document.fullscreenElement === ov) wasFull = true; else if (wasFull) end(); };
-    document.body.appendChild(ov); addEventListener("keydown", key, true); addEventListener("resize", fit); document.addEventListener("fullscreenchange", full); fit(); go(i, 0); ov.focus(); awake(); if (ov.requestFullscreen) ov.requestFullscreen().catch(() => {}); if (o.speak) speak();
+    document.body.appendChild(ov); addEventListener("keydown", key, true); addEventListener("resize", fit); document.addEventListener("fullscreenchange", full); fit(); go(i, 0); ov.focus(); awake(); if (ov.requestFullscreen && !NX.native) ov.requestFullscreen().catch(() => {}); if (o.speak) speak();
     return { at: () => order[i], end, next: () => next(), back, step: () => at, el: ov, speak, setTool, grid, page: () => page };
   };
 })();

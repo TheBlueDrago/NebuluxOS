@@ -45,7 +45,7 @@
     spark($("canvas", w), m);
   }
   function drawPin() {
-    if (!pinned) return; pinned.hidden = !NX.me; if (!last) return;
+    if (!pinned) return; pinned.hidden = !NX.me; if (!last) return; if (NX.popPin) setTimeout(() => NX.popPin(pinned), 0);
     pinned.innerHTML = `<span><small>CPU</small><b>${pct(last.cpu)}</b></span><span><small>GPU</small><b>${pct(last.gpu)}</b></span><span><small>RAM</small><b>${pct(last.ram)}</b></span><span><small>FPS</small><b>${last.fps == null ? "--" : last.fps}</b></span>`;
   }
   const running = () => !!(bar || pinned);
@@ -56,7 +56,7 @@
   function pin(on) {
     save({ pin: on });
     if (on && !pinned) { pinned = document.createElement("div"); pinned.id = "gb-pinned"; pinned.setAttribute("aria-label", "Performance"); pinned.setAttribute("role", "status"); document.body.appendChild(pinned); startPoll(); drawPin(); }
-    if (!on && pinned) { pinned.remove(); pinned = null; stopPoll(); }
+    if (!on && pinned) { pinned.remove(); pinned = null; stopPoll(); if (NX.popPin) NX.popPin(null); }
     const b = bar && $("[data-pin]", bar); if (b) { b.classList.toggle("on", on); b.setAttribute("aria-pressed", on); b.title = on ? "Unpin" : "Pin it on the screen"; }
   }
 
@@ -116,7 +116,7 @@
   }
   let tick = 0;
   function open() {
-    if (bar || !NX.me) return; if (NX.shell) NX.shell.closeFlyouts(); if (NX.browserHide) NX.browserHide(); if (NX.nativeHideActive) NX.nativeHideActive();
+    if (bar || !NX.me) return; if (NX.shell) NX.shell.closeFlyouts();
     prevKey = document.activeElement; bar = document.createElement("div"); bar.id = "gbar"; bar.setAttribute("role", "dialog"); bar.setAttribute("aria-label", "Game Bar");
     bar.onpointerdown = (e) => { if (e.target === bar) close(); };
     bar.onkeydown = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };

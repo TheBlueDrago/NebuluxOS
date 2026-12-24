@@ -54,6 +54,7 @@
   };
 
   // ---------- asking before the computer turns off ----------
+  let stop = null; NX.stopLeaving = () => { if (stop) stop(); }; // calls off what's being asked now
   function strip(text, btns) {
     let s = document.getElementById("nx-leave"); if (!s) { s = document.createElement("div"); s.id = "nx-leave"; s.setAttribute("role", "status"); document.body.appendChild(s); }
     s.innerHTML = `${NX.icon("power", 18)}<span>${esc(text)}</span>${btns.map((b, i) => `<button type="button" class="btn sm" data-i="${i}">${esc(b[0])}</button>`).join("")}`; s.onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) btns[+b.dataset.i][1](); };
@@ -65,7 +66,7 @@
   };
   const one = (w, S) => new Promise((done) => {
     let over = false; const end = (v) => { if (over) return; over = true; clearInterval(t); w.asking = false; done(v); }; NX.focus(w.id); w.asking = true;
-    strip(`Save your work in ${appOf(w)} first. ${S[1]}`, [["Cancel", () => { w.el.querySelectorAll(".nx-ask [data-x]").forEach((b) => b.click()); end(false); }]]);
+    stop = () => { w.el.querySelectorAll(".nx-ask [data-x]").forEach((b) => b.click()); end(false); }; strip(`Save your work in ${appOf(w)} first. ${S[1]}`, [["Cancel", stop]]);
     const t = setInterval(() => { if (NX.wins.get(w.id) !== w) end(true); }, 300); // (it was closed some other way)
     Promise.resolve().then(() => (w.mayClose ? w.mayClose() : true)).then((ok) => end(!!ok), () => end(false));
   });
@@ -73,11 +74,11 @@
   const askJobs = (J, S, kind, host) => new Promise((done) => {
     let over = false; const end = (v) => { if (over) return; over = true; clearInterval(t); done(v); }, many = J.length > 1;
     NX.ask(host, { title: many ? J.length + " things aren't done yet" : J[0] + " isn't done yet", text: (many ? J.join(", ") + ". " : "") + (kind === "out" ? "Signing out now stops " : kind === "restart" ? "Restarting now stops " : kind === "update" ? "Updating now stops " : "Shutting down now stops ") + (many ? "them in the middle." : "it in the middle."), ok: S[0] + " when it's done", alt: S[0] + " now" }).then((a) => end(a === true ? "wait" : a === "alt" ? "now" : null));
-    const box = host.lastElementChild; if (box && box.classList.contains("nx-ask")) box.classList.add("nx-leaveask");
+    const box = host.lastElementChild; if (box && box.classList.contains("nx-ask")) box.classList.add("nx-leaveask"); stop = () => end(null);
     const t = setInterval(async () => { if (!over && !(await running(kind)).length) { end("wait"); if (box) box.remove(); } }, 700); // it finished while the question was open
   });
   const waitJobs = (S, kind) => new Promise((done) => {
-    let over = false, left = 0; const t0 = Date.now(), end = (v) => { if (over) return; over = true; clearTimeout(t); done(v); }; let t = 0;
+    let over = false, left = 0; const t0 = Date.now(), end = (v) => { if (over) return; over = true; clearTimeout(t); done(v); }; let t = 0; stop = () => end(false);
     const look = async () => {
       if (over) return; const J = await running(kind); if (over) return;
       if (J.length) { left = 0; strip(`${J.length > 1 ? J.length + " things are still running" : J[0]}. ${S[2]} when it's done.`, [["Now", () => end("now")], ["Cancel", () => end(false)]]); t = setTimeout(look, 700); return; }
@@ -88,7 +89,7 @@
   let going = false;
   // answers true when everything may close. who: the account behind the lock screen, when the computer is locked
   NX.leaving = async (kind, who) => {
-    if (going) return false; going = true; const S = SAY[kind] || SAY.off, done = new Set(), L = document.getElementById("lock"), locked = !!(L && !L.hidden);
+    if (going) return false; going = true; const free = NX.frontHold ? NX.frontHold(() => { NX.stopLeaving(); if (kind === "out") NX.toast("You're still signed in."); }) : () => {}, S = SAY[kind] || SAY.off, done = new Set(), L = document.getElementById("lock"), locked = !!(L && !L.hidden);
     try {
       if (locked && who && work().length) await Promise.race([NX.rescueAll(who), sleep(8000)]);
       for (;;) {
@@ -97,6 +98,6 @@
         const s = document.getElementById("nx-leave"); if (s) s.remove(); const a = await askJobs(J, S, kind, locked ? L : document.body); if (!a) return false; if (a === "now") return true;
         const b = await waitJobs(S, kind); if (!b) return false; if (b === "now") return true;
       }
-    } finally { going = false; const s = document.getElementById("nx-leave"); if (s) s.remove(); }
+    } finally { going = false; stop = null; const s = document.getElementById("nx-leave"); if (s) s.remove(); free(); }
   };
 })();

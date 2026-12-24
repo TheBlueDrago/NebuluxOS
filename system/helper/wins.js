@@ -159,6 +159,8 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     return { windows: L.sort((x, y) => at(x) - at(y)), active: act };
   };
   // is the app in front full screen (a video, a game)? Then notifications wait quietly, like Windows (5.0.1)
+  // the window in front when it fills the screen (0: there's none)
+  const fullNow = async () => { if (FAKE) return fakeW[0] && fakeW[0].full ? 1 : 0; const id = await front(); if (!id) return 0; const f = link ? await link.fills(id) : null; return (f == null ? /_NET_WM_STATE_FULLSCREEN/.test((await run("xprop", ["-id", hex(id), "_NET_WM_STATE"], 2000)).out || "") : f) ? id : 0; };
   api["GET /windows/fullfront"] = async () => { if (FAKE) return { full: !!(fakeW[0] && fakeW[0].full) }; const id = await front(); if (!id) return { full: false }; return { full: /_NET_WM_STATE_FULLSCREEN/.test((await run("xprop", ["-id", hex(id), "_NET_WM_STATE"], 2000)).out || "") }; };
   const need = async (id) => { if (!okId(id)) throw new Error("That window isn't open."); if (FAKE) return +id; const x = (await windows()).find((w) => parseInt(w.id, 16) === +id); if (!x || !mine(x)) throw new Error("That window isn't open."); return +id; };
   api["POST /windows/focus"] = async (b) => { const id = await need(b.id); if (FAKE) { fakeLog.push("focus " + id); return { ok: true }; } T("focus", id); return next(async () => { await down(); await run("wmctrl", ["-i", "-a", hex(id)], 4000); return { ok: true }; }); };
@@ -200,6 +202,6 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     keys: (L) => { if (FAKE) return void phoneLog.push(["keys", ...L]); queue.push({ k: "keys", v: L }); send(); },
     type: (t) => { if (!t) return; if (FAKE) return void phoneLog.push(["type", t]); queue.push({ k: "type", v: t }); send(); } };
   if (FAKE) api["POST /fake/phone"] = async () => ({ log: phoneLog.splice(0) });
-  return { act, quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), page: (n) => (link ? link.page(n) : null), isPage: (id) => !!link && link.isPage(+id), goes: (n, r) => { if (link) link.goes(n, r); }, big: async (id, on) => !!link && link.big(+id, on), gone: async (id) => !!link && link.ok() && !(await link.frameOf(+id)), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
+  return { act, fullNow, frameOf: async (id) => (link ? link.frameOf(+id) : 0), belongs: (id, to) => link && link.belongs(+id, +to || 0), through: (id, on) => link && link.through(+id, on), show: (id) => link && link.show(+id), quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), page: (n) => (link ? link.page(n) : null), isPage: (id) => !!link && link.isPage(+id), goes: (n, r) => { if (link) link.goes(n, r); }, big: async (id, on) => !!link && link.big(+id, on), gone: async (id) => !!link && link.ok() && !(await link.frameOf(+id)), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
 };
 Object.assign(module.exports, { nextZone, dropZone, ZONES });

@@ -44,13 +44,28 @@
   NX.shellBack = (id) => api("/shell/down", { to: id || 0 });
   if (NX.native) NX.browserHide = NX.nativeHideActive = () => NX.shellUp();
   if (!$("tb-peek")) { const P = document.createElement("div"); P.id = "tb-peek"; P.hidden = true; document.body.appendChild(P); } // (here from the start, so it's watched like the other menus)
-  const FLY = ["start", "qs", "cal", "ctx", "widgets", "snapfly", "clip", "taskview", "switcher", "tb-peek"], OVER = ["nx-proj", "nx-run", "nx-snip", "nx-cpick", "nx-qs", "nx-grid", "nx-keys", "nx-sec", "nx-alarm", "nx-saver"];
-  const shown = () => { const L = [...FLY.map($).filter((e) => e && !e.hidden), ...OVER.map($).filter(Boolean)]; for (const s of document.querySelectorAll("body > .nx-sym, body > .rt-soon")) L.push(s); return L; };
+  // Everything that opens in front of the windows of Nebulux OS is a direct part of the page, and each of these things is in one
+  // of the lists here, so that it's in front of real programs too (tests/panels.cjs looks for any that were forgotten).
+  // FLY (always there, hidden until they open) and OVER (made when they open): in front of the program, with the keyboard, and
+  // the program gets both back when they close. A click on the program closes them.
+  const FLY = ["start", "qs", "cal", "ctx", "widgets", "snapfly", "clip", "taskview", "switcher", "tb-peek"], OVER = ["nx-proj", "nx-run", "nx-snip", "nx-cpick", "nx-qs", "nx-grid", "nx-keys", "nx-sec", "nx-alarm", "nx-saver", "nx-peek", "nx-about", "nx-mbm", "gbar"];
+  // BOX (5.1): questions and cards. They come in front the same way when they're about something you do in Nebulux OS. One that
+  // opens by itself never takes the keyboard from a program: it waits behind it. So does one you click away from.
+  const BOX = "body > .nx-ask, body > .nx-pop, body > #nx-autoplay, #desktop > .nx-ask", away = new WeakSet(), known = new WeakSet(), holds = new Set();
+  // THIN: the whole screen gets darker around a card. Over a program only the card is drawn. SEE: what shows as well while Nebulux
+  // OS is in front. ALL: fills the screen, and no program is in view then.
+  const THIN = "#nx-proj, #nx-run, #nx-qs, #nx-alarm, #nx-peek, #nx-about, #gbar, .nx-ask, .nx-pop", ALL = "body > .sl-show, #off:not([hidden])";
+  const SEE = "#taskbar, #nx-menubar, #ctx .ctx-sub:not([hidden]), #toasts .toast, #osd:not([hidden]), #mfly:not([hidden]), #nx-launch .nl-card, #nx-shot, #nx-leave, #nx-count, #nx-rec, #gb-pinned:not([hidden]), #lc-bar, #va-bar, #va-help, #vt-bar, #tab-ghost, #nx-snapbar.show, body > :is(.nx-hover, .nx-osk, .nx-copycard, .nx-sticky)";
+  const shown = () => [...FLY.map($).filter((e) => e && !e.hidden), ...OVER.map($).filter(Boolean), ...document.querySelectorAll("body > .nx-sym, body > .rt-soon, " + BOX)].filter((e) => !away.has(e));
   // where the taskbar and the open menus are, in dots of the screen (null: something fills the screen)
   function spots() {
-    const k = devicePixelRatio || 1, out = [], add = (e) => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) return true; if (r.width * r.height > innerWidth * innerHeight * 0.9) return false; const x = Math.floor(r.left * k), y = Math.floor(r.top * k); out.push([x, y, Math.ceil(r.right * k) - x, Math.ceil(r.bottom * k) - y, Math.round((parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0) * k)]); return true; };
-    for (const e of shown()) { if (/^nx-(proj|run|qs|alarm)$/.test(e.id)) { for (const c of e.children) if (!add(c)) return null; } else if (!add(e)) return null; }
-    for (const e of document.querySelectorAll("#taskbar, #nx-menubar, #ctx .ctx-sub:not([hidden]), #toasts .toast, #osd:not([hidden]), #nx-launch .nl-card, #nx-shot, body > .nx-hover")) add(e);
+    if (document.fullscreenElement || document.querySelector(ALL)) return null;
+    const k = devicePixelRatio || 1, out = [], parts = (e) => (e.matches(THIN) ? [...e.children] : [e]), add = (e) => { const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right <= 0 || r.bottom <= 0 || r.left >= innerWidth || r.top >= innerHeight) return true; if (r.width * r.height > innerWidth * innerHeight * 0.9) return false; const x = Math.floor(r.left * k), y = Math.floor(r.top * k); out.push([x, y, Math.ceil(r.right * k) - x, Math.ceil(r.bottom * k) - y, Math.round((parseFloat(getComputedStyle(e).borderTopLeftRadius) || 0) * k)]); return true; };
+    for (const e of shown()) for (const c of parts(e)) if (!add(c)) return null;
+    for (const e of document.querySelectorAll(SEE)) add(e);
+    for (const e of document.querySelectorAll(BOX)) if (away.has(e)) parts(e).forEach(add);
+    // where a window you drag would snap to: only its outline, so the program stays in view
+    const h = $("snaphint"); if (stay && h && h.classList.contains("show")) { const r = h.getBoundingClientRect(), [x, y, w, t, c, b] = [r.left, r.top, r.width, r.height, 10, 3].map((v) => Math.round(v * k)); out.push([x + c, y, w - 2 * c, b, 0], [x + c, y + t - b, w - 2 * c, b, 0], [x, y + c, b, t - 2 * c, 0], [x + w - b, y + c, b, t - 2 * c, 0]); }
     if (NX.paired || stay) for (const e of document.querySelectorAll("#windows .win:not(.minimized)")) if (!add(e) && stay) return null;
     return out;
   }
@@ -70,14 +85,23 @@
     if (float && realAt >= since && realAt > ownAt) { clearTimeout(hold); hold = setTimeout(() => finish(), $("nx-launch") && $("nx-launch").children.length ? 12000 : 2500); return; } // an app is on its way: the others stay in view until it's there
     finish();
   };
-  const check = () => {
-    const now = NX.me && (barNav || shown().length > 0); if (!!now === open) return; open = !!now;
+  let had = []; const check = () => {
+    for (const b of document.querySelectorAll(BOX)) if (!known.has(b)) { known.add(b); if (NX.xfront && !open) away.add(b); }
+    const L = NX.me ? shown() : [], now = !!NX.me && (barNav || holds.size > 0 || L.length > 0), more = now && open && !!NX.xfront && L.some((e) => !had.includes(e)); had = L; // (more: something new, while a program came in front of what was open)
+    if (now === open && !more) return; open = now;
     if (open) { since = Date.now(); const just = since - stayAt < 250; fromStay = stay && !just; was = fromStay ? 0 : stay ? base : frontNow() || (float ? was : 0); if (stay && just) stay = false; if (NX.native && (was || NX.paired || fromStay)) begin(true); NX.shellUp(true); tell2(); }
     else { tell2(); setTimeout(settle, 140); }
   };
-  if (NX.native) { const o = new MutationObserver(check); for (const id of FLY) if ($(id)) o.observe($(id), { attributes: true, attributeFilter: ["hidden"] }); new MutationObserver(check).observe(document.body, { childList: true }); }
+  if (NX.native) { const o = new MutationObserver(check); for (const id of FLY) if ($(id)) o.observe($(id), { attributes: true, attributeFilter: ["hidden"] }); const m = new MutationObserver(check); m.observe(document.body, { childList: true }); m.observe($("desktop"), { childList: true }); }
+  // this one comes in front, also when it wasn't (a click on it does the same)
+  NX.inFront = (e) => { known.add(e); away.delete(e); check(); };
+  if (NX.native) addEventListener("pointerdown", (e) => { const b = e.target.closest && e.target.closest(BOX + ", #nx-alarm"); if (b && away.has(b)) NX.inFront(b); }, true);
+  // Nebulux OS stays in front while it asks something before the computer turns off. stop: what a click on a program does then.
+  // Answers what lets go of it.
+  NX.frontHold = (stop) => { const h = { stop: stop || (() => {}) }; holds.add(h); check(); return () => { if (holds.delete(h)) check(); }; };
   // a click on an app in view behind a menu closes the menu, and the app has the keyboard
-  const clicked = () => { if (!open || !NX.xfront || Date.now() - since < 600) return; went = Date.now(); barNav = false; if (NX.shell) NX.shell.closeFlyouts(); for (const e of shown()) { if (e.id === "nx-alarm") continue; if (FLY.includes(e.id)) e.hidden = true; else { e.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); if (e.isConnected) e.remove(); } } };
+  const clicked = () => { if (!open || !NX.xfront || Date.now() - since < 600) return; went = Date.now(); barNav = false; if (NX.shell) NX.shell.closeFlyouts(); const asks = holds.size > 0; for (const h of [...holds]) h.stop();
+    for (const e of shown()) { if (e.id === "nx-alarm" || (!asks && e.matches(BOX))) away.add(e); else if (FLY.includes(e.id)) e.hidden = true; else { e.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true })); if (e.isConnected) e.remove(); } } check(); };
   // the app a menu is open over, and typing something picked there into it
   NX.overApp = () => (open && NX.native ? was : 0); NX.typing = () => { went = realAt = Date.now(); };
   NX.typeInto = (id, what) => { NX.typing(); return NX.api("POST", "/windows/type", { id, ...what }).catch((e) => { NX.toast(e.message); }); };

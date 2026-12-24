@@ -285,7 +285,7 @@
       let box = document.getElementById("nx-alarm"); if (!box) { box = document.createElement("div"); box.id = "nx-alarm"; box.setAttribute("role", "region"); box.setAttribute("aria-label", "Alarms and reminders"); document.body.appendChild(box); }
       const card = document.createElement("div"); card.className = "al-card" + (a.soft || a.quiet ? " soft" : ""); card.setAttribute("role", "alertdialog"); card.setAttribute("aria-label", hush ? kind : a.name || "Alarm");
       card.innerHTML = `<div class="al-ring">${NX.icon(app, 44)}</div><div class="al-txt"><b>${NX.esc(hush ? kind : a.name || "Alarm")}</b><span>${NX.esc((!hush && a.sub) || NX.fmtTime(d || new Date()))}</span></div><div class="al-btns"><button class="btn" data-al="snooze">Snooze 5 min</button><button class="btn primary" data-al="off">Dismiss</button></div>`;
-      box.appendChild(card);
+      box.appendChild(card); if (NX.inFront) NX.inFront(box);
       let n = 0, t = 0; const beep = () => NX.here(() => { if (NX.alarmTone) NX.alarmTone(); else if (NX.beep) NX.beep(); }), hushed = () => { clearInterval(t); t = 0; card.classList.add("soft"); NX.alarms.loud.delete(card); };
       const stop = () => { hushed(); card.remove(); if (!box.children.length) box.remove(); };
       if (!a.quiet) beep(); if (!a.soft && !a.quiet) { NX.alarms.loud.add(card); t = setInterval(() => { if (!card.isConnected || ++n >= 30) { hushed(); if (card.isConnected && NX.xfront) { stop(); NX.toast(kind + ": " + (a.name || "Alarm") + ", " + NX.fmtTime(d || new Date())); } } else beep(); }, 2000); } // (over an app it moves to the notification center after the minute)

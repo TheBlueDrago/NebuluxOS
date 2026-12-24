@@ -247,18 +247,19 @@
     setTimeout(() => { addEventListener("keydown", wake, true); o.addEventListener("pointerdown", wake); }, 300);
   }
   async function power(kind, sure) {
-    if (power.asks) return;
+    if (power.asks) return; let free = NX.frontHold ? NX.frontHold(() => { if (!power.asks) return; if (NX.stopLeaving) NX.stopLeaving(); NX.toast("The computer stays on."); }) : () => {}; // (in front of programs, until it's off)
     if (!sure) { // 5.1: work that isn't saved, things still running, and on a USB that doesn't save changes what would be gone: all said first
       power.asks = true; closeFlyouts(); let go = true;
       try { go = await NX.leaving(kind, lockedBy); if (go && NX.screenRec && NX.screenRec.on()) await NX.screenRec.stop(); if (go && NX.native && NX.persistent === false && !NX.savingMade && NX.loseAll) go = await NX.loseAll(kind).catch(() => true); } finally { power.asks = false; }
-      if (!go) return;
+      if (!go) return free();
     }
+    if (!NX.native) free();
     closeFlyouts(); const kept = NX.flushAll(); NX.closeAll(); document.body.classList.add("nx-going"); setTimeout(() => { NX.me = null; }, 700); // (an app that finishes saving a moment later still can)
     const o = $("#off"); o.hidden = false; o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<span class="spin"></span><b>${kind === "restart" ? "Restarting" : "Shutting down"}</b>${NX.savingMade ? "<small>Saving your things to the USB. Keep it plugged in.</small>" : ""}</div>`;
     $("#desktop").hidden = true; $("#lock").hidden = true;
     if (NX.native) { // the real computer restarts or turns off
       setTimeout(async () => { await Promise.race([kept, new Promise((r) => setTimeout(r, 6000))]); await NX.jobsDone(20000); await NX.saveNow(6000); NX.api("POST", "/power", { kind }).catch((e) => { // (everything is on the drive first)
-        o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<b>Couldn't ${kind === "restart" ? "restart" : "shut down"}: ${NX.esc(e.message)}</b></div>`; setTimeout(() => { o.hidden = true; document.body.classList.remove("nx-going"); boot(); }, 2500); }); }, 900);
+        o.innerHTML = `<div class="off-msg">${NX.icon("logo", 56)}<b>Couldn't ${kind === "restart" ? "restart" : "shut down"}: ${NX.esc(e.message)}</b></div>`; setTimeout(() => { o.hidden = true; document.body.classList.remove("nx-going"); free(); boot(); }, 2500); }); }, 900);
       return;
     }
     setTimeout(() => {

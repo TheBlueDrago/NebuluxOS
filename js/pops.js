@@ -3,13 +3,19 @@
 "use strict";
 (function () {
   if (!NX.native || typeof BroadcastChannel !== "function") return;
-  const ch = new BroadcastChannel("nx-pop"), acts = new Map(), api = (p, b) => NX.api("POST", p, b || {}).catch(() => ({})); let n = 0, on = "", off = 0;
-  const hide = () => { clearTimeout(off); if (on) { on = ""; api("/pop", { on: false }); } };
+  const ch = new BroadcastChannel("nx-pop"), acts = new Map(), api = (p, b) => NX.api("POST", p, b || {}).catch(() => ({})); let n = 0, on = "", off = 0, pin = null, pins = 0;
+  const hide = () => { clearTimeout(off); if (!on) return; on = ""; if (pin && NX.me && NX.xfront) return pinned(); api("/pop", { on: false }); };
   function show(el, kind, ms, act) {
     if (!NX.me || !NX.xfront || !el) return; const r = el.getBoundingClientRect(), k = devicePixelRatio || 1, root = document.documentElement, id = ++n; acts.clear(); if (act) acts.set(id, act);
     const c = el.cloneNode(true); c.classList.remove("out"); c.hidden = false; ch.postMessage({ html: c.outerHTML, id, look: { theme: root.dataset.theme, cls: root.className, css: root.style.cssText.replace(/--wall:[^;]*;?/, "") } });
-    const w = Math.ceil((el.offsetWidth || r.width) * k), h = Math.ceil((el.offsetHeight || r.height) * k), key = kind + w + "x" + h; if (on !== key) { on = key; api("/pop", { on: true, kind, w, h }); } clearTimeout(off); off = setTimeout(hide, ms);
+    const w = Math.ceil((el.offsetWidth || r.width) * k), h = Math.ceil((el.offsetHeight || r.height) * k), key = kind + w + "x" + h; if (on !== key || (kind === "pin" && ++pins % 4 === 0)) { on = key; api("/pop", { on: true, kind, w, h }); } clearTimeout(off); if (ms) off = setTimeout(hide, ms);
   }
+  // 5.1: the performance card pinned from the Game Bar, in the corner at the top, over programs and games too. There's one window
+  // for this and for messages, so a message takes its place for a moment. (Its place is asked for again every few seconds: a
+  // game that fills the screen has no title bar to keep free.)
+  const pinned = () => { if (pin && NX.me && NX.xfront) { if (!on || on.startsWith("pin")) show(pin, "pin", 0); } else if (on.startsWith("pin")) hide(); };
+  NX.popPin = (el) => { pin = el; pinned(); };
+  document.addEventListener("nx:sys", (e) => { if (e.detail && e.detail.windows && (pin || on.startsWith("pin"))) setTimeout(pinned, 0); });
   const toast = NX.toast; NX.toast = (text, act, pic, rich) => { toast(text, act, pic, rich); if (!NX.me || (NX.prefs().dnd && !(rich && rich.prio)) || !NX.xfront || NX.autoQuiet()) return; const B = NX.toastBtn(act), go = B ? B.go : typeof act === "function" ? act : null, el = document.querySelector("#toasts .toast:last-child"), ms = Math.max(Math.max(3.2, +NX.prefs().toastSecs || 3.2) * 1000, (B && +B.ms) || 0);
     // over a full-screen video or game it waits in the notification center instead (5.0.1)
     if (NX.prefs().dndFull === false) { show(el, "msg", ms, go); return; } NX.api("GET", "/windows/fullfront").catch(() => ({})).then((r) => { if (!r.full && el && el.isConnected) show(el, "msg", ms, go); }); };

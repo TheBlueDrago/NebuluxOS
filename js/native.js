@@ -189,10 +189,11 @@
   }
   // 5.0.6: AutoPlay, like Windows: a plugged-in drive opens, has its photos imported, or a small card asks what to do
   // (Settings > Bluetooth & devices > AutoPlay). "Take no action" still leaves a message that opens it.
-  NX.autoPlay = (label, mnt) => {
+  NX.autoPlay = (label, mnt, now) => {
     const how = NX.data("autoplay", "ask"), open = () => NX.open("files", { path: mnt }), photos = () => NX.open("photos", { importFrom: { name: label, path: mnt } });
     if (how === "open") return open(); if (how === "photos") return photos();
     if (how === "none") { NX.toast(label + " is ready. Click here to open it.", open); return; }
+    if (NX.xfront && !now) { NX.toast(label + " is plugged in. Click here to choose what to do with it.", { label: "Choose", go: () => NX.autoPlay(label, mnt, true), ms: 8000 }); return; } // (it doesn't take the keyboard from a program)
     const old = document.getElementById("nx-autoplay"); if (old) old.remove();
     const c = document.createElement("div"); c.id = "nx-autoplay"; c.setAttribute("role", "dialog"); c.setAttribute("aria-label", "AutoPlay: " + label);
     c.innerHTML = `<div class="ap-head">${NX.icon("usb", 28)}<div><b>${NX.esc(label)}</b><span>Choose what to do with this drive.</span></div><button class="ap-x" data-ap="x" aria-label="Close" title="Close">${NX.icon("close", 14)}</button></div>
@@ -200,7 +201,7 @@
       ${NX.apps.photos ? `<button class="ap-o" data-ap="photos">${NX.icon("photos", 22)}<span><b>Import photos and videos</b><small>Photos</small></span></button>` : ""}
       <button class="ap-o" data-ap="none">${NX.icon("blank", 22)}<span><b>Take no action</b></span></button>
       <label class="ap-always"><input type="checkbox"> Always do this for drives</label>`;
-    document.body.appendChild(c); NX.corner(c); let t = setTimeout(() => { c.remove(); NX.toast(label + " is ready. Click here to open it.", open); }, 20000);
+    document.body.appendChild(c); NX.corner(c); if (now && NX.inFront) NX.inFront(c); if (now) c.querySelector("[data-ap=open]").focus({ preventScroll: true }); let t = setTimeout(() => { c.remove(); NX.toast(label + " is ready. Click here to open it.", open); }, 20000);
     c.addEventListener("pointerenter", () => clearTimeout(t));
     c.onclick = (e) => { const b = e.target.closest("[data-ap]"); if (!b) return; const k = b.dataset.ap; clearTimeout(t); c.remove();
       if (k !== "x" && c.querySelector(".ap-always input").checked) { NX.setData("autoplay", k); NX.toast("AutoPlay will do this every time. Change it in Settings > Bluetooth & devices."); }

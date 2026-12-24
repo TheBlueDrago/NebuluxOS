@@ -630,12 +630,20 @@ module.exports = function more({ api, run, FAKE, event }) {
   const popMake = () => quietly("pop", popIds, popSet);
   const popAt = (m) => [m.x + m.w - 400, m.y + m.h - 200, 340, 60];
   const popSet = async (ids) => { if (!ids.length) { const { main } = await geo(); if (main) wins.goes("pop", popAt(main)); ids = await openPage("pop.html", popIds); } popId = ids[0] || ""; if (!popId) return; await never(popId); if (!(await small(popId, () => run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000), popAt))) popId = ""; };
+  // 5.1: over a program that fills the screen (a game, a video) nothing else is drawn, not even a window that's always in front. So
+  // while they show, these windows belong to that program, and the window manager keeps them right above it.
+  const popOf = {}, overFull = async (id) => { const f = await wins.fullNow().catch(() => 0); if (f === (popOf[id] || 0)) return f; popOf[id] = f; wins.belongs(id, f); return f; };
+  const letGo = (id) => { if (popOf[id]) { popOf[id] = 0; wins.belongs(id, 0); wins.show(id); } }; let popThru = false, popPut = "";
+  // the card pinned from the Game Bar never catches a click: it goes to the game
+  const thru = async (on) => { if (popThru === on) return; popThru = on; const f = await wins.frameOf(popId); wins.through(popId, on); if (f && f !== +popId) wins.through(f, on); };
   api["POST /pop/ready"] = async () => { if (FAKE) { popLog.push("ready"); return { ok: true }; } popMaking = popMaking || popMake().finally(() => (popMaking = null)); await popMaking; return { ok: !!popId }; };
   api["POST /pop"] = async (b) => {
     if (FAKE) { popLog.push(b.on ? b.kind : "off"); return { ok: true }; } if (b.on && popId && (await wins.gone(popId))) popId = ""; if (!popId) { if (b.on) api["POST /pop/ready"]().catch(() => {}); /* (it came too late, or the helper started again: ready for the next message) */ return { ok: false }; }
-    if (!b.on) { await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,above"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); return { ok: true }; }
+    if (!b.on) { popPut = ""; letGo(popId); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,above"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); return { ok: true }; }
     const { main } = await geo(), w = Math.max(120, Math.min(900, Math.round(+b.w) || 340)), h = Math.max(36, Math.min(400, Math.round(+b.h) || 60)); if (!main) return { ok: false };
-    const r = await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + [b.kind === "bar" ? main.x + Math.round((main.w - w) / 2) : main.x + main.w - w - 14, main.y + main.h - margins.bottom - h - (b.kind === "bar" ? 18 : 14), w, h].join(",")], 3000); if (!r.ok) { popId = ""; return { ok: false }; }
+    const pin = b.kind === "pin", full = await overFull(popId), at = [b.kind === "bar" ? main.x + Math.round((main.w - w) / 2) : main.x + main.w - w - (pin ? 12 : 14), pin ? main.y + (full ? 10 : margins.top + 44) : main.y + main.h - margins.bottom - h - (b.kind === "bar" ? 18 : 14), w, h].join(",");
+    if (pin && popPut === at + full) return { ok: true }; popPut = pin ? at + full : ""; await thru(pin); // (it's there already)
+    const r = await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + at], 3000); if (!r.ok) { popId = ""; return { ok: false }; }
     await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,below"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,above"], 3000); return { ok: true };
   };
   // the on-screen keyboard over apps: a window that never takes the keyboard itself, so what it types goes to the app
@@ -643,12 +651,12 @@ module.exports = function more({ api, run, FAKE, event }) {
   const oskShow = async (b) => {
     const at = (m) => { const w = Math.max(300, Math.min(m.w, Math.round(+b.w) || 860)), h = Math.max(180, Math.min(Math.round(m.h * 0.6), Math.round(+b.h) || 300)); return [m.x + Math.round((m.w - w) / 2), m.y + m.h - margins.bottom - h - 10, w, h]; };
     await quietly("osk", oskIds, async (ids) => { if (!ids.length) { const { main } = await geo(); if (main) wins.goes("osk", at(main)); ids = await openPage("osk.html", oskIds); } oskId = ids[0] || ""; if (!oskId) return; await never(oskId); if (!(await small(oskId, null, at))) oskId = ""; });
-    if (!oskId) throw new Error("The keyboard couldn't open."); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "remove,below"], 3000); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "add,above"], 3000);
+    if (!oskId) throw new Error("The keyboard couldn't open."); await overFull(oskId); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "remove,below"], 3000); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "add,above"], 3000);
   };
   api["POST /osk"] = async (b) => {
     if (FAKE) { popLog.push(b.on ? "osk" : "osk off"); return { ok: true }; }
     if (b.on) { oskNow = oskNow || oskShow(b).finally(() => (oskNow = null)); await oskNow; return { ok: true }; }
-    if (oskNow) await oskNow.catch(() => {}); if (!oskId) return { ok: true }; await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "remove,above"], 3000); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "add,below"], 3000); return { ok: true }; // (it waits behind everything, for next time)
+    if (oskNow) await oskNow.catch(() => {}); if (!oskId) return { ok: true }; letGo(oskId); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "remove,above"], 3000); await run("wmctrl", ["-i", "-r", hx(oskId), "-b", "add,below"], 3000); return { ok: true }; // (it waits behind everything, for next time)
   };
   api["POST /osk/key"] = async (b) => {
     const text = typeof b.text === "string" ? (b.word && /^[A-Za-z']{1,30} ?$/.test(b.text) ? b.text : [...b.text].slice(0, 2).join("")) : "", k = OKEYS[b.key]; if (!text && !k) throw new Error("That key isn't there."); if (FAKE) { popLog.push("osk " + (k || text)); return { ok: true }; } if (wins.isLocked()) return { ok: false };
