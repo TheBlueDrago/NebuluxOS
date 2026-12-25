@@ -88,6 +88,7 @@
 @container (max-width:520px){.sh .sh-zoom{display:none}.sh .sh-ref{width:70px}.sh .sh-fxl{width:28px}.sh .sh-b{width:38px;height:38px}.sh .sh-saved{display:none}.sh .sh-chhead .seg button{padding:4px 6px}}
 .win[data-app=sheets] .win-body,.win[data-app=write] .win-body,.win[data-app=slides] .win-body{container-type:inline-size}
 @container (max-width:980px){.wr .wr-out{width:170px}}
+@container (max-width:560px){.wr .sh-file{overflow-x:auto;scrollbar-width:none}.wr .sh-file .sh-sp{flex:0 0 2px}.wr .sh-file .sh-name{flex:0 1 auto;min-width:40px;max-width:130px}}
 @container (max-width:640px){.wr .wr-out{position:absolute;left:0;top:0;bottom:0;z-index:8;width:min(270px,80%);box-shadow:12px 0 30px #0005}.wr .wr-out button{padding:10px}.wr .sh-sel{height:38px}.wr .sh-sel[data-sel=block],.wr .sh-sel.wr-font{width:112px}.wr .wr-view{display:none}}
 .nx-pkl:focus-visible{outline:none;box-shadow:none}
 @container (max-width:1110px){.wr .sh-g{padding-right:3px}.wr .sh-bar{gap:2px;padding-left:8px;padding-right:8px}.wr .sh-sel.wr-font{width:112px}.wr .sh-sel[data-sel=block]{width:104px}.wr .sh-bar .sh-b{width:30px}}

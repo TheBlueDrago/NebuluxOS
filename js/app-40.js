@@ -821,40 +821,49 @@ NX.noteIcon = (text) => {
 };
 
 // ---------- Back up (Settings > System): copy Documents, Pictures, Music, Videos and Desktop to a USB drive ----------
+// (5.1: this was called NX.backupNow, just like the one of the Nebulux Backup app, which came later and took its place. So since 4.8.1
+// "Back up now" said Done here without copying one file to the drive. It also kept its date under the same name as that app)
 (function () {
-  const FOLDERS = ["Desktop", "Documents", "Pictures", "Music", "Videos"];
+  const FOLDERS = ["Desktop", "Documents", "Pictures", "Music", "Videos"], KEY = "backup-files"; let now = null; // now: the one that's running, { text }
   const stamp = () => { const d = new Date(), z = (n) => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())} ${z(d.getHours())}.${z(d.getMinutes())}`; };
-  NX.backupNow = async (drive, say) => {
-    const fsx = NX.fs; if (!drive || !drive.mount) throw new Error("Open the drive in File Explorer first, then try again.");
-    say && say("Getting the drive ready...");
-    let root = fsx.join(drive.mount, "Nebulux Backup");
-    try { await fsx.list(root); } catch (e) { root = (await fsx.create(drive.mount, "Nebulux Backup", true)).path || root; }
-    const made = await fsx.create(root, stamp(), true), dest = made.path || fsx.join(root, stamp());
-    // the main folders themselves are protected, so each gets a new folder on the drive and what's inside is copied into it
-    for (const n of FOLDERS) {
-      let src; try { src = await NX.folder(n); } catch (e) { continue; }
-      const items = ((await fsx.list(src)).entries || []).map((e) => e.path).filter(Boolean); if (!items.length) continue;
-      say && say("Copying " + n + "...");
-      const sub = await fsx.create(dest, n, true); await fsx.copy(items, sub.path || fsx.join(dest, n), false);
-    }
-    const rec = { at: Date.now(), drive: drive.label || "USB drive", path: dest }; NX.setData("backup-last", rec); return rec;
+  const much = (n) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : n < 1073741824 ? Math.round(n / 1048576) + " MB" : (n / 1073741824).toFixed(1) + " GB"), count = (n) => n.toLocaleString() + (n === 1 ? " file" : " files");
+  NX.backupFiles = async (drive) => {
+    const fsx = NX.fs; if (!drive || !drive.mount) throw new Error("Open the drive in File Explorer first, then try again."); if (now) throw new Error("Your files are being backed up already.");
+    now = { text: "Getting the drive ready..." }; let dest = "";
+    try {
+      const L = []; for (const n of FOLDERS) try { L.push(await NX.folder(n)); } catch (e) { /* there's no such folder */ }
+      let root = fsx.join(drive.mount, "Nebulux Backup"); try { await fsx.list(root); } catch (e) { root = (await fsx.create(drive.mount, "Nebulux Backup", true)).path; }
+      // (it gets its right name when everything is there: after a power cut, or when the drive is pulled out, it still says that it isn't)
+      const name = stamp(); dest = (await fsx.create(root, name + " (not finished)", true)).path; now.text = "Copying your files. A card in the corner shows how far it is.";
+      const r = await fsx.copy(L, dest, false, "both", true); let at = dest; for (let i = 1; i < 20 && at === dest; i++) try { at = (await fsx.rename(dest, name + (i > 1 ? " (" + i + ")" : ""))).path; } catch (e) { /* another one from the same minute has that name */ }
+      const rec = { at: Date.now(), drive: drive.label || "USB drive", path: at, files: r.files, bytes: r.bytes, bad: r.bad || 0, names: r.names || [] }; NX.setData(KEY, rec); return rec;
+    } catch (e) {
+      if (dest) try { if (!(await fsx.list(dest)).entries.length) await fsx.remove([dest], true); } catch (e2) { /* the drive is gone */ }
+      throw e;
+    } finally { now = null; if (NX.filesChanged) NX.filesChanged(); }
   };
+  const and = (L) => (L.length < 2 ? L.join("") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1]);
+  const said = (r) => (r.files ? `Done. ${count(r.files)} (${much(r.bytes)}) ${r.files === 1 ? "is" : "are"} in the Nebulux Backup folder on ${r.drive}.` : "Done. There are no files in those folders yet.") + (r.bad ? ` ${count(r.bad)} couldn't be copied: ${and(r.names.length < r.bad ? [...r.names, r.bad - r.names.length + " more"] : r.names)}.` : "");
   NX.backupFill = async (box) => {
     if (!box || !NX.fs || !NX.fs.drives) return;
     let ds = []; try { ds = await NX.fs.drives(); } catch (e) { ds = []; }
-    const last = NX.data("backup-last", null), lastTxt = last ? `Last backup: ${new Date(last.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })} to ${NX.esc(last.drive)}` : "No backups yet";
-    if (!ds.length) { box.innerHTML = `<div class="s-bth"><span class="s-hwt">${NX.icon("download", 20)}<b>Plug in a USB drive to back up your files</b></span></div><p class="s-note">${lastTxt}. A backup copies your Desktop, Documents, Pictures, Music and Videos into a Nebulux Backup folder on the drive.</p>`; return; }
-    box.innerHTML = `<div class="s-bth"><span class="s-hwt">${NX.icon("download", 20)}<b>Back up to</b></span><select class="s-sel" id="s-bkdrive">${ds.map((d, i) => `<option value="${i}">${NX.esc(d.label || "USB drive")}${d.mount ? "" : " (not open)"}</option>`).join("")}</select><button class="btn primary" id="s-bkgo">Back up now</button></div><p class="s-note" id="s-bkmsg">${lastTxt}. Copies your Desktop, Documents, Pictures, Music and Videos into a Nebulux Backup folder on the drive.</p>${last && last.path ? `<button class="btn sm" id="s-bkopen">Open the last backup</button>` : ""}`;
-    const msg = box.querySelector("#s-bkmsg"), go = box.querySelector("#s-bkgo");
+    const last = NX.data(KEY, null), what = "It copies your Desktop, Documents, Pictures, Music and Videos into a Nebulux Backup folder on the drive, each time into a new folder with the date.", lastTxt = last ? `Last backup: ${NX.esc(new Date(last.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }))} to ${NX.esc(last.drive)}` : "No backups yet";
+    if (!ds.length && !now) { box.innerHTML = `<div class="s-bth"><span class="s-hwt">${NX.icon("download", 20)}<b>Plug in a USB drive to back up your files</b></span></div><p class="s-note">${lastTxt}. ${what}</p>`; return; }
+    box.innerHTML = `<div class="s-bth"><span class="s-hwt">${NX.icon("download", 20)}<b>Back up to</b></span><select class="s-sel" id="s-bkdrive" aria-label="Back up to">${ds.map((d, i) => `<option value="${i}">${NX.esc(d.label || "USB drive")}${d.mount ? "" : " (not open)"}</option>`).join("")}</select><button class="btn primary" id="s-bkgo">Back up now</button></div><p class="s-note" id="s-bkmsg" aria-live="polite">${lastTxt}. ${what}</p>${last && last.path ? `<button class="btn sm" id="s-bkopen">Open the last backup</button>` : ""}`;
+    const msg = box.querySelector("#s-bkmsg"), go = box.querySelector("#s-bkgo"), busy = () => { go.disabled = true; go.textContent = "Backing up..."; };
+    // (Settings was closed and opened again, or another page was shown meanwhile)
+    if (now) { busy(); msg.textContent = now.text; const t = setInterval(() => { if (!box.isConnected) clearInterval(t); else if (now) msg.textContent = now.text; else { clearInterval(t); NX.backupFill(box); } }, 500); }
     go.onclick = async () => {
-      let d = ds[+box.querySelector("#s-bkdrive").value];
-      if (d && !d.mount && NX.fs.mount) { try { msg.textContent = "Opening the drive..."; await NX.fs.mount(d.dev); ds = await NX.fs.drives(); d = ds.find((x) => x.dev === d.dev) || d; } catch (e) { msg.textContent = e.message; return; } }
-      go.disabled = true; go.textContent = "Backing up...";
-      try { const r = await NX.backupNow(d, (t) => (msg.textContent = t)); msg.textContent = "Done. Your files are in " + r.path + "."; NX.toast("Backup done: your files are on " + r.drive + "."); }
-      catch (e) { msg.textContent = e.message || "The backup didn't finish."; }
+      let d = ds[+box.querySelector("#s-bkdrive").value]; busy();
+      try {
+        if (d && !d.mount && NX.fs.mount) { msg.textContent = "Opening the drive..."; await NX.fs.mount(d.dev); ds = await NX.fs.drives(); d = ds.find((x) => x.dev === d.dev) || d; }
+        const p = NX.backupFiles(d); if (now) msg.textContent = now.text; const r = await p; if (box.isConnected) await NX.backupFill(box); const m = box.querySelector("#s-bkmsg"); if (m) m.textContent = said(r); NX.toast(r.bad || !r.files ? said(r) : "Backup done: " + count(r.files) + (r.files === 1 ? " is" : " are") + " on " + r.drive + ".");
+      } catch (e) {
+        const t = "The backup isn't finished. " + (e.message || "Try it again.") + (/enough space/.test(e.message || "") ? " You can delete an older one in the drive's Nebulux Backup folder, or use a bigger drive." : ""); if (msg.isConnected) msg.textContent = t; else NX.toast(t);
+      }
       go.disabled = false; go.textContent = "Back up now";
     };
-    const op = box.querySelector("#s-bkopen"); if (op) op.onclick = () => NX.open("files", { path: NX.data("backup-last", {}).path });
+    const op = box.querySelector("#s-bkopen"); if (op) op.onclick = () => NX.open("files", { path: NX.data(KEY, {}).path });
   };
 })();
 

@@ -193,7 +193,7 @@
   const stamp = (t) => new Date(t).toLocaleString([], { month: "short", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" });
   // what goes in: every app's data and every setting of this account (Vault stays encrypted with its master password)
   // (files are not in it: they stay in their folders, and in a browser tab they live in "vfs", which a restore must not roll back)
-  const SKIP = ["vfs", "backup-last"];
+  const SKIP = ["vfs", "backup-last", "backup-files"];
   NX.backupMake = () => { if (!NX.me) throw new Error("Sign in first."); const data = Object.assign({}, NX.get("data:" + NX.me.id, {})); SKIP.forEach((k) => delete data[k]); return { nebuluxBackup: VERSION, os: NX.version, made: Date.now(), user: NX.me.name || "", prefs: NX.get("prefs:" + NX.me.id, {}), data }; };
   NX.backupRead = (text) => { let j; try { j = JSON.parse(text); } catch (e) { throw new Error("That isn't a Nebulux backup file."); } if (!j || !j.nebuluxBackup || typeof j.data !== "object" || typeof j.prefs !== "object") throw new Error("That isn't a Nebulux backup file."); if (j.nebuluxBackup > VERSION) throw new Error("That backup is from a newer Nebulux OS. Update first."); return j; };
   NX.backupApply = (j, how) => {
@@ -207,8 +207,8 @@
   NX.backupNow = async (auto) => {
     const dir = await NX.folder("Documents"); let to = dir;
     try { const r = await NX.fs.list(dir); const b = r.entries.find((x) => x.dir && x.name === "Backups"); to = b ? b.path : (await NX.fs.create(dir, "Backups", true)).path; } catch (e) { to = dir; }
-    const path = NX.fs.join ? NX.fs.join(to, name(auto)) : to.replace(/\/$/, "") + "/" + name(auto);
-    const text = JSON.stringify(NX.backupMake());
+    // (the daily one takes the place of yesterday's. One you make yourself never takes the place of another, also not on the same day)
+    const text = JSON.stringify(NX.backupMake()), path = auto ? (NX.fs.join ? NX.fs.join(to, name(auto)) : to.replace(/\/$/, "") + "/" + name(auto)) : (await NX.fs.create(to, name(auto), false)).path;
     await NX.fs.write(path, text);
     NX.setData("backup-last", { t: Date.now(), path, size: text.length }); NX.filesChanged && NX.filesChanged();
     return path;
@@ -230,10 +230,11 @@
         const n = Object.keys(NX.backupMake().data).length;
         body.innerHTML = `<div class="bk-hero">${NX.icon("backup", 56)}<div><h2>Nebulux Backup</h2><p>${L ? "Last backed up " + NX.esc(stamp(L.t)) + "." : "Not backed up yet."} Everything your apps keep (${n} kind${n === 1 ? "" : "s"} of things) and all your settings go into one file in Documents &gt; Backups.</p></div></div>
           <div class="bk-row"><button class="btn primary" data-a="now">Back up now</button><label class="bk-sw"><input type="checkbox" data-a="auto" ${on ? "checked" : ""}> Back up every day by itself</label></div>
-          <div class="bk-what"><h3>What's in a backup</h3><p>Notes, Contacts, Calendar, Reminders, Sticky Notes, saved places in Maps, your Start and taskbar, wallpapers, themes and every setting. Nebulux Vault goes in still locked with your master password. Files stay where they are: copy the Documents folder to a USB stick to keep those too.</p></div>
+          <div class="bk-what"><h3>What's in a backup</h3><p>Notes, Contacts, Calendar, Reminders, Sticky Notes, saved places in Maps, your Start and taskbar, wallpapers, themes and every setting. Nebulux Vault goes in still locked with your master password. Your files (documents, pictures, music) aren't in it${NX.native ? `: copy those to a USB drive too.</p><button class="btn sm" data-a="files">Back up my files...</button>` : ".</p>"}</div>
           <h3>Restore</h3><p class="bk-note">Pick a backup to bring back on this PC. Copy a backup file into Documents, Desktop or Downloads to restore it from another PC.</p>
           <div class="bk-list">${all.length ? all.slice(0, 12).map((f, i) => `<div class="bk-f"><span>${NX.icon("backup", 24)}<b>${NX.esc(f.name)}</b><small>${NX.esc(f.where)}${f.mtime ? " &middot; " + NX.esc(stamp(f.mtime)) : ""}</small></span><button class="btn sm" data-r="${i}">Restore</button></div>`).join("") : `<p class="bk-note">No backups here yet.</p>`}</div>`;
         body.querySelector("[data-a=now]").onclick = async (e) => { e.target.disabled = true; e.target.textContent = "Backing up..."; try { const p = await NX.backupNow(false); NX.toast("Backed up to " + p.replace(/^.*\/(Documents\/)/, "$1") + "."); } catch (er) { NX.toast(er.message || "The backup couldn't be saved."); } draw(); };
+        { const f = body.querySelector("[data-a=files]"); if (f) f.onclick = () => NX.open("settings", { page: "system", find: "Back up" }); }
         body.querySelector("[data-a=auto]").onchange = (e) => { NX.setPref("autoBackup", e.target.checked); if (e.target.checked) daily(); };
         body.querySelectorAll("[data-r]").forEach((b) => (b.onclick = async () => {
           const f = all[+b.dataset.r]; let j; try { j = NX.backupRead(await NX.fs.read(f.path)); } catch (er) { NX.toast(er.message); return; }

@@ -65,7 +65,7 @@
     setInterval(() => NX.here(() => { const T = L(), up = []; for (const t of T) if (t.on && left(t) <= 0) { t.on = false; t.rest = t.len; up.push(t); } if (!up.length) return; save(T); for (const t of up) NX.alarms.ring({ kind: "Timer", name: t.name + ": time's up", tab: "tm" }); }), 1000); // (also while the screen is locked)
     return api;
   })();
-  A.calculator = { name: "Calculator", icon: "calculator", builtIn: true, category: "Utilities", size: "1 MB", w: 450, h: 660, minW: 300, minH: 440, desc: "Add, subtract, multiply and divide, with percent, square root and your keyboard.",
+  A.calculator = { name: "Calculator", icon: "calculator", builtIn: true, category: "Utilities", size: "1 MB", w: 450, h: 660, minW: 300, minH: 470, desc: "Add, subtract, multiply and divide, with percent, square root and your keyboard.",
     open(body, win) {
       body.classList.add("calc");
       const K = [["%", "pct"], ["CE", "ce"], ["C", "c"], ["⌫", "bs"], ["1/x", "inv"], ["x²", "sq"], ["√x", "sqrt"], ["÷", "/"], ["7"], ["8"], ["9"], ["×", "*"], ["4"], ["5"], ["6"], ["−", "-"], ["1"], ["2"], ["3"], ["+", "+"], ["±", "neg"], ["0"], [".", "."], ["=", "="]];

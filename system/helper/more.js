@@ -20,16 +20,18 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   for (const d of [...FOLDERS.map((f) => path.join(HOME, f)), path.join(HOME, "Pictures", "Screenshots"), TFILES, TINFO]) { try { fs.mkdirSync(d, { recursive: true }); } catch (e) { /* read-only */ } }
   if (FAKE) seedFake();
 
-  const real = (p) => { try { return fs.realpathSync(p); } catch (e) { return null; } };
+  let seen = null; // (while a long list of names is looked at in one go, each folder is only looked up once)
+  const real = (p) => { if (seen && seen.has(p)) return seen.get(p); let r = null; try { r = fs.realpathSync(p); } catch (e) { /* it isn't there */ } if (seen) seen.set(p, r); return r; };
+  const atOnce = (job) => { if (seen) return job(); seen = new Map(); try { return job(); } finally { seen = null; } };
   // 5.1: a USB drive that's slow or failing must not hold up the taskbar, the sound and saving. So every place a job is about is looked
   // up here first, without blocking. After that it's in the computer's memory, and the job itself can ask again in no time.
   // Jobs about the same place start in the order they came in (a text that's saved twice must end as the second one), and while one
   // still waits for a drive, the next one about that place doesn't ask the drive as well.
-  const fsp = fs.promises, peek = (p) => fsp.realpath(p).then((r) => fsp.stat(r)).catch(() => null), turn = new Map();
+  const MANY = 20000, fsp = fs.promises, peek = (p) => fsp.realpath(p).then((r) => fsp.stat(r)).catch(() => null), turn = new Map();
   const ahead = (b) => {
-    const P = (x) => typeof x === "string" && x.length < 4097 && path.isAbsolute(x) && !x.includes("\0"), many = [b.paths, b.files].filter(Array.isArray).flatMap((L) => L.slice(0, 500)).filter(P), one = [b.path, b.dir, b.to].filter(P); if (!one.length && !many.length) return null;
+    const P = (x) => typeof x === "string" && x.length < 4097 && path.isAbsolute(x) && !x.includes("\0"), many = [b.paths, b.files].filter(Array.isArray).flatMap((L) => L.slice(0, MANY)).filter(P), one = [b.path, b.dir, b.to].filter(P); if (!one.length && !many.length) return null;
     const L = new Set([...one, ...many]), n = typeof b.name === "string" && b.name && !/[\\/\0]/.test(b.name) ? b.name : ""; if (P(b.path)) { L.add(path.dirname(b.path)); if (n) L.add(path.join(path.dirname(b.path), n)); } if (P(b.dir) && n) L.add(path.join(b.dir, n)); if (P(b.to)) for (const x of many) L.add(path.join(b.to, path.basename(x)));
-    const mine = [...one, ...many], before = [...new Set(mine.map((x) => turn.get(x)).filter(Boolean))], look = () => Promise.all([...L].map(peek)), ready = before.length ? Promise.all(before).then(look) : look();
+    const mine = [...one, ...many], before = [...new Set(mine.map((x) => turn.get(x)).filter(Boolean))], look = async () => { const A = [...L]; for (let i = 0; i < A.length; i += 64) await Promise.all(A.slice(i, i + 64).map(peek)); }, ready = before.length ? Promise.all(before).then(look) : look();
     for (const x of mine) turn.set(x, ready); ready.then(() => { for (const x of mine) if (turn.get(x) === ready) turn.delete(x); }); return ready;
   };
   // 4.8.3: a USB drive is trusted wherever it is mounted (a drive the system had already opened, or the folder a stick made
@@ -43,25 +45,29 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   const SHUT1 = new Set([".ssh", ".gnupg", ".pki", ".nebulux-key", ".nebulux-alive", ".Xauthority", ".var", ".wine", ".themes", ".cups"]);
   const shutAway = (segs) => { if (!segs.some((s) => s.startsWith("."))) return false; if (SHUT1.has(segs[0]) || segs.some((s) => /^nebulux/i.test(s) || /^\.Trash(-\d+)?$/.test(s))) return true;
     const j = segs.join("/"); return j === ".local/share/Trash" || j.startsWith(".local/share/Trash/") || j.startsWith(".local/share/flatpak") || j.startsWith(".local/share/keyrings"); };
+  const here = (p) => { try { fs.lstatSync(p); return true; } catch (e) { return false; } };
+  // (new: it may not be there yet. self: a link is the link itself, not what it leads to)
   function safe(p, opts) {
     opts = opts || {};
     if (typeof p !== "string" || !p || p.length > 4096 || /\0/.test(p)) throw new Error("That place doesn't look right.");
     const abs = path.resolve(p);
-    const r = opts.new ? (() => { const d = real(path.dirname(abs)); return d && path.join(d, path.basename(abs)); })() : real(abs);
-    if (!r) throw new Error("That file or folder isn't there any more.");
+    const r = opts.new || opts.self ? (() => { const d = real(path.dirname(abs)); return d && path.join(d, path.basename(abs)); })() : real(abs);
+    if (!r || (opts.self && !here(r))) throw new Error("That file or folder isn't there any more.");
     const root = ROOTS().find((x) => inside(r, x));
     if (!root) throw new Error("Nebulux OS only opens your own folders and USB drives.");
     if (shutAway(path.relative(root, r).split(path.sep).filter(Boolean))) throw new Error("That's a hidden system folder.");
-    if (opts.notRoot && isTop(r)) throw new Error("That folder can't be changed.");
+    if (opts.notRoot && isTop(r) && !(opts.notRoot === "copy" && isMain(r))) throw new Error("That folder can't be changed.");
     return r;
   }
   // the home folder, the drives folder, each drive's top folder and the main folders can't be renamed, moved or deleted
-  const isTop = (r) => ROOTS().includes(r) || driveRoots.has(r) || path.dirname(r) === real(MEDIA) || (path.dirname(r) === real(HOME) && FOLDERS.includes(path.basename(r)));
+  // (they can be copied, 5.1)
+  const isMain = (r) => path.dirname(r) === real(HOME) && FOLDERS.includes(path.basename(r));
+  const isTop = (r) => ROOTS().includes(r) || driveRoots.has(r) || path.dirname(r) === real(MEDIA) || isMain(r);
   const okName = (n) => typeof n === "string" && n.trim() === n && n.length > 0 && n.length <= 200 && !/[\\/\0\x00-\x1f]/.test(n) && n !== "." && n !== ".." && !n.startsWith(".");
   const nameErr = "Names can't be empty, start with a dot, or have / or \\ in them.";
   // 5.1: a name that was given to a job counts as taken until the job is done, so two at once never get the same one. (Moving a file
   // onto another one replaces it: two files with the same name, deleted at the same moment from two folders, became one in the Recycle Bin.)
-  const given = new Set(), low = (p) => p.toLowerCase(), there = (p) => given.has(low(p)) || fs.existsSync(p);
+  const given = new Set(), low = (p) => p.toLowerCase(), there = (p) => given.has(low(p)) || here(p);
   function unique(dir, name) {
     if (!there(path.join(dir, name))) return path.join(dir, name);
     const ext = path.extname(name), base = ext && ext !== name ? name.slice(0, -ext.length) : name;
@@ -81,7 +87,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   async function putNow(p, data) {
     const st = await fsp.lstat(p).catch(() => null), straight = () => fsp.writeFile(p, data); if (!st) return straight().catch(async (e) => { if (e.code === "ENOSPC" || e.code === "EIO") await fsp.rm(p, { force: true }).catch(() => {}); throw e; });
     if (!st.isFile() || st.nlink > 1 || (process.getuid && st.uid !== process.getuid())) return straight(); // (a link, or somebody else's: it stays the same file)
-    const t = path.join(path.dirname(p), "." + path.basename(p).slice(0, 120) + ".nxpart"); let h; try { h = await fsp.open(t, "w"); } catch (e) { if (/ENOSPC|EDQUOT|EIO|EROFS/.test(e.code)) throw e; return straight(); } // (nothing new can be made in that folder)
+    const t = half(path.dirname(p), path.basename(p)); let h; try { h = await fsp.open(t, "w"); } catch (e) { if (/ENOSPC|EDQUOT|EIO|EROFS/.test(e.code)) throw e; return straight(); } // (nothing new can be made in that folder)
     try { try { await h.writeFile(data); await h.chmod(st.mode & 0o777).catch(() => {}); if (onUsb(p)) await h.sync(); /* (people pull those out) */ } finally { await h.close(); } } catch (e) { await fsp.rm(t, { force: true }).catch(() => {}); throw e; }
     try { await fsp.rename(t, p); } catch (e) { await fsp.rm(t, { force: true }).catch(() => {}); return straight(); }
   }
@@ -96,12 +102,14 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     // 4.8.4: read without blocking, many at a time (a big folder on a slow USB stick used to hold up everything else)
     // 5.0.5: File Explorer's Show > Hidden items lists the names that start with a dot too (marked hidden)
     const rel0 = path.relative(ROOTS().find((x) => inside(dir, x)) || dir, dir).split(path.sep).filter(Boolean);
-    const names = (await fs.promises.readdir(dir)).filter((n) => !n.startsWith(".") || (b.hidden && !shutAway([...rel0, n]))).slice(0, 5000), got = [];
+    // (5.1: when there are more than 5,000, it's the first ones by name, folders first, and it says how many there are. Before, the rest was left out without a word)
+    const found = (await fs.promises.readdir(dir, { withFileTypes: true })).filter((x) => !x.name.startsWith(".") || (b.hidden && !shutAway([...rel0, x.name]))), more = Math.max(0, found.length - 5000), got = [];
+    if (more) { const C = new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }), D = (x) => (x.isDirectory() ? 1 : 0); found.sort((x, z) => D(z) - D(x) || C.compare(x.name, z.name)); } const names = found.slice(0, 5000).map((x) => x.name);
     for (let i = 0; i < names.length; i += 64) got.push(...await Promise.all(names.slice(i, i + 64).map(async (n) => { const p = path.join(dir, n); let s2; try { s2 = await fs.promises.stat(p); } catch (e) { return null; } const isDir = s2.isDirectory(); return Object.assign({ name: n, path: p, dir: isDir, size: isDir ? null : s2.size, mtime: s2.mtimeMs, kind: kindOf(n, isDir) }, n.startsWith(".") ? { hidden: true } : {}); })));
     const entries = got.filter(Boolean).sort((a, b2) => (b2.dir - a.dir) || a.name.localeCompare(b2.name, undefined, { numeric: true, sensitivity: "base" }));
     const root = ROOTS().find((x) => inside(dir, x));
     const parent = dir === root || path.dirname(dir) === real(MEDIA) ? null : path.dirname(dir); // a drive's top folder has nothing above it
-    return { path: dir, name: path.basename(dir), parent, entries };
+    return { path: dir, name: path.basename(dir), parent, entries, ...(more ? { more } : {}) };
   };
   // 5.0.2: how much a folder holds (Properties): everything inside, links not followed, hidden files counted like
   // Windows does. It stops after 300,000 items or 20 seconds and says it's partial, so a whole drive can't hang it.
@@ -166,90 +174,161 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   };
   api["POST /files/rename"] = async (b) => {
     // 5.0.5: a hidden item (shown with Hidden items) can keep or get a name that starts with a dot
-    const p = safe(b.path, { notRoot: true }); if (!okName(b.name) && !(/^\.[^.]/.test(b.name || "") && okName(b.name.slice(1)))) throw new Error(nameErr);
+    const p = safe(b.path, { notRoot: true, self: true }); if (!okName(b.name) && !(/^\.[^.]/.test(b.name || "") && okName(b.name.slice(1)))) throw new Error(nameErr);
     const t = path.join(path.dirname(p), b.name); if (t === p) return { path: p };
     // (only big and small letters change: that's the same file on a USB drive, but "Notes.txt" and "notes.txt" can both be in your folders, and one replaced the other)
-    const same = () => { if (low(t) !== low(p)) return false; try { const x = fs.statSync(p, { bigint: true }), y = fs.statSync(t, { bigint: true }); return x.ino === y.ino && x.dev === y.dev; } catch (e) { return false; } };
+    const same = () => { if (low(t) !== low(p)) return false; try { const x = fs.lstatSync(p, { bigint: true }), y = fs.lstatSync(t, { bigint: true }); return x.ino === y.ino && x.dev === y.dev; } catch (e) { return false; } };
     if (there(t) && !same()) throw new Error("There's already something called " + b.name + " here."); return hold(t, async () => { await fsp.rename(p, t); return { path: t }; });
   };
-  const list = (ps) => { if (!Array.isArray(ps) || !ps.length || ps.length > 500) throw new Error("Pick some files first."); return ps.map((p) => safe(p, { notRoot: true })); };
+  // (5.1: a link that's deleted, moved or renamed is only the link. Before, what it leads to was deleted, and the link stayed)
+  // (before 5.1 everything over 500 was refused, with "Pick some files first.")
+  const list = (ps, copy) => { if (!Array.isArray(ps) || !ps.length) throw new Error("Pick some files first."); if (ps.length > MANY) throw new Error("That's more than 20,000 things at once. Pick fewer, or take the folder they're in."); return atOnce(() => ps.map((p) => safe(p, { notRoot: copy ? "copy" : true, self: true }))); };
+  const outer = (L) => { const S = new Set(L); return L.filter((p) => { for (let c = p, d = path.dirname(c); d !== c; c = d, d = path.dirname(c)) if (S.has(d)) return false; return true; }); }; // (a folder, and something in it that was picked too: it goes along with the folder)
   api["POST /files/delete"] = async (b) => {
-    const ps = list(b.paths); let n = 0;
+    const ps = outer(list(b.paths)); let n = 0, gone = 0;
+    // USB drives have no Recycle Bin, like Windows. So nothing on one is deleted before someone said that's all right (5.1; before, files that were
+    // dragged onto the Recycle Bin, or deleted in a list of search results, were gone for good, and the message said they were in it)
+    if (!b.permanent && !b.usbToo) { const L = atOnce(() => ps.filter(onUsb)); if (L.length) return { deleted: 0, ask: L.length }; }
     for (const p of ps) {
-      if (b.permanent || onUsb(p)) { await fs.promises.rm(p, { recursive: true, force: true }); n++; continue; } // USB drives have no Recycle Bin, like Windows (4.8.4: without freezing the helper)
+      if (b.permanent || onUsb(p)) { await fs.promises.rm(p, { recursive: true, force: true }); n++; gone++; continue; } // (4.8.4: without freezing the helper)
       await withName(TFILES, path.basename(p), async (to) => {
         const info = path.join(TINFO, path.basename(to) + ".trashinfo"); await fsp.writeFile(info, `[Trash Info]\nPath=${encodeURI(p)}\nDeletionDate=${new Date().toISOString().slice(0, 19)}\n`);
-        try { await moveAsync(p, to, { done: 0 }); } catch (e) { await fsp.rm(info, { force: true }).catch(() => {}); throw e; }
+        try { await moveAsync(p, to); } catch (e) { if (!(await sees(to))) await fsp.rm(info, { force: true }).catch(() => {}); throw e; }
       }); n++;
     }
-    return { deleted: n };
+    return { deleted: n, gone };
   };
   const wasAt = (info) => { const p = (/^Path=(.*)$/m.exec(info) || [])[1] || ""; try { return decodeURI(p); } catch (e) { return p; } }; // (another program may write its names differently: one of those doesn't stop the list)
   api["GET /files/trash"] = async () => {
     const out = [], ids = await fsp.readdir(TFILES);
     for (let i = 0; i < ids.length; i += 64) for (const x of await Promise.all(ids.slice(i, i + 64).map(async (id) => {
-      const [info, st] = await Promise.all([fsp.readFile(path.join(TINFO, id + ".trashinfo"), "utf8").catch(() => ""), fsp.stat(path.join(TFILES, id)).catch(() => null)]); if (!st) return null;
+      const [info, st] = await Promise.all([fsp.readFile(path.join(TINFO, id + ".trashinfo"), "utf8").catch(() => ""), fsp.stat(path.join(TFILES, id)).catch(() => sees(path.join(TFILES, id)))]); if (!st) return null;
       const from = wasAt(info), when = (/^DeletionDate=(.*)$/m.exec(info) || [])[1] || "", dir = st.isDirectory(); return { name: path.basename(from) || id, path: null, dir, size: dir ? null : st.size, mtime: st.mtimeMs, kind: kindOf(id, dir), id, from, deleted: when };
     }))) if (x) out.push(x);
     return { entries: out.sort((a, b) => String(b.deleted).localeCompare(String(a.deleted))) };
   };
-  const tid = (id) => { if (typeof id !== "string" || !id || id.includes("/") || id.includes("\\") || id === "." || id === "..") throw new Error("That item isn't in the Recycle Bin."); /* (5.1: a hidden file, one with a dot in front, can be put back too) */ const p = path.join(TFILES, id); if (!fs.existsSync(p)) throw new Error("That item isn't in the Recycle Bin."); return p; };
+  const tid = (id) => { if (typeof id !== "string" || !id || id.includes("/") || id.includes("\\") || id === "." || id === "..") throw new Error("That item isn't in the Recycle Bin."); /* (5.1: a hidden file, one with a dot in front, can be put back too) */ const p = path.join(TFILES, id); if (!here(p)) throw new Error("That item isn't in the Recycle Bin."); return p; };
   api["POST /files/restore"] = async (b) => {
     let n = 0;
     for (const id of b.ids || []) {
       const p = tid(id), from = wasAt(await fsp.readFile(path.join(TINFO, id + ".trashinfo"), "utf8").catch(() => "")); let dir; if (from) await peek(path.dirname(from));
       try { dir = safe(path.dirname(from)); } catch (e) { dir = path.join(real(HOME), "Documents"); }
-      await withName(dir, path.basename(from) || id, (to) => moveAsync(p, to, { done: 0 })); await fsp.rm(path.join(TINFO, id + ".trashinfo"), { force: true }).catch(() => {}); n++;
+      await withName(dir, path.basename(from) || id, (to) => moveAsync(p, to)); await fsp.rm(path.join(TINFO, id + ".trashinfo"), { force: true }).catch(() => {}); n++;
     }
     return { restored: n };
   };
   api["POST /files/purge"] = async (b) => { for (const id of b.ids || []) { await fsp.rm(tid(id), { recursive: true, force: true }); await fsp.rm(path.join(TINFO, id + ".trashinfo"), { force: true }); } return { ok: true }; };
   api["POST /files/empty-trash"] = async () => { for (const d of [TFILES, TINFO]) for (const n of await fs.promises.readdir(d)) await fs.promises.rm(path.join(d, n), { recursive: true, force: true }); return { ok: true }; };
   // 4.8.4: copying runs without blocking the helper (a big movie from a USB stick used to freeze Wi-Fi, sound and every
-  // folder until it finished), and counts its bytes so File Explorer can show how far along it is
-  let copyJob = null;
-  async function sizeOf(p) { const st = await fsp.lstat(p); if (st.isSymbolicLink()) return 0; if (!st.isDirectory()) return st.size; let n = 0; for (const x of await fsp.readdir(p)) n += await sizeOf(path.join(p, x)); return n; }
-  async function copyTree(src, dest, job) {
-    const st = await fsp.lstat(src);
-    if (st.isSymbolicLink()) { await fsp.symlink(await fsp.readlink(src), dest); return; }
-    if (st.isDirectory()) { await fsp.mkdir(dest); for (const x of await fsp.readdir(src)) await copyTree(path.join(src, x), path.join(dest, x), job); return; }
-    await new Promise((ok, bad) => {
-      const r = fs.createReadStream(src, { highWaterMark: 1 << 20 }), w = fs.createWriteStream(dest, { flags: "wx" });
-      r.on("data", (c) => { job.done += c.length; if (job.cancel) r.destroy(new Error("Copying was stopped.")); });
-      r.on("error", (e) => { w.destroy(); bad(e); }); w.on("error", (e) => { r.destroy(); bad(e); }); w.on("finish", ok); r.pipe(w);
-    });
-    try { await fsp.utimes(dest, st.atime, st.mtime); } catch (e) { /* FAT drives round the time */ }
-  }
-  async function moveAsync(src, dest, job) { try { await fsp.rename(src, dest); } catch (e) { if (e.code !== "EXDEV") throw e; await copyTree(src, dest, job); await fsp.rm(src, { recursive: true, force: true }); } }
-  api["GET /files/progress"] = async () => copyJob ? { busy: true, name: copyJob.name, done: copyJob.done, total: copyJob.total, move: copyJob.move } : { busy: false };
-  api["POST /files/copy-stop"] = async () => { if (copyJob) copyJob.cancel = true; return { ok: true }; };
-  api["POST /files/copy"] = async (b) => {
-    const ps = list(b.paths), to = safe(b.to); if (!fs.statSync(to).isDirectory()) throw new Error("Paste into a folder.");
-    if (copyJob) throw new Error("Wait for the copy that's running to finish.");
-    for (const p of ps) if (inside(to, p)) throw new Error("A folder can't go inside itself.");
-    const job = copyJob = { name: path.basename(ps[0] || ""), done: 0, total: 0, move: !!b.move, cancel: false };
-    const out = [], from = [];
+  // folder until it finished), and counts its bytes so File Explorer can show how far along it is. 5.1: several can run at the same time
+  const copyJobs = new Map(); let copyN = 0; // id -> job
+  const copying = async (m) => { if (!m || !copyJobs.size) return false; const d = await fsp.realpath(m).catch(() => m); return [...copyJobs.values()].some((j) => j.at.some((p) => inside(p, d))); }; // is something being copied from or to that drive?
+  async function sizeOf(p, job) { const st = await fsp.lstat(p).catch(() => null); if (!st || st.isSymbolicLink()) return 0; if (!st.isDirectory()) { if (st.size > job.big && !(job.bad && job.fat && st.size > FAT4)) job.big = st.size; return st.size; } let n = 0; for (const x of await fsp.readdir(p).catch(() => [])) n += await sizeOf(path.join(p, x), job); return n; }
+  // What kind of drive is it? FAT, exFAT and NTFS drives have no : * ? " < > | \ in a name, no name that ends with a dot, and "Photo.jpg" and
+  // "photo.jpg" are the same name there. And they know no rights, just like a disc: every file on one looks like a program, or can't be changed.
+  const STRICT = new Set([0x4d44, 0x2011bab0, 0x7366746e, 0x5346544e, 0x65735546]), RIGHTS = new Set([0xef53, 0x9123683e, 0x58465342, 0xf2f52010, 0x794c7630, 0x01021994]);
+  const driveOf = async (dir) => { try { const s = await fsp.statfs(dir); return { free: s.bavail * s.bsize, fat: s.type === 0x4d44, strict: STRICT.has(s.type), rights: RIGHTS.has(s.type) }; } catch (e) { return { free: Infinity, fat: false, strict: false, rights: true }; } };
+  const plain = (n) => { const c = n.replace(/[:*?"<>|\\\x00-\x1f]/g, "-").replace(/[. ]+$/, "") || "_"; return /^(aux|con|nul|prn|com[1-9]|lpt[1-9])(\.|$)/i.test(c) ? "_" + c : c; };
+  // the name for a copy when the drive doesn't take the one it has (5.1; before, one name like that stopped the whole folder)
+  const otherName = (dest, e) => { const dir = path.dirname(dest), n = path.basename(dest), c = e.code === "EINVAL" ? plain(n) : n; if (e.code !== "EEXIST" && (e.code !== "EINVAL" || c === n)) throw e; return unique(dir, c); };
+  const sees = (p) => fsp.lstat(p).catch(() => null), gone = (p) => fsp.rm(p, { recursive: true, force: true }).catch(() => {}), STOP = "Copying was stopped.";
+  const FAT4 = 0xffffffff, from = async (f) => { try { return await f(); } catch (e) { e.src = true; throw e; } }; // (src: the old place can't be read, so it's not about the drive it goes to)
+  // Makes a copy and says where it is (null: there was nothing to copy). When it fails half way, nothing of it is left there.
+  // job.trail: a list of what was copied, for a move. job.bad: a list for what can't be read; everything else is copied all the same (a backup)
+  async function copyTree(src, dest, job, top) {
+    const st = await from(() => fsp.lstat(src)), did = (o) => { if (job.trail) job.trail.push({ p: src, size: st.size, at: st.mtimeMs, ...o }); }; if (job.cancel) throw new Error(STOP);
+    if (st.isSymbolicLink()) {
+      try { await fsp.symlink(await fsp.readlink(src), dest); did({ link: true }); return dest; } catch (e) { if (!/^(EPERM|ENOTSUP|EOPNOTSUPP|EINVAL|ENOSYS|EACCES)$/.test(e.code)) throw e; }
+      // a drive without links gets what it leads to: a file, or, when you moved the link itself, the whole folder
+      let to = null; try { to = safe(src); } catch (e) { /* it leads nowhere, or to something that isn't yours */ } const s = to && (await sees(to)); did({ link: true }); if (!s || !(s.isFile() || (top && s.isDirectory()))) return null;
+      const t = job.trail; job.trail = null; try { return await copyTree(to, dest, job, top); } finally { job.trail = t; } // (what it leads to stays where it is)
+    }
+    const made = async (f) => { try { return await f(); } catch (e) { if (top && e.code === "EEXIST") throw e; dest = otherName(dest, e); return f(); } };
+    if (st.isDirectory()) {
+      await made(() => fsp.mkdir(dest)); try { for (const x of await from(() => fsp.readdir(src))) try { await copyTree(path.join(src, x), path.join(dest, job.strict ? plain(x) : x), job); } catch (e) { if (!job.bad || !e.src) throw e; if (e.code !== "ENOENT") job.bad.push(x); } } catch (e) { await gone(dest); throw e; } did({ dir: true }); return dest;
+    }
+    if (!st.isFile()) { did({ link: true }); return null; } // (what a program left there to talk to itself: not a file)
+    if (job.bad && job.fat && st.size > FAT4) throw Object.assign(new Error("That file is too big for this drive."), { src: true });
+    const r = await from(() => fsp.open(src, "r")); let w = null;
     try {
-      for (const p of ps) job.total += await sizeOf(p).catch(() => 0);
+      w = await made(() => fsp.open(dest, "wx", job.bare ? 0o666 : st.mode & 0o777)); const buf = Buffer.allocUnsafe(Math.min(1 << 20, Math.max(4096, st.size + 1))); let since = 0;
+      for (;;) { if (job.cancel) throw new Error(STOP); const n = (await from(() => r.read(buf, 0, buf.length, null))).bytesRead; if (!n) break; for (let o = 0; o < n;) o += (await w.write(buf, o, n - o)).bytesWritten; job.done += n; since += n; if (job.usb && since >= 1 << 25) { since = 0; await w.datasync(); } /* (so the card says what's really on the drive) */ }
+      await w.utimes(st.atime, st.mtime).catch(() => {}); /* FAT drives round the time */ await w.close(); w = null;
+    } catch (e) { if (w) { await w.close().catch(() => {}); await gone(dest); } throw e; } finally { await r.close().catch(() => {}); }
+    did(); job.files = (job.files || 0) + 1; return dest;
+  }
+  // everything that was written is really on the drive (people pull USB drives out as soon as the card is gone)
+  const settle = async (dir) => { if (process.platform === "win32") return; const r = await run("sync", ["-f", dir], 1800000); if (!r.ok) throw new Error("Not everything got onto the drive. It may be damaged, or it was pulled out."); };
+  // The end of a move to another drive, when all of the copy is there: the old ones go. Only what was copied, and only when it's still the same:
+  // a download that was still running in that folder, or a letter somebody went on writing, stays where it is.
+  async function clear(trail) {
+    let left = null, kept = false, dir = "", usb = false; const L = trail.splice(0);
+    const one = async (x) => {
+      if (left && left.code === "EROFS") return; if (path.dirname(x.p) !== dir) { dir = path.dirname(x.p); usb = onUsb(dir); } const slack = usb ? 2100 : 0 /* (FAT drives round the time) */, st = await sees(x.p); if (!st) return;
+      if (x.dir ? !st.isDirectory() : x.link ? st.isDirectory() || st.isFile() : !st.isFile() || st.size !== x.size || Math.abs(st.mtimeMs - x.at) > slack) { kept = true; return; }
+      try { await (x.dir ? fsp.rmdir(x.p) : fsp.unlink(x.p)); } catch (e) { if (e.code === "ENOTEMPTY" || e.code === "EEXIST") kept = true; else if (e.code !== "ENOENT") left = left || e; }
+    };
+    for (let i = 0; i < L.length;) { if (L[i].dir) { await one(L[i++]); continue; } const part = []; while (i < L.length && !L[i].dir && part.length < 32) part.push(L[i++]); await Promise.all(part.map(one)); }
+    if (left) throw new Error("Everything was copied, but the old one is still there. " + words(left));
+    if (kept) throw new Error("Everything was copied. But something in the old place was changed or added meanwhile, so that's still there.");
+  }
+  // to another drive it's a copy, and the old one only goes when all of the copy is there
+  async function moveAsync(src, dest) { try { await fsp.rename(src, dest); return; } catch (e) { if (e.code !== "EXDEV") throw e; } const trail = []; await copyTree(src, dest, { done: 0, trail }, true); await settle(path.dirname(dest)); await clear(trail); }
+  const told = (j) => ({ id: j.id, name: j.name, done: j.done, total: j.total, move: j.move, end: j.end });
+  api["GET /files/progress"] = async () => { const all = [...copyJobs.values()].map(told); return { busy: !!all.length, ...all[0], all }; };
+  api["POST /files/copy-stop"] = async (b) => { for (const j of copyJobs.values()) if (!b.id || j.id === b.id) j.cancel = true; return { ok: true }; };
+  const much = (n) => (n < 1048576 ? Math.max(1, Math.round(n / 1024)) + " KB" : n < 1073741824 ? (n / 1048576).toFixed(n < 10485760 ? 1 : 0) + " MB" : (n / 1073741824).toFixed(1) + " GB");
+  // the start of the name of a half file (at most 120 bytes: a name of 80 Japanese letters is as long as a name can be already)
+  const half = (dir, n, x) => path.join(dir, "." + Buffer.from(n).subarray(0, 120).toString().replace(/\ufffd+$/, "") + (x ? "." + x : "") + ".nxpart");
+  api["POST /files/copy"] = async (b) => {
+    const ps = b.move ? outer(list(b.paths)) : list(b.paths, true), to = safe(b.to), real1 = b.move ? null : new Map(atOnce(() => ps.map((p) => [p, fs.lstatSync(p).isSymbolicLink() ? safe(p) : p]))), src = (p) => (real1 ? real1.get(p) : p); if (!fs.statSync(to).isDirectory()) throw new Error("Paste into a folder."); // (a copy of a link is a copy of what it leads to, with the name of the link)
+    if (copyJobs.size >= 4) throw new Error("Four copies are running already. Wait until one of them is done.");
+    for (const p of ps) if (inside(to, src(p))) throw new Error("A folder can't go inside itself.");
+    const id = typeof b.id === "string" && /^[\w-]{1,40}$/.test(b.id) && !copyJobs.has(b.id) ? b.id : "copy" + (++copyN), clash = b.clash === "replace" || b.clash === "skip" ? b.clash : "both";
+    const job = { id, name: path.basename(ps[0] || ""), done: 0, total: 0, need: 0, move: !!b.move, cancel: false, usb: onUsb(to), big: 0, end: false, at: [to, ...ps], dev: 0, trail: null, strict: false, bare: false, fat: false, files: 0, bad: b.goOn && !b.move ? [] : null }; copyJobs.set(id, job);
+    const out = [], from = [], over = [], later = [], mine = new Set(), key = (p) => (job.strict ? low(p) : p); let wrote = false, ended = false;
+    // one item, to a place where nothing is yet (near: only a move, so on the same drive it's another name and nothing is copied)
+    const go = async (src, dest, o, top) => {
+      if (job.cancel) throw new Error(STOP); if (o.near) { try { await fsp.rename(src, dest); mine.add(key(dest)); return dest; } catch (e) { if (e.code === "EINVAL" && plain(path.basename(dest)) !== path.basename(dest)) return go(src, otherName(dest, e), o, top); if (e.code !== "EXDEV") throw e; o.far = true; } }
+      wrote = true; const r = (await copyTree(src, dest, job, top)) || dest; mine.add(key(r)); return r;
+    };
+    // Replace was picked, and there's something with this name (5.1; before, the old one was deleted first, with everything in it).
+    // A file: the new one is there completely before the old one goes, so a full drive, a drive that's pulled out, or Stop never takes both.
+    // A folder: the two are merged, and what's only in the old one stays. A file and a folder with the same name: both stay. And when two of the
+    // ones you copy have the same name (from two folders, or only different in big letters), one never replaces the other.
+    async function merge(src, dest, o) {
+      const [a, d] = await Promise.all([fsp.lstat(src), sees(dest)]), dir = path.dirname(dest), n = path.basename(dest); if (!d) return go(src, dest, o);
+      if (a.isDirectory() !== d.isDirectory() || mine.has(key(dest))) return withName(dir, n, (x) => go(src, x, o, true));
+      if (a.isDirectory()) { for (const x of await fsp.readdir(src)) await merge(path.join(src, x), path.join(dest, job.strict ? plain(x) : x), o); if (b.move && !o.far) await fsp.rmdir(src).catch(() => {}); else if (b.move) job.trail.push({ p: src, dir: true }); return dest; }
+      if (job.cancel) throw new Error(STOP); if (o.near) { try { await fsp.rename(src, dest); mine.add(key(dest)); return dest; /* (in one step: there's always one of the two) */ } catch (e) { if (e.code !== "EXDEV") throw e; o.far = true; } }
+      wrote = true; const { free } = await driveOf(dir); if (free < a.size && free + d.size >= a.size) { await fsp.rm(dest, { force: true }); const r = (await copyTree(src, dest, job)) || dest; mine.add(key(r)); return r; } // (there's only room for one of the two)
+      const h = await copyTree(src, half(dir, n, Date.now().toString(36) + (++upN)), job, true); if (h) { try { await fsp.rename(h, dest); } catch (e) { await gone(h); throw e; } mine.add(key(dest)); } return dest;
+    }
+    // a move to another drive: the old ones go when everything is there. When one can't be deleted, the copy stays: some of the old one may be gone
+    // already (before 5.1 the copy was deleted then)
+    const finish = async () => { if (ended) return; ended = job.end = true; if (wrote && (job.usb || later.length)) await settle(to); await clear(later); };
+    try {
+      const devOf = async (d) => (await fsp.stat(d)).dev; job.dev = await devOf(to); const D = await driveOf(to), sizes = []; job.strict = D.strict; job.fat = D.fat; const nameThere = (p) => path.join(to, D.strict ? plain(path.basename(p)) : path.basename(p));
+      const taken = clash !== "both" && (await Promise.all(ps.map((p) => sees(nameThere(p))))).some(Boolean);
+      // (which drive something is on, the folder it's in says: with saving on the USB, or without it, files and folders have different numbers)
+      for (const p of ps) { const n = await sizeOf(src(p), job).catch(() => 0), far = !!b.move && (await devOf(path.dirname(p))) !== job.dev; sizes.push([n, far]); job.total += n; if (!b.move || far) job.need += n; }
+      // (what can't work is said before it starts, not after twenty minutes)
+      if (job.need) { let free = D.free; for (const j of copyJobs.values()) if (j !== job && j.dev === job.dev) free -= Math.max(0, j.need - j.done); if (D.fat && job.big > FAT4) throw new Error(words({ code: "EFBIG", syscall: "write" })); if (!taken && job.need > free) throw new Error(words({ code: "ENOSPC", syscall: "write" }) + " This needs " + much(job.need) + ", and there's room for " + much(Math.max(0, free)) + "."); }
+      let upTo = 0;
       for (const p of ps) {
-        const same = path.join(to, path.basename(p)), clash = b.clash === "replace" || b.clash === "skip" ? b.clash : "both";
-        let dest = b.move && path.dirname(p) === to ? p : clash !== "both" && fs.existsSync(same) ? same : unique(to, path.basename(p));
-        if (dest !== p && dest === same && fs.existsSync(same)) {
-          if (clash === "skip") continue;
-          if (inside(p, same)) throw new Error("A folder can't be replaced by something inside it.");
-          await fsp.rm(same, { recursive: true, force: true });
-        }
-        try { await hold(dest, async () => { if (b.move) { if (dest !== p) await moveAsync(p, dest, job); } else await copyTree(p, dest, job); }); }
-        catch (e) { if (!b.move || dest !== p) await fsp.rm(dest, { recursive: true, force: true }).catch(() => {}); throw e; }
-        out.push(dest); from.push(p);
+        const n = path.basename(p), same = nameThere(p), here = path.dirname(p) === to, [size, far] = sizes.shift(); job.name = n; upTo += size; if (here && b.move) { out.push(p); from.push(p); over.push(false); continue; }
+        const found = !here && clash !== "both" ? await sees(same) : null, had = found && !mine.has(key(same)) ? found : null, o = { near: !!b.move && !far, far }; if (had && clash === "skip") continue;
+        if (had && inside(src(p), same)) throw new Error("A folder can't be replaced by something inside it.");
+        if (job.cancel) throw new Error(STOP); job.trail = b.move ? [] : null; job.bare = !(await driveOf(path.dirname(src(p)))).rights;
+        let now; try { now = had ? await hold(same, () => merge(src(p), same, o)) : await withName(to, path.basename(same), (x) => go(src(p), x, o, true)); } catch (e) { if (!job.bad || !e.src) throw e; job.bad.push(n); continue; } if (o.far) for (const x of job.trail) later.push(x); out.push(now); from.push(p); over.push(!!had && had.isDirectory() && now === same); job.done = Math.max(job.done, upTo);
       }
-    } finally { copyJob = null; }
-    return { paths: out, from };
+      await finish(); return { paths: out, from, over, ...(job.bad ? { files: job.files, bytes: job.done, bad: job.bad.length, names: job.bad.slice(0, 5) } : {}) };
+    } catch (e) { await finish().catch(() => {}); throw e; /* (the ones before it are done) */ } finally { copyJobs.delete(id); }
   };
   // File Explorer: Compress to ZIP file, and Extract all
   const zipLib = () => { try { return require("./zip.js"); } catch (e) { throw new Error("ZIP files need the newest Nebulux OS update."); } };
   api["POST /files/zip"] = async (b) => {
-    const ps = list(b.paths), Z = zipLib(), entries = []; let total = 0;
+    const ps = list(b.paths).map((p) => safe(p)), Z = zipLib(), entries = []; let total = 0;
     const add = async (p, rel) => { // 4.8.4: reads without blocking the helper
       const st = await fsp.lstat(p); if (st.isSymbolicLink()) return;
       if (st.isDirectory()) { entries.push({ name: rel + "/", dir: true, mtime: st.mtimeMs }); for (const n of await fsp.readdir(p)) await add(path.join(p, n), rel + "/" + n); return; }
@@ -265,7 +344,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   const TARTOOL = () => (FAKE && process.platform === "win32" ? path.join(process.env.SystemRoot || "C:\\Windows", "System32", "tar.exe") : "bsdtar");
   api["POST /files/compress"] = async (b) => {
     const kind = b.kind === "7z" ? "7z" : b.kind === "tar" ? "tar" : ""; if (!kind) throw new Error("Pick ZIP, 7z or TAR.");
-    const ps = list(b.paths), dir = path.dirname(ps[0]); if (ps.some((p) => path.dirname(p) !== dir)) throw new Error("Pick things that are in the same folder.");
+    const ps = list(b.paths).map((p) => safe(p)), dir = path.dirname(ps[0]); if (ps.some((p) => path.dirname(p) !== dir)) throw new Error("Pick things that are in the same folder.");
     if (process.platform !== "win32" && !fs.existsSync("/usr/bin/bsdtar")) throw new Error("This copy of Nebulux OS can't make that kind of file.");
     let total = 0; for (const p of ps) { const st = fs.lstatSync(p); if (st.isFile()) total += st.size; } if (total > 4 * 1073741824) throw new Error("That's too much to put in one file (over 4 GB).");
     const first = path.basename(ps[0]), stem = ps.length === 1 && fs.statSync(ps[0]).isFile() ? first.replace(/\.[^.]+$/, "") || first : first;
@@ -399,12 +478,22 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     try { dir = safe(url.searchParams.get("dir") || ""); if (!okName(name)) throw new Error(nameErr); } catch (e) { return send(res, 400, JSON.stringify({ error: e.message })); }
     const dest = url.searchParams.get("replace") === "1" ? path.join(dir, name) : unique(dir, name);
     try { if (fs.statSync(dest).isDirectory()) return send(res, 400, '{"error":"There is a folder with that name."}'); } catch (e) { /* new */ }
-    const tmp = path.join(dir, "." + name.slice(0, 120) + "." + (++upN) + ".nxpart"), w = fs.createWriteStream(tmp); let size = 0, over = false; given.add(low(dest)); // (each one has its own half, and its name is taken until it's there)
+    const tmp = half(dir, name, ++upN), w = fs.createWriteStream(tmp); let size = 0, over = false; given.add(low(dest)); // (each one has its own half, and its name is taken until it's there)
     const end = (code, what) => { if (over) return; over = true; given.delete(low(dest)); if (code !== 200) { req.unpipe(w); w.destroy(); const rm = () => fs.rm(tmp, { force: true }, () => {}); if (w.closed) rm(); else w.once("close", rm); } if (!res.headersSent && !res.destroyed) send(res, code, JSON.stringify(what)); };
     req.on("data", (c) => { size += c.length; if (size > 500 * 1048576 && !over) { end(413, { error: "That file is too big (over 500 MB)." }); req.destroy(); } }); req.on("close", () => { if (!req.complete) end(400, { error: "The file didn't arrive." }); });
-    w.on("finish", () => { if (!over) fsp.rename(tmp, dest).then(() => end(200, { path: dest, name: path.basename(dest) }), (e) => end(400, { error: words(e) })); }); w.on("error", (e) => end(400, { error: words(e) }));
+    w.on("finish", () => { if (!over) fsp.rename(tmp, dest).then(() => { saved(dest); end(200, { path: dest, name: path.basename(dest) }); }, (e) => end(400, { error: words(e) })); }); w.on("error", (e) => end(400, { error: words(e) }));
     req.pipe(w);
   }
+
+  // 5.1: what's saved, renamed or deleted on a USB drive is really on it a moment later, because people just pull those out. (On an exFAT
+  // or NTFS drive it was only in the computer's memory for up to half a minute.) And before a drive is ejected, all of that is done.
+  const soon = new Map(), saved = (...L) => {
+    for (const p of L) {
+      if (typeof p !== "string" || !onUsb(p) || driveRoots.has(p)) continue; const d = path.dirname(p), s = soon.get(d) || { timer: 0, last: Promise.resolve() }; soon.set(d, s); clearTimeout(s.timer);
+      s.timer = setTimeout(() => { s.timer = 0; const mine = (s.last = s.last.then(() => settle(d)).catch(() => {})); mine.then(() => { if (!s.timer && s.last === mine) soon.delete(d); }); }, 150);
+    }
+  };
+  const calm = async (m) => { const d = await fsp.realpath(m).catch(() => m); for (const [k, s] of [...soon]) if (inside(k, d)) { clearTimeout(s.timer); s.timer = 0; await s.last; soon.delete(k); } await settle(d).catch(() => {}); };
 
   // ---------- USB drives ----------
   // (5.1: on a very busy computer no answer in time isn't "there's no drive": every drive seemed unplugged and plugged in again. And
@@ -449,9 +538,9 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   };
   api["POST /drives/eject"] = async (b) => {
     const d = await findDrive(b.dev);
-    if (copyJob) throw new Error("Wait for the copy to finish before you eject the drive."); // 4.8.4: ejecting mid-copy left broken files
+    if (await copying(d.mount)) throw new Error("Wait for the copy to finish before you eject the drive."); // 4.8.4: ejecting mid-copy left broken files
     if (FAKE) { fakeDrive.plugged = false; return { ok: true }; }
-    if (d.mount) { const u = await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000); if (!u.ok) throw new Error("A file on the drive is still open. Close it and try again."); }
+    if (d.mount) { await calm(d.mount); const u = await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000); if (!u.ok) throw new Error(u.lost ? "The drive is still busy. Wait a moment, and try again." : "A file on the drive is still open. Close it and try again."); }
     const pk = await run("lsblk", ["-n", "-o", "PKNAME", d.dev], 4000); const disk = pk.out.trim() ? "/dev/" + pk.out.trim().split("\n")[0] : d.dev;
     await run("udisksctl", ["power-off", "-b", disk, "--no-user-interaction"], 15000);
     return { ok: true };
@@ -462,15 +551,14 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   api["POST /drives/format"] = async (b) => {
     const fsys = ["fat32", "exfat", "ntfs"].includes(b.fs) ? b.fs : null; if (!fsys) throw new Error("Pick FAT32, exFAT or NTFS.");
     const name = String(b.name || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trim().slice(0, fsys === "fat32" ? 11 : fsys === "exfat" ? 11 : 32) || "USB Drive";
-    if (copyJob) throw new Error("Wait for the copy to finish before you format a drive.");
-    const d = await findDrive(b.dev);
+    const d = await findDrive(b.dev); if (await copying(d.mount)) throw new Error("Wait for the copy to finish before you format a drive.");
     if (FAKE) {
       if (fakeDrive.mounted) for (const f of fs.readdirSync(fakeDrive.mounted)) fs.rmSync(path.join(fakeDrive.mounted, f), { recursive: true, force: true });
       const dir = path.join(MEDIA, name); if (fakeDrive.mounted && fakeDrive.mounted !== dir) { try { fs.renameSync(fakeDrive.mounted, dir); } catch (e) { fs.mkdirSync(dir, { recursive: true }); } }
       Object.assign(fakeDrive, { label: fsys === "fat32" ? name.toUpperCase() : name, fs: fsys === "fat32" ? "vfat" : fsys, mounted: dir }); driveRoots.add(dir);
       return { ok: true, label: fakeDrive.label, mount: dir };
     }
-    if (d.mount) await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000);
+    if (d.mount) { await calm(d.mount); await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000); }
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", d.dev, fsys, name], 15 * 60000);
     if (!r.ok && fsys === "ntfs" && /entire device/.test(r.err || "")) throw new Error("NTFS doesn't work on this drive with the Nebulux OS on your USB. Pick exFAT, or write the newest Nebulux OS to your USB."); // (fixed in the 5.1.0 tool)
     if (!r.ok) throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be formatted.");
@@ -498,13 +586,13 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     const d = await findDrive(b.dev);
     const max = d.fs === "vfat" ? 11 : d.fs === "exfat" ? 11 : /^ext/.test(d.fs) ? 16 : 32;
     const name = String(b.name || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trim().slice(0, max); if (!name) throw new Error("Type a name, with letters and numbers.");
-    if (copyJob) throw new Error("Wait for the copy to finish before you rename a drive.");
+    if (await copying(d.mount)) throw new Error("Wait for the copy to finish before you rename a drive.");
     if (FAKE) {
       const label = d.fs === "vfat" ? name.toUpperCase() : name, dir = path.join(MEDIA, label);
       if (fakeDrive.mounted && fakeDrive.mounted !== dir) { fs.renameSync(fakeDrive.mounted, dir); fakeDrive.mounted = dir; driveRoots.add(dir); }
       fakeDrive.label = label; return { ok: true, label, mount: fakeDrive.mounted };
     }
-    const was = d.mount; if (was) await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000);
+    const was = d.mount; if (was) await calm(was); if (was) await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000);
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", "--label", d.dev, name], 60000);
     if (!r.ok) { if (was) await api["POST /drives/mount"]({ dev: d.dev }).catch(() => {}); throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be renamed."); }
     let mount = null; if (was) for (let k = 0; k < 10 && !mount; k++) { if (k) await new Promise((ok) => setTimeout(ok, 800)); try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* not ready yet */ } }
@@ -1718,5 +1806,5 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   api["POST /windows/margins"] = async (b) => { const m = { top: Math.round(+b.top), bottom: Math.round(+b.bottom) }; if (!okPx(m.top) || !okPx(m.bottom)) throw new Error("That size doesn't look right."); if (m.top === margins.top && m.bottom === margins.bottom) return { ok: true, margins }; margins = m; wins.setMargins(m); if (!FAKE) { fs.mkdirSync(path.dirname(MARGF), { recursive: true }); fs.writeFileSync(MARGF, JSON.stringify(m)); await applyWm(); } return { ok: true, changed: true, margins }; };
   const wm = FAKE ? null : require("./wm.js")({ run, HOME, wins, margins: () => margins, activeId, shellFocus: () => shellFocus(), titlebar: scale.titlebar }), applyWm = (fresh) => wm && wm.apply(fresh); if (!FAKE) setTimeout(() => applyWm(), 4000);
   const fonts = require("./fonts.js")({ api, run, FAKE, HOME, safe }); require("./share.js")({ api, FAKE, HOME, safe, act: wins.act, event: event || (() => {}) });
-  return { busy: () => [...(copyJob ? [{ text: (copyJob.move ? "Moving " : "Copying ") + (copyJob.name || "files") }] : []), ...Object.entries(jobs).filter(([, j]) => j.state === "installing").map(([app]) => ({ app }))], wins, fonts, rawFile, upload, ahead, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
+  return { busy: () => [...[...copyJobs.values()].map((j) => ({ text: (j.move ? "Moving " : "Copying ") + (j.name || "files") })), ...Object.entries(jobs).filter(([, j]) => j.state === "installing").map(([app]) => ({ app }))], wins, fonts, rawFile, upload, ahead, saved, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
 };

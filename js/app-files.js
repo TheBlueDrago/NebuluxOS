@@ -13,6 +13,12 @@
     else { try { await NX.fs.restore(u); NX.toast("Put back."); } catch (er) { NX.toast(er.message); } }
     NX.filesChanged && NX.filesChanged(); return true;
   };
+  // what was just moved, so it can be put back (5.1: not a folder that was merged with one that was there already: that one would go along)
+  NX.fxMoved = (r, paths) => { const L = (r.paths || []).map((p, i) => [p, NX.fs.parent((r.from || paths)[i]), (r.over || [])[i]]).filter(([p, d, over]) => !over && NX.fs.parent(p) !== d).map(([p, d]) => [p, d]); NX.fxUndo = L.length ? { moves: L } : null; };
+  // and what's said about it
+  NX.fxSaid = (r, paths, to, move) => { const n = (r.paths || []).length; return !n ? (move ? "Nothing was moved." : "Nothing was copied.") : (move ? "Moved " : "Copied ") + (n === 1 ? NX.fs.base((r.from || paths)[0]) : n + " items") + " to " + to + (move && NX.fxUndo && NX.fxUndo.moves ? ". Press Ctrl + Z to undo." : "."); };
+  // what's said after a delete (r: the answer of NX.fs.remove; what: "a.txt" or "3 items")
+  NX.fxBinned = (r, what, n) => { const g = (r && r.gone) || 0; return !g ? what + (n === 1 ? " is" : " are") + " in the Recycle Bin. Press Ctrl + Z to undo." : g >= n ? what + (n === 1 ? " was" : " were") + " deleted." : n - g + " in the Recycle Bin, " + g + " on the USB drive deleted."; };
   // what a delete sent to the Recycle Bin, so it can be put back
   NX.fxTrashIds = async () => new Set(((await NX.fs.trash().catch(() => ({ entries: [] }))).entries || []).map((x) => x.id));
   NX.fxNoteDelete = async (before) => { const after = [...(await NX.fxTrashIds())].filter((id) => !before.has(id)); NX.fxUndo = after.length ? after : null; };
@@ -271,29 +277,31 @@
   };
 
   // 4.8.4: a copy that takes more than a moment shows a card with how far along it is, and a Stop button
-  function copyWithCard(req) {
-    let card = null, done = false, t0 = 0, d0 = 0;
+  // 5.1: several can run at the same time, each with its own card. And after the desktop came back from a crash, the cards of the ones that are still running come back too.
+  const cards = new Map(); let looking = 0, copyNo = 0; // id -> { card, from, t0, d0, done, total, alone }
+  function cardShow(id, c, g) {
     const fmt = (b) => b < 1048576 ? Math.max(1, Math.round(b / 1024)) + " KB" : b < 1073741824 ? (b / 1048576).toFixed(b < 10485760 ? 1 : 0) + " MB" : (b / 1073741824).toFixed(2) + " GB";
-    const tick = async () => {
-      if (done) return;
-      let g; try { g = await NX.api("GET", "/files/progress"); } catch (e) { g = null; }
-      if (done) return;
-      if (g && g.busy) {
-        if (!card) { card = document.createElement("div"); card.className = "nx-copycard"; card.setAttribute("role", "status"); card.innerHTML = `${NX.icon("files", 28)}<div class="cc-t"><b></b><small></small><span class="cc-bar"><i></i></span></div><button class="btn sm" type="button">Stop</button>`; card.querySelector("button").onclick = () => NX.api("POST", "/files/copy-stop").catch(() => {}); document.body.appendChild(card); }
-        const pc = g.total ? Math.min(100, Math.round(g.done / g.total * 100)) : 0;
-        card.querySelector("b").textContent = (g.move ? "Moving " : "Copying ") + g.name;
-        if (!t0 && g.done > 0) { t0 = performance.now(); d0 = g.done; }
-        const secs = t0 ? (performance.now() - t0) / 1000 : 0, rate = secs > 1.5 ? (g.done - d0) / secs : 0, left = rate > 0 ? (g.total - g.done) / rate : 0;
-        const eta = !rate ? "" : left < 5 ? ", almost done" : left < 60 ? ", about " + Math.ceil(left / 5) * 5 + " seconds left" : ", about " + Math.round(left / 60) + (Math.round(left / 60) === 1 ? " minute left" : " minutes left");
-        card.querySelector("small").textContent = g.total ? fmt(g.done) + " of " + fmt(g.total) + eta : "Getting ready...";
-        card.querySelector(".cc-bar i").style.width = pc + "%"; if (NX.tbProgress) NX.tbProgress("files", pc);
-      }
-      setTimeout(tick, 400);
-    };
-    setTimeout(tick, 700);
-    const end = () => { done = true; if (NX.tbProgress) NX.tbProgress("files", null); if (card) { card.classList.add("out"); const c = card; setTimeout(() => c.remove(), 300); } };
-    return req.then((r) => { end(); return r; }, (e) => { end(); throw e; });
+    c.done = g.done; c.total = g.total; if (performance.now() < c.from) return;
+    if (!c.card) {
+      let box = document.getElementById("nx-copies"); if (!box) { box = document.createElement("div"); box.id = "nx-copies"; document.body.appendChild(box); }
+      const e = c.card = document.createElement("div"); e.className = "nx-copycard"; e.setAttribute("role", "status"); e.innerHTML = `${NX.icon("files", 28)}<div class="cc-t"><b></b><small></small><span class="cc-bar"><i></i></span></div><button class="btn sm" type="button">Stop</button>`; e.querySelector("button").onclick = () => NX.api("POST", "/files/copy-stop", { id }).catch(() => {}); box.appendChild(e);
+    }
+    const pc = g.total ? Math.min(100, Math.round(g.done / g.total * 100)) : 0, set = (s, t) => { const e = c.card.querySelector(s); if (e.textContent !== t) e.textContent = t; };
+    set("b", (g.move ? "Moving " : "Copying ") + g.name); if (!c.t0 && g.done > 0) { c.t0 = performance.now(); c.d0 = g.done; }
+    const secs = c.t0 ? (performance.now() - c.t0) / 1000 : 0, rate = secs > 1.5 ? (g.done - c.d0) / secs : 0, left = rate > 0 ? (g.total - g.done) / rate : 0;
+    const eta = !rate ? "" : left < 5 ? ", almost done" : left < 60 ? ", about " + Math.ceil(left / 5) * 5 + " seconds left" : ", about " + Math.round(left / 60) + (Math.round(left / 60) === 1 ? " minute left" : " minutes left");
+    set("small", g.end ? "Almost done. Please don't unplug the drive yet." : g.total ? fmt(g.done) + " of " + fmt(g.total) + eta : "Getting ready..."); c.card.querySelector("button").hidden = !!g.end; c.card.querySelector(".cc-bar i").style.width = pc + "%";
   }
+  const cardBar = () => { let d = 0, t = 0, n = 0; for (const c of cards.values()) if (c.card) { n++; d += c.done; t += c.total; } if (NX.tbProgress) NX.tbProgress("files", n ? (t ? Math.min(100, Math.round(d / t * 100)) : 0) : null); };
+  const cardEnd = (id) => { const c = cards.get(id); if (!c) return; cards.delete(id); if (c.card) { c.card.classList.add("out"); setTimeout(() => c.card.remove(), 300); } cardBar(); };
+  async function cardLook() {
+    let g = null; try { g = await NX.api("GET", "/files/progress"); } catch (e) { /* asked again in a moment */ }
+    if (g && g.all) { for (const j of g.all) { const c = cards.get(j.id); if (c) cardShow(j.id, c, j); } for (const [id, c] of cards) if (c.alone && !g.all.some((j) => j.id === id)) { cardEnd(id); NX.filesChanged(); } cardBar(); }
+    looking = cards.size ? setTimeout(cardLook, 400) : 0;
+  }
+  const cardFor = (id, ms, alone) => { cards.set(id, { card: null, from: performance.now() + ms - 20, t0: 0, d0: 0, done: 0, total: 0, alone }); if (!looking) looking = setTimeout(cardLook, ms); };
+  function copyWithCard(b) { const id = "c" + Date.now().toString(36) + (++copyNo); cardFor(id, 700); return NX.api("POST", "/files/copy", { ...b, id }).finally(() => cardEnd(id)); }
+  if (NX.native) document.addEventListener("nx:signin", () => { NX.api("GET", "/files/progress").then((g) => { for (const j of g.all || []) if (!cards.has(j.id)) cardFor(j.id, 0, true); }, () => {}); });
 
   // ---------- files on the real computer (through the system helper) ----------
   const R = (function () {
@@ -309,23 +317,32 @@
       readEnc: (p) => NX.api("POST", "/files/read", { path: p }),
       create: (dir, name, folder) => NX.api("POST", "/files/new", { dir, name, folder: !!folder }),
       rename: (p, name) => NX.api("POST", "/files/rename", { path: p, name }),
-      remove: (paths, permanent) => NX.api("POST", "/files/delete", { paths, permanent: !!permanent }),
+      // (5.1: what's on a USB drive is only deleted after asking, whatever app wants it. The answer says how many are gone for good)
+      remove: async (paths, permanent) => {
+        const ask = async (b) => { const t = paths.length > 100 ? setTimeout(() => NX.toast("Deleting " + paths.length.toLocaleString() + " items..."), 900) : 0; try { return await NX.api("POST", "/files/delete", b); } finally { clearTimeout(t); } }; // (many of them take a while)
+        const r = await ask({ paths, permanent: !!permanent }); if (!r.ask) return r; const n = paths.length, w = document.querySelector(".win.active .win-body");
+        const what = n === 1 ? `"${paths[0].slice(paths[0].lastIndexOf(sep()) + 1)}"` : r.ask === n ? n + " items" : r.ask + " of these " + n + " items";
+        if (!(await NX.ask(w || document.body, { title: "Delete for good?", text: `USB drives have no Recycle Bin, so ${what} can't be brought back.`, ok: "Delete", danger: true }))) throw new Error("Nothing was deleted.");
+        return ask({ paths, usbToo: true });
+      },
       trash: () => NX.api("GET", "/files/trash"),
       restore: (ids) => NX.api("POST", "/files/restore", { ids }),
       emptyTrash: () => NX.api("POST", "/files/empty-trash"),
-      copy: async (paths, to, move, clash) => {
+      copy: async (paths, to, move, clash, goOn) => { // (goOn: what can't be read doesn't stop the rest, and the answer says what it was)
         if (!clash) { // 4.8.4: the same name is already there: Replace, Skip or Keep both, like Windows
-          let names = new Set(); try { names = new Set((await NX.api("POST", "/files/list", { path: to })).entries.map((e) => e.name)); } catch (e) { /* ask nothing */ }
-          const same = paths.filter((p) => parent(p) !== to && names.has(p.slice(p.lastIndexOf(sep()) + 1)));
+          const look = async (d) => new Map((await NX.api("POST", "/files/list", { path: d })).entries.map((e) => [e.name, e])), name = (p) => p.slice(p.lastIndexOf(sep()) + 1); let names = new Map(); try { names = await look(to); } catch (e) { /* ask nothing */ }
+          const same = paths.filter((p) => parent(p) !== to && names.has(name(p)));
           if (same.length) {
             const w = document.querySelector(".win.active .win-body"), host = w || document.body;
-            const one = same.length === 1 ? same[0].slice(same[0].lastIndexOf(sep()) + 1) : null, where = to.slice(to.lastIndexOf(sep()) + 1) || to;
-            const r = await NX.ask(host, { title: one ? "Replace or skip?" : "Replace or skip " + same.length + " items?", text: (one ? "There's already something called " + one : same.length + " of these have the same names as things already") + " in " + where + ".", ok: "Replace", alt: "Skip", alt2: "Keep both" });
+            const one = same.length === 1 ? name(same[0]) : null, where = name(to) || to, old = one && names.get(one), mine = one && await look(parent(same[0])).then((m) => m.get(one), () => null), folders = same.some((p) => names.get(name(p)).dir), rest = "Files with the same names are replaced, and everything else in it stays.";
+            // (5.1: folders are merged. And for one file it says which of the two is newer)
+            let which = "", rows = null; if (mine && !mine.dir && !old.dir) { const when = (x) => new Date(x.mtime).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) + ", " + size(x.size), t = mine.mtime - old.mtime, word = (d) => (d > 2500 ? "Newer" : d < -2500 ? "Older" : ""); if (Math.abs(t) < 2500 && mine.size === old.size) which = " The two look the same."; else rows = [["The one in " + where, when(old), word(-t)], ["The one you're " + (move ? "moving" : "copying"), when(mine), word(t)]]; }
+            const r = mine && mine.dir !== old.dir ? "alt2" /* (a file and a folder: both stay) */ : await NX.ask(host, { title: old && old.dir ? "Merge the folders?" : one ? "Replace or skip?" : "Replace or skip " + same.length + " items?", text: (old && old.dir ? "There's already a folder called " + one + " in " + where + ". " + rest : (one ? "There's already something called " + one : same.length + " of these have the same names as things already") + " in " + where + "." + which + (folders ? " Folders are merged: files with the same names are replaced, and everything else stays." : "")), rows, ok: old && old.dir ? "Merge" : "Replace", alt: "Skip", alt2: "Keep both" });
             if (!r) throw new Error((move ? "Nothing was moved." : "Nothing was copied."));
             clash = r === true ? "replace" : r === "alt" ? "skip" : "both";
           }
         }
-        return copyWithCard(NX.api("POST", "/files/copy", { paths, to, move: !!move, clash: clash || "both" }));
+        return copyWithCard({ paths, to, move: !!move, clash: clash || "both", ...(goOn ? { goOn: true } : {}) });
       },
       zip: (paths) => NX.api("POST", "/files/zip", { paths }),
       compress: (paths, kind) => NX.api("POST", "/files/compress", { paths, kind }),
@@ -342,6 +359,9 @@
   })();
   NX.fs = NX.native ? R : L;
   NX.folder = async (name) => (await NX.fs.places()).folders.find((f) => f.name === name).path;
+  // a text that's saved under a name for the first time (a list, an export): a file with that name that's there already stays as it is, and the new one
+  // gets a (2). (5.1; before, a new file in Code, and the exports of Money, Journal and Calendar, were written over the one from last time)
+  NX.saveNew = async (folder, name, text) => { const r = await NX.fs.create(await NX.folder(folder), name, false); try { await NX.fs.write(r.path, text); } catch (e) { NX.fs.remove([r.path], true).catch(() => {}); throw e; } if (NX.filesChanged) NX.filesChanged(); return r; };
   // 5.1: files and folders anywhere in your folders, by the words in their name: the ones that start with it first, then the newest (Start and Quick Search)
   NX.findFiles = async (q, max = 5) => {
     const ql = String(q).trim().toLowerCase(), words = ql.split(/\s+/).filter(Boolean); if (ql.length < 2) return []; const has = (n) => { n = n.toLowerCase(); return words.every((w) => n.includes(w)); };
@@ -388,10 +408,10 @@
     NX.toast("Nebulux OS can't open this kind of file yet. Right-click it and pick Open with to try an app.");
   };
 
-  // a small question box inside a window (no browser pop-ups)
-  NX.ask = (host, { title, text, value, ok, danger, input, alt, alt2, cancel }) => new Promise((done) => {
+  // a small question box inside a window (no browser pop-ups). rows: things to compare, [name, what's said about it, a word next to it]
+  NX.ask = (host, { title, text, value, ok, danger, input, alt, alt2, cancel, rows }) => new Promise((done) => {
     const box = document.createElement("div"); box.className = "nx-ask";
-    box.innerHTML = `<form class="nx-ask-card" role="dialog" aria-label="${NX.esc(title)}"><b>${NX.esc(title)}</b>${text ? `<p>${NX.esc(text)}</p>` : ""}${input ? `<input value="${NX.esc(value || "")}" maxlength="200" aria-label="${NX.esc(title)}" spellcheck="false">` : ""}<p class="s-msg"></p><div><button type="button" class="btn" data-x="1">${NX.esc(cancel || "Cancel")}</button>${alt2 ? `<button type="button" class="btn" data-alt2="1">${NX.esc(alt2)}</button>` : ""}${alt ? `<button type="button" class="btn" data-alt="1">${NX.esc(alt)}</button>` : ""}<button class="btn ${danger ? "danger" : "primary"}" type="submit">${NX.esc(ok || "OK")}</button></div></form>`;
+    box.innerHTML = `<form class="nx-ask-card${alt && alt2 ? " b4" : ""}" role="dialog" aria-label="${NX.esc(title)}"><b>${NX.esc(title)}</b>${text ? `<p>${NX.esc(text)}</p>` : ""}${rows && rows.length ? `<ul class="nx-ask-rows">${rows.map(([a, d, m]) => `<li><span>${NX.esc(a)}</span><small>${NX.esc(d)}</small>${m ? `<em>${NX.esc(m)}</em>` : ""}</li>`).join("")}</ul>` : ""}${input ? `<input value="${NX.esc(value || "")}" maxlength="200" aria-label="${NX.esc(title)}" spellcheck="false">` : ""}<p class="s-msg"></p><div><button type="button" class="btn" data-x="1">${NX.esc(cancel || "Cancel")}</button>${alt2 ? `<button type="button" class="btn" data-alt2="1">${NX.esc(alt2)}</button>` : ""}${alt ? `<button type="button" class="btn" data-alt="1">${NX.esc(alt)}</button>` : ""}<button class="btn ${danger ? "danger" : "primary"}" type="submit">${NX.esc(ok || "OK")}</button></div></form>`;
     host.appendChild(box); const f = box.querySelector("form"), i = box.querySelector("input");
     const end = (v) => { box.remove(); done(v); };
     box.querySelector("[data-x]").onclick = () => end(null); if (alt) box.querySelector("[data-alt]").onclick = () => end("alt"); if (alt2) box.querySelector("[data-alt2]").onclick = () => end("alt2");
@@ -428,7 +448,7 @@
     open(body, win, opts) {
       body.classList.add("fx");
       const TRASH = "::trash", HOME = "::home";
-      let cur = null, back = [], fwd = [], sel = new Set(), items = [], view = NX.data("fx-view", "grid"), q = "", places = null, drives = [], loading = 0, parentPath = null, deep = [], smallIO = null;
+      let cur = null, back = [], fwd = [], sel = new Set(), items = [], view = NX.data("fx-view", "grid"), q = "", places = null, drives = [], loading = 0, parentPath = null, deep = [], smallIO = null, more = 0;
       const all = () => (q && deep.length ? items.concat(deep) : items); // deep: search hits in the folders inside this one
       body.innerHTML = `<div class="fx-tabs" role="tablist" aria-label="Tabs"></div><div class="fx-top"><button class="wv-b" data-n="back" aria-label="Back" title="Back">${NX.icon("back", 16)}</button><button class="wv-b" data-n="fwd" aria-label="Forward" title="Forward">${NX.icon("fwd", 16)}</button><button class="wv-b" data-n="up" aria-label="Up one folder" title="Up">${NX.icon("up", 16)}</button><button class="wv-b" data-n="reload" aria-label="Refresh" title="Refresh">${NX.icon("restart", 16)}</button>
         <div class="fx-crumbs" aria-label="Location"></div><label class="fx-search">${NX.icon("search", 14)}<input placeholder="Search this folder" aria-label="Search this folder" spellcheck="false"></label></div>
@@ -486,6 +506,7 @@
       const props = NX.fxProps;
       const setTag = (list, c) => { const T = Object.assign({}, tags()); for (const e of list) { if (!e.path) continue; if (c) T[e.path] = { c, name: e.name, dir: !!e.dir, kind: e.kind }; else delete T[e.path]; } NX.setData("file-tags", T); tagC = null; side(); render(); };
       const selected = () => all().filter((e) => sel.has(e.path || e.id));
+      const pickAll = (L) => { sel = new Set(L); marks(); if (more && !q) NX.toast("The " + items.length.toLocaleString() + " items shown here are selected, not the other " + more.toLocaleString() + ". To copy, move or delete everything, use the folder itself."); };
       const err = (e) => NX.toast(e && e.message || String(e));
 
       async function side() {
@@ -575,7 +596,7 @@
         $(".fx-tools").querySelectorAll("[data-t]").forEach((b) => (b.onclick = () => act(b.dataset.t)));
         const sb = $(".fx-tools [data-t=sort]"); if (sb) sb.onclick = () => { const r = sb.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, [["name", "Name"], ["date", "Date changed"], ["type", "Type"], ["size", "Size"]].map(([k, t2]) => [t2, () => setSort(k), sort.k === k ? "check" : "blank"]).concat([["", null], ["Ascending", () => { if (sort.d < 0) setSort(sort.k); }, sort.d > 0 ? "check" : "blank"], ["Descending", () => { if (sort.d > 0) setSort(sort.k); }, sort.d < 0 ? "check" : "blank"]])); };
         // 5.0.0: See more: Select all, Select none, Invert selection
-        const mb = $(".fx-tools [data-t=more]"); if (mb) mb.onclick = () => { const r = mb.getBoundingClientRect(), vis = () => (q ? all().filter((x) => x.name.toLowerCase().includes(q)) : items).map((x) => x.path || x.id); NX.menu(r.right - 200, r.bottom + 4, [["Select all", () => { sel = new Set(vis()); marks(); }, "check"], ["Select none", () => { sel = new Set(); marks(); }], ["Invert selection", () => { const was = sel; sel = new Set(vis().filter((p) => !was.has(p))); marks(); }]]); };
+        const mb = $(".fx-tools [data-t=more]"); if (mb) mb.onclick = () => { const r = mb.getBoundingClientRect(), vis = () => (q ? all().filter((x) => x.name.toLowerCase().includes(q)) : items).map((x) => x.path || x.id); NX.menu(r.right - 200, r.bottom + 4, [["Select all", () => pickAll(vis()), "check"], ["Select none", () => { sel = new Set(); marks(); }], ["Invert selection", () => { const was = sel; sel = new Set(vis().filter((p) => !was.has(p))); marks(); }]]); };
         const vb = $(".fx-tools [data-t=view]"); if (vb) vb.onclick = () => { const r = vb.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, viewItems()); };
         const nb = $(".fx-tools [data-t=new]"); if (nb) nb.onclick = () => { const r = nb.getBoundingClientRect(); NX.menu(r.left, r.bottom + 4, [["Folder", () => act("newfolder"), "folder"], ["", null], ["Text document", () => act("newtext"), "file"], ...(NX.apps.write ? [["Document", () => act("newdoc"), "write"], ["Spreadsheet", () => act("newsheet"), "sheets"], ["Presentation", () => act("newslides"), "slides"]] : [])]); };
       }
@@ -597,7 +618,7 @@
         if (k === "pdf" && NX.native && NX.rawURL && e.path) { const im = new Image(); im.alt = ""; im.className = "pv-page"; im.onload = () => { if (pvKey !== key) return; const b = pv.querySelector(".pv-pic"); b.innerHTML = ""; b.appendChild(im); }; im.src = NX.rawURL(e.path) + "&page=1&r=40&w=612&h=792"; }
         if (k === "text") NX.fs.read(e.path).then((t) => { if (pvKey !== key) return; const x = pv.querySelector(".pv-txt"); if (/\.(md|markdown)$/i.test(e.name) && NX.mdHTML) { x.innerHTML = NX.mdHTML(String(t).slice(0, 4000)); x.classList.add("np-md", "pv-md"); } else x.textContent = String(t).slice(0, 1200); x.hidden = !t; }).catch(() => {});
       }
-      function status() { pvDraw(); const s = selected(); body.querySelectorAll("[data-vb]").forEach((b) => { const on = b.dataset.vb === view; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }); $(".fx-status").textContent = (loading ? "Loading... " : "") + (q ? ((n) => n + (n === 1 ? " result" : " results"))(all().filter((e) => e.name.toLowerCase().includes(q)).length) : items.length + (items.length === 1 ? " item" : " items")) + (s.length ? `  ·  ${s.length} selected${((fl) => fl.length ? "  ·  " + size(fl.reduce((n, e) => n + e.size, 0)) : "")(s.filter((e) => !e.dir && e.size != null))}` : ""); }
+      function status() { pvDraw(); const N = (n) => n.toLocaleString(); const s = selected(); body.querySelectorAll("[data-vb]").forEach((b) => { const on = b.dataset.vb === view; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); }); $(".fx-status").textContent = (loading ? "Loading... " : "") + (q ? ((n) => N(n) + (n === 1 ? " result" : " results"))(all().filter((e) => e.name.toLowerCase().includes(q)).length) : more ? "The first " + N(items.length) + " of " + N(items.length + more) + " items" : N(items.length) + (items.length === 1 ? " item" : " items")) + (s.length ? `  ·  ${N(s.length)} selected${((fl) => fl.length ? "  ·  " + size(fl.reduce((n, e) => n + e.size, 0)) : "")(s.filter((e) => !e.dir && e.size != null))}` : ""); }
       // sorting: by name, date, type or size (folders stay first); click a column in Details view, or Sort in Icons view
       // 4.8.5: Downloads keeps its own order, newest first, so what you just downloaded is at the top
       const isDl = () => !!places && !!cur && places.folders.some((f) => f.name === "Downloads" && f.path === cur);
@@ -684,15 +705,15 @@
       function marks() { listEl.querySelectorAll(".fx-item").forEach((b) => { const on = sel.has(b.dataset.k); b.classList.toggle("sel", on); const c = b.querySelector(".fx-chk"); if (c) c.setAttribute("aria-checked", on); }); tools(); status(); }
       let want = null; // open a folder with one of its files picked ("Open file location")
       async function load() {
-        loading++; status();
+        loading++; status(); let rest = 0;
         try {
           if (isHome()) { places = places || await NX.fs.places(); items = places.folders.map((f) => ({ name: f.name, path: f.path, dir: true, kind: "folder" })); parentPath = null; }
           else if (isTrash()) { items = (await NX.fs.trash()).entries; parentPath = null; }
           else if (isGal()) { items = []; for (const n of ["Pictures", "Desktop", "Downloads"]) { try { items.push(...(await NX.fs.list(await NX.folder(n))).entries.filter((e) => e.kind === "image")); } catch (e2) { /* skip */ } } parentPath = null; }
           else if (isRecent()) { items = NX.prefs().showrecent === false ? [] : NX.data("recent-files", []).map((f) => ({ name: f.name, path: f.path, dir: false, kind: f.kind || "file", mtime: f.at })); parentPath = null; }
           else if (isTag()) { const c = cur.slice(6); items = Object.entries(tags()).filter(([, t]) => t.c === c).map(([p, t]) => ({ name: t.name, path: p, dir: t.dir, kind: t.kind || (t.dir ? "folder" : "file") })); parentPath = null; }
-          else { const r = await NX.fs.list(cur, showHid ? { hidden: true } : undefined); cur = r.path; items = r.entries; parentPath = r.parent; }
-          sel = new Set([...sel].filter((k) => items.some((e) => (e.path || e.id) === k)));
+          else { const r = await NX.fs.list(cur, showHid ? { hidden: true } : undefined); cur = r.path; items = r.entries; parentPath = r.parent; rest = r.more || 0; }
+          more = rest; if (sel.size) { const now = new Set(items.map((e) => e.path || e.id)); sel = new Set([...sel].filter((k) => now.has(k))); }
           if (want) { const w = want; want = null; if (items.some((e) => e.path === w)) { sel = new Set([w]); lastClick = w; setTimeout(() => { const b = [...listEl.querySelectorAll(".fx-item")].find((x) => x.dataset.k === w); if (b) b.scrollIntoView({ block: "center" }); }, 60); } }
         } catch (e) { err(e); if (!isHome()) { cur = HOME; return load(); } } finally { loading--; }
         win.el.querySelector(".wt-name").textContent = (isHome() ? "Home" : isTrash() ? "Recycle Bin" : isRecent() ? "Recent" : isGal() ? "Gallery" : isTag() ? (TAGS[cur.slice(6)] || ["Tag"])[0] + " tag" : NX.fs.base(cur) || cur) + " - File Explorer";
@@ -713,7 +734,7 @@
           if (k === "newdoc" || k === "newsheet" || k === "newslides") { const r = await NX.newOfficeFile(k.slice(3), here(), body); if (!r) return; await load(); sel = new Set([r.path]); render(); if (NX.apps[r.app]) NX.open(r.app, { file: r.path }); return; }
           if (k === "newfolder" || k === "newtext") { const name = await NX.ask(body, { title: k === "newfolder" ? "New folder" : "New text file", input: true, value: k === "newfolder" ? "New folder" : "New text file.txt", ok: "Make it" }); if (!name) return; const r = await NX.fs.create(here(), k === "newtext" && !/.\.[^.]+$/.test(name) ? name + ".txt" : name, k === "newfolder"); await load(); sel = new Set([r.path]); render(); return; }
           if (k === "cut" || k === "copy") { NX.fsClip = { move: k === "cut", paths: s.map((e) => e.path) }; NX.toast((k === "cut" ? "Cut " : "Copied ") + s.length + (s.length === 1 ? " item." : " items.") + " Open a folder and press Paste."); render(); return; }
-          if (k === "paste") { if (!NX.fsClip || !here()) return; const c = NX.fsClip; const r = await NX.fs.copy(c.paths, here(), c.move); if (c.move) { NX.fsClip = null; NX.fxUndo = { moves: r.paths.map((p2, i) => [p2, NX.fs.parent((r.from || c.paths)[i])]).filter(([p2, d]) => NX.fs.parent(p2) !== d) }; } await load(); sel = new Set(r.paths); render(); return; }
+          if (k === "paste") { if (!NX.fsClip || !here()) return; const c = NX.fsClip; const r = await NX.fs.copy(c.paths, here(), c.move); if (c.move) { NX.fsClip = null; NX.fxMoved(r, c.paths); } await load(); sel = new Set(r.paths); render(); return; }
           if (k === "7z" || k === "tar") { NX.toast("Making the " + (k === "7z" ? "7z" : "TAR") + " file..."); const r = await NX.fs.compress(s.map((e) => e.path), k); await load(); sel = new Set([r.path]); render(); NX.toast("Made " + r.name + "."); return; }
           if (k === "zip") { NX.toast("Making the ZIP file..."); const r = await NX.fs.zip(s.map((e) => e.path)); await load(); sel = new Set([r.path]); render(); NX.toast("Made " + r.name + "."); return; }
           if (k === "unzip") { const r = await NX.fs.unzip(s[0].path); await load(); sel = new Set([r.path]); render(); NX.toast("Extracted " + r.files + (r.files === 1 ? " file" : " files") + " into " + r.name + "."); return; }
@@ -728,13 +749,13 @@
           if (k === "rename") { const e = s[0]; const name = await NX.ask(body, { title: "Rename", input: true, value: e.name, ok: "Rename" }); if (!name || name === e.name) return; const r = await NX.fs.rename(e.path, name); NX.fxUndo = { renames: [[r.path, e.name]] }; await load(); sel = new Set([r.path]); render(); return; }
           if ((k === "delete" || k === "delforever") && !s.length) return;
           if (k === "delete" || k === "delforever") { // 4.8.4: Shift + Delete deletes for good, like Windows (after asking)
-            const usb = drives.some((d) => d.mount && cur.startsWith(d.mount)), onDrive = usb || k === "delforever", what = s.length === 1 ? `"${s[0].name}"` : s.length + " items";
-            if (onDrive && !(await NX.ask(body, { title: "Delete for good?", text: usb ? `USB drives have no Recycle Bin, so ${what} can't be brought back.` : `${what[0].toUpperCase() + what.slice(1)} won't go to the Recycle Bin and can't be brought back.`, ok: "Delete", danger: true }))) return;
+            const forGood = k === "delforever", what = s.length === 1 ? `"${s[0].name}"` : s.length + " items"; // (on a USB drive NX.fs.remove asks)
+            if (forGood && !(await NX.ask(body, { title: "Delete for good?", text: `${what[0].toUpperCase() + what.slice(1)} won't go to the Recycle Bin and can't be brought back.`, ok: "Delete", danger: true }))) return;
             // remember what went to the Recycle Bin, so Ctrl + Z can put it back
-            const before = onDrive ? null : new Set(((await NX.fs.trash().catch(() => ({ entries: [] }))).entries || []).map((x) => x.id));
-            await NX.fs.remove(s.map((e) => e.path), onDrive);
+            const before = forGood ? null : new Set(((await NX.fs.trash().catch(() => ({ entries: [] }))).entries || []).map((x) => x.id));
+            const r = await NX.fs.remove(s.map((e) => e.path), forGood);
             if (before) { const after = ((await NX.fs.trash().catch(() => ({ entries: [] }))).entries || []).filter((x) => !before.has(x.id)).map((x) => x.id); NX.fxUndo = after.length ? after : null; }
-            NX.toast(onDrive ? "Deleted." : "Moved to the Recycle Bin. Press Ctrl + Z to undo."); await load(); return;
+            NX.toast(forGood || (r && r.gone >= s.length) ? "Deleted." : r && r.gone ? NX.fxBinned(r, "", s.length) : "Moved to the Recycle Bin. Press Ctrl + Z to undo."); await load(); return;
           }
           if (k === "restore") { await NX.fs.restore(s.map((e) => e.id)); NX.toast("Put back where it was."); await load(); return; }
           if (k === "purge" || k === "empty") {
@@ -789,11 +810,10 @@
           let paths; try { paths = JSON.parse(ev.dataTransfer.getData(FT)); } catch (e) { return; }
           paths = paths.filter((p) => p !== d.to && NX.fs.parent(p) !== d.to); if (!paths.length) return;
           try {
-            if (d.to === TRASH) { await NX.fs.remove(paths, false); NX.toast(paths.length === 1 ? "Moved to the Recycle Bin." : paths.length + " items moved to the Recycle Bin."); }
+            if (d.to === TRASH) { const before = await NX.fxTrashIds(), r = await NX.fs.remove(paths, false); await NX.fxNoteDelete(before); NX.toast(NX.fxBinned(r, paths.length === 1 ? NX.fs.base(paths[0]) : paths.length + " items", paths.length)); }
             else {
               const move = ev.shiftKey ? true : ev.ctrlKey ? false : driveOf(paths[0]) === driveOf(d.to);
-              const r = await NX.fs.copy(paths, d.to, move); if (move) NX.fxUndo = { moves: r.paths.map((p2, i) => [p2, NX.fs.parent((r.from || paths)[i])]) };
-              NX.toast((move ? "Moved " : "Copied ") + (paths.length === 1 ? NX.fs.base(paths[0]) : paths.length + " items") + " to " + (NX.fs.base(d.to) || d.to) + (move ? ". Press Ctrl + Z to undo." : "."));
+              const r = await NX.fs.copy(paths, d.to, move); if (move) NX.fxMoved(r, paths); NX.toast(NX.fxSaid(r, paths, NX.fs.base(d.to) || d.to, move));
             }
           } catch (e) { NX.toast(e.message); }
           NX.fsClip = null; sel.clear(); await load();
@@ -854,9 +874,9 @@
       listEl.addEventListener("dblclick", (ev) => { const b = ev.target.closest(".fx-item"); if (!b || ev.target.closest(".fx-chk")) return; const e = all().find((x) => (x.path || x.id) === b.dataset.k); if (e) openItem(e); });
       // Copy to folder, Move to folder (4.9.2): pick where, without opening it first; Undo works for a move
       async function sendTo(s, move) {
-        const paths = s.map((e) => e.path), what = s.length === 1 ? s[0].name : s.length + " items", to = await NX.pick(body, { title: (move ? "Move " : "Copy ") + what, folder: true, ok: move ? "Move here" : "Copy here" }); if (!to) return;
+        const paths = s.map((e) => e.path), to = await NX.pick(body, { title: (move ? "Move " : "Copy ") + (s.length === 1 ? s[0].name : s.length + " items"), folder: true, ok: move ? "Move here" : "Copy here" }); if (!to) return;
         if (paths.some((p) => p === to || to.startsWith(p + NX.fs.sep))) return NX.toast("A folder can't go inside itself."); if (move && paths.every((p) => NX.fs.parent(p) === to)) return NX.toast("It's already in that folder.");
-        try { const r = await NX.fs.copy(paths, to, move); if (move) NX.fxUndo = { moves: r.paths.map((p2, i) => [p2, NX.fs.parent((r.from || paths)[i])]) }; NX.toast((move ? "Moved " : "Copied ") + what + " to " + (NX.fs.base(to) || to) + "."); } catch (er) { NX.toast(er.message); } load();
+        try { const r = await NX.fs.copy(paths, to, move); if (move) NX.fxMoved(r, paths); NX.toast(NX.fxSaid(r, paths, NX.fs.base(to) || to, move)); } catch (er) { NX.toast(er.message); } load();
       }
       listEl.addEventListener("contextmenu", (ev) => {
         ev.preventDefault(); ev.stopPropagation(); const b = ev.target.closest(".fx-item");
@@ -877,7 +897,7 @@
           if (!isTrash() && !isTag() && !isRecent() && !isGal() && cur) M.push(["Properties", () => props({ name: NX.fs.base(cur) || cur, path: cur, dir: true, kind: "folder" })]);
           if (NX.apps.terminal && !isTag() && !isRecent() && !isGal()) M.push(["Open in Terminal", () => NX.open("terminal", { path: cur })]);
           // Select all, Select none and Invert selection (5.0.0), like the See more menu
-          if (items.length) { const vis = () => (q ? all().filter((x) => x.name.toLowerCase().includes(q)) : items).map((x) => x.path || x.id); M.push(["Select all", () => { sel = new Set(vis()); marks(); }, "check"]); if (sel.size) M.push(["Select none", () => { sel = new Set(); marks(); }]); M.push(["Invert selection", () => { const was = sel; sel = new Set(vis().filter((p) => !was.has(p))); marks(); }]); }
+          if (items.length) { const vis = () => (q ? all().filter((x) => x.name.toLowerCase().includes(q)) : items).map((x) => x.path || x.id); M.push(["Select all", () => pickAll(vis()), "check"]); if (sel.size) M.push(["Select none", () => { sel = new Set(); marks(); }]); M.push(["Invert selection", () => { const was = sel; sel = new Set(vis().filter((p) => !was.has(p))); marks(); }]); }
         }
         if (M.length) NX.menu(ev.clientX, ev.clientY, M);
       });
@@ -916,7 +936,7 @@
         else if (k === "Escape" && sel.size) { ev.preventDefault(); ev.stopPropagation(); sel.clear(); marks(); }
         else if (ev.altKey && !c && k === "ArrowUp") { ev.preventDefault(); nav("up"); } // (Alt + Left and Right, and the mouse's buttons: win.goBack)
         else if (ev.altKey && k === "Enter" && sel.size === 1 && !isTrash()) { ev.preventDefault(); props(selected()[0]); }
-        else if (c && /^[acxv]$/i.test(k)) { ev.preventDefault(); const l = k.toLowerCase(); if (l === "a") { sel = new Set((q ? all().filter((e) => e.name.toLowerCase().includes(q)) : items).map((e) => e.path || e.id)); marks(); } else if (!isTrash()) act(l === "c" ? "copy" : l === "x" ? "cut" : "paste"); }
+        else if (c && /^[acxv]$/i.test(k)) { ev.preventDefault(); const l = k.toLowerCase(); if (l === "a") pickAll((q ? all().filter((e) => e.name.toLowerCase().includes(q)) : items).map((e) => e.path || e.id)); else if (!isTrash()) act(l === "c" ? "copy" : l === "x" ? "cut" : "paste"); }
       });
       function nav(k) {
         if (k === "back" && back.length) { fwd.push(cur); cur = back.pop(); sel.clear(); load(); }

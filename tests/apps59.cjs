@@ -153,9 +153,9 @@ const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undef
     await p.click(A + '[data-tab="acct"]'); await wait(300);
     await p.type(A + ".famy-pw [name=p]", "newpw1"); await p.type(A + ".famy-pw [name=p2]", "newpw1"); await p.click(A + ".famy-pw [type=submit]"); await wait(500);
     ok(await p.evaluate(async (id) => { try { await NX.checkPassword(id, "newpw1"); return true; } catch (e) { return false; } }, kid.id), "a grown-up can set a new password for Milo");
-    await p.evaluate(() => { const w = document.querySelector(".win[data-app=family]"); w.style.width = "420px"; }); await wait(400);
+    await p.evaluate(() => { const w = document.querySelector(".win[data-app=family]"); window.__w = w.style.width; w.style.width = "420px"; }); await wait(400);
     ok(await p.evaluate((A) => document.querySelector(A + ".famy").classList.contains("one"), A), "a narrow window puts the children on top");
-    await p.evaluate(() => { const w = document.querySelector(".win[data-app=family]"); w.style.width = ""; }); await wait(300);
+    await p.evaluate(() => { const w = document.querySelector(".win[data-app=family]"); w.style.width = window.__w; }); await wait(300); // (a window always has a width of its own)
     await p.click(A + "[data-do=rm]"); await p.waitForSelector(".nx-ask [type=submit]", { visible: true, timeout: 5000 }); await p.click(".nx-ask [type=submit]"); await wait(400);
     ok(await p.evaluate((id) => !NX.users().some((u) => u.id === id) && !NX.get("family-rules", {})[id], kid.id), "Remove takes Milo's account and his limits away");
     ok(/Add a child/.test(await txt(A + ".famy-main")), "and Family is back to Add a child");

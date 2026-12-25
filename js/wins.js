@@ -58,7 +58,7 @@
   // THIN: the whole screen gets darker around a card. Over a program only the card is drawn. SEE: what shows as well while Nebulux
   // OS is in front. ALL: fills the screen, and no program is in view then.
   const THIN = "#nx-proj, #nx-run, #nx-qs, #nx-alarm, #nx-peek, #nx-about, #gbar, .nx-ask, .nx-pop", ALL = "body > .sl-show, #off:not([hidden])";
-  const SEE = "#taskbar, #nx-menubar, #ctx .ctx-sub:not([hidden]), #toasts .toast, #osd:not([hidden]), #mfly:not([hidden]), #nx-launch .nl-card, #nx-shot, #nx-leave, #nx-count, #nx-rec, #gb-pinned:not([hidden]), #lc-bar, #va-bar, #va-help, #vt-bar, #tab-ghost, #nx-snapbar.show, body > :is(.nx-hover, .nx-osk, .nx-copycard, .nx-sticky)";
+  const SEE = "#taskbar, #nx-menubar, #ctx .ctx-sub:not([hidden]), #toasts .toast, #osd:not([hidden]), #mfly:not([hidden]), #nx-launch .nl-card, #nx-shot, #nx-leave, #nx-count, #nx-rec, #gb-pinned:not([hidden]), #lc-bar, #va-bar, #va-help, #vt-bar, #tab-ghost, #nx-snapbar.show, body > :is(.nx-hover, .nx-osk, .nx-copycard, .nx-sticky), #nx-copies > .nx-copycard";
   const shown = () => [...FLY.map($).filter((e) => e && !e.hidden), ...OVER.map($).filter(Boolean), ...document.querySelectorAll("body > .nx-sym, " + BOX)].filter((e) => !away.has(e));
   // where the taskbar and the open menus are, in dots of the screen (null: something fills the screen)
   function spots() {

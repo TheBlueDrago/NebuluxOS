@@ -15,7 +15,7 @@
         box.innerHTML = (NX.native ? "" : real) + (L.map(([h, R]) => `<h3>${E(h)}</h3><dl class="tls-card">${R.map(([a, b]) => `<div><dt>${E(a)}</dt><dd>${E(b)}</dd></div>`).join("")}</dl>`).join("") || `<p class="tls-note">Nothing matches "${E(q.value)}".</p>`); };
       q.oninput = draw;
       body.querySelector('[data-a="copy"]').onclick = () => { navigator.clipboard.writeText(text()).then(() => NX.toast("Copied."), () => NX.toast("That couldn't be copied.")); };
-      body.querySelector('[data-a="save"]').onclick = async () => { try { const p = NX.fs.join(await NX.folder("Documents"), "System information.txt"); await NX.fs.write(p, text()); NX.toast("Saved System information.txt in Documents."); } catch (e) { NX.toast(e.message); } };
+      body.querySelector('[data-a="save"]').onclick = async () => { try { const r = await NX.saveNew("Documents", "System information.txt", text()); NX.toast("Saved " + r.name + " in Documents."); } catch (e) { NX.toast(e.message); } };
       (async () => {
         const [i, d, s] = await Promise.all([get("/info"), get("/devices"), get("/storage")]), f = (d && d.firmware) || {}, up = (n) => { const d = Math.floor(n / 86400), h = Math.floor(n / 3600) % 24, m = Math.floor(n / 60) % 60; return (d ? d + (d === 1 ? " day " : " days ") : "") + (h ? h + (h === 1 ? " hour " : " hours ") : "") + m + (m === 1 ? " minute" : " minutes"); };
         const yes = (v, a, b) => (v == null ? "" : v ? a : b), R = (L) => L.filter((x) => x[1] !== "" && x[1] != null);

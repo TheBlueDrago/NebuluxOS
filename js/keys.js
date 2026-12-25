@@ -66,6 +66,17 @@
     const now = Date.now(); if (now - (w.zoomAt || 0) < 120) return; w.zoomAt = now; NX.winZoom(w, e.deltaY < 0 ? 1 : -1);
   }, { capture: true, passive: false });
 
+  // 5.1: the wheel over a strip of buttons that's wider than its window (tools, tabs, the pages of Settings in a small window) moves
+  // the strip sideways. Where something scrolls up and down, the wheel does that, as always
+  addEventListener("wheel", (e) => {
+    if (e.ctrlKey || e.shiftKey || e.altKey || e.defaultPrevented || !e.deltaY || Math.abs(e.deltaX) >= Math.abs(e.deltaY)) return; let strip = null;
+    for (let a = e.target; a && a.nodeType === 1 && a !== document.body && !a.classList.contains("win"); a = a.parentElement) {
+      const wide = !strip && a.scrollWidth > a.clientWidth + 1, tall = a.scrollHeight > a.clientHeight + 4; if (!wide && !tall) continue; const s = getComputedStyle(a);
+      if (tall && /auto|scroll/.test(s.overflowY)) return; if (wide && /auto|scroll/.test(s.overflowX)) strip = a;
+    }
+    if (strip) { e.preventDefault(); strip.scrollLeft += e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY; }
+  }, { passive: false });
+
   // Settings > Accessibility: flash the screen when an alert sound plays (for people who can't hear it)
   const flash = () => {
     if (!NX.me || !NX.prefs().flashAlerts) return; const f = document.createElement("div"); f.className = "nx-flash";

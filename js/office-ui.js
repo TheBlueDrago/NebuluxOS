@@ -42,11 +42,13 @@
   // ---------- the file you're working on: open, save, save as, and asking before it goes away ----------
   // o: { body, win, app, what, types, rx, name(), empty(), load(path), blob(path) -> Blob or text, lost() -> [], saved(text), changed() }
   const and = (L) => (L.length < 2 ? L.join("") : L.slice(0, -1).join(", ") + " and " + L[L.length - 1]); NX.andList = and;
+  // the document an app keeps for the next time: is all of it in a file (or was it closed with "Don't save")?
+  NX.docKept = (d) => !d || (!!d.file && (d.dirty === false || !!d.dropped));
   NX.docFile = (o) => {
     const can = (p) => o.types.some((t) => p && p.toLowerCase().endsWith("." + t[0])), main = o.types[0][0];
-    const F = { path: null, dirty: false, lost: [],
+    const F = { path: null, dirty: false, dropped: false, lost: [], // (dropped: closed with "Don't save", so nobody has to be asked again)
       named() { const n = F.path ? NX.fs.base(F.path) : ""; o.body.querySelector(".sh-name").textContent = n + (n && F.dirty ? " *" : ""); o.win.el.querySelector(".wt-name").textContent = (n ? n + " - " : "") + o.app; },
-      touch() { if (!F.dirty) { F.dirty = true; F.named(); } },
+      touch() { F.dropped = false; if (!F.dirty) { F.dirty = true; F.named(); } },
       async write(p) {
         if (p === F.path && F.lost.length && can(p)) { const a = await NX.ask(o.body, { title: "Keep the original too?", text: `This file has things ${o.app} can't keep (${and(F.lost).toLowerCase()}). A copy leaves the original as it is.`, ok: "Save a copy", alt: "Replace it" }); if (!a) return false; if (a === true) { const b = NX.fs.base(p), r = await NX.fs.upload(NX.fs.parent(p), b.replace(/(\.[^.]+)$/, " copy$1"), await o.blob(p)); F.path = r.path; F.lost = []; return true; } }
         const d = await o.blob(p); if (typeof d === "string") await NX.fs.write(p, d); else await NX.fs.save(p, d); F.path = p; F.lost = []; return true; },
@@ -54,10 +56,10 @@
       save: () => (can(F.path) ? F.go(F.path) : F.saveAs()),
       async saveAs(ext) { const base = (F.path ? NX.fs.base(F.path).replace(/\.[^.]+$/, "") : o.name()).replace(/[\\/:*?"<>|]/g, "").trim().slice(0, 80) || o.what[0].toUpperCase() + o.what.slice(1), p = await NX.pick(o.body, { save: true, title: "Save as", name: base + "." + (ext || (can(F.path) ? (/\.([^.]+)$/.exec(F.path) || [])[1].toLowerCase() : main)), types: ext ? [...o.types].sort((a, b) => (b[0] === ext) - (a[0] === ext)) : o.types, rx: o.rx, dir: can(F.path) ? NX.fs.parent(F.path) : null, was: F.path }); if (!p) return false; if (p !== F.path) F.lost = []; return F.go(p, "Saved as " + NX.fs.base(p) + "."); },
       async safe() { if (!F.dirty || o.empty()) return true; const a = await NX.ask(o.body, { title: F.path ? "Save changes to " + NX.fs.base(F.path) + "?" : `Save this ${o.what} first?`, text: "", ok: "Save", alt: "Don't save" }); return a === true ? !!(await F.save()) : a === "alt"; },
-      async open(p) { try { if (!(await F.safe())) return; o.saved("Opening..."); const r = (await o.load(p)) || {}; F.path = can(p) ? p : null; F.lost = r.lost || []; F.dirty = false; F.named(); if (!F.path) { o.body.querySelector(".sh-name").textContent = NX.fs.base(p); } o.changed(); o.saved(""); if (F.lost.length) NX.toast(`Opened ${NX.fs.base(p)}. ${o.app} can't keep these exactly as they are: ${and(F.lost).replace(/^[A-Z][a-z]/, (c) => c.toLowerCase()).replace(/, [A-Z]| and [A-Z]/g, (c) => c.toLowerCase())}.`, { ms: 9000 }); } catch (er) { o.saved(""); NX.toast(er.message || "That file couldn't be opened."); } },
+      async open(p) { try { if (!(await F.safe())) return; o.saved("Opening..."); const r = (await o.load(p)) || {}; F.path = can(p) ? p : null; F.lost = r.lost || []; F.dirty = F.dropped = false; F.named(); if (!F.path) { o.body.querySelector(".sh-name").textContent = NX.fs.base(p); } o.changed(); o.saved(""); if (F.lost.length) NX.toast(`Opened ${NX.fs.base(p)}. ${o.app} can't keep these exactly as they are: ${and(F.lost).replace(/^[A-Z][a-z]/, (c) => c.toLowerCase()).replace(/, [A-Z]| and [A-Z]/g, (c) => c.toLowerCase())}.`, { ms: 9000 }); } catch (er) { o.saved(""); NX.toast(er.message || "That file couldn't be opened."); } },
       async ask() { const p = await NX.pick(o.body, { rx: o.rx, title: "Open" }); if (p) return F.open(p); },
-      fresh() { F.path = null; F.lost = []; F.dirty = false; F.named(); } };
-    o.win.mayClose = async () => (!F.path || !F.dirty ? true : F.safe()); o.win.unsaved = () => (F.path && F.dirty && !o.empty() ? NX.fs.base(F.path) : ""); return F;
+      fresh() { F.path = null; F.lost = []; F.dirty = F.dropped = false; F.named(); } };
+    o.win.mayClose = async () => { if (!F.path || !F.dirty) return true; const yes = await F.safe(); if (yes && F.dirty) F.dropped = true; return yes; }; o.win.unsaved = () => (F.path && F.dirty && !o.empty() ? NX.fs.base(F.path) : ""); return F;
   };
   NX.bytesOf = async (p) => new Uint8Array(await (await fetch(await NX.fs.url(p))).arrayBuffer());
 })();

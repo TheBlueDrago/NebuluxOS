@@ -58,11 +58,12 @@ module.exports = ({ api, run, FAKE, event }) => {
     const num = (re, d) => { const m = re.exec(s); return m && +m[1] > 0 && +m[1] <= 5000 ? m[1] : d; };
     const slD = num(/Slow-Keys Delay = (\d+)/i, "500"), boD = num(/Debounce Delay = (\d+)/i, "500");
     const rep = /auto repeat delay:\s*(\d+)\s+repeat rate:\s*(\d+)/i.exec(t);
+    const xkb = async (...a) => { for (let i = 1; i < 4; i++) { const r = await run("xkbset", a, 4000 * i); if (r.ok || !r.lost) return; } }; // (a very busy computer may not get to it in time)
     return async () => {
-      if (mk) { await run("xkbset", ["m"], 4000); await run("xkbset", ["exp", "-m"], 4000); await run("xkbset", ["ma", "60", "16", "40", "30", "0"], 4000); }
-      if (sl) await run("xkbset", ["sl", slD], 4000);
-      if (bo) await run("xkbset", ["bo", boD], 4000);
-      if (sl || bo) await run("xkbset", ["exp", ...(sl ? ["-sl"] : []), ...(bo ? ["-bo"] : [])], 4000);
+      if (mk) { await xkb("m"); await xkb("exp", "-m"); await xkb("ma", "60", "16", "40", "30", "0"); }
+      if (sl) await xkb("sl", slD);
+      if (bo) await xkb("bo", boD);
+      if (sl || bo) await xkb("exp", ...(sl ? ["-sl"] : []), ...(bo ? ["-bo"] : []));
       if (rep) await run("xset", ["r", "rate", rep[1], rep[2]], 4000);
     };
   };

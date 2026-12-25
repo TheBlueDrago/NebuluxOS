@@ -222,7 +222,7 @@
   const all = () => NX.data("journal", {}) || {};
   // every page, oldest first, in one text file in Documents ("My journal.txt")
   NX.journalText = (E) => { E = E || all(); return Object.keys(E).sort().filter((k) => (E[k].text || "").trim() || E[k].mood != null).map((k) => fromKey(k).toLocaleDateString([], { weekday: "long", month: "long", day: "numeric", year: "numeric" }) + (E[k].mood != null && MOODS[E[k].mood] ? " - " + MOODS[E[k].mood][0] : "") + "\r\n" + String(E[k].text || "").trim().replace(/\r?\n/g, "\r\n")).join("\r\n\r\n") ; };
-  NX.journalExport = async () => { const t = NX.journalText(); if (!t) return null; try { const dir = await NX.folder("Documents"), path = NX.fs.join ? NX.fs.join(dir, "My journal.txt") : dir.replace(/\/$/, "") + "/My journal.txt"; await NX.fs.write(path, "My journal\r\n\r\n" + t + "\r\n"); NX.filesChanged && NX.filesChanged(); return path; } catch (e) { return null; } };
+  NX.journalExport = async () => { const t = NX.journalText(); if (!t) return null; try { return (await NX.saveNew("Documents", "My journal.txt", "My journal\r\n\r\n" + t + "\r\n")).path; } catch (e) { return null; } };
   NX.journalStreak = (E, today) => { E = E || all(); let d = today ? new Date(today) : new Date(), n = 0; if (!(E[key(d)] && E[key(d)].text)) d.setDate(d.getDate() - 1); while (E[key(d)] && (E[key(d)].text || "").trim()) { n++; d.setDate(d.getDate() - 1); } return n; };
   // the daily reminder (when it's on): once a day at the hour picked, only if today's page is still empty
   NX.journalRemindCheck = (now) => { if (!NX.me) return false; const R = NX.data("journal-remind", null); now = now ? new Date(now) : new Date(); if (!R || !R.on || now.getHours() < (R.h || 20)) return false; const k = key(now); if (R.last === k || (all()[k] && (all()[k].text || "").trim())) return false; R.last = k; NX.setData("journal-remind", R); NX.toast("Time to write in Nebulux Journal: how was your day?"); return true; };
@@ -790,7 +790,7 @@
         const rows = [["Day", "Type", "What for", "In", "Out"]].concat(M.tx.slice().sort((a, b) => a.day.localeCompare(b.day)).map((t) => [t.day, t.cat, t.note, t.kind === "in" ? t.amt.toFixed(2) : "", t.kind === "out" ? t.amt.toFixed(2) : ""]));
         rows.push([], ["Total", "", "", M.in.toFixed(2), M.out.toFixed(2)], ["Left", "", "", M.left.toFixed(2), ""]);
         const text = rows.map((r) => r.map(q).join(",")).join("\r\n");
-        try { const dir = await NX.folder("Documents"), path = NX.fs.join ? NX.fs.join(dir, "Money " + ym + ".csv") : dir.replace(/\/$/, "") + "/Money " + ym + ".csv"; await NX.fs.write(path, text); NX.filesChanged && NX.filesChanged(); NX.toast("Saved Money " + ym + ".csv in Documents. Open it in Nebulux Sheets."); return path; }
+        try { const r = await NX.saveNew("Documents", "Money " + ym + ".csv", text); NX.toast("Saved " + r.name + " in Documents. Open it in Nebulux Sheets."); return r.path; }
         catch (e) { NX.toast("The file couldn't be saved."); return null; }
       };
       $("[data-a=csv]").onclick = csv;

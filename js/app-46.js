@@ -452,7 +452,7 @@
       }
       function finishAll() { let go = true; while (go) { go = false; for (let i = 0; i < 7; i++) { const t = G.t[i]; if (!t.length) continue; for (let k = 0; k < 4; k++) if (fitsF(t[t.length - 1], G.f[k])) { save(); moveCards("t:" + i, t.length - 1, "f:" + k); go = true; break; } } } after(); }
       // ---- drawing the table ----
-      function size() { const W = table.clientWidth || 780, H = table.clientHeight || 520; gap = W < 500 ? 5 : 10; cw = Math.max(40, Math.min(100, Math.floor((W - gap * 8) / 7))); ch = Math.round(cw * 1.4); ox = Math.max(0, Math.floor((W - (cw * 7 + gap * 8)) / 2)); table.style.setProperty("--cw", cw + "px"); table.style.setProperty("--ch", ch + "px"); return { W, H }; }
+      function size() { const W = table.clientWidth || 780, H = table.clientHeight || 520; gap = W < 500 ? 5 : 10; cw = Math.max(40, Math.min(100, Math.floor((W - gap * 8) / 7), Math.floor((H - gap * 4) / 3.9))); ch = Math.round(cw * 1.4); ox = Math.max(0, Math.floor((W - (cw * 7 + gap * 8)) / 2)); table.style.setProperty("--cw", cw + "px"); table.style.setProperty("--ch", ch + "px"); return { W, H }; }
       const xOf = (col) => ox + gap + col * (cw + gap);
       function face(c) { if (!c.up) return `<div class="sc-back"></div>`; const fc = c.r > 10;
         return `<span class="sc-r">${RN[c.r]}${suit(c.s, "sc-s")}</span>${fc ? `<b class="sc-face">${RN[c.r]}</b>${suit(c.s, "sc-fs")}` : suit(c.s, "sc-big")}<span class="sc-r sc-r2">${RN[c.r]}${suit(c.s, "sc-s")}</span>`; }
@@ -466,10 +466,10 @@
         const showW = G.waste.slice(draw3 ? -3 : -1), wstart = G.waste.length - showW.length;
         showW.forEach((c, k) => H2.push(card(c, "w", wstart + k, xOf(1) + k * Math.round(cw * 0.22), top, 3 + k)));
         G.f.forEach((f, i) => { if (f.length) H2.push(card(f[f.length - 1], "f:" + i, f.length - 1, xOf(3 + i), top, 3)); });
-        const ty = top + ch + gap * 2, room = Math.max(ch, H - ty - gap);
+        const ty = top + ch + gap * 2, room = Math.max(ch, H - ty - gap); let end = 0;
         G.t.forEach((t, i) => { const ups = t.filter((c) => c.up).length, downs = t.length - ups; let du = Math.round(ch * 0.13), uu = Math.round(ch * 0.27); const need = downs * du + Math.max(0, ups - 1) * uu + ch; if (need > room && ups > 1) uu = Math.max(Math.round(ch * 0.14), Math.floor((room - ch - downs * du) / (ups - 1)));
-          let y = ty; t.forEach((c, k) => { H2.push(card(c, "t:" + i, k, xOf(i), y, 10 + k)); y += c.up ? uu : du; }); });
-        table.innerHTML = H2.join(""); body.querySelector(".sol-mv").textContent = moves; body.querySelector(".sol-tm").textContent = time();
+          let y = ty; t.forEach((c, k) => { H2.push(card(c, "t:" + i, k, xOf(i), y, 10 + k)); end = Math.max(end, y + ch); y += c.up ? uu : du; }); });
+        table.innerHTML = H2.join(""); table.classList.toggle("long", end > H); body.querySelector(".sol-mv").textContent = moves; body.querySelector(".sol-tm").textContent = time();
         body.querySelector("[data-a=undo]").disabled = !past.length;
       }
       // ---- pointer: drag a card (and the cards on it) or click it ----
@@ -570,7 +570,7 @@
         if (/^[1-9]$/.test(k)) { put(+k); e.preventDefault(); } else if (k === "Backspace" || k === "Delete" || k === "0") { body.querySelector("[data-a=erase]").click(); e.preventDefault(); }
         else if (k === "n" || k === "N") { pencil = !pencil; draw(); }
         else if (k.startsWith("Arrow") && sel >= 0) { const r = rowOf(sel), c = colOf(sel); sel = k === "ArrowLeft" ? r * 9 + (c + 8) % 9 : k === "ArrowRight" ? r * 9 + (c + 1) % 9 : k === "ArrowUp" ? ((r + 8) % 9) * 9 + c : ((r + 1) % 9) * 9 + c; draw(); G.querySelector(`[data-i="${sel}"]`).focus(); e.preventDefault(); } });
-      const fit = () => { const w = body.querySelector(".sdk-wrap"); G.style.setProperty("--qs", Math.max(28, Math.floor(Math.min(w.clientWidth - 24, w.clientHeight - 16, 540) / 9)) + "px"); };
+      const fit = () => { const w = body.querySelector(".sdk-wrap"); G.style.setProperty("--qs", "24px"); G.style.setProperty("--qs", Math.max(24, Math.floor(Math.min(w.clientWidth - 24, w.clientHeight - 16, 540) / 9)) + "px"); };
       new ResizeObserver(fit).observe(body.querySelector(".sdk-wrap"));
       const cl = win.onclose; win.onclose = () => { clearInterval(tick); if (cl) cl(); };
       win.sudoku = { puzzle: () => P, grid: () => grid, put, pick: (i) => { sel = i; draw(); }, done: () => done, solutions: (g) => count(g.slice()) };
@@ -623,18 +623,18 @@
         msg.textContent = `You cleared every run in ${moves} moves!` + (nb ? " A new best time." : ""); msg.className = "sol-msg good"; table.classList.add("won"); } else if (!/bad/.test(msg.className)) { msg.textContent = ""; } msg.className = done ? "sol-msg good" : "sol-msg"; }
       function hint() { for (let f = 0; f < 10; f++) { const t = G.t[f]; for (let i = 0; i < t.length; i++) { if (!runFrom(t, i)) continue; for (let to = 0; to < 10; to++) if (to !== f && G.t[to].length && fits(t[i], G.t[to]) && (i === 0 || t[i - 1].r !== t[i].r + 1 || t[i - 1].s !== t[i].s || !t[i - 1].up)) { const el = table.querySelector(`.sc[data-p="${f}"][data-i="${i}"]`); if (el) { el.classList.add("hint"); setTimeout(() => el.classList.remove("hint"), 900); } msg.textContent = `Try the ${RNAME[t[i].r]} on the ${RNAME[G.t[to][G.t[to].length - 1].r]}.`; return; } break; } }
         msg.textContent = G.stock.length ? "No moves on the table. Deal a new row from the stock." : "No moves left. Undo, or start a new game."; }
-      function size() { const W = table.clientWidth || 900, H = table.clientHeight || 560; gap = W < 600 ? 3 : 8; cw = Math.max(32, Math.min(92, Math.floor((W - gap * 11) / 10))); ch = Math.round(cw * 1.4); ox = Math.max(0, Math.floor((W - (cw * 10 + gap * 11)) / 2)); table.style.setProperty("--cw", cw + "px"); table.style.setProperty("--ch", ch + "px"); return { W, H }; }
+      function size() { const W = table.clientWidth || 900, H = table.clientHeight || 560; gap = W < 600 ? 3 : 8; cw = Math.max(32, Math.min(92, Math.floor((W - gap * 11) / 10), Math.floor((H - gap * 5) / 3.4))); ch = Math.round(cw * 1.4); ox = Math.max(0, Math.floor((W - (cw * 10 + gap * 11)) / 2)); table.style.setProperty("--cw", cw + "px"); table.style.setProperty("--ch", ch + "px"); return { W, H }; }
       const xOf = (i) => ox + gap + i * (cw + gap);
       const face = (c) => !c.up ? `<div class="sc-back"></div>` : `<span class="sc-r">${RN[c.r]}${suit(c.s, "sc-s")}</span>${c.r > 10 ? `<b class="sc-face">${RN[c.r]}</b>${suit(c.s, "sc-fs")}` : suit(c.s, "sc-big")}`;
       function layout() {
-        const { H } = size(), top = gap, L = [];
+        const { H } = size(), top = gap, L = []; let end = 0;
         G.t.forEach((t, i) => { L.push(`<div class="sp" data-slot="${i}" style="transform:translate(${xOf(i)}px,${top}px)"></div>`); const ups = t.filter((c) => c.up).length, downs = t.length - ups; let du = Math.round(ch * 0.1), uu = Math.round(ch * 0.24); const room = H - top - gap * 3 - ch * 0.75;
           if (downs * du + Math.max(0, ups - 1) * uu + ch > room && ups > 1) uu = Math.max(Math.round(ch * 0.12), Math.floor((room - ch - downs * du) / (ups - 1)));
-          let y = top; t.forEach((c, k) => { L.push(`<div class="sc${c.up ? "" : " down"}${red(c) ? " red" : ""}" data-p="${i}" data-i="${k}" style="transform:translate(${xOf(i)}px,${y}px);z-index:${10 + k}" role="button" aria-label="${c.up ? RNAME[c.r] + " of " + SNAME[c.s] : "face down card"}">${face(c)}</div>`); y += c.up ? uu : du; }); });
-        const sy = H - Math.round(ch * 0.75) - gap, rows = Math.ceil(G.stock.length / 10);
+          let y = top; t.forEach((c, k) => { L.push(`<div class="sc${c.up ? "" : " down"}${red(c) ? " red" : ""}" data-p="${i}" data-i="${k}" style="transform:translate(${xOf(i)}px,${y}px);z-index:${10 + k}" role="button" aria-label="${c.up ? RNAME[c.r] + " of " + SNAME[c.s] : "face down card"}">${face(c)}</div>`); end = Math.max(end, y + ch); y += c.up ? uu : du; }); });
+        const sy = Math.max(H - Math.round(ch * 0.75), end + gap) - gap, rows = Math.ceil(G.stock.length / 10);
         for (let k = 0; k < rows; k++) L.push(`<div class="sc down spd-stock" data-stock="1" style="transform:translate(${ox + gap + (cw + gap) * 9 - k * 10}px,${sy}px);z-index:${5 + k}" role="button" aria-label="Deal a new row, ${rows} left"><div class="sc-back"></div></div>`);
         G.done.forEach((s, k) => L.push(`<div class="sc spd-run${s === 1 || s === 2 ? " red" : ""}" style="transform:translate(${xOf(0) + k * Math.round(cw * 0.3)}px,${sy}px);z-index:${5 + k}"><span class="sc-r">K${suit(s, "sc-s")}</span>${suit(s, "sc-big")}</div>`));
-        table.innerHTML = L.join(""); body.querySelector(".sol-mv").textContent = moves; body.querySelector(".spd-done").textContent = G.done.length; body.querySelector("[data-a=undo]").disabled = !past.length;
+        table.innerHTML = L.join(""); table.classList.toggle("long", sy + ch * 0.75 > H); body.querySelector(".sol-mv").textContent = moves; body.querySelector(".spd-done").textContent = G.done.length; body.querySelector("[data-a=undo]").disabled = !past.length;
       }
       let drag = null;
       table.addEventListener("pointerdown", (e) => { if (done) return; if (e.target.closest("[data-stock]")) return dealRow(); const el = e.target.closest(".sc[data-p]"); if (!el) return;
@@ -741,8 +741,8 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
       };
       async function saveTab() {
         const x = T(); if (x.big) { NX.toast("This file is still opening."); return false; }
-        let p = x.path; if (!p) { const n = await NX.ask(body, { title: "Save in Documents", input: true, value: x.name, ok: "Save" }); if (!n) return false; p = NX.fs.join(await NX.folder("Documents"), String(n).trim().replace(/[\\/:*?"<>|]/g, "") || x.name); }
-        try { await NX.fs.write(p, x.text); x.path = p; x.name = NX.fs.base(p); x.dirty = false; keep(); drawTabs(); paint(); NX.toast("Saved " + x.name + "."); return true; } catch (er) { NX.toast(er.message || "It couldn't be saved."); return false; }
+        let p = x.path; if (!p) { const n = await NX.ask(body, { title: "Save in Documents", input: true, value: x.name, ok: "Save" }); if (!n) return false; p = String(n).trim().replace(/[\\/:*?"<>|]/g, "") || x.name; }
+        try { if (x.path) await NX.fs.write(p, x.text); else p = (await NX.saveNew("Documents", p, x.text)).path; x.path = p; x.name = NX.fs.base(p); x.dirty = false; keep(); drawTabs(); paint(); NX.toast("Saved " + x.name + "."); return true; } catch (er) { NX.toast(er.message || "It couldn't be saved."); return false; }
       }
       function paint() { const tx = ta.value, lang = LANG(T().name); hl.innerHTML = color(tx, lang) + "\n"; const n = tx.split("\n").length; let g = ""; for (let k = 1; k <= n; k++) g += k + "\n"; gut.textContent = g; body.querySelector(".cd-lang").textContent = { html: "HTML", css: "CSS", js: "JavaScript", json: "JSON", py: "Python", md: "Markdown", txt: "Plain text" }[lang]; sync(); }
       const sync = () => { hl.scrollTop = ta.scrollTop; hl.scrollLeft = ta.scrollLeft; gut.scrollTop = ta.scrollTop; };
@@ -941,7 +941,7 @@ NX.docFiles = async (rx) => { const out = []; for (const f of ["Documents", "Des
   document.addEventListener("click", async (ev) => { const b = ev.target.closest && ev.target.closest("[data-ics]"); if (!b) return; const r = b.getBoundingClientRect();
     NX.menu(r.left, r.bottom + 4, [["Import a calendar file (.ics)", async () => { const L = await NX.docFiles(/\.ics$/i); if (!L.length) { NX.toast("Put an .ics file in Documents, Desktop or Downloads first. Google Calendar and Outlook can export one."); return; }
         NX.menu(r.left, r.bottom + 4, L.slice(0, 15).map((x) => [x.where !== "Documents" ? x.name + " (" + x.where + ")" : x.name, async () => { try { const n = NX.importIcs(await NX.fs.read(x.path)); NX.toast(n ? "Added " + n + (n === 1 ? " event." : " events.") : "Those events are already in your calendar."); const w = NX.wins.get("calendar"); if (w && w.calTest) w.calTest.go(w.calTest.sel()); } catch (er) { NX.toast(er.message || "That file couldn't be read."); } }, "calendar"])); }, "calendar"],
-      ["Export my events (.ics)", async () => { try { const p = NX.fs.join(await NX.folder("Documents"), "My calendar.ics"); await NX.fs.write(p, NX.exportIcs()); NX.toast("Saved My calendar.ics in Documents. Google Calendar and Outlook can import it."); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }, "download"]]); });
+      ["Export my events (.ics)", async () => { try { const r = await NX.saveNew("Documents", "My calendar.ics", NX.exportIcs()); NX.toast("Saved " + r.name + " in Documents. Google Calendar and Outlook can import it."); } catch (er) { NX.toast(er.message || "It couldn't be saved."); } }, "download"]]); });
 })();
 
 // ---------- the Notes desktop widget (4.8): your pinned notes from Nebulux Notes, right on the wallpaper ----------

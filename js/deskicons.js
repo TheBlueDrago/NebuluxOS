@@ -118,13 +118,13 @@ document.addEventListener("dragenter", (e) => {
     try {
       if (b && b.classList.contains("dbin")) {
         if (own && own.apps.length) offDesk(own.apps);
-        if (files.length) { const before = NX.fxTrashIds ? await NX.fxTrashIds() : null; await NX.fs.remove(files); if (before) await NX.fxNoteDelete(before); NX.toast(what + (files.length === 1 ? " is" : " are") + " in the Recycle Bin. Press Ctrl + Z to undo."); NX.filesChanged(); }
+        if (files.length) { const before = await NX.fxTrashIds(), r = await NX.fs.remove(files); await NX.fxNoteDelete(before); NX.toast(NX.fxBinned(r, what, files.length)); NX.filesChanged(); }
         return;
       }
       if (b && b.dataset.app) { const w = opener(b, files); if (w) w[1](); return; }
       let drv = []; try { drv = await NX.fs.drives(); } catch (e) { /* none */ }
       const usb = (p) => { const d = drv.find((q) => q.mount && (p === q.mount || p.startsWith(q.mount + NX.fs.sep))); return d ? d.mount : ""; };
-      const send = async (L, to) => { const mv = o.shift ? true : o.ctrl ? false : usb(L[0]) === usb(to), r = await NX.fs.copy(L, to, mv); if (mv) NX.fxUndo = { moves: r.paths.map((p2, i) => [p2, NX.fs.parent((r.from || L)[i])]) }; NX.toast((mv ? "Moved " : "Copied ") + (L.length === 1 ? NX.fs.base(L[0]) : L.length + " items") + " to " + (to === desk ? "the desktop" : NX.fs.base(to)) + (mv ? ". Press Ctrl + Z to undo." : ".")); return r; };
+      const send = async (L, to) => { const mv = o.shift ? true : o.ctrl ? false : usb(L[0]) === usb(to), r = await NX.fs.copy(L, to, mv); if (mv) NX.fxMoved(r, L); NX.toast(NX.fxSaid(r, L, to === desk ? "the desktop" : NX.fs.base(to), mv)); return r; };
       if (b) { await send(files.filter((p) => p !== b.dataset.path), b.dataset.path); NX.filesChanged(); return; }
       if (own) {
         if (o.ctrl && own.files.length) { const r = await NX.fs.copy(own.files, desk, false); NX.deskPut(r.paths.map((p) => NX.fs.base(p)), x, y); NX.filesChanged(); return; } // Ctrl: a copy, where you let go

@@ -156,7 +156,7 @@
       }
       async function trash(L) {
         if (L.length > 1 && !(await NX.ask(body, { title: "Delete " + L.length + " pictures?", text: "They go to the Recycle Bin.", ok: "Delete", danger: true }))) return false;
-        try { const before = NX.fxTrashIds ? await NX.fxTrashIds() : null; await NX.fs.remove(L.map((x) => x.path)); if (before && NX.fxNoteDelete) await NX.fxNoteDelete(before); NX.filesChanged(); NX.toast(L.length > 1 ? L.length + " pictures are in the Recycle Bin." : L[0].name + " is in the Recycle Bin."); return true; } catch (er) { NX.toast(er.message); return false; }
+        try { const before = NX.fxTrashIds ? await NX.fxTrashIds() : null; const r = await NX.fs.remove(L.map((x) => x.path)); if (before && NX.fxNoteDelete) await NX.fxNoteDelete(before); NX.filesChanged(); NX.toast(r && r.gone ? NX.fxBinned(r, L.length > 1 ? L.length + " pictures" : L[0].name, L.length) : L.length > 1 ? L.length + " pictures are in the Recycle Bin." : L[0].name + " is in the Recycle Bin."); return true; } catch (er) { NX.toast(er.message); return false; }
       }
       async function newAlbum(paths) { const n = await NX.ask(body, { title: "New album", input: true, value: "My album", ok: "Make it" }); if (!n) return null; const a = { id: "a" + Date.now().toString(36), name: String(n).trim() || "My album", paths }; setALB([...ALB(), a]); sideDraw(); return a; }
       function albumPick(L, x, y) {

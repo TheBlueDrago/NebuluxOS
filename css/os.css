@@ -90,7 +90,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 #snaphint.show{opacity:1}#snaphint.left{right:50%}#snaphint.right{left:50%}
 
 /* windows */
-.win{position:absolute;display:flex;flex-direction:column;background:var(--bg);backdrop-filter:blur(30px) saturate(1.4);-webkit-backdrop-filter:blur(30px) saturate(1.4);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;transition:transform .14s ease,opacity .14s ease;min-width:0}
+.win{position:absolute;container-type:inline-size;display:flex;flex-direction:column;background:var(--bg);backdrop-filter:blur(30px) saturate(1.4);-webkit-backdrop-filter:blur(30px) saturate(1.4);border-radius:10px;box-shadow:var(--shadow);overflow:hidden;transition:transform .14s ease,opacity .14s ease;min-width:0}
 .win.opening{transform:scale(.94);opacity:0}.win.closing{transform:scale(.94);opacity:0;pointer-events:none}
 .win.minimized{transform:translateY(60px) scale(.6);opacity:0;pointer-events:none;visibility:hidden;transition:transform .14s ease,opacity .14s ease,visibility 0s .26s} /* really gone once it's in the taskbar: no clicks, no keyboard, nothing drawn */
 .win.maxed{border-radius:0}.win.dragging{transition:none;opacity:.96}
@@ -178,7 +178,7 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .s-me{display:flex;align-items:center;gap:12px;padding:10px 6px 16px;cursor:pointer}.s-me .av{width:56px;height:56px;font-size:24px}
 .s-me b{display:block;font-size:15px;font-weight:600}.s-me small{color:var(--sub);font-size:12.5px}
 .s-search{display:flex;align-items:center;gap:8px;background:var(--card2);border:1px solid var(--line);border-bottom:2px solid var(--line);border-radius:6px;padding:0 10px;margin-bottom:10px;color:var(--sub)}
-.s-search input{border:0;background:none;flex:1;padding:8px 0}.s-search:focus-within{border-bottom-color:var(--accent)}
+.s-search input{border:0;background:none;flex:1;min-width:0;padding:8px 0}.s-search:focus-within{border-bottom-color:var(--accent)}
 .s-nav{display:flex;align-items:center;gap:14px;width:100%;padding:9px 12px;border-radius:6px;font-size:14px;text-align:left;position:relative;margin-bottom:2px}
 .s-nav:hover{background:var(--hover)}.s-nav.on{background:var(--card2)}
 .s-nav.on::before{content:"";position:absolute;left:0;top:10px;bottom:10px;width:3px;border-radius:3px;background:var(--accent)}
@@ -257,10 +257,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 /* Notepad */
 /* Calculator */
 .calc{display:flex;flex-direction:column;padding:8px;gap:8px;background:var(--bg2)}
-.c-disp{flex:1;min-height:110px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;padding:8px 10px;overflow:hidden}
+.c-disp{flex:1;min-height:88px;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-end;padding:8px 10px;overflow:hidden}
 .c-expr{color:var(--sub);font-size:14px;min-height:20px}.c-val{font-size:44px;font-weight:600;word-break:break-all;text-align:right;line-height:1.1}
-.c-keys{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
-.c-k{height:48px;border-radius:6px;background:var(--card);border:1px solid var(--line);font-size:16px}.c-k:hover{background:var(--hover)}
+.c-keys{display:grid;grid-template-columns:repeat(4,1fr);grid-auto-rows:minmax(30px,48px);gap:4px;min-height:200px}
+.c-k{min-height:0;border-radius:6px;background:var(--card);border:1px solid var(--line);font-size:16px}.c-k:hover{background:var(--hover)}
 .c-k.num{background:var(--card2);font-weight:600}.c-k.eq{background:var(--accent);color:#fff;border-color:transparent}
 /* Paint */
 .paint{display:flex;flex-direction:column;background:var(--bg2)}
@@ -285,10 +285,10 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 /* small screens: windows fill the screen, menus fit */
 @media (max-width:700px){
   .sm-grid{grid-template-columns:repeat(4,1fr)}.sm-rec{grid-template-columns:1fr}.sm-foot{padding:0 16px}.sm-search{margin:16px 14px 6px}.sm-body{padding:4px 14px 10px}
-  .s-side{width:180px}.s-main{padding:8px 16px 24px}.s-me .av{width:40px;height:40px;font-size:18px}
   .tb-center{max-width:calc(100% - 150px)}#tb-date{display:none}#icons{grid-auto-columns:76px}
 }
-@media (max-width:520px){.settings{flex-direction:column}.s-side{width:auto;padding:6px 10px 0;overflow:visible}.s-me{display:none}.s-side nav{display:flex;gap:4px;overflow-x:auto;padding-bottom:6px}.s-side .s-nav{width:auto;flex:none;white-space:nowrap}.s-side .s-nav.on::before{display:none}.st-side{width:58px}.st-main{padding:12px 14px 24px}.st-dh{flex-direction:column;align-items:flex-start}.lk-users{display:none}}
+@media (max-width:520px){.st-side{width:58px}.st-main{padding:12px 14px 24px}.st-dh{flex-direction:column;align-items:flex-start}.lk-users{display:none}}
+@container (max-width:520px){.st-side{width:58px}.st-main{padding:12px 14px 24px}.st-dh{flex-direction:column;align-items:flex-start}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 /* thin scroll bars that match the theme */
 *::-webkit-scrollbar{width:10px;height:10px}*::-webkit-scrollbar-button{display:none}*::-webkit-scrollbar-corner{background:transparent}*::-webkit-scrollbar-thumb{background:color-mix(in srgb,var(--txt) 24%,transparent);border-radius:10px;border:3px solid transparent;background-clip:padding-box;min-height:34px;min-width:34px}*:hover::-webkit-scrollbar-thumb{background-color:color-mix(in srgb,var(--txt) 34%,transparent)}*::-webkit-scrollbar-thumb:hover{border-width:2px;background-color:color-mix(in srgb,var(--txt) 52%,transparent)}*::-webkit-scrollbar-thumb:active{border-width:2px;background-color:color-mix(in srgb,var(--txt) 68%,transparent)}*::-webkit-scrollbar-track{background:transparent}
@@ -371,6 +371,8 @@ button:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);ou
 .nx-ask{position:absolute;inset:0;display:grid;place-items:center;background:#0006;z-index:30;padding:16px}
 .nx-ask-card{width:min(380px,100%);background:var(--bg2);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:10px}
 .nx-ask-card b{font-size:16px;font-weight:600}.nx-ask-card p{margin:0;color:var(--sub);font-size:13.5px}.nx-ask-card .s-msg{min-height:0}
+.nx-ask-card.b4{width:min(440px,100%)}@media (max-width:480px){.nx-ask-card.b4>div{display:grid;grid-template-columns:1fr 1fr}}
+.nx-ask-rows{list-style:none;margin:0;padding:0;display:grid;gap:6px}.nx-ask-rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;align-items:center;padding:9px 12px;border:1px solid var(--line);border-radius:8px;background:var(--card)}.nx-ask-rows span{font-size:13.5px;grid-column:1;overflow-wrap:anywhere}.nx-ask-rows small{font-size:12.5px;color:var(--sub);grid-column:1}.nx-ask-rows em{grid-column:2;grid-row:1/3;font-style:normal;font-size:12px;font-weight:600;padding:3px 9px;border-radius:99px;background:var(--card2);color:var(--txt)}
 .nx-ask-card input{background:var(--card2);border:1px solid var(--line);border-bottom:2px solid var(--accent);border-radius:6px;padding:8px 10px;color:var(--txt);font-size:14px;outline:0}
 .nx-ask-card div{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:6px}.nx-ask-card div .btn{white-space:nowrap}
 
@@ -738,6 +740,7 @@ button.s-row.s-link{width:100%;text-align:left;cursor:pointer}button.s-row.s-lin
 .gs-new b{font-size:14px}.gs-new p{margin:4px 0 0;color:var(--sub);font-size:13px;line-height:1.45}
 .gs-foot{display:flex;justify-content:space-between;margin-top:auto;padding-top:20px}
 @media (max-width:640px){.gs{grid-template-columns:1fr;grid-template-rows:auto 1fr}.gs-nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}.gs-nav button{white-space:nowrap}}
+@container (max-width:640px){.gs{grid-template-columns:1fr;grid-template-rows:auto 1fr}.gs-nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:8px}.gs-nav button{white-space:nowrap}}
 
 .s-hidf{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .s-hidf[hidden]{display:none}
@@ -965,6 +968,7 @@ html.cf-invert body{filter:invert(1) hue-rotate(180deg)}
 .wa-days i{position:relative;height:6px;border-radius:3px;background:var(--hover)}.wa-days u{position:absolute;top:0;bottom:0;border-radius:3px;background:linear-gradient(90deg,#38bdf8,#fbbf24)}
 .wa-credit{color:var(--sub);font-size:11px;margin-top:16px}
 @media (max-width:560px){.wa-now dl{margin:0}.wa-days>div{grid-template-columns:1fr 30px 34px 34px 34px}.wa-days i{display:none}}
+@container (max-width:560px){.wa-now dl{margin:0}.wa-days>div{grid-template-columns:1fr 30px 34px 34px 34px}.wa-days i{display:none}}
 
 /* ---------- 3.3: Keyboard shortcuts (Nebulux + /) ---------- */
 #nx-keys{position:fixed;inset:0;z-index:6000;display:grid;place-items:center;background:#05030ccc;padding:16px}
@@ -1034,6 +1038,7 @@ kbd{display:inline-block;min-width:24px;padding:3px 8px;border-radius:6px;backgr
 .ph-looks{grid-column:1/-1;display:flex;gap:6px;flex-wrap:wrap}.ph-looks button{padding:6px 12px;border-radius:16px;font-size:12.5px;background:var(--card2);border:1px solid var(--line)}.ph-looks button.on{background:var(--accent);color:#fff;border-color:transparent}
 .ph-edacts{grid-column:1/-1;display:flex;gap:8px;align-items:center}
 @media (max-width:560px){.ph-ed{grid-template-columns:1fr}}
+@container (max-width:560px){.ph-ed{grid-template-columns:1fr}}
 
 /* Notepad: tabs */
 
