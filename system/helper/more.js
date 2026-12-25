@@ -526,33 +526,41 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     }
     return out;
   }
-  api["GET /drives"] = async () => ({ drives: await drives() });
+  // 5.1: one thing at a time with each drive. While one was being named, the desktop saw it without a folder and opened it at that very moment,
+  // so it couldn't be named (1 of 14 starts of the .iso). And while it's formatted it has no file system for a moment: it's still plugged in,
+  // and doesn't count as a new drive afterwards.
+  const turns = new Map(), held = new Map();
+  const alone = (dev, f) => { const p = (turns.get(dev) || Promise.resolve()).then(f), end = p.catch(() => {}).then(() => { if (turns.get(dev) === end) turns.delete(dev); }); turns.set(dev, end); return p; };
+  const work = (dev, f) => alone(dev, async () => { const d = await findDrive(dev); held.set(dev, d); try { return await f(d); } finally { held.delete(dev); } });
+  const plugged = async () => { const L = await drives(); for (const [dev, d] of held) if (!L.some((x) => x.dev === dev)) L.push({ dev, label: d.label, size: d.size, fs: d.fs, mount: null }); return L; };
+  api["GET /drives"] = async () => ({ drives: await plugged() });
   if (!FAKE) setTimeout(() => drives().catch(() => {}), 3000);
   const findDrive = async (dev) => { const d = (await drives()).find((x) => x.dev === dev); if (!d) throw new Error("That drive isn't plugged in any more."); return d; };
-  api["POST /drives/mount"] = async (b) => {
-    const d = await findDrive(b.dev); if (d.mount) return { mount: d.mount };
+  api["POST /drives/mount"] = (b) => alone(String(b.dev), () => openDrive(String(b.dev)));
+  const openDrive = async (dev) => {
+    const d = await findDrive(dev); if (d.mount) return { mount: d.mount };
     if (FAKE) { fakeDrive.mounted = path.join(MEDIA, "MY USB"); return { mount: fakeDrive.mounted }; }
     const r = await run("udisksctl", ["mount", "-b", d.dev, "--no-user-interaction"], 20000);
     const m = / at (.+?)\.?\s*$/m.exec(r.out); if (!r.ok || !m) throw new Error("The drive couldn't be opened. " + (r.err.split("\n")[0] || ""));
     { const rm = real(m[1]); if (rm) driveRoots.add(rm); }
     return { mount: m[1] };
   };
-  api["POST /drives/eject"] = async (b) => {
-    const d = await findDrive(b.dev);
+  api["POST /drives/eject"] = (b) => work(String(b.dev), async (d) => {
     if (await copying(d.mount)) throw new Error("Wait for the copy to finish before you eject the drive."); // 4.8.4: ejecting mid-copy left broken files
     if (FAKE) { fakeDrive.plugged = false; return { ok: true }; }
     if (d.mount) { await calm(d.mount); const u = await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000); if (!u.ok) throw new Error(u.lost ? "The drive is still busy. Wait a moment, and try again." : "A file on the drive is still open. Close it and try again."); }
     const pk = await run("lsblk", ["-n", "-o", "PKNAME", d.dev], 4000); const disk = pk.out.trim() ? "/dev/" + pk.out.trim().split("\n")[0] : d.dev;
     await run("udisksctl", ["power-off", "-b", disk, "--no-user-interaction"], 15000);
     return { ok: true };
-  };
+  });
 
   // 4.10.0: Format a USB drive or memory card (File Explorer > Format). The root script checks again that it is a
   // removable drive, not the one Nebulux OS started from and not one the system is using.
   api["POST /drives/format"] = async (b) => {
     const fsys = ["fat32", "exfat", "ntfs"].includes(b.fs) ? b.fs : null; if (!fsys) throw new Error("Pick FAT32, exFAT or NTFS.");
     const name = String(b.name || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trim().slice(0, fsys === "fat32" ? 11 : fsys === "exfat" ? 11 : 32) || "USB Drive";
-    const d = await findDrive(b.dev); if (await copying(d.mount)) throw new Error("Wait for the copy to finish before you format a drive.");
+    return work(String(b.dev), async (d) => {
+    if (await copying(d.mount)) throw new Error("Wait for the copy to finish before you format a drive.");
     if (FAKE) {
       if (fakeDrive.mounted) for (const f of fs.readdirSync(fakeDrive.mounted)) fs.rmSync(path.join(fakeDrive.mounted, f), { recursive: true, force: true });
       const dir = path.join(MEDIA, name); if (fakeDrive.mounted && fakeDrive.mounted !== dir) { try { fs.renameSync(fakeDrive.mounted, dir); } catch (e) { fs.mkdirSync(dir, { recursive: true }); } }
@@ -566,9 +574,10 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     // the system looks at the stick again after formatting, so opening it can fail for a few seconds: try again for a while
     // (5.1: it may have looked while the drive was still being formatted, and then it never looks again. The tool on a USB made with an
     // older Nebulux OS doesn't tell it to, but giving the drive the same name once more does)
-    let mount = null; for (let k = 0; k < 10 && !mount; k++) { if (k) await new Promise((ok) => setTimeout(ok, 800)); if (k === 2 || k === 6) await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", "--label", d.dev, name], 60000); try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* not ready yet */ } }
+    let mount = null; for (let k = 0; k < 10 && !mount; k++) { if (k) await new Promise((ok) => setTimeout(ok, 800)); if (k === 2 || k === 6) await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", "--label", d.dev, name], 60000); try { mount = (await openDrive(d.dev)).mount; } catch (e) { /* not ready yet */ } }
     const now = (await drives().catch(() => [])).find((x) => x.dev === d.dev) || {}; // (it's formatted, also when nobody answers now)
     return { ok: true, label: now.label || name, mount };
+    });
   };
   // the boot test plugs in a second stick named FORMATME: format it as exFAT, then check the new name and that it opens
   api["POST /drives/format-selftest"] = async () => {
@@ -583,8 +592,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   };
 
   // 4.10.0: Rename a USB drive (File Explorer and Disk Management). Nothing on it is erased.
-  api["POST /drives/rename"] = async (b) => {
-    const d = await findDrive(b.dev);
+  api["POST /drives/rename"] = (b) => work(String(b.dev), async (d) => {
     const max = d.fs === "vfat" ? 11 : d.fs === "exfat" ? 11 : /^ext/.test(d.fs) ? 16 : 32;
     const name = String(b.name || "").replace(/[^A-Za-z0-9 _-]/g, "").replace(/\s+/g, " ").trim().slice(0, max); if (!name) throw new Error("Type a name, with letters and numbers.");
     if (await copying(d.mount)) throw new Error("Wait for the copy to finish before you rename a drive.");
@@ -595,11 +603,11 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     }
     const was = d.mount; if (was) await calm(was); if (was) await run("udisksctl", ["unmount", "-b", d.dev, "--no-user-interaction"], 20000);
     const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-format", "--label", d.dev, name], 60000);
-    if (!r.ok) { if (was) await api["POST /drives/mount"]({ dev: d.dev }).catch(() => {}); throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be renamed."); }
-    let mount = null; if (was) for (let k = 0; k < 10 && !mount; k++) { if (k) await new Promise((ok) => setTimeout(ok, 800)); try { mount = (await api["POST /drives/mount"]({ dev: d.dev })).mount; } catch (e) { /* not ready yet */ } }
+    if (!r.ok) { if (was) await openDrive(d.dev).catch(() => {}); throw new Error((r.err || "").trim().split("\n").pop() || "The drive couldn't be renamed."); }
+    let mount = null; if (was) for (let k = 0; k < 10 && !mount; k++) { if (k) await new Promise((ok) => setTimeout(ok, 800)); try { mount = (await openDrive(d.dev)).mount; } catch (e) { /* not ready yet */ } }
     const now = (await drives().catch(() => [])).find((x) => x.dev === d.dev) || {};
     return { ok: true, label: now.label || name, mount };
-  };
+  });
 
   // 4.10.0: Disk Management. Every disk and its parts; only USB drives can be changed (the computer's own disk is look-only).
   const fakeDisks = () => [
@@ -618,7 +626,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     const r = await run("lsblk", ["-J", "-b", "-o", "NAME,PATH,TYPE,SIZE,FSTYPE,LABEL,MOUNTPOINT,RM,HOTPLUG,TRAN,MODEL,PARTTYPENAME,FSUSED,PKNAME"], 12000); if (r.lost) throw new Error(LATE);
     let j; try { j = JSON.parse(r.out); } catch (e) { return { disks: [] }; }
     const live = await livePart();
-    const usb = new Set((await drives()).map((x) => x.dev));
+    const usb = new Set((await plugged()).map((x) => x.dev));
     const disks = [];
     for (const d of j.blockdevices || []) {
       if (d.type !== "disk" || /^(loop|zram|sr|ram)/.test(d.name) || !(+d.size > 0)) continue;

@@ -42,14 +42,16 @@ if lsblk -nro MOUNTPOINT "$DISK" 2>/dev/null | grep -Eq '^(/|/boot.*|/home.*|/us
 if [ "$MODE" = label ]; then
   [ -n "$LABEL" ] || no 2 "Type a name."
   T=$(lsblk -dno FSTYPE "$DEV" 2>/dev/null | tr -d ' '); [ -n "$T" ] || T=$(blkid -p -o value -s TYPE "$DEV" 2>/dev/null)
-  if findmnt -rno TARGET --source "$DEV" >/dev/null 2>&1; then umount "$DEV" 2>/dev/null || no 5 "A file on the drive is still open. Close it and try again."; fi
-  case "$T" in
+  off() { if findmnt -rno TARGET --source "$DEV" >/dev/null 2>&1; then umount "$DEV" 2>/dev/null || no 5 "A file on the drive is still open. Close it and try again."; fi; }
+  name() { case "$T" in
     vfat) fatlabel "$DEV" "$(printf '%s' "$LABEL" | tr '[:lower:]' '[:upper:]' | cut -c1-11)" >/dev/null 2>&1 ;;
     exfat) exfatlabel "$DEV" "$(printf '%s' "$LABEL" | cut -c1-11)" >/dev/null 2>&1 ;;
     ntfs|ntfs3) ntfslabel "$DEV" "$(printf '%s' "$LABEL" | cut -c1-32)" >/dev/null 2>&1 ;;
     ext2|ext3|ext4) e2label "$DEV" "$(printf '%s' "$LABEL" | cut -c1-16)" >/dev/null 2>&1 ;;
     *) no 2 "This kind of drive can't be renamed here." ;;
-  esac || no 6 "The drive couldn't be renamed."
+  esac; }
+  # (5.1: once more when something else opened the drive at that very moment)
+  off; name || { udevadm settle -t 5 >/dev/null 2>&1 || true; sleep 1; off; name; } || no 6 "The drive couldn't be renamed."
   udevadm trigger --action=change "$DEV" >/dev/null 2>&1; udevadm settle -t 10 >/dev/null 2>&1 || true
   echo ok; exit 0
 fi

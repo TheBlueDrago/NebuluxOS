@@ -4,12 +4,13 @@
 const fs = require("fs"), path = require("path"), d = path.join(__dirname, "../system/helper"), out = new Map();
 // tools that take a command as their first word: tool -> which of the words can be one
 const CMDS = { xdotool: 9, nmcli: 9, bluetoothctl: 1, pactl: 1, udisksctl: 1, timedatectl: 1, flatpak: 1, powerprofilesctl: 1, systemctl: 1, busctl: 1, gdbus: 1, rfkill: 1, xkbset: 0 };
-const text = (s, i) => { // the array that starts at i: its strings, and where it ends
-  const L = []; let n = 0; for (; i < s.length; i++) { const c = s[i]; if (c === "[" || c === "(" || c === "{") n++; else if (c === "]" || c === ")" || c === "}") { if (!--n) return L; } else if (c === '"' || c === "'" || c === "`") { let j = i + 1, t = ""; while (j < s.length && s[j] !== c) { if (s[j] === "\\") { t += s[j + 1]; j += 2; } else t += s[j++]; } L.push(t); i = j; } else if (c === "/" && s[i + 1] === "*") i = s.indexOf("*/", i) + 1; } return L; };
+const text = (s, i, names = {}) => { // the array that starts at i: its strings, and where it ends (names: what the file's constants stand for)
+  const L = []; let n = 0; for (; i < s.length; i++) { const c = s[i]; if (c === "[" || c === "(" || c === "{") n++; else if (c === "]" || c === ")" || c === "}") { if (!--n) return L; } else if (c === '"' || c === "'" || c === "`") { let j = i + 1, t = ""; while (j < s.length && s[j] !== c) { if (s[j] === "\\") { t += s[j + 1]; j += 2; } else t += s[j++]; } L.push(t); i = j; } else if (c === "/" && s[i + 1] === "*") i = s.indexOf("*/", i) + 1; else if (/[A-Za-z_$.]/.test(c)) { const w = /^[\w$.]+/.exec(s.slice(i, i + 80))[0]; if (names[w]) L.push(names[w]); i += w.length - 1; } } return L; };
 for (const f of fs.readdirSync(d).filter((x) => x.endsWith(".js"))) {
-  const s = fs.readFileSync(path.join(d, f), "utf8"), r = /\b(?:run|spawn|execFile|execFileSync|spawnSync)\(\s*(?:"([^"]+)"|[^,"[\]]{1,80}"([a-z][\w-]*)")\s*,\s*\[/g; let m;
+  const s = fs.readFileSync(path.join(d, f), "utf8"), names = {}; for (const c of s.matchAll(/\b([A-Z][A-Z_]*) = "(\/[\w./-]+)"/g)) names[c[1]] = c[2];
+  const r = /\b(?:run|spawn|execFile|execFileSync|spawnSync)\(\s*(?:"([^"]+)"|[^,"[\]]{1,80}"([a-z][\w-]*)")\s*,\s*\[/g; let m;
   while ((m = r.exec(s))) {
-    let tool = m[1] || m[2], L = text(s, r.lastIndex - 1); const at = f + ":" + s.slice(0, m.index).split("\n").length;
+    let tool = m[1] || m[2], L = text(s, r.lastIndex - 1, names); const at = f + ":" + s.slice(0, m.index).split("\n").length;
     for (let k = 0; k < 4 && /^(env|sudo|nice|ionice|timeout|setsid|stdbuf)$/.test(tool); k++) { const i = L.findIndex((x) => /^\/?[a-z][\w./-]*$/.test(x)); for (const o of L.slice(0, i < 0 ? L.length : i)) if (/^-{1,2}[a-zA-Z]/.test(o)) add(tool, o, at); if (i < 0) { L = []; break; } tool = L[i]; L = L.slice(i + 1); }
     add(tool, "", at); let c = 0; for (const o of L) { if (/^-{1,2}[a-zA-Z][\w-]*/.test(o)) add(tool, /^-{1,2}[a-zA-Z][\w-]*/.exec(o)[0], at); else if (c < (CMDS[tool] || 0) && /^[a-z][a-z_-]+$/.test(o)) { add(tool, o, at); c++; } }
   }
