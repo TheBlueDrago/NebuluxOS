@@ -262,5 +262,5 @@
     b.onclick = () => NX.readAloud(page, b); bar.appendChild(b);
     const was = win.onclose; win.onclose = () => { if (window.speechSynthesis && b.classList.contains("on")) speechSynthesis.cancel(); if (was) was(); };
   };
-  document.addEventListener("nx:winopen", (e) => setTimeout(() => { const w = NX.wins.get(e.detail); if (!w) return; if (e.detail === "write") add(w, ".wr-tools", ".wr-page"); if (e.detail === "notebook") add(w, ".nb-bar", ".nb-page"); }, 0));
+  document.addEventListener("nx:winopen", (e) => setTimeout(() => { const w = NX.wins.get(e.detail); if (!w) return; if (w.base === "write") add(w, ".wr-tools", ".wr-page"); if (e.detail === "notebook") add(w, ".nb-bar", ".nb-page"); }, 0));
 })();

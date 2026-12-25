@@ -9,7 +9,7 @@
   const here = () => innerWidth + "x" + innerHeight; // (on a screen of another size, or at another scale, they're put where they fit)
   const windows = () => [...NX.wins.values()].filter((w) => !w.el.classList.contains("closing")).sort((a, b) => (+a.el.style.zIndex) - (+b.el.style.zIndex)).slice(-12).map((w) => {
     const id = w.base || w.id, o = Object.assign({}, w.shows ? w.shows() : w.gave), keep = {}; for (const k of SHOWS[id] || []) if (typeof o[k] === "string" && o[k].length < 600) keep[k] = o[k];
-    return { id, x: w.x, y: w.y, w: w.w, h: w.h, max: !!w.max, min: !!w.min, snap: w.snap || "", on: here(), o: keep };
+    return { id, ...(w.id !== id ? { as: w.id } : {}), x: w.x, y: w.y, w: w.w, h: w.h, max: !!w.max, min: !!w.min, snap: w.snap || "", on: here(), o: keep };
   });
   const save = () => { if (!on || !NX.me || !live()) return; const L = windows(), s = JSON.stringify(L); if (s !== last) { last = s; NX.setData(KEY, L); } }, soon = () => { clearTimeout(t); t = setTimeout(save, 700); };
   setInterval(save, 10000); addEventListener("pointerup", soon, true); addEventListener("keyup", soon, true); // (moved, resized, minimized, another folder or page)
@@ -19,11 +19,12 @@
   // signing out, restarting and shutting down: nothing to pick up
   const all0 = NX.closeAll; NX.closeAll = (...a) => { const me = NX.me; const r = all0(...a); clearTimeout(t); last = ""; if (me && NX.me && live()) NX.setData(KEY, []); return r; };
 
-  const bring = (L) => L.forEach((x, i) => setTimeout(() => {
-    if (!NX.me || !NX.apps[x.id]) return; const again = NX.wins.has(x.id) && NX.openNew && x.id !== "settings", w = again ? NX.openNew(x.id, x.o || {}) : NX.open(x.id, x.o || {}); if (!w || !w.el) return;
+  // (5.2: a document's window comes back as the same one, "write-2", because its document is kept under that name)
+  const bring = (L) => { NX.bringing = true; setTimeout(() => { NX.bringing = false; }, L.length * 180 + 300); L.forEach((x, i) => setTimeout(() => {
+    if (!NX.me || !NX.apps[x.id]) return; const docs = NX.apps[x.id].docs, as = x.as || x.id, again = NX.wins.has(x.id) && NX.openNew && x.id !== "settings", w = docs ? NX.wins.get(as) || NX.openNew(x.id, x.o || {}, as) : again ? NX.openNew(x.id, x.o || {}) : NX.open(x.id, x.o || {}); if (!w || !w.el) return;
     if (x.max !== !!w.max) NX.toggleMax(w.id); if (!x.max && innerWidth > 700) { w.x = x.x; w.y = x.y; w.w = x.w; w.h = x.h; w.snap = null; NX.putBack && NX.putBack(w, x.snap, x.on !== here()); }
     if (x.min) NX.minimize(w.id);
-  }, i * 180));
+  }, i * 180)); };
   const names = (L) => { const N = [...new Set(L.map((x) => NX.apps[x.id].name))]; return N.length > 3 ? N.slice(0, 3).join(", ") + " and " + (N.length - 3) + " more" : N.length > 1 ? N.slice(0, -1).join(", ") + " and " + N[N.length - 1] : N[0]; };
   document.addEventListener("nx:signin", (e) => {
     if (e.detail && e.detail.back) return; const crashed = NX.native ? window.NX_NATIVE.crashed : null; if (NX.native) window.NX_NATIVE.crashed = null; const said = crashed && crashed.why === "stuck" ? "Nebulux OS wasn't answering and started again." : "Nebulux OS had a problem and started again.";

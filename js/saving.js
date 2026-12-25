@@ -50,7 +50,8 @@
 
   // before the computer turns off (or restarts): things that would be gone are named first. Answers true to go on.
   const DOCS = [["notebook", "notes"], ["sticky-notes", "sticky notes"], ["contacts", "contacts"], ["events", "calendar events"], ["todos", "reminders"], ["journal", "journal"], ["write-doc", "document in Nebulux Write"], ["sheet-doc", "sheet in Nebulux Sheets"], ["slides-doc", "slides"]];
-  const filled = (k) => { const v = NX.data(k, null); if (v == null) return false; if (Array.isArray(v)) return v.length > 0; if (k === "notebook") return (v.notes || []).some((n) => String(n.html || "").replace(/<[^>]+>|&nbsp;|\s/g, "")); if (k === "write-doc") return !!String(v.html || "").replace(/<[^>]+>|&nbsp;|\s/g, ""); return Object.keys(v).length > 0 && JSON.stringify(v).length > 60; };
+  const filled = (k) => some(k, k) || (/^(write|sheet|slides)-doc$/.test(k) && [2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].some((n) => some(k + "-" + n, k))); // (every window's document)
+  const some = (key, k) => { const v = NX.data(key, null); if (v == null || v.none) return false; if (Array.isArray(v)) return v.length > 0; if (k === "notebook") return (v.notes || []).some((n) => String(n.html || "").replace(/<[^>]+>|&nbsp;|\s/g, "")); if (k === "write-doc") return !!String(v.html || "").replace(/<[^>]+>|&nbsp;|\s/g, ""); return Object.keys(v).length > 0 && JSON.stringify(v).length > 60; };
   NX.loseAll = async (kind) => {
     const s = await NX.savingInfo(); if (s.state === "on" || s.state === "restart") return true; let l; try { l = await NX.api("GET", "/saving/lose"); } catch (e) { return true; }
     const n = (x, a, b) => x + " " + (x === 1 ? a : b), list = (L) => (L.length > 1 ? L.slice(0, -1).join(", ") + " and " + L[L.length - 1] : L[0]), docs = NX.me && !NX.me.guest ? DOCS.filter(([k]) => filled(k)).map((x) => x[1]) : [];

@@ -191,7 +191,7 @@
 // quote, -- a long dash). Only where you write: text boxes with more than one line, documents, notes and mail. Never in
 // Terminal, Nebulux Code, Sheets or a box that asks not to (autocapitalize="off"). Ctrl + Z takes a change back. ----------
 (function () {
-  const SKIP = "[data-norepl],[autocapitalize=off],[autocapitalize=none],.win[data-app=terminal],.win[data-app=code],.win[data-app=sheets]";
+  const SKIP = "[data-norepl],[autocapitalize=off],[autocapitalize=none],.win[data-app|=terminal],.win[data-app=code],.win[data-app|=sheets]";
   const ABBR = /(^|[\s(])(e\.g|i\.e|etc|vs|mr|mrs|ms|dr|st|no|approx|fig|cf)\.\s+$/i; // a sentence hasn't ended after these
   const kindOf = (t) => !t || !t.closest || t.closest(SKIP) ? "" : t.tagName === "TEXTAREA" ? "ta" : t.isContentEditable ? "ce" : "";
   // the text just before the cursor (in a document, from the start of its paragraph), or null when text is selected

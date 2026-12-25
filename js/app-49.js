@@ -486,7 +486,7 @@
     b.onclick = () => { const sel = window.getSelection(), s = String(sel || ""), text = (s && page.contains(sel.anchorNode) ? s : page.innerText || "").trim().slice(0, 5000); if (!text) { NX.toast("There's nothing to translate yet."); return; } NX.quick49({ kind: "translate", text }); };
     bar.appendChild(b);
   };
-  document.addEventListener("nx:winopen", (e) => setTimeout(() => { const w = NX.wins.get(e.detail); if (!w) return; if (e.detail === "write") add(w, ".wr-tools", ".wr-page"); if (e.detail === "notebook") add(w, ".nb-bar", ".nb-page"); }, 10));
+  document.addEventListener("nx:winopen", (e) => setTimeout(() => { const w = NX.wins.get(e.detail); if (!w) return; if (w.base === "write") add(w, ".wr-tools", ".wr-page"); if (e.detail === "notebook") add(w, ".nb-bar", ".nb-page"); }, 10));
 })();
 
 // ---------- Nebulux Today: what's happening, from Wikipedia's free daily feed (news, most read, on this day, picture of the day) ----------
