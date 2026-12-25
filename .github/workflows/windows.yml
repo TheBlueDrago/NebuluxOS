@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: ["apps", "files", "apps62", "apps62,390,844,light", "apps61", "apps61,390,844,light", "apps60", "apps60,390,844,light", "apps59 legal auth panels", "apps49 apps50", "apps51 apps52 apps53", "apps54 apps55", "apps56 apps57 apps58", "e2e allwins winapps", "allapps sheets term", "saving again timeback appuse oobe-google loads,12 line"]
+        part: ["apps", "files", "apps62", "apps62,390,844,light", "apps61", "apps61,390,844,light", "apps60", "apps60,390,844,light", "apps59 legal auth panels", "apps49 apps50", "apps51 apps52 apps53", "apps54 apps55", "apps56 apps57 apps58", "e2e allwins winapps", "allapps sheets term", "shifts shifts,390,844 shifts,820,1180", "saving again timeback appuse oobe-google loads,12 line"]
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:

@@ -307,7 +307,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   await p.evaluate(() => NX.hwKey("mic-mute")); await until(async () => (await p.evaluate(async () => (await NX.api("GET", "/mic")).muted)) === false);
 
   // ---------- 3.2: display scale ----------
-  await p.evaluate(() => NX.open("settings", { page: "system" })); await wait(400);
+  await api("POST", "/fake/scale", { right: "1.5" }); await p.evaluate(() => NX.open("settings", { page: "system" })); await wait(400);
+  ok(await until(() => p.evaluate(() => /150% is recommended for this screen/.test(document.querySelector(".win[data-app=settings] .s-scale").closest(".s-row").textContent))), "Scale says which size suits this screen"); await api("POST", "/fake/scale", { right: "1" });
   await p.evaluate(() => document.querySelector(".win[data-app=settings] [data-scale=\"1.25\"]").click()); await wait(300);
   await p.evaluate(() => document.querySelector(".win[data-app=settings] .nx-ask [type=submit], .win[data-app=settings] .nx-ask .primary").click());
   ok(await until(() => p.evaluate(async () => (await (await fetch("/api/scale", { headers: { "x-nx": window.NX_NATIVE.token } })).json()).scale === "1.25")), "Settings > System > Display > Scale saves the new size");

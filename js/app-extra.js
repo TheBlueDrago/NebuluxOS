@@ -370,7 +370,7 @@
       let ts = null; cv.addEventListener("touchstart", (e) => { ts = [e.touches[0].clientX, e.touches[0].clientY]; }, { passive: true });
       cv.addEventListener("touchend", (e) => { if (!ts) return; const dx = e.changedTouches[0].clientX - ts[0], dy = e.changedTouches[0].clientY - ts[1]; if (Math.abs(dx) + Math.abs(dy) > 24) Math.abs(dx) > Math.abs(dy) ? turn(Math.sign(dx), 0) : turn(0, Math.sign(dy)); ts = null; }, { passive: true });
       addEventListener("keydown", key); win.onclose = () => { clearInterval(loop); removeEventListener("keydown", key); };
-      win.onresize = () => setTimeout(size, 0); reset(); setTimeout(size, 30);
+      win.onresize = () => setTimeout(size, 0); reset(); size(); setTimeout(size, 30);
     } };
 
   // ---------- web apps (a new tab in a browser; their own window on the real OS) ----------

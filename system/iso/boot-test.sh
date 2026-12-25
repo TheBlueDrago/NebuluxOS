@@ -203,6 +203,15 @@ boot() { # BIOS or UEFI
   if grep -aq "NEBULUX-GUARD gone" "$L" && [ "$(grep -ac "NEBULUX-BOOT page-ready at" "$L")" -gt "$R0" ]; then echo "ok   ($MODE): Nebulux OS comes back by itself after its page crashes"; else echo "FAIL ($MODE): Nebulux OS didn't come back after its page crashed ($(grep -a "NEBULUX-GUARD" "$L" | tail -1))"; FAILS=$((FAILS + 1)); fi
   keys ret; sleep 2; typeword "nebula1"; keys ret; for _ in $(seq 1 25); do [ "$(grep -ac "NEBULUX-DIAG open=settings" "$L")" -gt "$O5" ] && break; sleep 1; done; sleep 3; shot 10d-windows-back
   if [ "$(grep -ac "NEBULUX-DIAG open=settings" "$L")" -gt "$O5" ]; then echo "ok   ($MODE): and after signing in, the open windows are back"; else echo "FAIL ($MODE): the open windows didn't come back after signing in"; FAILS=$((FAILS + 1)); fi
+  # 5.1: Settings > Display > Scale at 125 percent: the screen starts again bigger, programs hear about it, and after a second time all is as before
+  for SC in 1.25 1; do
+    R0=$(grep -ac "NEBULUX-SCALE screen" "$L"); keys ctrl-alt-shift-f7; for _ in $(seq 1 60); do [ "$(grep -ac "NEBULUX-SCALE screen" "$L")" -gt "$R0" ] && break; sleep 1; done; sleep 7; shot 10e-scale-$SC; A5=$(grep -a "NEBULUX-SCALE" "$L" | tail -1 | tr -d '\r' | sed 's/.*NEBULUX-SCALE //'); [ "$(grep -ac "NEBULUX-SCALE screen" "$L")" -gt "$R0" ] || A5="the screen didn't start again"
+    WANT="screen $SC 1280x800 dpi 96"; [ "$SC" = 1.25 ] && WANT="screen 1.25 1024x640 dpi 120"
+    if [ "$A5" = "$WANT" ]; then echo "ok   ($MODE): the display scale is $SC for Nebulux OS and for programs ($A5)"; else echo "FAIL ($MODE): the display scale isn't $SC everywhere ($A5, not $WANT)"; FAILS=$((FAILS + 1)); fi
+    O7=$(grep -ac "NEBULUX-DIAG open=settings" "$L"); keys ret; sleep 2; typeword "nebula1"; keys ret; sleep 8; for _ in $(seq 1 8); do [ "$(grep -ac "NEBULUX-DIAG open=settings" "$L")" -gt "$O7" ] && break; keys meta_l-i; sleep 3; done; sleep 2; shot 10f-scale-$SC-settings
+    if [ "$(grep -ac "NEBULUX-DIAG open=settings" "$L")" -gt "$O7" ]; then echo "ok   ($MODE): and it can be used at that size"; else echo "FAIL ($MODE): Settings didn't open at the scale $SC"; FAILS=$((FAILS + 1)); fi
+    [ "$SC" = 1.25 ] && { keys ctrl-w; sleep 1; keys meta_l; sleep 2; typeword "nebuluxai.com"; sleep 2; keys ret; sleep 25; shot 10g-scale-$SC-web; keys alt-f4; sleep 3; shot 10h-scale-$SC-web-closed; }
+  done
   # 5.1: the power button puts it to sleep (unless you choose something else), nothing holds that up, and it wakes up again
   qstat() { (echo "info status"; sleep 0.6) | socat - UNIX-CONNECT:/tmp/qmon 2>/dev/null | tr -d '\r' | grep -a "VM status" | tail -1; }
   T0=$(date +%s); echo "system_powerdown" | socat - UNIX-CONNECT:/tmp/qmon >/dev/null 2>&1; for _ in $(seq 1 25); do qstat | grep -q suspended && break; sleep 0.4; done; T1=$(( $(date +%s) - T0 ))
@@ -224,5 +233,7 @@ boot() { # BIOS or UEFI
 }
 # UEFI by default (nearly every computer from the last 10 years); NX_BOOTS="bios uefi" tests the old BIOS start-up too
 for m in ${NX_BOOTS:-uefi}; do boot "$m"; done
+# 5.1: and on a computer without the mark, like anybody's own one, nothing is tried out by itself
+[ -n "${NX_UNTIL:-}" ] || bash "$(dirname "$0")/plain-test.sh" "$ISO" "$SHOTS" 60 || FAILS=$((FAILS + 1))
 ls -la "$SHOTS"
 [ "$FAILS" = 0 ] && echo "boot test passed" || { echo "boot test: $FAILS failed"; exit 1; }

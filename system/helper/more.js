@@ -13,6 +13,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   let quick = null; const run = async (cmd, args, ms) => (quick && (cmd === "wmctrl" || cmd === "xdotool" || cmd === "xprop" || cmd === "xwininfo") && (await quick(cmd, args, ms))) || start(cmd, args, ms);
   // ---------- where files may live ----------
   const HOME = FAKE ? path.join(os.tmpdir(), "nx-fake-home") : os.homedir();
+  const scale = require("./scale.js")({ HOME, FAKE, run }); // (5.1: how big everything on the screen is)
   const MEDIA = FAKE ? path.join(os.tmpdir(), "nx-fake-media") : path.join("/media", os.userInfo().username);
   const TRASH = path.join(HOME, ".local", "share", "Trash"), TFILES = path.join(TRASH, "files"), TINFO = path.join(TRASH, "info");
   const FOLDERS = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
@@ -691,9 +692,12 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   api["POST /pop/ready"] = async () => { if (FAKE) { popLog.push("ready"); return { ok: true }; } popMaking = popMaking || popMake().finally(() => (popMaking = null)); await popMaking; return { ok: !!popId }; };
   api["POST /pop"] = async (b) => {
     if (FAKE) { popLog.push(b.on ? b.kind : "off"); return { ok: true }; } if (b.on && popId && (await wins.gone(popId))) popId = ""; if (!popId) { if (b.on) api["POST /pop/ready"]().catch(() => {}); /* (it came too late, or the helper started again: ready for the next message) */ return { ok: false }; }
-    if (!b.on) { popPut = ""; letGo(popId); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,above"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); return { ok: true }; }
-    const { main } = await geo(), w = Math.max(120, Math.min(900, Math.round(+b.w) || 340)), h = Math.max(36, Math.min(400, Math.round(+b.h) || 60)); if (!main) return { ok: false };
-    const pin = b.kind === "pin", full = await overFull(popId), at = [b.kind === "bar" ? main.x + Math.round((main.w - w) / 2) : main.x + main.w - w - (pin ? 12 : 14), pin ? main.y + (full ? 10 : margins.top + 44) : main.y + main.h - margins.bottom - h - (b.kind === "bar" ? 18 : 14), w, h].join(",");
+    const away = async () => { popPut = ""; letGo(popId); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,above"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,below"], 3000); return { ok: true }; };
+    if (!b.on) return away();
+    const { main } = await geo(), k = Math.min(4, Math.max(1, +b.k || 1)), w = Math.max(120, Math.min(900 * k, Math.round(+b.w) || 340)), h = Math.max(36, Math.min(400 * k, Math.round(+b.h) || 60)); if (!main) return { ok: false }; // (k: the display scale)
+    // where nothing is in front of it, it's there to see already: a second one would cover something else
+    if (Array.isArray(b.at) && b.at.every(Number.isFinite) && (await wins.covered(main.x + b.at[0], main.y + b.at[1], w, h, popId).catch(() => null)) === false) { await away(); return { ok: true, seen: true }; }
+    const pin = b.kind === "pin", full = await overFull(popId), at = [b.kind === "bar" ? main.x + Math.round((main.w - w) / 2) : main.x + main.w - w - Math.round((pin ? 12 : 14) * k), pin ? main.y + (full ? 10 : margins.top + Math.round(44 * k)) : main.y + main.h - margins.bottom - h - Math.round((b.kind === "bar" ? 18 : 14) * k), w, h].join(",");
     if (pin && popPut === at + full) return { ok: true }; popPut = pin ? at + full : ""; await thru(pin); // (it's there already)
     const r = await run("wmctrl", ["-i", "-r", hx(popId), "-e", "1," + at], 3000); if (!r.ok) { popId = ""; return { ok: false }; }
     await run("wmctrl", ["-i", "-r", hx(popId), "-b", "remove,below"], 3000); await run("wmctrl", ["-i", "-r", hx(popId), "-b", "add,above"], 3000); return { ok: true };
@@ -1149,7 +1153,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   const nativeList = async () => { if (FAKE) return [...fakeNative]; const D = path.join(HOME, ".local", "share", "flatpak", "app"); let L; try { L = fs.readdirSync(D); } catch (e) { return []; } return L.filter((a) => okApp(a) && fs.existsSync(path.join(D, a, "current", "active"))).sort(); };
   api["GET /native"] = async () => ({ available: FAKE || fs.existsSync("/usr/bin/flatpak"), installed: await nativeList(), jobs });
   // branch: asks which one to take, for apps that Flathub has in more than one (Wine)
-  const installApp = async (app, branch) => { const b = { app };
+  const installApp = async (app, branch, after) => { const b = { app };
     if (jobs[b.app] && jobs[b.app].state === "installing") return jobs[b.app];
     jobs[b.app] = { state: "installing", started: Date.now(), msg: "Getting ready..." };
     if (FAKE) { setTimeout(() => { fakeNative.add(b.app); jobs[b.app] = { state: "done" }; }, 1500); return jobs[b.app]; }
@@ -1164,7 +1168,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
       const take = (d) => { tail = (tail + d).slice(-2000); const m = /(\d{1,3})%/.exec(String(d)); if (m && jobs[b.app]) jobs[b.app].pct = Math.min(100, +m[1]); };
       p.stdout.on("data", take); p.stderr.on("data", take);
       p.on("error", () => { jobs[b.app] = { state: "failed", msg: "The installer couldn't start." }; });
-      p.on("close", (code) => { jobs[b.app] = code === 0 ? { state: "done" } : { state: "failed", msg: /space|ENOSPC/i.test(tail) ? "There isn't enough space. On a USB that doesn't save changes, apps live in the computer's memory." : "The app couldn't be installed: " + (tail.trim().split("\n").pop() || "unknown error").slice(0, 160) }; });
+      p.on("close", async (code) => { if (code === 0 && after) { jobs[b.app].msg = "Almost done..."; delete jobs[b.app].pct; await after(); } jobs[b.app] = code === 0 ? { state: "done" } : { state: "failed", msg: /space|ENOSPC/i.test(tail) ? "There isn't enough space. On a USB that doesn't save changes, apps live in the computer's memory." : "The app couldn't be installed: " + (tail.trim().split("\n").pop() || "unknown error").slice(0, 160) }; });
     })();
     return jobs[b.app];
   };
@@ -1202,7 +1206,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     if (FAKE) { fakeRunning.add(b.wm || b.app); return { ok: true }; } // the made-up computer keeps window classes, like the real one
     const w = mineOf(await windows(), b.wm);
     if (w.length) { await wins.comeFront(async () => mineOf(await windows(), b.wm), { all: true, name: b.app, first: () => appShownGen++ }); return { ok: true, shown: true }; }
-    const p = spawn("flatpak", ["run", b.app], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
+    const p = spawn("flatpak", ["run", ...Object.entries(scale.env(b.app)).map(([k, v]) => "--env=" + k + "=" + v), b.app], { detached: true, stdio: "ignore" }); p.on("error", () => {}); p.unref();
     return { ok: true, started: true };
   };
   // 5.0.2: an AppImage (a whole Linux app in one file) opens like a program: it's made runnable and started. Without
@@ -1213,7 +1217,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     if (FAKE) { fakeAppImages.push(path.basename(p)); return { ok: true, started: true }; }
     try { fs.chmodSync(p, fs.statSync(p).mode | 0o755); } catch (e) { /* a USB drive that can't mark files as programs: tried below */ }
     const fuse = ["/usr/lib/x86_64-linux-gnu/libfuse.so.2", "/lib/x86_64-linux-gnu/libfuse.so.2", "/usr/lib/libfuse.so.2"].some((f) => fs.existsSync(f));
-    const env = Object.assign({}, process.env); if (!fuse) env.APPIMAGE_EXTRACT_AND_RUN = "1";
+    const env = Object.assign({}, process.env, scale.env("")); if (!fuse) env.APPIMAGE_EXTRACT_AND_RUN = "1";
     // its messages go to a file, not a pipe: an app that keeps writing after Nebulux OS stops listening must not be cut off
     const log = path.join(os.tmpdir(), "nx-appimage-" + process.pid + "-" + Date.now() + ".log"); let fd;
     try { fd = fs.openSync(log, "w"); } catch (e) { fd = "ignore"; }
@@ -1254,7 +1258,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   require("./printers.js")({ api, run, FAKE, HOME });
   const wins = require("./wins.js")({ api, run, FAKE, event: event || (() => {}), windows, mineOf, shellIds, secondIds, shellFocus: (still) => shellFocus(still), activeId, loosen, screens });
   quick = wins.quick; wins.quiet(() => [+popId, +oskId, wins.page("pop"), wins.page("osk")]);
-  require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, comeFront: (...a) => wins.comeFront(...a), jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null });
+  require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, comeFront: (...a) => wins.comeFront(...a), jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null, roots: ROOTS, dpi: scale.dpi });
   // which real apps have windows open (for the taskbar), and showing or hiding them from the taskbar
   api["POST /native/running"] = async (b) => {
     if (FAKE) return { running: Object.entries(b.apps || {}).filter(([, wm]) => fakeRunning.has(wm)).map(([app]) => app), active: [], others: fakeOthers, open: links.take() };
@@ -1429,15 +1433,15 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   };
 
   // ---------- display scale: how big everything is (100% to 200%); the screen starts again to change it ----------
-  const SCALEF = path.join(HOME, ".config", "nebulux-scale"), SCALES = ["1", "1.25", "1.5", "1.75", "2"];
-  function readScale() { try { const v = fs.readFileSync(SCALEF, "utf8").trim(); return SCALES.includes(v) ? v : "1"; } catch (e) { return "1"; } }
-  api["GET /scale"] = async () => ({ scale: readScale() });
+  // (scale.js; "right" is the size that suits this screen)
+  let fakeRight = "1"; function readScale() { return scale.read(); }
+  api["GET /scale"] = async () => ({ scale: readScale(), right: FAKE ? fakeRight : (await scale.now()).right });
   api["POST /scale"] = async (b) => {
-    const v = String(b.scale); if (!SCALES.includes(v)) throw new Error("Pick a size.");
-    fs.mkdirSync(path.dirname(SCALEF), { recursive: true }); fs.writeFileSync(SCALEF, v);
-    if (!FAKE) setTimeout(() => run("pkill", ["-f", "class=NebuluxShell"]), 900); // the session starts the screen again, at the new size
-    return { ok: true, scale: v, restart: !FAKE };
+    const v = await scale.set(b.scale); if (FAKE) return { ok: true, scale: v, restart: false };
+    await applyWm(true); setTimeout(() => run("pkill", ["-f", "class=NebuluxShell"]), 400); // title bars first; then the session starts the screen again, at the new size
+    return { ok: true, scale: v, restart: true };
   };
+  if (FAKE) api["POST /fake/scale"] = async (b) => { fakeRight = String(b.right); return { ok: true }; };
 
   // ---------- the network troubleshooter ----------
   // Checks, in order: is there a Wi-Fi chip, does it have a driver, did its firmware load, is it switched off, does
@@ -1712,7 +1716,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   const MARGF = path.join(HOME, ".config", "nebulux-margins.json"), okPx = (v) => Number.isInteger(v) && v >= 0 && v <= 400; let margins = { top: 0, bottom: 48 };
   try { const m = JSON.parse(fs.readFileSync(MARGF, "utf8")); if (okPx(m.top) && okPx(m.bottom)) margins = { top: m.top, bottom: m.bottom }; } catch (e) { /* the usual taskbar */ } wins.setMargins(margins);
   api["POST /windows/margins"] = async (b) => { const m = { top: Math.round(+b.top), bottom: Math.round(+b.bottom) }; if (!okPx(m.top) || !okPx(m.bottom)) throw new Error("That size doesn't look right."); if (m.top === margins.top && m.bottom === margins.bottom) return { ok: true, margins }; margins = m; wins.setMargins(m); if (!FAKE) { fs.mkdirSync(path.dirname(MARGF), { recursive: true }); fs.writeFileSync(MARGF, JSON.stringify(m)); await applyWm(); } return { ok: true, changed: true, margins }; };
-  const wm = FAKE ? null : require("./wm.js")({ run, HOME, wins, margins: () => margins, activeId, shellFocus: () => shellFocus() }), applyWm = () => wm && wm.apply(); if (!FAKE) setTimeout(applyWm, 4000);
+  const wm = FAKE ? null : require("./wm.js")({ run, HOME, wins, margins: () => margins, activeId, shellFocus: () => shellFocus(), titlebar: scale.titlebar }), applyWm = (fresh) => wm && wm.apply(fresh); if (!FAKE) setTimeout(() => applyWm(), 4000);
   const fonts = require("./fonts.js")({ api, run, FAKE, HOME, safe }); require("./share.js")({ api, FAKE, HOME, safe, act: wins.act, event: event || (() => {}) });
   return { busy: () => [...(copyJob ? [{ text: (copyJob.move ? "Moving " : "Copying ") + (copyJob.name || "files") }] : []), ...Object.entries(jobs).filter(([, j]) => j.state === "installing").map(([app]) => ({ app }))], wins, fonts, rawFile, upload, ahead, closeActive, shellFocus: () => (FAKE ? Promise.resolve() : shellFocus()), MEDIA_ROOT: () => real(MEDIA) };
 };

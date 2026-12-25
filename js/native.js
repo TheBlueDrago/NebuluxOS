@@ -44,7 +44,7 @@
 
   NX.browserOK = false; NX.browserRunning = false; NX.persistent = true;
   if (!N) return;
-  addEventListener("load", () => NX.api("POST", "/diag", { stage: "page-ready" }).catch(() => {}));
+  addEventListener("load", () => NX.api("POST", "/diag", { stage: "page-ready", size: devicePixelRatio + " " + innerWidth + "x" + innerHeight }).catch(() => {}));
   // (only in tests, NX_TRACE: which keys arrive here, and what Start does with them)
   if (N.trace) {
     const say = (t) => NX.api("POST", "/diag", { trace: t }).catch(() => {}), at = () => { const e = document.activeElement; return (document.hasFocus() ? "" : "no focus, ") + (e ? e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") : "nothing") + " front " + NX.xfront; };
@@ -65,7 +65,7 @@
   document.addEventListener("nx:key", (e) => { if (e.detail === "appsweep" && !NX.appSweep.on) { NX.appSweep.on = true; NX.appSweep().finally(() => { NX.appSweep.on = false; }); } });
   // ---------- real apps (Flathub) ----------
   let tzDone = false;
-  NX.scale = "1"; if (N) NX.api("GET", "/scale").then((r) => { NX.scale = r.scale || "1"; }).catch(() => {});
+  NX.scale = "1"; if (N) NX.api("GET", "/scale").then((r) => { NX.scale = r.scale || "1"; NX.scaleRight = r.right; }).catch(() => {});
   NX.nativeInstalled = new Set(); NX.nativeRunning = new Set(); NX.nativeActive = new Set(); NX.nativeOK = false;
   // apps from the web opened as their own apps this session (window class NebuluxApp-<id>)
   NX.webOpened = new Set();

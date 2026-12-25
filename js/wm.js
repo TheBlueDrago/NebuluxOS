@@ -285,8 +285,11 @@ NX.focusSoon = (get, ms = 30, o = {}) => {
     document.dispatchEvent(new CustomEvent("nx:winopen", { detail: id }));
     return w;
   };
-  // a window that comes back after a crash or a power cut goes where it was (js/again.js)
-  NX.putBack = (w, snap) => { if (snap) { w.rw = w.w; w.rh = w.h; w.snap = snap; } fit(w); place(w); w.onresize && w.onresize(); };
+  // the screen isn't the one this window was put on: halves are half of the new one, and on a smaller one (5.1: a lower resolution, a
+  // bigger scale) all of a window is on the screen. Before, its right side with the Close button could be outside.
+  const refit = (w, all) => { const A = area(); if (!w.max && (w.snap === "left" || w.snap === "right")) { w.x = w.snap === "left" ? 0 : Math.round(A.w / 2); w.w = Math.round(A.w / 2); w.h = A.h; return; } fit(w); if (all) { w.x = clamp(w.x, 0, Math.max(0, A.w - w.w)); w.y = clamp(w.y, 0, Math.max(0, A.h - w.h)); } };
+  // a window that comes back after a crash or a power cut goes where it was (js/again.js; other: it was on another screen size)
+  NX.putBack = (w, snap, other) => { if (snap) { w.rw = w.w; w.rh = w.h; w.snap = snap; } if (other) refit(w, true); else fit(w); place(w); w.onresize && w.onresize(); };
   // keep windows on screen when the screen changes size
-  addEventListener("resize", () => { if (!desk) return; for (const w of wins.values()) { if (!w.max && !w.snap) fit(w); else if (w.snap === "left" || w.snap === "right") { const A = area(); w.x = w.snap === "left" ? 0 : Math.round(A.w / 2); w.w = Math.round(A.w / 2); w.h = A.h; } else fit(w); place(w); w.onresize && w.onresize(); } });
+  let size = [innerWidth, innerHeight]; addEventListener("resize", () => { const less = innerWidth < size[0] || innerHeight < size[1]; size = [innerWidth, innerHeight]; if (!desk) return; for (const w of wins.values()) { refit(w, less); place(w); w.onresize && w.onresize(); } });
 })();

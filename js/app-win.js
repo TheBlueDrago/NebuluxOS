@@ -29,14 +29,16 @@
   NX.wineSetup = async (after) => {
     if (!NX.native) { NX.toast("Windows programs open on the real Nebulux OS, started from the USB."); return false; }
     if (setting) { setting.show(); return setting.done; }
-    const w = await NX.wineRefresh(); if (w.ready) return true;
-    if (w.available === false) { NX.toast("This copy of Nebulux OS can't add apps, so Windows programs can't be set up."); return false; }
-    if (!NX.online()) { NX.toast("Connect to the internet to set up Windows programs."); NX.shell.openWifi && NX.shell.openWifi(); return false; }
-    if (w.free != null && w.free < 4e9) { await NX.ask(host(), { title: "Not enough space", text: "Setting up Windows programs needs about 4 GB of free space, and " + (w.free / 1e9).toFixed(1) + " GB is free. Make room in Settings > System > Storage, then try again.", ok: "OK" }); return false; }
-    const yes = await NX.ask(host(), { title: "Set up Windows programs?", text: "Nebulux OS opens Windows programs (.exe and .msi files) with Wine, a free app. It's a one-time download of about 1 GB and uses about 3 GB of space. Many programs work, but not all of them." + (NX.persistent === false ? " This USB doesn't save changes, so it will be gone after you turn the computer off." : ""), ok: "Set up", cancel: "Not now" });
+    const w = await NX.wineRefresh(); if (w.ready && w.prepared !== false) return true;
+    // 5.1: Wine's own C: drive and settings are made before the first program opens, and again after an update of Wine. That's quick and asks nothing
+    const quick = w.ready || !!(w.job && w.job.state === "installing");
+    if (quick) { /* nothing to ask */ } else if (w.available === false) { NX.toast("This copy of Nebulux OS can't add apps, so Windows programs can't be set up."); return false; }
+    if (!quick && !NX.online()) { NX.toast("Connect to the internet to set up Windows programs."); NX.shell.openWifi && NX.shell.openWifi(); return false; }
+    if (!quick && w.free != null && w.free < 4e9) { await NX.ask(host(), { title: "Not enough space", text: "Setting up Windows programs needs about 4 GB of free space, and " + (w.free / 1e9).toFixed(1) + " GB is free. Make room in Settings > System > Storage, then try again.", ok: "OK" }); return false; }
+    const yes = quick || await NX.ask(host(), { title: "Set up Windows programs?", text: "Nebulux OS opens Windows programs (.exe and .msi files) with Wine, a free app. It's a one-time download of about 1 GB and uses about 3 GB of space. Many programs work, but not all of them." + (NX.persistent === false ? " This USB doesn't save changes, so it will be gone after you turn the computer off." : ""), ok: "Set up", cancel: "Not now" });
     if (!yes) return false;
     const d = document.createElement("div"); d.className = "nx-pop wp-pop"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Setting up Windows programs");
-    d.innerHTML = `<div class="nx-pcard"><div class="nx-ph">${NX.icon("fexe", 40)}<div><b>Setting up Windows programs</b><small class="wp-msg">Getting ready...</small></div></div><span class="nl-bar wp-bar"><i></i></span><p class="nx-pfoot">You can keep using the computer. A message tells you when it's ready.</p><div class="nx-pbtns"><button class="btn" data-hide>Hide</button></div></div>`;
+    d.innerHTML = `<div class="nx-pcard"><div class="nx-ph">${NX.icon("fexe", 40)}<div><b>${w.ready ? "Getting Windows programs ready" : "Setting up Windows programs"}</b><small class="wp-msg">${w.ready ? "This takes about a minute, and happens only once." : "Getting ready..."}</small></div></div><span class="nl-bar wp-bar"><i></i></span><p class="nx-pfoot">You can keep using the computer. A message tells you when it's ready.</p><div class="nx-pbtns"><button class="btn" data-hide>Hide</button></div></div>`;
     const hide = () => { d.remove(); }, show = () => { if (!d.isConnected) document.body.appendChild(d); }; d.querySelector("[data-hide]").onclick = hide; d.onkeydown = (e) => { if (e.key === "Escape") hide(); };
     show(); d.querySelector("[data-hide]").focus(); const t0 = Date.now();
     const done = new Promise((res) => {
@@ -44,9 +46,9 @@
       NX.api("POST", "/wine/setup").catch((e) => end(false, e.message));
       const t = setInterval(async () => {
         let r; try { r = await NX.wineRefresh(); } catch (e) { return; } const j = r.job || {};
-        if (r.ready) return end(true, after ? "" : "Windows programs are ready. Double-click an .exe file to open it.");
+        if (r.ready && r.prepared !== false) return end(true, after ? "" : "Windows programs are ready. Double-click an .exe file to open it.");
         if (j.state === "failed") return end(false, j.msg || "Windows programs couldn't be set up.");
-        const m = Math.floor((Date.now() - t0) / 60000), el = d.querySelector(".wp-msg"); if (el) el.textContent = (j.msg && /Getting ready/.test(j.msg) ? "Getting ready..." : "Downloading and installing...") + (m ? " " + m + (m === 1 ? " minute so far" : " minutes so far") : "");
+        const m = Math.floor((Date.now() - t0) / 60000), el = d.querySelector(".wp-msg"); if (el && !w.ready) el.textContent = (/Getting ready|Almost done/.test(j.msg || "") ? j.msg : "Downloading and installing...") + (m ? " " + m + (m === 1 ? " minute so far" : " minutes so far") : "");
       }, 1500);
     });
     setting = { show, done }; return done;
@@ -57,13 +59,15 @@
     const name = p.split(/[\\/]/).pop();
     if (!NX.native) { NX.toast("Windows programs open on the real Nebulux OS, started from the USB."); return; }
     if (/\.lnk$/i.test(name)) { const id = "wp-" + slug(name.slice(0, -4)); await NX.wineRefresh(); if (NX.apps[id]) return NX.openWinprog(id); } // a shortcut to a program that's installed
+    // a damaged file, or one for another kind of computer, says so first: not after a question and a download of 1 GB (5.1)
+    { let r = null; try { r = await NX.api("POST", "/wine/check", { path: p }); } catch (e) { /* the drive is gone: opening it says so */ } if (r && r.wrong) { await NX.ask(host(), { title: "This program can't be opened", text: r.wrong, ok: "OK" }); return; } }
     const okd = NX.data("exe-ok", []);
     if (!okd.includes(p)) {
-      const y = await NX.ask(host(), { title: "Open this Windows program?", text: `${name} didn't come from the Nebulux Store, so nobody has checked it. It can read and change your Documents, Downloads, Desktop, Pictures, Music and Videos. Only open programs you trust.`, ok: "Open", cancel: "Don't open", alt: NX.apps.security ? "Scan it first" : undefined });
+      const y = await NX.ask(host(), { title: "Open this Windows program?", text: `${name} didn't come from the Nebulux Store, so nobody has checked it. It can read and change your Documents, Downloads, Desktop, Pictures, Music, Videos and USB drives. Only open programs you trust.`, ok: "Open", cancel: "Don't open", alt: NX.apps.security ? "Scan it first" : undefined });
       if (y === "alt") { NX.secScan([p]); return; }
       if (!y) return;
     }
-    if (!(await NX.wineRefresh()).ready && !(await NX.wineSetup(true))) return;
+    if (!(await NX.wineSetup(true))) return;
     NX.setData("exe-ok", [p, ...okd.filter((x) => x !== p)].slice(0, 60));
     try { const r = await NX.api("POST", "/wine/open", { path: p }); started(name.replace(/\.(exe|msi|lnk)$/i, ""), r.wm, () => NX.openExe(p)); } catch (e) { NX.toast(e.message); }
   };
@@ -94,8 +98,8 @@
   const started = (name, wm, again) => { NX.xwatch = true; const id = "xw-opening"; NX.apps[id] = { name, icon: "fexe", transient: true, again, native: { wm: wm || "xw-opening" } }; const close = NX.launchCard ? NX.launchCard(id, wm || "xw-opening") : null; const had = new Set(Object.keys(NX.apps).filter((k) => k.startsWith("xw-")));
     // an installer often opens its window under another name: any new window counts
     let n = 0; const t = setInterval(() => { if (++n > 60 || Object.keys(NX.apps).some((k) => k.startsWith("xw-") && !had.has(k)) || [...NX.nativeActive].some((k) => k.startsWith("xw-"))) { clearInterval(t); if (close) close(); NX.wineRefresh(); } }, 1000); };
-  NX.openWinprog = async (id) => { const a = NX.apps[id]; try { const r = await NX.api("POST", "/wine/program", { file: a.winprog }); started(a.name, r.wm || "", () => NX.openWinprog(id)); } catch (e) { NX.toast(e.message); } };
-  NX.wineManage = async () => { try { await NX.api("POST", "/wine/manage"); started("Add or remove programs", "xw-uninstaller-exe", NX.wineManage); } catch (e) { NX.toast(e.message); } };
+  NX.openWinprog = async (id) => { const a = NX.apps[id]; if (!(await NX.wineSetup(true))) return; try { const r = await NX.api("POST", "/wine/program", { file: a.winprog }); started(a.name, r.wm || "", () => NX.openWinprog(id)); } catch (e) { NX.toast(e.message); } };
+  NX.wineManage = async () => { if (!(await NX.wineSetup(true))) return; try { await NX.api("POST", "/wine/manage"); started("Add or remove programs", "xw-uninstaller-exe", NX.wineManage); } catch (e) { NX.toast(e.message); } };
 
   // windows of no app the OS knows: a place on the taskbar while they're open (native.js asks which there are)
   NX.othersSeen = (L) => {

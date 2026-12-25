@@ -75,7 +75,7 @@ async function part(b, name, fn) {
     await p.evaluate(() => document.querySelector(".win[data-app=security] .secu-nav [data-p=apps]").focus()); await p.keyboard.press("ArrowDown"); await wait(200);
     ok(await p.evaluate((A) => document.querySelector(A + ".secu-nav .on").dataset.p === "device" && /Secure Boot/.test(document.querySelector(A + ".secu-main").textContent), A), "arrow keys move between pages");
     // Windows programs offer a scan before they open; File Explorer has Scan for viruses
-    await put("tool.exe", "clean program"); await p.evaluate((d) => { NX.setData("exe-ok", []); NX.openExe(NX.fs.join(d, "tool.exe")); }, dl);
+    await put("tool.exe", "MZ clean program"); await p.evaluate((d) => { NX.setData("exe-ok", []); NX.openExe(NX.fs.join(d, "tool.exe")); }, dl);
     ok(await until(() => [...document.querySelectorAll(".nx-ask button")].some((b) => b.textContent === "Scan it first")), "opening a Windows program offers Scan it first");
     await p.evaluate(() => [...document.querySelectorAll(".nx-ask button")].find((b) => b.textContent === "Scan it first").click());
     ok(await until(() => /just now/.test(document.querySelector(".win[data-app=security] .secu-main").textContent) && /No current threats/.test(document.querySelector(".win[data-app=security] .secu-main").textContent) && !document.querySelector(".win[data-app=security] .secu-run"), 8000), "Scan it first scans the program and finds nothing");

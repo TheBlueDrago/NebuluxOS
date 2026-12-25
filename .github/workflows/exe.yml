@@ -4,13 +4,17 @@ on:
   workflow_dispatch:
     inputs:
       test: { description: "which check", default: "windows-programs" }
+      where: { description: "ubuntu, or debian (the packages that are on the USB)", default: "ubuntu" }
 jobs:
   exe:
     runs-on: ubuntu-24.04
-    timeout-minutes: 40
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@v4
-      - run: |
+      - if: inputs.where == 'debian'
+        run: bash tests/windows-debian.sh ${{ inputs.test }}
+      - if: inputs.where != 'debian'
+        run: |
           sudo apt-get update -qq && sudo apt-get install -y -qq flatpak xvfb xdotool wmctrl openbox scrot dbus-x11 xdg-desktop-portal xdg-desktop-portal-gtk desktop-file-utils gcc-mingw-w64-x86-64 gcc-mingw-w64-i686 >/dev/null
           df -h / | tail -1
           bash tests/windows-programs.sh ${{ inputs.test }}

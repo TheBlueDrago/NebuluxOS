@@ -13,7 +13,7 @@ on:
         type: boolean
         default: false
       test:
-        description: "Only build it and run this instead of the boot test, without a release (start-test)"
+        description: "Only build it and run this instead of the boot test, without a release (start-test, plain-test)"
         type: string
         default: ""
   push:
@@ -41,7 +41,7 @@ jobs:
         run: |
           for f in js/*.js system/helper/*.js system/browser-ext/*.js; do node --check "$f"; done
           for f in system/browser-ext/*.json system/iso/root/etc/chromium/policies/managed/*.json; do node -e "JSON.parse(require('fs').readFileSync('$f'))"; done
-          bash -n system/iso/build.sh system/iso/boot-test.sh system/iso/root/usr/local/bin/nebulux-session
+          bash -n system/iso/build.sh system/iso/root/usr/local/bin/nebulux-session; bash -n system/iso/boot-test.sh; bash -n system/iso/plain-test.sh; bash -n system/iso/start-test.sh
           sh -n system/iso/nebulux.hook.chroot
           bash -n system/iso/root/usr/local/bin/nebulux-keep system/iso/root/usr/local/bin/nebulux-key
           sh -n system/iso/root/usr/local/sbin/nebulux-format; bash -n system/iso/root/usr/local/sbin/nebulux-oom; sh -n system/iso/root/usr/lib/live/boot/9999-nebulux
@@ -66,6 +66,7 @@ jobs:
 
       - name: Boot test in a virtual computer
         env:
+          NX_OLD: ${{ inputs.test == 'plain-test' && 'https://github.com/TheBlueDrago/NebuluxOS/releases/download/v5.0.7/Nebulux-OS-5.0.7.iso' || '' }}
           NX_BOOTS: ${{ (inputs.both || startsWith(github.ref, 'refs/tags/') || github.event_name == 'schedule') && 'bios uefi' || 'uefi' }}
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules

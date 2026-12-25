@@ -1,0 +1,22 @@
+// Nothing jumps while an app opens (5.1): every built-in app is opened, and each part has to stay where it first showed up. (The browser
+// engine's own "layout-shift" reports leave out what happens while a window fades in, and that's exactly when it happens.)
+//   NX_FAKE=1 node system/helper/nebulux-helper.js .   then   PORT=9333 node tests/shifts.cjs [W H]
+const puppeteer = require(process.env.PUPPETEER || "C:/nebulux-orbit/node_modules/puppeteer-core"), wait = (ms) => new Promise((r) => setTimeout(r, ms)), OS = "http://127.0.0.1:7777/", [W, H] = [+process.argv[2] || 1366, +process.argv[3] || 768], ONLY = (process.env.ONLY || "").split(",").filter(Boolean);
+(async () => {
+  const b = await puppeteer.connect({ browserURL: "http://127.0.0.1:" + (process.env.PORT || 9333), protocolTimeout: 120000 }), p = await b.newPage(); let failed = 0; await p.setViewport({ width: W, height: H }); await p.goto(OS + "?fast", { waitUntil: "load" }); await wait(800);
+  await p.evaluate(() => localStorage.clear()); await p.reload({ waitUntil: "load" }); await wait(800); await p.evaluate(() => fetch("/api/fake/reset", { method: "POST", headers: { "x-nx": window.NX_NATIVE.token, "Content-Type": "application/json" } })); await require("./setup.cjs")(p, "Ada", "nebula1"); await wait(2500);
+  const ids = await p.evaluate(() => { const all = Object.keys(NX.apps); NX.setPref("installed", all.filter((id) => !NX.apps[id].builtIn)); return all.filter((id) => { const a = NX.apps[id]; return !(a.url || a.browser || a.native || id.startsWith("wp-") || id === "gamebar"); }); });
+  const bad = [], look = (id) => p.evaluate(async (id) => {
+    const nap = (ms) => new Promise((r) => setTimeout(r, ms)); NX.closeAll(true); await nap(260); const t0 = performance.now(), seen = new Map(); NX.open(id);
+    while (performance.now() - t0 < 1300) {
+      await new Promise((r) => requestAnimationFrame(() => { const c = new MessageChannel(); c.port1.onmessage = r; c.port2.postMessage(0); })); /* (just after the frame was painted) */ const w = document.querySelector(`.win[data-app="${id}"]`), B = w && w.querySelector(".win-body"); if (!B) continue;
+      const now = new Map(), twice = new Set(), t = Math.round(performance.now() - t0); let n = 0;
+      for (const e of B.getElementsByTagName("*")) { if (e.ownerSVGElement || !e.offsetParent || n > 700) continue; const W = e.offsetWidth, H = e.offsetHeight; if (W * H < 1200 || e.closest(".tm-rows") /* (Task Manager's list is in the order of who's busiest: it moves) */ || !(e.textContent.trim() || /^(IMG|CANVAS|SVG|INPUT|VIDEO)$/i.test(e.tagName) || e.querySelector("img,svg,canvas,input,video")) /* (still empty: there's nothing to see yet) */) continue; n++; let x = 0, y = 0; for (let q = e; q && q !== w; q = q.offsetParent) { x += q.offsetLeft; y += q.offsetTop; } if (y >= w.offsetHeight || x >= w.offsetWidth || y + H <= 0 || x + W <= 0) continue; /* (outside the window, further down a long page: nobody sees it move) */
+        const k = e.tagName + "." + String(e.className).slice(0, 60) + "|" + (e.childElementCount ? "" : e.textContent.trim().slice(0, 30)); if (now.has(k)) twice.add(k); now.set(k, { t, x, y, W, H, s: e.textContent.trim().slice(0, 26) }); }
+      for (const [k, v] of now) { if (twice.has(k)) continue; const s = seen.get(k); if (!s) seen.set(k, { a: v, z: v }); else { if (v.x !== s.z.x || v.y !== s.z.y) s.at = t; s.z = v; } }
+    }
+    return [...seen].map(([k, s]) => ({ k: k.split("|")[0], s: s.z.s, t: s.at || 0, from: s.a.t, dx: s.z.x - s.a.x, dy: s.z.y - s.a.y, w: s.z.W, h: s.z.H })).filter((x) => (Math.abs(x.dx) >= 8 || Math.abs(x.dy) >= 8) && x.t - x.from > 17 /* (one frame at the very start: the window has hardly begun to show) */);
+  }, id).catch((e) => [{ k: "stopped: " + e.message, s: "", t: 0, from: 0, dx: 0, dy: 0, w: 0, h: 0 }]);
+  for (const id of ids) { if (ONLY.length && !ONLY.includes(id)) continue; const L = await look(id); if (L.length) { bad.push(id); L.sort((a, b) => b.w * b.h - a.w * a.h); console.log("SHIFT", id, L.length, L.slice(0, 4).map((x) => `${x.k} "${x.s}" ${x.from}>${x.t}ms by ${x.dx},${x.dy} (${x.w}x${x.h})`).join(" | ")); } }
+  console.log(`${ids.length} apps at ${W} x ${H}, ${bad.length} move while they open: ${bad.join(", ")}`); if (bad.length > (+process.env.MAY || 0)) { failed++; console.log("FAIL nothing jumps while an app opens"); } else console.log("ok   nothing jumps while an app opens"); await p.close(); process.exit(failed ? 1 : 0);
+})().catch((e) => { console.log("FAIL", e.stack); process.exit(1); });
