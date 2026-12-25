@@ -68,7 +68,7 @@ module.exports = function xlink({ onWindows, onMove, onWm, onWants, hide, atoms 
   let actAt = 0; const list = (p) => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(root, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(1024, 20); return ask(r, (m) => { const n = m.readUInt32LE(16), l = []; for (let i = 0; i < n && 36 + i * 4 <= m.length; i++) l.push(m.readUInt32LE(32 + i * 4)); return l; }); };
   const known = async () => { const L = await list(A._NET_CLIENT_LIST);
     for (const id of L || []) { const t = await text(id, 67), n = pages.has(id) || frames.has(id) ? "" : which(t); if (/NebuluxShell/.test(t || "")) shellOf = owner(id); if (n && ready && !pages.has(id)) { pages.set(id, n); want(id, 0x20000); if (n !== "second") set.shape(id, null); } else if (onWants && ready && !n && !pages.has(id) && !frames.has(id)) { want(id, 0x400000); asks(id); } } };
-  // 5.1.1: does a program want to be looked at (a message came, something is done, or it opened behind the one in use)? The window manager notes
+  // 5.1: does a program want to be looked at (a message came, something is done, or it opened behind the one in use)? The window manager notes
   // that on the program's window, and takes it off when it's opened.
   const calls = new Set(), asks = async (id) => { if (!A._NET_WM_STATE_DEMANDS_ATTENTION) return; const p = await get(id, A._NET_WM_STATE, 32); if (p === false) return; const on = !!(p && p.n && p.n.includes(A._NET_WM_STATE_DEMANDS_ATTENTION)); if (on === calls.has(id)) return; if (on) calls.add(id); else calls.delete(id); onWants(); };
   const look = async (id) => { const t = await text(id, 67); if (!t || !fresh.delete(id)) return;

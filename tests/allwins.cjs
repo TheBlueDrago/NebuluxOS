@@ -20,7 +20,7 @@ const W = +process.argv[2] || 1366, H = +process.argv[3] || 768; let failed = 0;
   const A = { id: 101, title: "Cats - Google Chrome", app: "google", hidden: false }, B = { id: 102, title: "Star Game", app: "xw-star", hidden: false };
   await p.evaluate(() => { NX.open("notepad"); NX.open("calculator"); }); await wait(500);
   await set([A, B], 101);
-  // 5.1.1: a program that wants to be looked at (a message came, something is done) lights up on the taskbar until it's opened
+  // 5.1: a program that wants to be looked at (a message came, something is done) lights up on the taskbar until it's opened
   { const lit = () => p.evaluate(() => [...document.querySelectorAll("#tb-apps .tb-app.wants")].map((b) => b.dataset.app).join()), says = () => p.evaluate(() => document.querySelector('#tb-apps .tb-app[data-app="google"]').getAttribute("aria-label")), bg = () => p.evaluate(() => getComputedStyle(document.querySelector('#tb-apps .tb-app[data-app="google"]')).backgroundColor);
     ok((await lit()) === "", "no button on the taskbar is lit"); const b0 = await bg(); await set([{ ...A, wants: true }, B], 102); ok(await until(async () => (await lit()) === "google"), "a program in the back that wants to be looked at lights up (" + (await lit()) + ")"); ok(/wants your attention/.test(await says()) && (await bg()) !== b0, "and says so (" + (await says()) + ")"); await p.screenshot({ path: path.join(__dirname, "shots", "all-wants-" + W + ".png") });
     await p.evaluate(() => NX.setPref("tbWants", false)); ok((await lit()) === "" && !/attention/.test(await says()), "not when that's switched off in Settings"); await p.evaluate(() => NX.setPref("tbWants", true)); ok((await lit()) === "google", "switched on again, it is");

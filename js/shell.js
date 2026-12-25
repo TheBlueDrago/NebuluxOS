@@ -379,7 +379,7 @@
     const a = NX.apps[id], W = hereOf(id), w = W[0] || (id === "google" && NX.browserRunning ? { browser: true } : null) || (NX.nativeRunning && NX.nativeRunning.has(id) ? { nat: true } : null), pf = progFront(), x = pf && (NX.xwins || []).find((v) => v.id === pf);
     const put = (n, v) => { if (b.getAttribute(n) !== v) b.setAttribute(n, v); }, part = (sel, html) => { const o = b.querySelector(sel); if (!html) { if (o) o.remove(); } else if (!o) b.insertAdjacentHTML("beforeend", html); else if (o.outerHTML !== html) o.outerHTML = html; };
     b.classList.toggle("run", !!w); b.classList.toggle("many", W.length > 1); b.classList.toggle("act", !!w && (w.el ? top === w : x ? x.app === id : !top && !!(w.browser ? NX.browserShown : NX.nativeActive.has(id)))); // (only the one in front)
-    // 5.1.1: a program that wants to be looked at (a message came, something is done) lights up until you open it
+    // 5.1: a program that wants to be looked at (a message came, something is done) lights up until you open it
     const want = !!caller(id, pf); b.classList.toggle("wants", want);
     put("title", a.name + (want ? " wants your attention" : "")); put("aria-label", a.name + (W.length > 1 ? ", " + W.length + " windows" : "") + (want ? ", wants your attention" : "")); const l = b.querySelector(".tb-lbl"), s = (w && w.el && w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : a.name).replace(/ - [^-]+$/, ""); if (l.textContent !== s) l.textContent = s;
     const n = NX.appBadge && NX.appBadge(id); part(".tb-cnt", n ? `<b class="tb-cnt">${n}</b>` : ""); if (tbProg.has(id)) NX.tbProgress(id, tbProg.get(id)); else part(".tb-prog", "");

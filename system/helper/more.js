@@ -902,7 +902,9 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   // keeping a tried size writes it down; "Revert" puts the old one back (both from the "Keep these display settings?" box)
   api["POST /display/keep"] = async (b) => { const name = String(b.name || ""), all = readDisp(); const s = (await api["POST /display/modes"]({})).screens.find((x) => x.name === name); if (!s) return { ok: false }; all[name] = { w: s.w, h: s.h, rate: s.rate, rotate: s.rotate }; fs.mkdirSync(path.dirname(DISPF), { recursive: true }); fs.writeFileSync(DISPF, JSON.stringify(all)); return { ok: true }; };
   // at start-up: the sizes picked before come back (only for screens that are plugged in and can show them)
-  if (!FAKE) setTimeout(async () => { try { const all = readDisp(), have = (await api["POST /display/modes"]({})).screens; for (const s of have) { const p = all[s.name]; if (p && (p.w !== s.w || p.h !== s.h || p.rotate !== s.rotate || (p.rate && Math.abs(p.rate - s.rate) > .05)) && s.sizes.some((z) => z.w === p.w && z.h === p.h)) await applyMode(s.name, p.w, p.h, p.rate, p.rotate); } } catch (e) { /* the screen stays as it starts */ } }, 4000);
+  // (5.1: when the display didn't answer in time on a slow computer, the size you picked was forgotten until the next start. Now it's asked again)
+  const sizesBack = async (k) => { try { const all = readDisp(), have = (await api["POST /display/modes"]({})).screens; if (!have.length || have.some((s) => !s.sizes.length)) throw new Error("no answer"); for (const s of have) { const p = all[s.name]; if (p && (p.w !== s.w || p.h !== s.h || p.rotate !== s.rotate || (p.rate && Math.abs(p.rate - s.rate) > .05)) && s.sizes.some((z) => z.w === p.w && z.h === p.h)) await applyMode(s.name, p.w, p.h, p.rate, p.rotate); } } catch (e) { if (k < 3) setTimeout(() => sizesBack(k + 1), 4000); /* (then the screen stays as it starts) */ } };
+  if (!FAKE) setTimeout(() => sizesBack(0), 4000);
   api["POST /fake/tv"] = async (b) => { if (!FAKE) throw new Error("Not found"); fakeDisp.tv = !!b.on; if (!b.on) fakeDisp.mode = "internal"; return { ok: true }; };
 
   // ---------- sound output: the speakers, headphones or the TV ----------
@@ -977,7 +979,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   };
   // mono audio (Settings > Accessibility): a sound output that mixes left and right into both ears, made the default
   let fakeMono = false;
-  const monoMod = async () => { const r = await run("pactl", ["list", "short", "modules"], 4000); const line = (r.out || "").split("\n").find((l) => /module-remap-sink/.test(l) && /sink_name=nx_mono/.test(l)); return line ? line.trim().split(/\s+/)[0] : null; };
+  const monoMod = async () => { const r = await run("pactl", ["list", "short", "modules"], 4000); if (r.lost) throw new Error("The sound didn't answer in time. Try again in a moment."); const line = (r.out || "").split("\n").find((l) => /module-remap-sink/.test(l) && /sink_name=nx_mono/.test(l)); return line ? line.trim().split(/\s+/)[0] : null; };
   const moveAll = async (sink) => { const r = await run("pactl", ["list", "short", "sink-inputs"], 4000); for (const l of (r.out || "").split("\n")) { const id = l.trim().split(/\s+/)[0]; if (/^\d+$/.test(id)) await run("pactl", ["move-sink-input", id, sink], 3000); } };
   api["GET /sound/mono"] = async () => (FAKE ? { on: fakeMono } : { on: !!(await monoMod()) });
   api["POST /sound/mono"] = async (b) => {
