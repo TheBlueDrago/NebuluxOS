@@ -38,7 +38,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   let margins = { top: 0, bottom: 48 }, paired = false, before = 0, stepped = [], fakeW = [], fakeFront = null, fakeLog = [], alt = false;
   const mine = (x) => x.desk >= 0 && x.title !== "Nebulux OS second screen" && !SHELL.test(x.cls + " " + x.rest) && !(x.exe && /^(explorer|winedevice|services|plugplay|svchost|rpcss)\.exe$/.test(x.cls)) && (x.title || x.exe);
   const props = async (id) => { const o = (await run("xprop", ["-id", hex(id), "_NET_WM_STATE", "_NET_FRAME_EXTENTS", "_GTK_FRAME_EXTENTS", "WM_TRANSIENT_FOR"], 3000)).out || "", n = (k) => { const m = new RegExp(k + "\\(CARDINAL\\) = ([\\d, ]+)").exec(o); return m ? m[1].split(",").map(Number) : [0, 0, 0, 0]; };
-    return { hidden: /_HIDDEN/.test(o), max: /MAXIMIZED_VERT/.test(o) && /MAXIMIZED_HORZ/.test(o), full: /_FULLSCREEN/.test(o), dialog: /TRANSIENT_FOR\(WINDOW\): window id # 0x[1-9a-f]/.test(o), f: n("_NET_FRAME_EXTENTS"), g: n("_GTK_FRAME_EXTENTS") }; };
+    return { hidden: /_HIDDEN/.test(o), max: /MAXIMIZED_VERT/.test(o) && /MAXIMIZED_HORZ/.test(o), full: /_FULLSCREEN/.test(o), wants: /DEMANDS_ATTENTION/.test(o), dialog: /TRANSIENT_FOR\(WINDOW\): window id # 0x[1-9a-f]/.test(o), f: n("_NET_FRAME_EXTENTS"), g: n("_GTK_FRAME_EXTENTS") }; };
   // the whole window on the screen, with its title bar and without the shadow some apps draw around themselves
   const box = async (id, p) => { const o = (await run("xwininfo", ["-id", hex(id)], 3000)).out || "", n = (k) => +((new RegExp(k + ":\\s*(-?\\d+)").exec(o) || [])[1] || 0), [L, R, T, B] = p.f, [a, b, c, d] = p.g;
     return { x: n("Absolute upper-left X") - L + a, y: n("Absolute upper-left Y") - T + c, w: n("Width") + L + R - a - b, h: n("Height") + T + B - c - d }; };
@@ -130,7 +130,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
       if (!cutOn && ax && mine(ax) && link.canShape()) above().then((a) => { if (!cutOn && a.length) seen = a; });
       if (act) picSoon(); if (act && act !== lastAct) { T("active", act); lastAct = act; const x = all.find((w) => parseInt(w.id, 16) === act); if (x && mine(x)) { before = act; const L = await snappedNow(); if (L.includes(act)) { if (!paired) { await pair(true); for (const id of L) if (id !== act) await run("xdotool", ["windowraise", String(id)], 3000); } } else if (paired && !(await props(act)).dialog) await pair(false); } }
     } catch (e) { /* the next change asks again */ } }, 90); };
-  if (!FAKE) link = require("./xlink.js")({ onWindows: changed, onMove: moved, onWm: () => wmGone(), hide: true });
+  if (!FAKE) link = require("./xlink.js")({ onWindows: changed, onMove: moved, onWm: () => wmGone(), onWants: changed, hide: true });
   // small pictures of real windows, for the taskbar, Alt + Tab and Task View (shots.js)
   const pics = FAKE ? null : require("./shots.js")({ link, size: () => link.screen(), over: async (f) => { const L = (await link.tree()) || [], R = await Promise.all(L.slice(L.indexOf(f) + 1).map((x) => link.where(x))); return R.filter((g) => g && g.seen && g.w > 1 && g.h > 1); } }); let picT = null;
   const picSoon = (ms) => { if (!pics) return; clearTimeout(picT); picT = setTimeout(async () => { if (locked || dragging) return picSoon(4000); let id = 0; try { id = await front(); if (id) { const g = await link.where(await link.frameOf(id)), S = await link.screen(); if (!(g && S && pics.get(id) && g.w >= S.w && g.h >= S.h)) await pics.take(id); } } catch (e) { /* the next time */ } if (id) picSoon(20000); }, ms || 1100); if (picT.unref) picT.unref(); };
@@ -176,7 +176,8 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     if (FAKE) return { windows: fakeW, active: fakeFront === null ? (fakeW[0] || {}).id || 0 : fakeFront };
     const root = (await run("xprop", ["-root", "_NET_CLIENT_LIST_STACKING", "_NET_CURRENT_DESKTOP"], 3000)).out || "", cur = curDesk(root), all = (await windows()).filter((x) => mine(x) && x.desk === cur), act = await activeId(), order = (root.match(/0x[0-9a-f]+/g) || []).map((x) => parseInt(x, 16)).reverse(), P = await Promise.all(all.map((x) => props(x.id)));
     const app = new Map(); for (const [a, wm] of Object.entries((b && b.apps) || {}).slice(0, 80)) if (typeof wm === "string" && wm.length < 70) for (const x of mineOf(all, wm)) if (!app.has(x.id)) app.set(x.id, a);
-    const L = all.map((x, i) => ({ id: parseInt(x.id, 16), title: String(x.title || "").slice(0, 160), app: /nebuluxweb/.test(x.cls + " " + x.rest) ? "google" : app.get(x.id) || keyOf(x.cls), hidden: P[i].hidden, dialog: P[i].dialog })).filter((x) => !x.dialog); const at = (x) => { const i = order.indexOf(x.id); return (x.hidden ? 1e6 : 0) + (i < 0 ? 1e5 : i); };
+    const calls = new Set(all.filter((x, i) => P[i].dialog && P[i].wants).map((x) => x.cls)); // (a question of a program in the back: the program itself lights up)
+    const L = all.map((x, i) => ({ id: parseInt(x.id, 16), title: String(x.title || "").slice(0, 160), wants: P[i].wants || calls.has(x.cls), app: /nebuluxweb/.test(x.cls + " " + x.rest) ? "google" : app.get(x.id) || keyOf(x.cls), hidden: P[i].hidden, dialog: P[i].dialog })).filter((x) => !x.dialog); const at = (x) => { const i = order.indexOf(x.id); return (x.hidden ? 1e6 : 0) + (i < 0 ? 1e5 : i); };
     return { windows: L.sort((x, y) => at(x) - at(y)), active: act };
   };
   // is the app in front full screen (a video, a game)? Then notifications wait quietly, like Windows (5.0.1)

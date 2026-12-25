@@ -90,7 +90,7 @@
     $("#desktop").classList.toggle("tb-left", p.align === "left");
   }
   let resizeT = 0; addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { applyLook(); if (NX.me) icons(); }, 150); });
-  document.addEventListener("nx:prefs", (e) => { applyLook(); const k = e.detail; if (["battPct", "volume", "airplane", "wifi"].includes(k)) tray(); if (k === "clockSec") clock(); if (["installed", "pinned", "desktop", "align"].includes(k)) { icons(); taskbar(); } if (["wifi", "bt", "airplane", "volume", "brightness", "night", "theme", "net", "battery", "dnd", "saver", "saverAuto"].includes(k)) { tray(); if (qsMain()) qsDraw(); } if (k === "clock24") clock(); });
+  document.addEventListener("nx:prefs", (e) => { applyLook(); const k = e.detail; if (["battPct", "volume", "airplane", "wifi"].includes(k)) tray(); if (k === "clockSec") clock(); if (["installed", "pinned", "desktop", "align", "tbWants"].includes(k)) { icons(); taskbar(); } if (["wifi", "bt", "airplane", "volume", "brightness", "night", "theme", "net", "battery", "dnd", "saver", "saverAuto"].includes(k)) { tray(); if (qsMain()) qsDraw(); } if (k === "clock24") clock(); });
 
   // 4.8.3: see-through (blur) effects are what makes slow computers lag. They start off when the computer draws without a
   // graphics chip (software rendering), and the lag guard below turns them off by itself if frames drop while a panel opens.
@@ -374,18 +374,21 @@
   // the other program in front (while a menu is open over it, it still counts), and the window of Nebulux OS with the keyboard
   // (none after a click on the desktop, and none while another program is in front)
   const progFront = () => NX.xfront || (NX.overApp ? NX.overApp() : 0), topOwn = () => { const w = progFront() ? null : NX.topWin(); return w && w.el.classList.contains("active") ? w : null; };
+  const caller = (id, but) => (NX.prefs().tbWants !== false && (NX.xwins || []).find((v) => v.app === id && v.wants && v.id !== but)) || null; // (the window that wants to be looked at)
   function tbLook(b, id, top) {
     const a = NX.apps[id], W = hereOf(id), w = W[0] || (id === "google" && NX.browserRunning ? { browser: true } : null) || (NX.nativeRunning && NX.nativeRunning.has(id) ? { nat: true } : null), pf = progFront(), x = pf && (NX.xwins || []).find((v) => v.id === pf);
     const put = (n, v) => { if (b.getAttribute(n) !== v) b.setAttribute(n, v); }, part = (sel, html) => { const o = b.querySelector(sel); if (!html) { if (o) o.remove(); } else if (!o) b.insertAdjacentHTML("beforeend", html); else if (o.outerHTML !== html) o.outerHTML = html; };
     b.classList.toggle("run", !!w); b.classList.toggle("many", W.length > 1); b.classList.toggle("act", !!w && (w.el ? top === w : x ? x.app === id : !top && !!(w.browser ? NX.browserShown : NX.nativeActive.has(id)))); // (only the one in front)
-    put("title", a.name); put("aria-label", a.name + (W.length > 1 ? ", " + W.length + " windows" : "")); const l = b.querySelector(".tb-lbl"), s = (w && w.el && w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : a.name).replace(/ - [^-]+$/, ""); if (l.textContent !== s) l.textContent = s;
+    // 5.1.1: a program that wants to be looked at (a message came, something is done) lights up until you open it
+    const want = !!caller(id, pf); b.classList.toggle("wants", want);
+    put("title", a.name + (want ? " wants your attention" : "")); put("aria-label", a.name + (W.length > 1 ? ", " + W.length + " windows" : "") + (want ? ", wants your attention" : "")); const l = b.querySelector(".tb-lbl"), s = (w && w.el && w.el.querySelector(".wt-name") ? w.el.querySelector(".wt-name").textContent : a.name).replace(/ - [^-]+$/, ""); if (l.textContent !== s) l.textContent = s;
     const n = NX.appBadge && NX.appBadge(id); part(".tb-cnt", n ? `<b class="tb-cnt">${n}</b>` : ""); if (tbProg.has(id)) NX.tbProgress(id, tbProg.get(id)); else part(".tb-prog", "");
   }
   let press = null; // (what was in front when the button went down: the click itself takes the front from another program)
   function tbWire(b) {
       b.addEventListener("pointerdown", () => { press = { b, top: topOwn() }; }, true);
       b.onmousedown = (e) => { if (e.button === 1) e.preventDefault(); }; b.onauxclick = (e) => { if (e.button !== 1) return; e.preventDefault(); peekHide(); closeFlyouts(); NX.openNew(b.dataset.app); }; // 5.1: the middle button, or Shift + click, opens another window
-      b.onclick = (e) => { const id = b.dataset.app, W = hereOf(id), w = W[0], front = e.detail && press && press.b === b ? press.top : topOwn(); press = null; closeFlyouts(); if (e.shiftKey && NX.multi(id)) { peekHide(); NX.openNew(id); return; }
+      b.onclick = (e) => { const id = b.dataset.app, W = hereOf(id), w = W[0], front = e.detail && press && press.b === b ? press.top : topOwn(); press = null; closeFlyouts(); if (e.shiftKey && NX.multi(id)) { peekHide(); NX.openNew(id); return; } const c = b.classList.contains("wants") && caller(id, 0); if (c) { peekHide(); NX.realFocus(c.id); return; }
         if (W.length > 1) { if (NX.browserHide) NX.browserHide(); if (!e.detail) return NX.focus(W[W.length - 1].id); /* (Nebulux + its number: one after another) */ clearTimeout(peekOut); clearTimeout(peekT); const P = $("#tb-peek"); if (P && !P.hidden && P.dataset.by === "click" && P.dataset.of === id) peekHide(); else { peek(b); $("#tb-peek").dataset.by = "click"; } return; } peekHide(); /* (no preview over the window you just picked) */ if (id === "google" && NX.browserOK && NX.browserRunning) { NX.browserToggle(); return; }
         if (NX.nativeRunning && NX.nativeRunning.has(id)) { NX.nativeToggle(id); return; } if (NX.browserHide) NX.browserHide(); if (!w) NX.open(id); else if (!w.min && w === front) NX.minimize(w.id); else NX.focus(w.id); };
       b.onpointerenter = (e) => { if (e.pointerType === "mouse") peekSoon(b); };

@@ -8,7 +8,7 @@ const fs = require("fs"), net = require("net"), path = require("path"), os = req
 // the display's key, from ~/.Xauthority (big-endian: family, address, display number, name, data)
 const cookieOf = (b, num) => { let i = 0, any = null; const take = () => { const n = b.readUInt16BE(i); const v = b.subarray(i + 2, i + 2 + n); i += 2 + n; return v; };
   try { while (i < b.length) { i += 2; take(); const d = take().toString(), name = take().toString(), data = take(); if (name === "MIT-MAGIC-COOKIE-1") { if (d === num) return data; any = any || data; } } } catch (e) { /* cut short */ } return any; };
-module.exports = function xlink({ onWindows, onMove, onWm, hide, atoms }) {
+module.exports = function xlink({ onWindows, onMove, onWm, onWants, hide, atoms }) {
   const num = (/:(\d+)/.exec(process.env.DISPLAY || "") || [])[1]; let sock = null, root = 0, mask = 0, shapeOp = 0, shapeEv = 0, testOp = 0, buf = Buffer.alloc(0), ready = false, waiting = [], tries = 0;
   const watched = new Map(), frames = new Map(), pad = (b) => Buffer.concat([b, Buffer.alloc((4 - (b.length % 4)) % 4)]);
   // 5.1: how often a window's picture changes (frames a second in Game Bar): the display server says so once, and again after it's
@@ -40,7 +40,7 @@ module.exports = function xlink({ onWindows, onMove, onWm, hide, atoms }) {
       else if (clipEv && k === clipEv) clipN++; // something new is on the clipboard
       else if (dmgEv && k === dmgEv) { const d = drawn; if (d && m.readUInt32LE(8) === d.id) { d.n++; setTimeout(() => { if (drawn === d) dmg(3, d.id); }, 1); } } // (everything drawn within a moment is one picture)
       else if (k === 28 && m.readUInt32LE(4) === root) { if (m.readUInt32LE(8) === A._NET_ACTIVE_WINDOW) actAt = m.readUInt32LE(12); if (onWindows) onWindows(); }
-      else if (k === 28) { if (m.readUInt32LE(8) === 67 && fresh.has(m.readUInt32LE(4))) look(m.readUInt32LE(4)); }
+      else if (k === 28) { const w = m.readUInt32LE(4), p = m.readUInt32LE(8); if (p === 67 && fresh.has(w)) look(w); else if (onWants && p === A._NET_WM_STATE && !pages.has(w)) asks(w); }
       else if (k === 16) { const w = m.readUInt32LE(8); if (m.readUInt32LE(4) === root && !m[22]) { if (shellOf && owner(w) === shellOf && m.readUInt16LE(16) > 9) nothing(w, 1500); fresh.add(w); want(w, 0x400000); look(w); } } // a new window (menus and tips are left alone)
       else if (k === 21) { const w = m.readUInt32LE(8); if (m.readUInt32LE(4) === w && m.readUInt32LE(12) !== root) tame(w); } // the window manager has it now
       else if (k === 22) { const id = m.readUInt32LE(4) === root ? 0 : frames.get(m.readUInt32LE(8)); if (id && onMove) onMove(id, m.readUInt16LE(20), m.readUInt16LE(22)); }
@@ -67,9 +67,12 @@ module.exports = function xlink({ onWindows, onMove, onWm, hide, atoms }) {
   let shellOf = 0; const owner = (id) => (id & ~mask) >>> 0, nothing = (id, ms) => { if (!ready || !shapeOp) return; if (bare.has(id)) clearTimeout(bare.get(id)); else hears(id, true); set.shape(id, []); const t = setTimeout(() => show(id), ms); if (t.unref) t.unref(); bare.set(id, t); };
   let actAt = 0; const list = (p) => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(root, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(1024, 20); return ask(r, (m) => { const n = m.readUInt32LE(16), l = []; for (let i = 0; i < n && 36 + i * 4 <= m.length; i++) l.push(m.readUInt32LE(32 + i * 4)); return l; }); };
   const known = async () => { const L = await list(A._NET_CLIENT_LIST);
-    for (const id of L || []) { const t = await text(id, 67), n = pages.has(id) || frames.has(id) ? "" : which(t); if (/NebuluxShell/.test(t || "")) shellOf = owner(id); if (n && ready && !pages.has(id)) { pages.set(id, n); want(id, 0x20000); if (n !== "second") set.shape(id, null); } } };
+    for (const id of L || []) { const t = await text(id, 67), n = pages.has(id) || frames.has(id) ? "" : which(t); if (/NebuluxShell/.test(t || "")) shellOf = owner(id); if (n && ready && !pages.has(id)) { pages.set(id, n); want(id, 0x20000); if (n !== "second") set.shape(id, null); } else if (onWants && ready && !n && !pages.has(id) && !frames.has(id)) { want(id, 0x400000); asks(id); } } };
+  // 5.1.1: does a program want to be looked at (a message came, something is done, or it opened behind the one in use)? The window manager notes
+  // that on the program's window, and takes it off when it's opened.
+  const calls = new Set(), asks = async (id) => { if (!A._NET_WM_STATE_DEMANDS_ATTENTION) return; const p = await get(id, A._NET_WM_STATE, 32); if (p === false) return; const on = !!(p && p.n && p.n.includes(A._NET_WM_STATE_DEMANDS_ATTENTION)); if (on === calls.has(id)) return; if (on) calls.add(id); else calls.delete(id); onWants(); };
   const look = async (id) => { const t = await text(id, 67); if (!t || !fresh.delete(id)) return;
-    const p = which(t); if (/NebuluxShell/.test(t)) shellOf = owner(id); if (!p) { show(id); if (!frames.has(id)) want(id, 0); return; }
+    const p = which(t); if (/NebuluxShell/.test(t)) shellOf = owner(id); if (!p) { show(id); if (!frames.has(id)) want(id, onWants ? 0x400000 : 0); if (onWants) asks(id); return; }
     pages.set(id, p); want(id, 0x20000); if (p === "second") show(id); else nothing(id, 25000); tame(id); const f = await frameOf(id); if (f && f !== id) tame(id); else if (f && A._NET_WM_STATE_BELOW) prop(id, A._NET_WM_STATE, 4, [A._NET_WM_STATE_BELOW]); }; // (again when the window manager was quicker)
   // (late: what it is when no answer came in time. When this program itself had to wait for the processor, the answer may be there
   // already and only has to be read: that comes first)

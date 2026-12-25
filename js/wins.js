@@ -11,9 +11,10 @@
   // (coming: the one that was just asked to come in front. The news that it's there takes a moment, and a key pressed meanwhile is about it)
   let coming = { id: 0, at: 0 }; const comes = (id) => { if (id) coming = { id, at: NX.tick() }; };
   const frontNow = () => (NX.tick() - coming.at < 700 && coming.id) || NX.xfront || (NX.tick() - left.at < 700 ? left.id : 0);
+  const calling = () => NX.xwins.filter((x) => x.wants).map((x) => x.id).join(); // (programs that want to be looked at)
   NX.realRefresh = async () => {
     if (!NX.native || !NX.me) return; if (busy) { again = true; return; } busy = true;
-    try { const r = await NX.api("POST", "/windows/list", { apps: NX.nativeWm ? NX.nativeWm() : {} }); NX.xwins = r.windows || []; front(NX.xwins.some((x) => x.id === r.active) ? r.active : 0);
+    try { const r = await NX.api("POST", "/windows/list", { apps: NX.nativeWm ? NX.nativeWm() : {} }); const lit = calling(); NX.xwins = r.windows || []; front(NX.xwins.some((x) => x.id === r.active) ? r.active : 0); if (calling() !== lit && NX.shell) NX.shell.taskbar();
       for (const x of NX.xwins) if (!stamp.has("x:" + x.id)) touch("x:" + x.id); if (NX.xfront) touch("x:" + NX.xfront);
       const s = NX.xwins.some((x) => x.id === NX.xfront && x.app === "google"); if (s !== !!NX.browserShown && NX.browserOK) { NX.browserShown = s; NX.shell && NX.shell.taskbar(); }
     } catch (e) { /* the next change asks again */ } finally { busy = false; if (again) { again = false; NX.realRefresh(); } }
