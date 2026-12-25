@@ -1258,7 +1258,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     if (FAKE) { setTimeout(() => { fakeNative.add(b.app); jobs[b.app] = { state: "done" }; }, 1500); return jobs[b.app]; }
     if (!fs.existsSync("/usr/bin/flatpak")) { jobs[b.app] = { state: "failed", msg: "App installs aren't available on this copy of Nebulux OS." }; return jobs[b.app]; }
     (async () => {
-      const add = await run("flatpak", ["remote-add", "--user", "--if-not-exists", "flathub", FLATHUB], 60000);
+      if (cleaning) await cleaning; const add = await run("flatpak", ["remote-add", "--user", "--if-not-exists", "flathub", FLATHUB], 60000);
       if (!add.ok) { jobs[b.app] = { state: "failed", msg: "Flathub couldn't be reached. Check the internet connection." }; return; }
       jobs[b.app].msg = "Downloading. The first app also downloads shared parts, so it can take a few minutes.";
       const br = branch ? await branch() : ""; if (branch && !br) { jobs[b.app] = { state: "failed", msg: "Flathub couldn't be reached. Check the internet connection." }; return; }
@@ -1272,10 +1272,17 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     return jobs[b.app];
   };
   api["POST /native/install"] = async (b) => { if (!okApp(b.app)) throw new Error("That app name doesn't look right."); return b.app === "org.winehq.Wine" ? api["POST /wine/setup"]() : installApp(b.app); };
+  // Shared parts that no app needs any more go too, in the background. Not while an app is being installed, and an app that comes next waits:
+  // it could be about to use one of them.
+  let cleaning = null; const tidy = () => { if (cleaning) return cleaning; if (Object.values(jobs).some((j) => j.state === "installing")) return Promise.resolve(); return (cleaning = run("flatpak", ["uninstall", "--user", "--unused", "-y", "--noninteractive"], 900000).catch(() => {}).then(() => { cleaning = null; })); };
+  // (5.2: it says when an app couldn't be removed. Until then the answer was always "done", and the app only lost its icon)
+  let fakeStuck = ""; if (FAKE) api["POST /fake/stuck"] = async (b) => { fakeStuck = b.app || ""; return { ok: true }; };
   api["POST /native/uninstall"] = async (b) => {
     if (!okApp(b.app)) throw new Error("That app name doesn't look right.");
-    if (FAKE) { fakeNative.delete(b.app); fakeRunning.delete(b.app); return { ok: true }; }
-    await run("flatpak", ["uninstall", "--user", "-y", "--noninteractive", b.app], 180000); return { ok: true };
+    if (FAKE) { if (fakeStuck === b.app) throw new Error("The drive is full."); fakeNative.delete(b.app); fakeRunning.delete(b.app); return { ok: true }; }
+    const r = await run("flatpak", ["uninstall", "--user", "-y", "--noninteractive", b.app], 600000);
+    if ((await nativeList()).includes(b.app)) throw new Error(r.lost ? "That's taking too long. Try again in a while." : (String(r.err || r.out).trim().split("\n").pop() || "Try again in a moment.").slice(0, 160));
+    tidy(); return { ok: true };
   };
   // the windows on screen with their class (one quick wmctrl call); a window id like 0x03a00004
   // a full browser window with its own profile can name itself with a space ("chromium (/home/.../google).NebuluxApp-google"),
@@ -1357,7 +1364,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   require("./printers.js")({ api, run, FAKE, HOME });
   const wins = require("./wins.js")({ api, run, FAKE, event: event || (() => {}), windows, mineOf, shellIds, secondIds, shellFocus: (still) => shellFocus(still), activeId, loosen, screens });
   quick = wins.quick; wins.quiet(() => [+popId, +oskId, wins.page("pop"), wins.page("osk")]);
-  require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, comeFront: (...a) => wins.comeFront(...a), jobs: () => jobs, rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null, roots: ROOTS, dpi: scale.dpi });
+  require("./winapps.js")({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, comeFront: (...a) => wins.comeFront(...a), jobs: () => jobs, tidy: () => tidy(), rootOf: (p) => ROOTS().find((r) => inside(p, r)) || null, roots: ROOTS, dpi: scale.dpi });
   // which real apps have windows open (for the taskbar), and showing or hiding them from the taskbar
   api["POST /native/running"] = async (b) => {
     if (FAKE) return { running: Object.entries(b.apps || {}).filter(([, wm]) => fakeRunning.has(wm)).map(([app]) => app), active: [], others: fakeOthers, open: links.take() };

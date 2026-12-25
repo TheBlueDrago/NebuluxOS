@@ -27,6 +27,24 @@
     NX.setPref("desktop", NX.prefs().desktop.filter((x) => x !== id)); NX.setPref("recent", NX.prefs().recent.filter((x) => x !== id));
     NX.shell && NX.shell.refresh(); NX.toast(NX.apps[id].name + " was uninstalled.");
   };
+  // Uninstall, from Start, the desktop, Settings and the Store (5.2): it asks first, an app that's open closes, its files go too, and when that
+  // didn't work it says why and the app stays. (Until then a right-click in Start or on the desktop only took the icon of a real app away.)
+  NX.canRemove = (id) => { const a = NX.apps[id]; return !!a && !a.transient && (a.winprog ? !!a.winun : !a.builtIn); };
+  const removing = new Set();
+  NX.removeApp = async (id, host) => {
+    const a = NX.apps[id]; if (!NX.canRemove(id) || removing.has(id)) return false; if (a.winprog) return NX.wineRemove(a.winun, host);
+    const real = !!(NX.isNative && NX.isNative(id)), open = () => (real ? NX.nativeRunning.has(id) : NX.winsOf(id).length > 0);
+    const yes = await NX.ask(host || document.body, { title: `Uninstall ${a.name}?`, text: (open() ? "It's open, and closes first. " : "") + (id === "wine" ? "Your Windows programs won't open any more. They stay on this computer, in case you set this up again." : real ? "The app is removed from this computer. The files you made with it stay." : "You can get it again in the Nebulux Store."), ok: "Uninstall" });
+    if (yes !== true || !NX.canRemove(id) || removing.has(id)) return false; removing.add(id);
+    try {
+      if (real) {
+        NX.toast(`Uninstalling ${a.name}...`);
+        if (open()) { await NX.nativeClose(id); for (let i = 0; i < 40 && open(); i++) { await new Promise((r) => setTimeout(r, 300)); if (i % 4 === 3) await NX.nativeCheck(); } if (open()) throw new Error("Close it first, then try again."); }
+        await NX.uninstallNative(id);
+      }
+      NX.uninstall(id); if (id === "wine" && NX.wineRefresh) NX.wineRefresh(); return true;
+    } catch (e) { NX.toast(`${a.name} couldn't be uninstalled. ${e.message}`, { ms: 8000 }); return false; } finally { removing.delete(id); }
+  };
   NX.apps.store = { name: "Nebulux Store", icon: "store", builtIn: true, w: 1040, h: 680, minW: 420, minH: 380, desc: "Get apps and games for Nebulux OS.",
     open(body, win, opts) {
       body.classList.add("store");
@@ -89,7 +107,7 @@
         body.querySelectorAll(".st-card").forEach((c) => { const go = (e) => { if (e.target.closest("button")) return; view = "app:" + c.dataset.app; draw(); }; c.onclick = go; c.onkeydown = (e) => { if (e.key === "Enter") go(e); }; });
         body.querySelectorAll("[data-get]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); install(b.dataset.get); }));
         body.querySelectorAll("[data-launch]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); NX.open(b.dataset.launch); }));
-        body.querySelectorAll("[data-remove]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); const id = b.dataset.remove; if (NX.isNative && NX.isNative(id)) { b.disabled = true; b.textContent = "Removing..."; try { await NX.uninstallNative(id); } catch (er) { NX.toast(er.message); } } NX.uninstall(id); draw(); }));
+        body.querySelectorAll("[data-remove]").forEach((b) => (b.onclick = async (e) => { e.stopPropagation(); if ((await NX.removeApp(b.dataset.remove, body)) && body.isConnected) draw(); }));
         // the arrows on each row of apps
         const arrowRows = []; body.querySelectorAll(".st-rowwrap").forEach((w) => { const row = w.querySelector(".st-row"), step = () => Math.max(160, row.clientWidth * 0.8);
           w.querySelector(".st-arrow.l").onclick = () => row.scrollBy({ left: -step(), behavior: "smooth" }); w.querySelector(".st-arrow.r").onclick = () => row.scrollBy({ left: step(), behavior: "smooth" });

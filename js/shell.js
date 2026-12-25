@@ -16,7 +16,10 @@
   NX.richHtml = (R) => `<span class="nt-rich">${R.head ? `<small class="nt-head">${NX.esc(R.head)}</small>` : ""}<b class="nt-title">${NX.esc(R.title)}</b>${R.body ? `<span class="nt-body">${NX.esc(R.body)}</span>` : ""}</span>`;
   // a message can have a button: NX.toast(text, { label, go, ms }) (ms: how long it stays, at least)
   NX.toastBtn = (a) => (a && typeof a === "object" && typeof a.go === "function" && a.label ? a : null);
-  NX.toast = (text, act, pic, rich) => { const prio = !!(rich && rich.prio), btn = NX.toastBtn(act); if (btn) act = btn.go; pic = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic || "") ? pic : ""; rich = rich && typeof rich === "object" && rich.title ? { head: String(rich.head || "").slice(0, 60), title: String(rich.title).slice(0, 200), body: String(rich.body || "").slice(0, 400) } : null; // pic: a website's or app's own picture (5.0.1) // act: optional, what clicking the message does (4.8.3), here or later in the notification center (5.0.0)
+  // how long it stays: what Settings > Accessibility says, and longer when it asks for that or when there's more to read (5.2: about 14 letters a
+  // second. Until then the longest messages were gone after 3 seconds like the shortest)
+  NX.toastStay = (text, act) => Math.max(Math.max(3.2, +(NX.me && NX.prefs().toastSecs) || 3.2) * 1000, (act && typeof act === "object" && +act.ms) || 0, Math.min(10000, 1400 + String(text || "").length * 70));
+  NX.toast = (text, act, pic, rich) => { const stay = NX.toastStay(text, act), prio = !!(rich && rich.prio), btn = NX.toastBtn(act); if (btn) act = btn.go; pic = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic || "") ? pic : ""; rich = rich && typeof rich === "object" && rich.title ? { head: String(rich.head || "").slice(0, 60), title: String(rich.title).slice(0, 200), body: String(rich.body || "").slice(0, 400) } : null; // pic: a website's or app's own picture (5.0.1) // act: optional, what clicking the message does (4.8.3), here or later in the notification center (5.0.0)
     NX.notes.unshift({ text: String(text), at: Date.now(), act: typeof act === "function" ? act : null, pic, rich }); NX.notes.length = Math.min(NX.notes.length, 30); NX.unread = (NX.unread || 0) + 1;
     if (NX.me) { const c = document.getElementById("tb-badge"); if (c) { c.textContent = NX.unread > 9 ? "9+" : NX.unread; c.hidden = false; } }
     if (NX.me && ((NX.prefs().dnd && !prio) || NX.autoQuiet())) return; // Do not disturb (5.0.8: priority apps still show) (or something full screen): kept in the notification center, not shown
@@ -24,8 +27,8 @@
     const box = $("#toasts"), t = document.createElement("div"); t.className = "toast"; t.innerHTML = `${pic ? `<img class="nt-pic" src="${pic}" alt="">` : NX.icon(NX.noteIcon ? NX.noteIcon(text) : "logo", 18)}<span>${rich ? NX.richHtml(rich) : NX.esc(text)}</span>${btn ? `<button type="button" class="btn sm toast-b">${NX.esc(btn.label)}</button>` : ""}`; if (rich) t.classList.add("rich");
     box.appendChild(t); while (box.children.length > 3) box.firstChild.remove();
     t.title = typeof act === "function" ? "Click to open" : "Click to close"; if (typeof act === "function") t.classList.add("does"); t.onclick = () => { if (typeof act === "function") { try { act(); } catch (e) { /* fine */ } } t.classList.add("out"); setTimeout(() => t.remove(), 350); };
-    // how long it stays: Settings > Accessibility > Show messages for (and never while the pointer is on it)
-    const stay = Math.max(Math.max(3.2, +(NX.me && NX.prefs().toastSecs) || 3.2) * 1000, (btn && +btn.ms) || 0); let gone = 0; t.style.setProperty("--ts", stay + "ms");
+    let gone = 0; // (it never goes while the pointer is on it)
+     t.style.setProperty("--ts", stay + "ms");
     const later = (ms) => { clearTimeout(gone); gone = setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 400); }, ms); };
     t.addEventListener("mouseenter", () => clearTimeout(gone)); t.addEventListener("mouseleave", () => later(1500));
     later(stay);
@@ -285,7 +288,7 @@
       // one click opens it (a slow double-click on a slow computer used to do nothing)
       b.onclick = (e) => { e.stopPropagation(); box.querySelectorAll(".dicon").forEach((x) => x.classList.toggle("sel", x === b)); sel = b.dataset.app; NX.open(b.dataset.app); };
       b.onkeydown = (e) => { if (e.key === "Enter") NX.open(b.dataset.app); };
-      b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const id = b.dataset.app, a = NX.apps[id]; menu(e.clientX, e.clientY, [["Open", () => NX.open(id)], [NX.prefs().pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)], ["Hide from desktop", () => NX.setPref("desktop", NX.prefs().desktop.filter((x) => x !== id))], ...(a.builtIn ? [] : [["Uninstall", () => NX.uninstall(id)]])]); };
+      b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const id = b.dataset.app, a = NX.apps[id]; menu(e.clientX, e.clientY, [["Open", () => NX.open(id)], [NX.prefs().pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)], ["Hide from desktop", () => NX.setPref("desktop", NX.prefs().desktop.filter((x) => x !== id))], ...(NX.canRemove(id) ? [["Uninstall", () => { NX.removeApp(id); }]] : [])]); };
     });
   }
   const iconsDone = () => document.dispatchEvent(new CustomEvent("nx:icons"));
@@ -682,7 +685,7 @@
   // an app in Start: click opens it, right-click has its menu, and it can be dragged to the desktop or the taskbar (5.1: in All apps too)
   function smApp(b) {
     b.draggable = true; b.onclick = () => { closeFlyouts(); NX.open(b.dataset.app); };
-    b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const id = b.dataset.app, a = NX.apps[id], p = NX.prefs(); menu(e.clientX, e.clientY, [["Open", () => { closeFlyouts(); NX.open(id); }], [p.pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)], [p.desktop.includes(id) ? "Remove from desktop" : "Add to desktop", () => NX.setPref("desktop", p.desktop.includes(id) ? p.desktop.filter((x) => x !== id) : [...p.desktop, id])], ...(a.builtIn ? [] : [["Uninstall", () => { closeFlyouts(); NX.uninstall(id); }]])], "start"); };
+    b.oncontextmenu = (e) => { e.preventDefault(); e.stopPropagation(); const id = b.dataset.app, a = NX.apps[id], p = NX.prefs(); menu(e.clientX, e.clientY, [["Open", () => { closeFlyouts(); NX.open(id); }], [p.pinned.includes(id) ? "Unpin from taskbar" : "Pin to taskbar", () => pin(id)], [p.desktop.includes(id) ? "Remove from desktop" : "Add to desktop", () => NX.setPref("desktop", p.desktop.includes(id) ? p.desktop.filter((x) => x !== id) : [...p.desktop, id])], ...(NX.canRemove(id) ? [["Uninstall", () => { closeFlyouts(); NX.removeApp(id); }]] : [])], "start"); };
   }
   function allAppsDraw(all, me) {
     const S = $("#start"), list = [...all].sort((a, b) => NX.apps[a].name.localeCompare(NX.apps[b].name)), view = NX.prefs().allView === "cat" ? "cat" : "list";
@@ -718,13 +721,13 @@
       if (id && NX.apps[id]) {
         const a = NX.apps[id], p = NX.prefs(), pinned = p.pinned.includes(id), onDesk = p.desktop.includes(id);
         pane.innerHTML = `<div class="sm-dt">${NX.icon(a.icon || id, 72)}<b>${NX.esc(a.name)}</b><small>App${a.publisher ? " · " + NX.esc(a.publisher) : ""}</small></div>
-          <div class="sm-dacts"><button data-da="open">${NX.icon("fwd", 16)}Open</button><button data-da="pin">${NX.icon("taskbar", 16)}${pinned ? "Unpin from taskbar" : "Pin to taskbar"}</button><button data-da="desk">${NX.icon("display", 16)}${onDesk ? "Hide from desktop" : "Show on desktop"}</button>${a.builtIn ? "" : `<button data-da="uninstall">${NX.icon("trash", 16)}Uninstall</button>`}</div>`;
+          <div class="sm-dacts"><button data-da="open">${NX.icon("fwd", 16)}Open</button><button data-da="pin">${NX.icon("taskbar", 16)}${pinned ? "Unpin from taskbar" : "Pin to taskbar"}</button><button data-da="desk">${NX.icon("display", 16)}${onDesk ? "Hide from desktop" : "Show on desktop"}</button>${NX.canRemove(id) ? `<button data-da="uninstall">${NX.icon("trash", 16)}Uninstall</button>` : ""}</div>`;
         pane.querySelectorAll("[data-da]").forEach((x) => (x.onclick = async (e) => {
           e.stopPropagation(); const k = x.dataset.da, P = NX.prefs();
           if (k === "open") { closeFlyouts(); NX.open(id); return; }
           if (k === "pin") { pin(id); NX.toast(a.name + (P.pinned.includes(id) ? " is unpinned from the taskbar." : " is pinned to the taskbar.")); }
           if (k === "desk") NX.setPref("desktop", P.desktop.includes(id) ? P.desktop.filter((v) => v !== id) : [...P.desktop, id]);
-          if (k === "uninstall") { if (NX.isNative && NX.isNative(id)) { x.disabled = true; try { await NX.uninstallNative(id); } catch (er) { NX.toast(er.message); } } NX.uninstall(id); closeFlyouts(); return; }
+          if (k === "uninstall") { closeFlyouts(); NX.removeApp(id); return; }
           show(b);
         }));
         return;

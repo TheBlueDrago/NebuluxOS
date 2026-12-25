@@ -22,7 +22,7 @@
   NX.popPin = (el) => { pin = el; still(); };
   NX.popKeep = (el) => { if (el && el.isConnected && !keeps.includes(el)) keeps.push(el); still(); };
   document.addEventListener("nx:sys", (e) => { if (e.detail && e.detail.windows && (keeps.length || pin || /^(pin|keep)/.test(on))) setTimeout(still, 0); });
-  const toast = NX.toast; NX.toast = (text, act, pic, rich) => { toast(text, act, pic, rich); if (!NX.me || (NX.prefs().dnd && !(rich && rich.prio)) || !NX.xfront || NX.autoQuiet()) return; const B = NX.toastBtn(act), go = B ? B.go : typeof act === "function" ? act : null, el = document.querySelector("#toasts .toast:last-child"), ms = Math.max(Math.max(3.2, +NX.prefs().toastSecs || 3.2) * 1000, (B && +B.ms) || 0);
+  const toast = NX.toast; NX.toast = (text, act, pic, rich) => { toast(text, act, pic, rich); if (!NX.me || (NX.prefs().dnd && !(rich && rich.prio)) || !NX.xfront || NX.autoQuiet()) return; const B = NX.toastBtn(act), go = B ? B.go : typeof act === "function" ? act : null, el = document.querySelector("#toasts .toast:last-child"), ms = NX.toastStay(text, act);
     // over a full-screen video or game it waits in the notification center instead (5.0.1)
     if (NX.prefs().dndFull === false) { show(el, "msg", ms, go); return; } NX.api("GET", "/windows/fullfront").catch(() => ({})).then((r) => { if (!r.full && el && el.isConnected) show(el, "msg", ms, go); }); };
   NX.popEl = (el, ms, act) => show(el, "msg", ms, act);

@@ -1,5 +1,6 @@
 // Nebulux OS system helper: reading two kinds of Windows files. A shortcut (.lnk): which program it opens. A program
-// (.exe): its own icon, as an .ico picture the screen can show. Only reading, and every length is checked.
+// (.exe): its own icon, as an .ico picture the screen can show. And what installers write down in Wine's settings, so that a program can be
+// removed again. Only reading, and every length is checked.
 "use strict";
 const fs = require("fs");
 // a shortcut's program ("C:\\Program Files\\App\\app.exe"), or ""
@@ -31,4 +32,18 @@ function exeIcon(file) {
     return null;
   } catch (e) { return null; } finally { try { fs.closeSync(fd); } catch (e) { /* closed */ } }
 }
-module.exports = { lnkTarget, exeIcon };
+// the programs in one of Wine's settings files (system.reg, user.reg: texts), the way "Add or remove programs" of Windows shows them: parts of
+// other programs and of the system itself are left out
+const unReg = (s) => s.replace(/\\(x[0-9a-f]{1,4}|[0-7]{1,3}|[^])/gi, (m, c) => (/^x./i.test(c) ? String.fromCharCode(parseInt(c.slice(1), 16)) : /^[0-7]/.test(c) ? String.fromCharCode(parseInt(c, 8)) : ({ a: "\x07", b: "\b", e: "\x1b", f: "\f", n: "\n", r: "\r", t: "\t", v: "\v" })[c] || c));
+function installedIn(text) {
+  const out = [], re = /^\[Software\\\\(?:Wow6432Node\\\\)?Microsoft\\\\Windows\\\\CurrentVersion\\\\Uninstall\\\\((?:[^\]\\\n]|\\.)+)\][^\n]*\n((?:[^[\n][^\n]*\n|\n)*)/gim;
+  for (const m of text.matchAll(re)) {
+    const id = unReg(m[1]), V = {}; if (id.includes("\\")) continue;
+    for (const v of m[2].matchAll(/^"((?:[^"\\]|\\.)*)"=(?:str\(\w+\):)?(?:"((?:[^"\\]|\\.)*)"|dword:([0-9a-f]{1,8}))/gim)) V[unReg(v[1]).toLowerCase()] = v[3] ? parseInt(v[3], 16) : unReg(v[2]);
+    const s = (k) => String(V[k] == null ? "" : V[k]).replace(/\0/g, "").trim(), msi = V.windowsinstaller === 1;
+    if (!s("displayname") || V.systemcomponent === 1 || s("parentkeyname") || (!s("uninstallstring") && !msi) || /^wine (mono|gecko)/i.test(s("displayname"))) continue;
+    out.push({ id, name: s("displayname"), version: s("displayversion"), publisher: s("publisher"), cmd: s("uninstallstring"), msi, icon: s("displayicon"), dir: s("installlocation"), size: (V.estimatedsize > 0 ? V.estimatedsize : 0) * 1024 });
+  }
+  return out;
+}
+module.exports = { lnkTarget, exeIcon, installedIn };
