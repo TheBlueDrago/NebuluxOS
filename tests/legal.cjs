@@ -102,5 +102,10 @@ for (const [name, t] of [["Privacy", privacy], ["Terms", terms]]) {
   ok(!!m && !isNaN(new Date(`${m[1]} ${m[2]}, ${m[3]}`)), `${name}: has a real Last updated date${m ? " (" + m[0].slice(13) + ")" : ""}`);
 }
 
+// ---- no note in the middle of a line switches off the code after it (5.1: Sheets didn't ask about its changes because of one) ----
+const off = [];
+for (const d of ["js", "system/helper"]) for (const f of fs.readdirSync(path.join(ROOT, d)).filter((x) => x.endsWith(".js"))) read(d + "/" + f).split("\n").forEach((l, i) => { const m = /[;{})\],] \/\/ /.exec(l); if (m && /[;)}] (?:(?:win|w|NX|api|document)(?:\.[\w$]+|\["[^"]*"\]) = |(?:const|let) [\w$]+ = )/.test(l.slice(m.index + 4))) off.push(d + "/" + f + ":" + (i + 1)); });
+ok(!off.length, "no code is switched off by a note in front of it" + (off.length ? ": " + off.join(", ") : ""));
+
 console.log(failed ? `\n${failed} failed` : "\nall passed");
 process.exit(failed ? 1 : 0);
