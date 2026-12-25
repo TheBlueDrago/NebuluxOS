@@ -1,5 +1,6 @@
 // What the tests with a real window manager and a real program share: signing in, a program that fills the screen and writes
 // down what's typed (a text window), who is in front, who has the keyboard, and pictures. The tests: over-real, float-real.
+require("./jump.cjs");
 const puppeteer = require(process.env.PUPPETEER), fs = require("fs"), { execFileSync, spawn } = require("child_process"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 module.exports = async (most) => {
   const X = { failed: 0, errs: [], wait }, T = "/tmp/typed", SIZE = process.env.NX_SIZE || "1366,768";

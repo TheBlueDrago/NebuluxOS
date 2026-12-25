@@ -3,6 +3,7 @@
 // windows changes (so the taskbar answers at once), tell when a window is moved, say where windows are, and give
 // Nebulux OS's own window a shape (so apps stay in view behind Start and the other menus).
 "use strict";
+const mono = require("./mono.js");
 const fs = require("fs"), net = require("net"), path = require("path"), os = require("os");
 // the display's key, from ~/.Xauthority (big-endian: family, address, display number, name, data)
 const cookieOf = (b, num) => { let i = 0, any = null; const take = () => { const n = b.readUInt16BE(i); const v = b.subarray(i + 2, i + 2 + n); i += 2 + n; return v; };
@@ -75,7 +76,7 @@ module.exports = function xlink({ onWindows, onMove, onWm, hide, atoms }) {
   const ask = (r, f, late = null, ms = 800) => new Promise((ok) => { if (!ready) return ok(late); const t = setTimeout(() => setImmediate(() => ok(late)), ms); waiting.push((m) => { clearTimeout(t); ok(m && f(m)); }); sock.write(r); });
   // 5.1: the window manager says who it is on a window of its own; when it's gone, that's gone too. And only one program can have
   // a shortcut: when this one gets the Nebulux key, the window manager doesn't have its shortcuts. (It's given back right away.)
-  const first = (id, p) => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(1, 20); return ask(r, (m) => (m.readUInt32LE(16) ? m.readUInt32LE(32) : 0)); }, ping = () => { const r = Buffer.alloc(4); r[0] = 43; r.writeUInt16LE(1, 2); return ask(r, () => true); };
+  const first = (id, p, late, ms) => { const r = Buffer.alloc(24); r[0] = 20; r.writeUInt16LE(6, 2); r.writeUInt32LE(id, 4); r.writeUInt32LE(p, 8); r.writeUInt32LE(1, 20); return ask(r, (m) => (m.readUInt32LE(16) ? m.readUInt32LE(32) : 0), late, ms); }, ping = (ms) => { const r = Buffer.alloc(4); r[0] = 43; r.writeUInt16LE(1, 2); return ask(r, () => true, null, ms); };
   let keyMin = 8, keyMax = 255, metaKey = 0, denied = false, wmWin = 0, asker = 0; const META = 0xffeb;
   const keyOf = (sym) => { const n = keyMax - keyMin + 1, r = Buffer.alloc(8); r[0] = 101; r.writeUInt16LE(2, 2); r[4] = keyMin; r[5] = n; return ask(r, (m) => { const per = m[1]; for (let c = 0; c < per; c++) for (let i = 0; i < n; i++) { const o = 32 + (i * per + c) * 4; if (o + 4 <= m.length && m.readUInt32LE(o) === sym) return keyMin + i; } return 0; }); };
   const req = (op, win) => { const r = Buffer.alloc(8); r[0] = op; r.writeUInt16LE(2, 2); r.writeUInt32LE(win, 4); return r; };
@@ -100,15 +101,19 @@ module.exports = function xlink({ onWindows, onMove, onWm, hide, atoms }) {
   open();
   const where = async (f) => { const [a, g] = await Promise.all([ask(req(3, f), (m) => m[26] === 2 && m.readUInt16LE(12) === 1), ask(req(14, f), (m) => { const b = m.readUInt16LE(20); return { x: m.readInt16LE(12), y: m.readInt16LE(14), w: m.readUInt16LE(16) + 2 * b, h: m.readUInt16LE(18) + 2 * b }; })]); return g && a !== null ? Object.assign(g, { seen: a }) : null; };
   const set = { ok: () => ready,
-    // the window manager's own window (0: there's none, null: this can't be known here); does it have the Nebulux key?
-    wm: async () => { const a = A._NET_SUPPORTING_WM_CHECK; if (!ready || !a) return null; const w = await first(root, a); if (w && (await first(w, a)) === w) { if (w !== wmWin && ready) { wmWin = w; want(w, 0x20000); } return w; } return (await ping()) ? 0 : null; },
+    // the window manager's own window (0: there's none, null: this can't be known here, or there was no answer in time: on a very busy
+    // computer that was taken for "there's none", and one that worked was started again); does it have the Nebulux key?
+    wm: async () => { const a = A._NET_SUPPORTING_WM_CHECK; if (!ready || !a) return null; const w = await first(root, a, false, SLOW); if (w === false) return null;
+      if (w) { const c = await first(w, a, false, SLOW); if (c === false) return null; if (c === w) { if (w !== wmWin && ready) { wmWin = w; want(w, 0x20000); } return w; } } return (await ping(SLOW)) ? 0 : null; },
+    // is this window in view? (2: yes, 1: what it's in isn't, 0: it's put away, null: it's gone, false: no answer in time)
+    state: async (id) => (ready ? ask(req(3, id), (m) => m[26], false, SLOW) : false),
     metaTaken: async () => { if (!ready) return null; const k = metaKey || (metaKey = (await keyOf(META)) || 0); if (!k || !ready) return null; denied = false; const g = Buffer.alloc(16), u = Buffer.alloc(12); g[0] = 33; g.writeUInt16LE(4, 2); g.writeUInt32LE(root, 4); g[10] = k; g[11] = 1; g[12] = 1; u[0] = 34; u[1] = k; u.writeUInt16LE(3, 2); u.writeUInt32LE(root, 4); sock.write(Buffer.concat([g, u])); return (await ping()) ? denied : null; },
     // does it still do anything? Asked how big a title bar is, it writes that on the window that asks (a window of this link that
     // nobody sees). One that hangs doesn't: no shortcut works then, and no window comes in front. (null: this can't be known here)
     answers: async (ms) => { const q = A._NET_REQUEST_FRAME_EXTENTS, p = A._NET_FRAME_EXTENTS; if (!ready || !q || !p) return null;
       if (!asker) { asker = base + 8192; const c = Buffer.alloc(36); c[0] = 1; c.writeUInt16LE(9, 2); c.writeUInt32LE(asker, 4); c.writeUInt32LE(root, 8); c.writeInt16LE(-20, 12); c.writeInt16LE(-20, 14); c.writeUInt16LE(1, 16); c.writeUInt16LE(1, 18); c.writeUInt16LE(2, 22); c.writeUInt32LE(0x200, 28); c.writeUInt32LE(1, 32); sock.write(c); }
       const w = asker, d = Buffer.alloc(12), g = Buffer.alloc(24); d[0] = 19; d.writeUInt16LE(3, 2); d.writeUInt32LE(w, 4); d.writeUInt32LE(p, 8); sock.write(d); tell(w, q, [0, 0, 0, 0, 0]); g[0] = 20; g.writeUInt16LE(6, 2); g.writeUInt32LE(w, 4); g.writeUInt32LE(p, 8); g.writeUInt32LE(4, 20);
-      for (const end = Date.now() + ms; ; ) { await new Promise((ok) => setTimeout(ok, 60)); const late = Date.now() > end, n = await ask(g, (m) => m.readUInt32LE(16)); if (n) return true; if (!ready || n === null) return null; if (late) return false; } },
+      for (const end = mono() + ms; ; ) { await new Promise((ok) => setTimeout(ok, 60)); const late = mono() > end, n = await ask(g, (m) => m.readUInt32LE(16)); if (n) return true; if (!ready || n === null) return null; if (late) return false; } },
     // who has the keyboard and since when, the windows from the back to the front, and when you last clicked or typed in this one
     // (both times are the display's own, so they can be compared; null: this can't be known here)
     stand: async (id) => { if (!ready || !A._NET_WM_USER_TIME) return null; const [act, order, used] = await Promise.all([first(root, A._NET_ACTIVE_WINDOW), list(A._NET_CLIENT_LIST_STACKING), id ? first(id, A._NET_WM_USER_TIME) : 0]); return act === null || !order ? null : { act, order, used: used || 0, since: actAt }; },

@@ -3,13 +3,14 @@
 // that was on battery. Task Manager's App history and Settings > Power's Battery usage by app show it.
 // Everything stays on this computer, in ~/.local/share/nebulux/appuse.json.
 "use strict";
+const mono = require("./mono.js");
 const fs = require("fs"), os = require("os"), path = require("path");
 
 module.exports = ({ api, FAKE, proc = "/proc", power = "/sys/class/power_supply", file, manual }) => {
   const FILE = file || path.join(os.homedir(), ".local/share/nebulux/appuse.json"), HOUR = 3600000, KEEP = 7 * 24, HZ = 100;
   let hours = [];
   try { const j = JSON.parse(fs.readFileSync(FILE, "utf8")); if (Array.isArray(j.hours)) hours = j.hours.filter((x) => x && x.h && x.a); } catch (e) { /* first time */ }
-  let seen = null, dirty = false, savedAt = Date.now(), at = 0;
+  let seen = null, dirty = false, savedAt = mono(), at = 0;
   const me = typeof process.getuid === "function" ? process.getuid() : -1;
 
   // which app a program belongs to: Nebulux OS itself, a web app in its own window, the Google browser, or a Linux app by its name
@@ -49,9 +50,9 @@ module.exports = ({ api, FAKE, proc = "/proc", power = "/sys/class/power_supply"
       }
     }
     seen = new Map([...P].map(([pid, p]) => [pid, { t: p.t, start: p.start }])); at = Date.now();
-    if (dirty && Date.now() - savedAt > 15 * 60000) save();
+    if (dirty && mono() - savedAt > 15 * 60000) save();
   }
-  function save() { dirty = false; savedAt = Date.now(); try { fs.mkdirSync(path.dirname(FILE), { recursive: true }); fs.writeFileSync(FILE + ".tmp", JSON.stringify({ hours })); fs.renameSync(FILE + ".tmp", FILE); } catch (e) { /* the disk is full or read-only: keep it in memory */ } }
+  function save() { dirty = false; savedAt = mono(); try { fs.mkdirSync(path.dirname(FILE), { recursive: true }); fs.writeFileSync(FILE + ".tmp", JSON.stringify({ hours })); fs.renameSync(FILE + ".tmp", FILE); } catch (e) { /* the disk is full or read-only: keep it in memory */ } }
   api.appuseSample = sample; // (for the tests; not reachable from outside: it has no METHOD /path name)
   if (!FAKE && !manual) { setTimeout(sample, 5000); setInterval(sample, 60000).unref(); }
   if (!FAKE) process.on("exit", () => { if (dirty) save(); });

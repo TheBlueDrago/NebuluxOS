@@ -63,7 +63,7 @@
     if (!e.ctrlKey) return; e.preventDefault(); if (blocked()) return;
     if (e.target.closest && e.target.closest(".fx-list, .np-main")) return; // over a folder in File Explorer it changes the icon size, in Notepad the size of the text
     const el = e.target.closest && e.target.closest(".win"), w = el && NX.wins && NX.wins.get(el.dataset.app); if (!w) return;
-    const now = Date.now(); if (now - (w.zoomAt || 0) < 120) return; w.zoomAt = now; NX.winZoom(w, e.deltaY < 0 ? 1 : -1);
+    const now = NX.tick(); if (now - (w.zoomAt || 0) < 120) return; w.zoomAt = now; NX.winZoom(w, e.deltaY < 0 ? 1 : -1);
   }, { capture: true, passive: false });
 
   // 5.1: the wheel over a strip of buttons that's wider than its window (tools, tabs, the pages of Settings in a small window) moves
@@ -244,7 +244,7 @@
     if (!e.isTrusted || !NX.me) return;
     const m = MODS[e.key];
     // Shift five times in a row: offer Sticky Keys
-    if (e.key === "Shift" && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { const t = Date.now(); shifts = [...shifts.filter((x) => t - x < 3000), t]; if (shifts.length >= 5 && !NX.prefs().stickyKeys) { shifts = []; NX.ask && NX.ask(document.body, { title: "Turn on Sticky Keys?", text: "Sticky Keys let you press Ctrl, Alt, Shift or the Nebulux key, then the next key, instead of holding them together.", ok: "Turn on" }).then((y) => { if (y) { NX.setPref("stickyKeys", true); NX.toast("Sticky Keys are on."); } }); return; } }
+    if (e.key === "Shift" && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey) { const t = NX.tick(); shifts = [...shifts.filter((x) => t - x < 3000), t]; if (shifts.length >= 5 && !NX.prefs().stickyKeys) { shifts = []; NX.ask && NX.ask(document.body, { title: "Turn on Sticky Keys?", text: "Sticky Keys let you press Ctrl, Alt, Shift or the Nebulux key, then the next key, instead of holding them together.", ok: "Turn on" }).then((y) => { if (y) { NX.setPref("stickyKeys", true); NX.toast("Sticky Keys are on."); } }); return; } }
     else if (!m) shifts = [];
     if (!NX.prefs().stickyKeys) return;
     // a modifier pressed on its own (only its own flag is down) holds it, or lets go of it if it was held
@@ -445,7 +445,7 @@
   let lastKey = "", lastAt = 0;
   addEventListener("keydown", (e) => {
     if (!NX.me || !NX.prefs().filterKeys || e.repeat || /^(Shift|Control|Alt|Meta|OS|CapsLock|NumLock|ScrollLock)$/.test(e.key)) return;
-    const now = Date.now(), k = e.code || e.key;
+    const now = NX.tick(), k = e.code || e.key;
     if (k === lastKey && now - lastAt < 500) { e.preventDefault(); e.stopImmediatePropagation(); lastAt = now; return; }
     lastKey = k; lastAt = now;
   }, true);

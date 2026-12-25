@@ -49,6 +49,7 @@
   if (N.trace) {
     const say = (t) => NX.api("POST", "/diag", { trace: t }).catch(() => {}), at = () => { const e = document.activeElement; return (document.hasFocus() ? "" : "no focus, ") + (e ? e.tagName.toLowerCase() + (e.id ? "#" + e.id : "") : "nothing") + " front " + NX.xfront; };
     addEventListener("keydown", (e) => { const i = document.querySelector("#start:not([hidden]) .sm-search input"); say("key " + e.key + (e.repeat ? " again" : "") + " (" + at() + ")" + (i ? " start [" + i.value + "]" : "")); }, true);
+    for (const k of ["nx:clock", "nx:zone"]) document.addEventListener(k, () => setTimeout(() => say("the taskbar shows " + document.getElementById("tb-time").textContent), 2500));
     for (const k of ["focus", "blur"]) addEventListener(k, (e) => { if (e.target === window) say(k); }); document.addEventListener("nx:key", (e) => say("shortcut " + e.detail + " (" + at() + ")"));
     addEventListener("load", () => { const s = document.getElementById("start"); if (s) new MutationObserver(() => say("start " + (s.hidden ? "closed" : "open") + " (" + at() + ")")).observe(s, { attributes: true, attributeFilter: ["hidden"] }); });
   }
@@ -64,7 +65,16 @@
     await new Promise((r) => setTimeout(r, 25000)); if (prev && NX.nativeClose) NX.nativeClose(prev); await NX.api("POST", "/diag", { sweep: "done" }).catch(() => {}); };
   document.addEventListener("nx:key", (e) => { if (e.detail === "appsweep" && !NX.appSweep.on) { NX.appSweep.on = true; NX.appSweep().finally(() => { NX.appSweep.on = false; }); } });
   // ---------- real apps (Flathub) ----------
-  let tzDone = false;
+  // The time zone, and the right time with it, as soon as there's internet. (Before 5.1 it was looked up once, right after signing in: with Wi-Fi
+  // connected a little later, the clock stayed wrong by hours until the next start.)
+  let tzDone = false, tzT = 0, tzN = 0; const TZW = [5, 10, 15, 30, 60, 120, 300], tzSoon = (ms) => { clearTimeout(tzT); tzT = setTimeout(tzLook, ms); };
+  const tzLook = async () => { if (tzDone || !NX.me || NX.prefs().tzAuto === false) return; tzDone = true; try { const r = await NX.api("POST", "/timezone", { detect: true }); document.dispatchEvent(new CustomEvent("nx:zone", { detail: r.zone })); } catch (e) { tzDone = false; tzSoon(1000 * TZW[Math.min(tzN++, TZW.length - 1)]); } };
+  addEventListener("online", () => { if (!tzDone) { tzN = 0; tzSoon(1200); } });
+  document.addEventListener("nx:resumed", (e) => { if (+e.detail > 3600) { tzDone = false; tzN = 0; tzSoon(4000); } }); // (a laptop may be somewhere else now)
+  // the computer's clock was set right: what goes on until a certain time moves along, so "for an hour" stays an hour
+  document.addEventListener("nx:clock", (e) => { const by = +e.detail || 0, U = NX.get("family-used", {}); let moved = false;
+    NX.here(() => { for (const k of ["awakeUntil", "dndUntil"]) { const v = +NX.prefs()[k]; if (v > 0) NX.setPref(k, v + by); } });
+    for (const r of Object.values(U)) if (r && r.until > 0) { r.until += by; moved = true; } if (moved) NX.set("family-used", U); });
   NX.scale = "1"; if (N) NX.api("GET", "/scale").then((r) => { NX.scale = r.scale || "1"; NX.scaleRight = r.right; }).catch(() => {});
   NX.nativeInstalled = new Set(); NX.nativeRunning = new Set(); NX.nativeActive = new Set(); NX.nativeOK = false;
   // apps from the web opened as their own apps this session (window class NebuluxApp-<id>)
@@ -98,11 +108,11 @@
     const card = document.createElement("div"); card.className = "nl-card";
     card.innerHTML = `<div class="nl-ico"><span class="nl-halo" aria-hidden="true">${NX.icon(a.icon || id, 64)}</span><span class="nl-ring" aria-hidden="true"></span>${NX.icon(a.icon || id, 64)}</div><b>Opening ${NX.esc(a.name)}</b><small class="nl-sub">Getting it ready</small><span class="nl-bar"><i></i></span>`;
     box.appendChild(card);
-    const t0 = Date.now(), close = () => { if (!launching.has(id)) return; clearInterval(launching.get(id)); launching.delete(id); card.classList.add("out"); setTimeout(() => card.remove(), 260); };
+    const t0 = NX.tick(), close = () => { if (!launching.has(id)) return; clearInterval(launching.get(id)); launching.delete(id); card.classList.add("out"); setTimeout(() => card.remove(), 260); };
     launching.set(id, setInterval(async () => {
-      if (Date.now() - t0 > 90000) return close();
+      if (NX.tick() - t0 > 90000) return close();
       // taking a long time: offer to start it again instead of leaving you waiting
-      if (Date.now() - t0 > 20000 && !card.querySelector(".nl-slow")) {
+      if (NX.tick() - t0 > 20000 && !card.querySelector(".nl-slow")) {
         card.insertAdjacentHTML("beforeend", `<div class="nl-slow"><small>${NX.esc(a.name)} is taking longer than usual.</small><div><button class="btn sm primary" data-nl="retry">Try again</button><button class="btn sm" data-nl="wait">Keep waiting</button>${id !== "google" && (a.url || a.browser) ? `<button class="btn sm" data-nl="google">Open in Google</button>` : ""}</div></div>`);
         const og = card.querySelector("[data-nl=google]"); if (og) og.onclick = () => { close(); NX.open("google", { url: a.url || a.browser }); };
         card.querySelector("[data-nl=retry]").onclick = () => { close(); NX.webOpened.delete(id); NX.api("POST", "/native/close", { wm }).catch(() => {}).finally(() => setTimeout(() => NX.open(id), 800)); };
@@ -157,7 +167,7 @@
   // shortcuts caught by the window manager (so they work over the web browser too) come in here
   // (The line closes with the page: the browser engine keeps a page you left for a while, and its connections with it. Before that,
   // after six page loads in a short time the next one waited half a minute.)
-  let left = false, was = false, misses = 0, es = null;
+  let left = false, was = false, misses = 0, es = null, sleptId = 0;
   const line = () => {
     if (left) return; let w; try { w = new WebSocket("ws://" + location.host + "/api/line?k=" + encodeURIComponent(N.token)); } catch (e) { return older(); }
     w.onopen = () => { ws = w; was = true; };
@@ -166,7 +176,7 @@
   };
   const older = () => { if (!es && !left) try { es = new EventSource("/api/events?k=" + encodeURIComponent(N.token)); es.onmessage = heard; } catch (e) { /* no event stream */ } }; // (a helper from before 5.1, just after an update)
   addEventListener("pagehide", () => { left = true; if (ws) ws.close(); if (es) es.close(); es = null; }); addEventListener("pageshow", (e) => { if (e.persisted) { left = false; line(); } });
-  const heard = (e) => { let d = {}; try { d = JSON.parse(e.data); } catch (er) { return; } if (d.term) { if (NX.termEvent) NX.termEvent(d); return; } if (d.lastcall) { if (NX.lastCall) NX.lastCall(String(d.lastcall)); return; } if (d.phone) { document.dispatchEvent(new CustomEvent("nx:phone")); return; } if (d.mail) { if (NX.mailEvent) NX.mailEvent(d.mail); return; } if (d.sec) { if (NX.secEvent) NX.secEvent(d.sec); return; } if (d.scan) { if (NX.scanEvent) NX.scanEvent(d.scan); return; } if (d.rdp) { if (NX.rdpEvent) NX.rdpEvent(d.rdp); return; } if (d.vt) { if (NX.vtEvent) NX.vtEvent(d.vt); return; } if (d.cap) { if (NX.capEvent) NX.capEvent(d.cap); return; } if (d.va) { if (NX.vaEvent) NX.vaEvent(d.va); return; } if (d.notify) { if (NX.extNotify) NX.extNotify(d.notify); return; } if (d.media) { if (NX.mediaEvent) NX.mediaEvent(d.media); return; } if (d.notifyGone) return; if (d.kb) { if (NX.kbEvent) NX.kbEvent(d.kb); return; } if (d.gesture) { if (NX.gestureEvent) NX.gestureEvent(d.gesture); return; } if (d.key === "sec") NX.api("POST", "/here").catch(() => {}); /* the page isn't stuck: system/helper/guard.js */ if (d.key) document.dispatchEvent(new CustomEvent("nx:key", { detail: d.key })); if (d.resumed && (!d.id || d.id !== NX.wokeId)) { NX.wokeId = d.id; document.dispatchEvent(new CustomEvent("nx:resumed", { detail: d.resumed })); } if (!d.key && !d.resumed) document.dispatchEvent(new CustomEvent("nx:sys", { detail: d })); }; line();
+  const heard = (e) => { let d = {}; try { d = JSON.parse(e.data); } catch (er) { return; } if (d.term) { if (NX.termEvent) NX.termEvent(d); return; } if (d.lastcall) { if (NX.lastCall) NX.lastCall(String(d.lastcall)); return; } if (d.slept && d.id !== sleptId) { sleptId = d.id; NX.tickOn(d.slept); } if (d.clock) { document.dispatchEvent(new CustomEvent("nx:clock", { detail: d.clock })); return; } if (d.phone) { document.dispatchEvent(new CustomEvent("nx:phone")); return; } if (d.mail) { if (NX.mailEvent) NX.mailEvent(d.mail); return; } if (d.sec) { if (NX.secEvent) NX.secEvent(d.sec); return; } if (d.scan) { if (NX.scanEvent) NX.scanEvent(d.scan); return; } if (d.rdp) { if (NX.rdpEvent) NX.rdpEvent(d.rdp); return; } if (d.vt) { if (NX.vtEvent) NX.vtEvent(d.vt); return; } if (d.cap) { if (NX.capEvent) NX.capEvent(d.cap); return; } if (d.va) { if (NX.vaEvent) NX.vaEvent(d.va); return; } if (d.notify) { if (NX.extNotify) NX.extNotify(d.notify); return; } if (d.media) { if (NX.mediaEvent) NX.mediaEvent(d.media); return; } if (d.notifyGone) return; if (d.kb) { if (NX.kbEvent) NX.kbEvent(d.kb); return; } if (d.gesture) { if (NX.gestureEvent) NX.gestureEvent(d.gesture); return; } if (d.key === "sec") NX.api("POST", "/here").catch(() => {}); /* the page isn't stuck: system/helper/guard.js */ if (d.key) document.dispatchEvent(new CustomEvent("nx:key", { detail: d.key })); if (d.resumed && (!d.id || d.id !== NX.wokeId)) { NX.wokeId = d.id; document.dispatchEvent(new CustomEvent("nx:resumed", { detail: d.resumed })); } if (!d.key && !d.resumed) document.dispatchEvent(new CustomEvent("nx:sys", { detail: d })); }; line();
   // the real web browser (on the USB system): Google, YouTube and websites open in it, with tabs and Google sign-in
   NX.browserOpen = (url, app) => { NX.browserShown = true; NX.browserRunning = true; NX.shell && NX.shell.taskbar(); return NX.api("POST", "/browser/open", { url, app: !!app }).catch((e) => NX.toast(e.message)); };
   NX.browserHide = () => { if (!NX.browserRunning || NX.browserShown === false) return; NX.browserShown = false; NX.api("POST", "/browser/hide").catch(() => {}); };
@@ -288,7 +298,7 @@
     // (5.0.9: the keyboard goes first: setting a keyboard puts key repeat, Mouse keys and Filter keys back to how they start)
     const kbDone = (async () => { try { if (NX.kbLang) await NX.kbLang.apply(); else if (NX.prefs().keyboard) await NX.api("POST", "/keyboard", { layout: NX.prefs().keyboard }); } catch (e) { /* it shows its own message */ } })(); // (4.10.1: all of this person's keyboards)
     // the time zone, looked up once each start when Set time zone automatically is on
-    if (NX.prefs().tzAuto !== false && !tzDone) { tzDone = true; setTimeout(() => NX.api("POST", "/timezone", { detect: true }).catch(() => { tzDone = false; }), 3000); }
+    if (!tzDone) { tzN = 0; tzSoon(1000); }
     NX.api("POST", "/mouse", { speed: NX.prefs().mouse, left: !!NX.prefs().mouseLeft }).catch(() => {});
     NX.api("POST", "/touchpad", { tap: NX.prefs().tpTap !== false, natural: NX.prefs().tpNatural !== false }).catch(() => {});
     kbDone.then(() => {

@@ -5,6 +5,7 @@
 //  - A new phone has to be let in on the computer first: both show the same two numbers.
 //  - Nothing gets through while the computer is locked.
 "use strict";
+const mono = require("./mono.js");
 const crypto = require("crypto"), pageOf = require("./phonepage.js");
 const mac = (k, ...p) => { const h = crypto.createHmac("sha256", k); for (const x of p) h.update(x); return h.digest(); }, n4 = (n) => { const b = Buffer.alloc(4); b.writeUInt32BE(n >>> 0); return b; };
 // one message: its number, the text mixed with a stream only the two ends know, and a signature
@@ -29,7 +30,7 @@ module.exports = function phone({ act, event }) {
       if (typeof m.id !== "string" || !/^[a-z0-9]{12,40}$/.test(m.id)) return end(c); c.id = m.id; c.name = String(m.name || "").replace(/[^\w .-]/g, "").slice(0, 24) || "phone"; if (ok.has(c.id)) return letIn(c);
       if (ask) { say(ask.c, { t: "no" }); end(ask.c); } ask = { c, name: c.name, code: String(crypto.randomInt(10, 100)) }; say(c, { t: "ask", code: ask.code }); return tell();
     }
-    if (!c.ok) return; const now = Date.now(); if (now - c.at > 1000) { c.at = now; c.n = 0; } if (++c.n > 400) return end(c); // (far more than fingers can do)
+    if (!c.ok) return; const now = mono(); if (now - c.at > 1000) { c.at = now; c.n = 0; } if (++c.n > 400) return end(c); // (far more than fingers can do)
     if (act.locked()) { if (now - (c.saidLock || 0) > 2000) { c.saidLock = now; say(c, { t: "locked" }); } return; }
     if (Array.isArray(m.m)) act.move(num(m.m[0], 600), num(m.m[1], 600));
     if (Array.isArray(m.s)) act.scroll(num(m.s[0], 12), num(m.s[1], 12));
@@ -44,12 +45,12 @@ module.exports = function phone({ act, event }) {
   function upgrade(req, sock) {
     const k = req.headers["sec-websocket-key"], from = String(req.headers.origin || ""); if (!secret || !k || (from && from !== "http://" + req.headers.host) || on.size >= 4) return sock.destroy();
     sock.write("HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: " + crypto.createHash("sha1").update(k + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11").digest("base64") + "\r\n\r\n"); sock.setNoDelay(true); sock.setTimeout(0);
-    const nonce = crypto.randomBytes(16).toString("hex"), c = { sock, in: keys(secret, nonce, "p"), out: keys(secret, nonce, "c"), last: 0, sent: 0, held: new Set(), at: 0, n: 0, seen: Date.now() }; on.add(c); say(c, { t: "hi", n: nonce });
+    const nonce = crypto.randomBytes(16).toString("hex"), c = { sock, in: keys(secret, nonce, "p"), out: keys(secret, nonce, "c"), last: 0, sent: 0, held: new Set(), at: 0, n: 0, seen: mono() }; on.add(c); say(c, { t: "hi", n: nonce });
     // is it still there? Asked every 8 seconds, and every second while it holds a button down (a drag mustn't go on without it)
-    let buf = Buffer.alloc(0), part = [], asked = Date.now(); const t = setInterval(() => { const now = Date.now(), drag = c.held.size > 0; if (now - c.seen > (drag ? 5000 : 25000)) return end(c); if (!drag && now - asked < 7500) return; asked = now; try { sock.write(Buffer.from([137, 0])); } catch (e) { end(c); } }, 1200); if (t.unref) t.unref();
+    let buf = Buffer.alloc(0), part = [], asked = mono(); const t = setInterval(() => { const now = mono(), drag = c.held.size > 0; if (now - c.seen > (drag ? 5000 : 25000)) return end(c); if (!drag && now - asked < 7500) return; asked = now; try { sock.write(Buffer.from([137, 0])); } catch (e) { end(c); } }, 1200); if (t.unref) t.unref();
     sock.on("error", () => end(c)); sock.on("end", () => end(c)); sock.on("close", () => { clearInterval(t); end(c); });
     sock.on("data", (d) => {
-      c.seen = Date.now(); buf = Buffer.concat([buf, d]); if (buf.length > 3e5) return end(c);
+      c.seen = mono(); buf = Buffer.concat([buf, d]); if (buf.length > 3e5) return end(c);
       for (;;) {
         if (buf.length < 2) return; const op = buf[0] & 15; let n = buf[1] & 127, i = 2; if (!(buf[1] & 128) || n === 127) return end(c); if (n === 126) { if (buf.length < 4) return; n = buf.readUInt16BE(2); i = 4; } if (buf.length < i + 4 + n) return;
         const q = buf.subarray(i, i + 4), p = Buffer.from(buf.subarray(i + 4, i + 4 + n)); for (let j = 0; j < n; j++) p[j] ^= q[j & 3]; const fin = buf[0] & 128; buf = buf.subarray(i + 4 + n);

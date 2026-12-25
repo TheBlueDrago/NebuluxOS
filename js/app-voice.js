@@ -16,7 +16,7 @@
     open(body, win, opts) {
       body.classList.add("vo"); body.tabIndex = -1;
       let list = [], cur = null, find = "", rec = null, stream = null, ac = null, an = null, L = [], marks = [], chunks = [], ran = 0, from = 0, tick = 0, wake = null, throwAway = false, trim = null, dead = false, frame = 0;
-      const snd = new Audio(); snd.preload = "metadata"; const on = () => rec && rec.state !== "inactive", took = () => ran + (rec && rec.state === "recording" ? (Date.now() - from) / 1000 : 0);
+      const snd = new Audio(); snd.preload = "metadata"; const on = () => rec && rec.state !== "inactive", took = () => ran + (rec && rec.state === "recording" ? (NX.tick() - from) / 1000 : 0);
       body.innerHTML = `<aside class="vo-side"><input type="search" placeholder="Search recordings" aria-label="Search recordings"><div class="vo-list"></div><div class="vo-new"><button class="vo-go vr-go" aria-label="Start recording" title="Start recording (Ctrl + R)"><i></i></button></div></aside><main class="vo-main"></main>`;
       const $ = (s) => body.querySelector(s), box = $(".vo-list"), M = $(".vo-main");
 
@@ -75,7 +75,7 @@
       }
       function live() { M.className = "vo-main vo-live"; M.innerHTML = `<p class="vo-state"><i></i><span>Recording</span></p><div class="vo-big">0:00</div><div class="vo-wave"><canvas></canvas></div><div class="vo-ctl"><button class="vo-b" data-a="rmark" title="Mark this moment (M)" aria-label="Mark this moment">${ic(FLAG)}</button><button class="vo-stop" data-a="stop" aria-label="Stop and save" title="Stop and save"><i></i></button><button class="vo-b" data-a="pause" title="Pause" aria-label="Pause">${ic(STOP)}</button></div><p class="vo-msg">Stop saves it in Music. It keeps recording when this window is minimized.</p><div class="vo-marks"></div>`; }
       const rmark = () => { if (!on()) return; marks.push({ t: took() }); M.querySelector(".vo-marks").innerHTML = marks.map((m, i) => `<div><button>${ic(FLAG, 15)}<b>${clock(m.t)}</b><span>Mark ${i + 1}</span></button></div>`).reverse().join(""); };
-      function pause() { if (!on()) return; const b = M.querySelector("[data-a=pause]"), was = rec.state === "recording"; if (was) { ran = took(); rec.pause(); } else { rec.resume(); from = Date.now(); } M.classList.toggle("held", was); M.querySelector(".vo-state span").textContent = was ? "Paused" : "Recording"; b.innerHTML = ic(was ? PLAY : STOP); b.title = was ? "Go on" : "Pause"; b.setAttribute("aria-label", b.title); }
+      function pause() { if (!on()) return; const b = M.querySelector("[data-a=pause]"), was = rec.state === "recording"; if (was) { ran = took(); rec.pause(); } else { rec.resume(); from = NX.tick(); } M.classList.toggle("held", was); M.querySelector(".vo-state span").textContent = was ? "Paused" : "Recording"; b.innerHTML = ic(was ? PLAY : STOP); b.title = was ? "Go on" : "Pause"; b.setAttribute("aria-label", b.title); }
       const off = () => { clearInterval(tick); if (stream) stream.getTracks().forEach((x) => x.stop()); stream = null; if (ac) ac.close().catch(() => {}); ac = an = null; if (wake) wake.release().catch(() => {}); wake = null; };
       async function start() {
         if (on()) { rec.stop(); return; } snd.pause(); const go = $(".vo-go");
@@ -87,11 +87,11 @@
         const type = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4"].find((x) => window.MediaRecorder && MediaRecorder.isTypeSupported(x)); chunks = []; L = []; marks = []; ran = 0; throwAway = false; cur = null; trim = null;
         rec = new MediaRecorder(stream, type ? { mimeType: type, audioBitsPerSecond: 128000 } : undefined); rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
         rec.onstop = async () => {
-          const d = ran + (M.classList.contains("held") ? 0 : (Date.now() - from) / 1000), at = Date.now() - d * 1000, pk = squeeze(L, 160), mk = marks; off(); body.classList.remove("rec"); go.setAttribute("aria-label", "Start recording"); if (throwAway || !chunks.length) { if (!dead) { home(); side(); } return; }
+          const d = ran + (M.classList.contains("held") ? 0 : (NX.tick() - from) / 1000), at = Date.now() - d * 1000, pk = squeeze(L, 160), mk = marks; off(); body.classList.remove("rec"); go.setAttribute("aria-label", "Start recording"); if (throwAway || !chunks.length) { if (!dead) { home(); side(); } return; }
           NX.job("voice", "Saving your recording"); let blob = new Blob(chunks, { type: (rec.mimeType || "audio/webm").split(";")[0] }); chunks = [];
           try { if (/webm/.test(blob.type)) blob = await NX.fixWebm(blob, d); const r = win.kept = await NX.fs.upload(await NX.folder("Music"), "Recording " + stamp() + (/mp4/.test(blob.type) ? ".m4a" : ".webm"), blob); setFact(r.path, { d, pk, mk, at }); NX.filesChanged && NX.filesChanged(); if (dead) return NX.toast("Saved in Music as " + r.name + "."); await read(); await pick(r.path); } catch (e) { NX.toast(e.message || "The recording couldn't be saved."); if (!dead) home(); } finally { NX.job("voice"); }
         };
-        rec.start(1000); from = Date.now(); body.classList.add("rec", "open"); go.setAttribute("aria-label", "Stop recording"); live(); side(); try { wake = await navigator.wakeLock.request("screen"); } catch (e) { /* the screen may turn off; recording goes on */ }
+        rec.start(1000); from = NX.tick(); body.classList.add("rec", "open"); go.setAttribute("aria-label", "Stop recording"); live(); side(); try { wake = await navigator.wakeLock.request("screen"); } catch (e) { /* the screen may turn off; recording goes on */ }
         const buf = new Uint8Array(2048); tick = setInterval(() => { if (rec.state === "recording") { let m = 0.02; if (an) { an.getByteTimeDomainData(buf); for (let i = 0; i < buf.length; i++) { const q = Math.abs(buf[i] - 128) / 128; if (q > m) m = q; } } L.push(m); } const cv = M.querySelector("canvas"), t = M.querySelector(".vo-big"); if (t) t.textContent = clock(took()); if (cv && !win.min) { const n = Math.max(30, Math.floor(cv.clientWidth / 6)), P = L.slice(-n); while (P.length < n) P.unshift(0); bars(cv, P, { live: true }); } }, 60);
       }
       $(".vo-go").onclick = start;

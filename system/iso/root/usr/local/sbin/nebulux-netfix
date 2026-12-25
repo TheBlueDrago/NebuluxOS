@@ -6,7 +6,7 @@
 #   nebulux-netfix restart-nm       start NetworkManager again
 #   nebulux-netfix powerkey WHAT    what the power button does: suspend, poweroff or ignore
 #   nebulux-netfix lid WHAT         what closing a laptop's lid does: suspend, poweroff or ignore (4.10.0)
-#   nebulux-netfix timezone ZONE    the time zone, like America/Chicago
+#   nebulux-netfix timezone ZONE [SECONDS]  the time zone, like America/Chicago, and the right time if it's known (seconds since 1970)
 #   nebulux-netfix wakeat SECONDS   wake the computer from sleep at this time (seconds since 1970; 0: never), for an alarm (5.1.0)
 #   nebulux-netfix timesync         ask the time server for the right time now (Settings > Time & language)
 set -u
@@ -32,7 +32,19 @@ case "${1:-}" in
     z="${2:-}"
     case "$z" in *..*|/*) echo "not a time zone" >&2; exit 2 ;; esac
     echo "$z" | grep -Eq "^[A-Za-z_]+(/[A-Za-z0-9_+-]+){0,2}$" && [ -f "/usr/share/zoneinfo/$z" ] || { echo "not a time zone" >&2; exit 2; }
-    exec /usr/bin/timedatectl set-timezone "$z" ;;
+    t="${3:-}"; case "$t" in *[!0-9]*) echo "a time in seconds" >&2; exit 2 ;; esac
+    # 5.1: the computer's own clock is left alone, because Windows reads it too. "timedatectl set-timezone" writes the time from here into it,
+    # and before a time server answered that can be wrong by hours: Windows showed a wrong time afterwards. So the zone is set right here,
+    # and the right time comes with it.
+    if [ "$(/usr/bin/timedatectl show -p NTPSynchronized --value)" != yes ]; then
+      if [ -n "$t" ]; then d=$((t - $(date +%s))); [ "${d#-}" -gt 2 ] && date -s "@$t" >/dev/null
+      # nobody knows the right time: what the clock shows stays. (It came from the computer's own clock, which keeps the local time.)
+      elif [ "$(date +%Z)" = UTC ]; then date -s "@$(TZ="$z" date -d "$(date '+%F %T')" +%s)" >/dev/null; fi
+    fi
+    ln -sfn "/usr/share/zoneinfo/$z" /etc/localtime.new && mv -fT /etc/localtime.new /etc/localtime || exit 3; echo "$z" > /etc/timezone
+    # the system itself hears it too: files on a USB stick have their time in local time
+    perl -e '$ARGV[0] =~ /^([+-])(\d\d)(\d\d)$/ or exit 1; my $w = $2 * 60 + $3; $w = -$w if $1 eq "+"; syscall(164, 0, pack("ii", $w, 0)) == 0 or exit 1' -- "$(date +%z)" 2>/dev/null
+    exit 0 ;;
   wakeat)
     t="${2:-}"; case "$t" in ''|*[!0-9]*) echo "a time in seconds, or 0" >&2; exit 2 ;; esac
     a=/sys/class/rtc/rtc0/wakealarm; [ -w "$a" ] || { echo "this computer can't wake up by itself" >&2; exit 3; }

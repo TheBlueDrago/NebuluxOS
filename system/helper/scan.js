@@ -1,6 +1,7 @@
 // Scan (4.9.8): scanners and all-in-one printers, through SANE (sane-airscan finds most network and USB ones by itself).
 // A scan is saved straight into Pictures/Scans as a .png; the Scan app turns pages into a PDF when you want one.
 "use strict";
+const mono = require("./mono.js");
 const fs = require("fs"), path = require("path"), { spawn, execFile } = require("child_process");
 
 module.exports = function scan({ api, FAKE, HOME, event }) {
@@ -13,7 +14,7 @@ module.exports = function scan({ api, FAKE, HOME, event }) {
   // the scanners: "device `airscan:e0:HP OfficeJet 8010' is a eSCL HP OfficeJet 8010 ip=192.168.1.20"
   api["POST /scan/list"] = async (b) => {
     if (!has()) return { available: false, devices: [] };
-    if (cache && !b.fresh && Date.now() - cache.at < 60e3) return { available: true, devices: cache.devices };
+    if (cache && !b.fresh && mono() - cache.at < 60e3) return { available: true, devices: cache.devices };
     let devices = [];
     if (FAKE) devices = [{ id: "test:0", name: "Nebulux Test Scanner", kind: "flatbed and feeder", feeder: true }];
     else {
@@ -22,7 +23,7 @@ module.exports = function scan({ api, FAKE, HOME, event }) {
         const name = m[2].replace(/\s+ip=\S+$/, "").replace(/^(eSCL|WSD|flatbed scanner|multi-function peripheral)\s+/i, "").trim() || m[1];
         if (!devices.some((d) => d.name === name)) devices.push({ id: m[1], name, kind: /WSD|eSCL/.test(m[2]) ? "network" : "USB", feeder: null }); }
     }
-    cache = { at: Date.now(), devices }; return { available: true, devices };
+    cache = { at: mono(), devices }; return { available: true, devices };
   };
 
   // { device, mode: color|gray|bw, dpi: 100..600, source: flatbed|feeder } -> one page (or every page in the feeder)
@@ -32,7 +33,7 @@ module.exports = function scan({ api, FAKE, HOME, event }) {
     const dev = String(b.device || ""); if (!/^[\w:.@\/%=,+ -]{1,200}$/.test(dev)) throw new Error("Pick a scanner first.");
     const mode = { color: "Color", gray: "Gray", bw: "Lineart" }[b.mode] || "Color", dpi = [75, 100, 150, 200, 300, 400, 600].includes(+b.dpi) ? +b.dpi : 300, feeder = b.source === "feeder";
     fs.mkdirSync(OUT, { recursive: true });
-    const id = "s" + Date.now(), base = "Scan " + stamp(), j = job = { id, done: false, error: "", files: [], started: Date.now() };
+    const id = "s" + Date.now(), base = "Scan " + stamp(), j = job = { id, done: false, error: "", files: [], started: mono() };
     const finish = (err) => { j.done = true; j.error = err || ""; event({ scan: { id, done: true, files: j.files, error: j.error } }); };
     if (FAKE) {
       // a made-up page: a white sheet with a few lines of "writing", the size of a letter page at this dpi (kept small)
@@ -57,7 +58,7 @@ module.exports = function scan({ api, FAKE, HOME, event }) {
     });
     return { id };
   };
-  api["GET /scan/job"] = async () => (job ? { id: job.id, done: job.done, error: job.error, files: job.files, secs: Math.round((Date.now() - job.started) / 1000) } : { none: true });
+  api["GET /scan/job"] = async () => (job ? { id: job.id, done: job.done, error: job.error, files: job.files, secs: Math.round((mono() - job.started) / 1000) } : { none: true });
   api["POST /scan/stop"] = async () => { if (job && !job.done && job.kill) { job.cancelled = true; job.kill(); } return { ok: true }; };
   if (FAKE) api["POST /fake/scan-reset"] = async () => { job = null; cache = null; return { ok: true }; };
 

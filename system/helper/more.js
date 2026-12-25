@@ -4,6 +4,7 @@
 //   the TV), wireless casting to a Miracast TV, and screenshots.
 // The computer's own drives are never shown or mounted: only removable drives, and never the Nebulux OS USB itself.
 "use strict";
+const mono = require("./mono.js");
 const fs = require("fs"), path = require("path"), os = require("os");
 const { spawn } = require("child_process");
 const drivekind = require("./drivekind.js");
@@ -115,9 +116,9 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   // Windows does. It stops after 300,000 items or 20 seconds and says it's partial, so a whole drive can't hang it.
   api["POST /files/size"] = async (b) => {
     const top = safe(b.path); if (!fs.statSync(top).isDirectory()) throw new Error("That's a file, not a folder.");
-    let bytes = 0, files = 0, folders = 0, seen = 0, partial = false; const until = Date.now() + 20000, todo = [top];
+    let bytes = 0, files = 0, folders = 0, seen = 0, partial = false; const until = mono() + 20000, todo = [top];
     while (todo.length) {
-      if (seen > 300000 || Date.now() > until) { partial = true; break; }
+      if (seen > 300000 || mono() > until) { partial = true; break; }
       const d = todo.pop(); let names; try { names = await fs.promises.readdir(d, { withFileTypes: true }); } catch (e) { continue; }
       for (let i = 0; i < names.length; i += 64) await Promise.all(names.slice(i, i + 64).map(async (n) => { seen++; const p = path.join(d, n.name);
         if (n.isDirectory()) { folders++; todo.push(p); return; } if (!n.isFile()) return;
@@ -393,10 +394,10 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
       }
       await flush();
     };
-    const docs = [], pdfs = [], t0 = Date.now(), hit = (p, t) => { const i = t.toLowerCase().indexOf(q); if (i >= 0) hits.push({ name: path.basename(p), path: p, snippet: t.slice(Math.max(0, i - 30), i + q.length + 40).replace(/\s+/g, " ").trim() }); };
+    const docs = [], pdfs = [], t0 = mono(), hit = (p, t) => { const i = t.toLowerCase().indexOf(q); if (i >= 0) hits.push({ name: path.basename(p), path: p, snippet: t.slice(Math.max(0, i - 30), i + q.length + 40).replace(/\s+/g, " ").trim() }); };
     await walk(root, 0);
-    for (const p of docs) { if (hits.length >= 10 || Date.now() - t0 > 4000 || me !== textAsk) break; try { if ((await fsp.stat(p)).size > 8e6) continue; hit(p, docText(await fsp.readFile(p))); } catch (e) { /* not a document after all */ } }
-    if (!FAKE && fs.existsSync("/usr/bin/pdftotext")) for (const p of pdfs) { if (hits.length >= 10 || Date.now() - t0 > 6000 || me !== textAsk) break; try { if ((await fsp.stat(p)).size > 30e6) continue; const r = await run("pdftotext", ["-l", "30", "-q", p, "-"], 5000); if (r.ok) hit(p, r.out); } catch (e) { /* skip it */ } }
+    for (const p of docs) { if (hits.length >= 10 || mono() - t0 > 4000 || me !== textAsk) break; try { if ((await fsp.stat(p)).size > 8e6) continue; hit(p, docText(await fsp.readFile(p))); } catch (e) { /* not a document after all */ } }
+    if (!FAKE && fs.existsSync("/usr/bin/pdftotext")) for (const p of pdfs) { if (hits.length >= 10 || mono() - t0 > 6000 || me !== textAsk) break; try { if ((await fsp.stat(p)).size > 30e6) continue; const r = await run("pdftotext", ["-l", "30", "-q", p, "-"], 5000); if (r.ok) hit(p, r.out); } catch (e) { /* skip it */ } }
     return { hits };
   };
   // the words in a .docx, .xlsx, .pptx, .odt, .ods or .odp file: its text parts, with the markup taken out
@@ -644,7 +645,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   // it downloads and renames it when it's done, so a new file in Downloads right after one of those is a download
   // with that same name (a file you copy or save there yourself isn't announced).
   const DLDIR = path.join(HOME, "Downloads"), PARTIAL = /\.(crdownload|part|download)$/i;
-  let dlSeen = null, dlNew = [], dlSeq = 0; const dlPending = new Map(); const dlMark = (n) => { if (PARTIAL.test(n)) dlPending.set(n.replace(PARTIAL, ""), Date.now()); };
+  let dlSeen = null, dlNew = [], dlSeq = 0; const dlPending = new Map(); const dlMark = (n) => { if (PARTIAL.test(n)) dlPending.set(n.replace(PARTIAL, ""), mono()); };
   const dlScan = () => {
     let names; try { names = fs.readdirSync(DLDIR); } catch (e) { return; }
     if (!dlWatch) try { dlWatch = fs.watch(DLDIR, (ev, n) => { if (n) dlMark(String(n)); }); dlWatch.on("error", () => { dlWatch = null; }); } catch (e) { /* look again next time */ }
@@ -653,7 +654,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     if (!dlSeen) { dlSeen = new Set(done); return; }
     for (const n of done) if (!dlSeen.has(n)) {
       dlSeen.add(n);
-      const at = dlPending.get(n); if (!at || Date.now() - at > 6 * 3600000) continue; dlPending.delete(n);
+      const at = dlPending.get(n); if (!at || mono() - at > 6 * 3600000) continue; dlPending.delete(n);
       try { const st = fs.statSync(path.join(DLDIR, n)); if (st.isFile()) dlNew.push({ seq: ++dlSeq, name: n, path: path.join(DLDIR, n), size: st.size }); } catch (e) { /* gone again */ }
     }
     const now = new Set(done); for (const n of [...dlSeen]) if (!now.has(n)) dlSeen.delete(n);
@@ -1019,7 +1020,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     if (FAKE) return [{ pid: 101, name: "Web engine", cmd: "chromium --class=NebuluxShell", cpu: 7.5, mem: 380e6, io: 52000, mine: true, core: true }, { pid: 202, name: "VLC", cmd: "vlc", cpu: 3.1, mem: 120e6, io: 840000, mine: true, core: false }, { pid: 204, name: "dconf-service", cmd: "/usr/libexec/dconf-service", cpu: 0, mem: 6e6, io: 0, mine: true, core: false }, { pid: 303, name: "System", cmd: "systemd", cpu: 0.1, mem: 12e6, mine: false, core: true }, ...Array.from({ length: 70 }, (x, i) => ({ pid: 1000 + i, name: "kworker/" + i, cmd: "[kworker/" + i + "]", cpu: 0, mem: 20e6 + i * 1e5, mine: false, core: false }))];
     const me = os.userInfo().username, r = await run("ps", ["-ww", "-eo", "pid=,user=,pcpu=,rss=,ni=,comm=,args=", "--sort=-pcpu"], 6000);
     // how busy each one is right now: the processor time it used since the last look (ps only knows the average of its whole life)
-    const now = Date.now(), cores = os.cpus().length || 1, gap = (now - cpuSeen.at) / 1000, ticks = new Map(), L = (r.out || "").split("\n").map((l) => /^\s*(\d+)\s+(\S+)\s+([\d.]+)\s+(\d+)\s+(-?\d+|-)\s+(\S+)\s*(.*)$/.exec(l)).map((m) => m && [m[0], m[1], m[2], m[3], m[4], m[6], m[7], m[5]]).filter(Boolean), pct = new Map();
+    const now = mono(), cores = os.cpus().length || 1, gap = (now - cpuSeen.at) / 1000, ticks = new Map(), L = (r.out || "").split("\n").map((l) => /^\s*(\d+)\s+(\S+)\s+([\d.]+)\s+(\d+)\s+(-?\d+|-)\s+(\S+)\s*(.*)$/.exec(l)).map((m) => m && [m[0], m[1], m[2], m[3], m[4], m[6], m[7], m[5]]).filter(Boolean), pct = new Map();
     for (const m of L) { let t = null; try { const s = fs.readFileSync("/proc/" + m[1] + "/stat", "latin1"), f = s.slice(s.lastIndexOf(")") + 2).split(" "); t = +f[11] + +f[12]; } catch (e) { /* gone already */ } if (t == null) continue; ticks.set(m[1], t); const was = cpuSeen.ticks.get(m[1]); pct.set(m[1], was != null && gap > 0.4 && gap < 30 && t >= was ? Math.min(100, (t - was) / gap / cores) : cpuSeen.pct.has(m[1]) && gap <= 0.4 ? cpuSeen.pct.get(m[1]) : +m[3] / cores); }
     if (gap > 0.4) { cpuSeen.at = now; cpuSeen.ticks = ticks; cpuSeen.pct = pct; }
     return L.map((m) => ({ pid: +m[1], name: PNAMES[m[5]] || m[5], cmd: m[6].slice(0, 160), cpu: Math.round((pct.has(m[1]) ? pct.get(m[1]) : +m[3] / cores) * 10) / 10, mem: +m[4] * 1024, io: ioOf(m[1], m[2] === me, gap), mine: m[2] === me, comm: m[5], core: coreProc(m[6], m[5]) || +m[1] === process.pid, eff: +m[7] >= 10 }));
@@ -1062,7 +1063,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     let rx = 0, tx = 0;
     if (FAKE) { fakeNet += 40000 + Math.round(Math.random() * 90000); rx = fakeNet; tx = Math.round(fakeNet / 6); }
     else try { for (const l of fs.readFileSync("/proc/net/dev", "utf8").split("\n").slice(2)) { const m = /^\s*([^:]+):\s*(\d+)(?:\s+\d+){7}\s+(\d+)/.exec(l); if (m && m[1].trim() !== "lo") { rx += +m[2]; tx += +m[3]; } } } catch (e) { /* not Linux */ }
-    if (Date.now() - diskAt > 15000) { diskAt = Date.now(); if (FAKE) disk = { total: 28.6e9, free: fakeFull ? 0.6e9 : 19.5e9 }; else disk = diskFree(HOME) || disk; }
+    if (mono() - diskAt > 15000) { diskAt = mono(); if (FAKE) disk = { total: 28.6e9, free: fakeFull ? 0.6e9 : 19.5e9 }; else disk = diskFree(HOME) || disk; }
     return { cpu, cores: now.length, model: ((os.cpus()[0] || {}).model || "").replace(/\s+/g, " ").trim(), memTotal: os.totalmem(), memUsed: os.totalmem() - avail, uptime: Math.round(os.uptime()), rx, tx, disk };
   };
   let fakeNet = 0, diskAt = 0, disk = null;
@@ -1154,7 +1155,7 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   api["GET /webapp/gpu"] = async () => ({ chip: FAKE ? true : appGpuAuto(), on: FAKE ? !fs.existsSync(GPU_BAD) : appGpuAuto() && !appGpuBlocked() });
   api["POST /webapp/gpu"] = async (b) => { if (b.on) { try { fs.unlinkSync(GPU_BAD); } catch (e) {} } else { fs.mkdirSync(path.dirname(GPU_BAD), { recursive: true }); fs.writeFileSync(GPU_BAD, "turned off in Settings\n"); } return { on: !!b.on }; };
   api["POST /webapp/open"] = async (b) => {
-    const t0 = Date.now();
+    const t0 = mono();
     const url = String(b.url || ""); if (!okId(b.id) || !/^https:\/\/[^\s]{1,2000}$/i.test(url)) throw new Error("That app doesn't look right.");
     const cls = "NebuluxApp-" + b.id, wm = cls.toLowerCase();
     if (FAKE) { fakeRunning.add(wm); fakeWebApps.push({ id: b.id, url, drm: !!b.drm, bar: !!b.bar }); return { ok: true, engine: b.drm && await hasChrome() ? "chrome" : "chromium" }; }
@@ -1191,8 +1192,8 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     // the new window turn up seconds later and take the keyboard from whatever came next
     const before = new Set(mine.map((x) => x.id));
     // Google (a full browser window) opens a link as a new tab in the window it already has: just bring that window forward
-    if (b.bar && before.size) { await wins.comeFront(async () => mineOf(await windows(), wm), { wait: 500, ms: 900, name: b.id, first: () => appShownGen++ }); fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (Date.now() - t0) + "\n", () => {}); return { ok: true, engine: "chromium", shown: true }; }
-    let shown = 0; await wins.comeFront(async () => mineOf(await windows(), wm).filter((x) => !before.has(x.id)), { wait: 200, ms: 15000, name: b.id, first: () => { shown = Date.now() - t0; appShownGen++; } });
+    if (b.bar && before.size) { await wins.comeFront(async () => mineOf(await windows(), wm), { wait: 500, ms: 900, name: b.id, first: () => appShownGen++ }); fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + Math.round(mono() - t0) + "\n", () => {}); return { ok: true, engine: "chromium", shown: true }; }
+    let shown = 0; await wins.comeFront(async () => mineOf(await windows(), wm).filter((x) => !before.has(x.id)), { wait: 200, ms: 15000, name: b.id, first: () => { shown = Math.round(mono() - t0); appShownGen++; } });
     fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG appopen=" + b.id + ":" + (shown || -1) + "\n", () => {});
     if (!shown && gpuOn && !drm && !b.retried && !/--ignore-gpu-blocklist/.test(process.env.NX_BROWSER_FLAGS || "")) {
       try { p.kill("SIGKILL"); } catch (e) {} try { fs.mkdirSync(path.dirname(GPU_BAD), { recursive: true }); fs.writeFileSync(GPU_BAD, "an app did not show with the graphics chip on " + new Date().toISOString() + "\n"); } catch (e) {}
@@ -1411,10 +1412,10 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   api["GET /clip"] = async () => {
     if (FAKE) return { text: fakeClip };
     // (5.1: the display says when something new is on it, so it isn't read again and again. Twice a minute it is, to be sure)
-    const n = wins.clip(); if (n !== null && clipWas && clipWas.n === n && Date.now() - clipWas.at < 30000) return { text: clipWas.text };
+    const n = wins.clip(); if (n !== null && clipWas && clipWas.n === n && mono() - clipWas.at < 30000) return { text: clipWas.text };
     const r = await run("xclip", ["-o", "-selection", "clipboard", "-t", "UTF8_STRING"], 2500);
     // (a copied picture is handed out as if it were text too: that's not something for the history)
-    const text = r.ok && !r.out.includes("\u0000") && !/^.{0,2}(PNG\r?\n|JFIF)/.test(r.out) ? r.out.slice(0, 20000) : ""; clipWas = r.lost ? null : { n, at: Date.now(), text }; return { text };
+    const text = r.ok && !r.out.includes("\u0000") && !/^.{0,2}(PNG\r?\n|JFIF)/.test(r.out) ? r.out.slice(0, 20000) : ""; clipWas = r.lost ? null : { n, at: mono(), text }; return { text };
   };
   // a picture on the clipboard (a screenshot, like Windows), so Ctrl + V pastes it in any app
   let fakeClipImg = "";
@@ -1467,10 +1468,10 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   // The same file under two names (a hard link) isn't a copy. It stops hashing after 10 seconds or 4 GB.
   const hashOf = (p, max) => new Promise((ok) => { const h = require("crypto").createHash("sha1"), s = fs.createReadStream(p, max ? { start: 0, end: max - 1 } : {}); s.on("data", (b) => h.update(b)); s.on("end", () => ok(h.digest("hex"))); s.on("error", () => ok(null)); });
   async function dupGroups(bySize) {
-    const t0 = Date.now(), out = []; let bytes = 0, partial = false;
+    const t0 = mono(), out = []; let bytes = 0, partial = false;
     const sizes = [...bySize.keys()].filter((k) => bySize.get(k).length > 1).sort((a, b) => b - a);
     for (const size of sizes) {
-      if (Date.now() - t0 > 10000 || bytes > 4e9) { partial = true; break; }
+      if (mono() - t0 > 10000 || bytes > 4e9) { partial = true; break; }
       const seenIno = new Set(), L = bySize.get(size).filter((e) => !seenIno.has(e.ino) && seenIno.add(e.ino)); if (L.length < 2) continue;
       const head = new Map(); for (const e of L) { const h = await hashOf(e.path, 65536); bytes += Math.min(size, 65536); if (!h) continue; (head.get(h) || head.set(h, []).get(h)).push(e); }
       for (const g of head.values()) {
@@ -1483,11 +1484,11 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
     return { groups: out.slice(0, 15), more: Math.max(0, out.length - 15), partial };
   }
   api["GET /storage/suggest"] = async () => {
-    const BIG = FAKE ? 1e6 : 5e7, OLD = Date.now() - 30 * 864e5, big = [], old = [], t0 = Date.now(), bySize = new Map(), DUPMIN = FAKE ? 1 : 65536; let seen = 0, partial = false;
+    const BIG = FAKE ? 1e6 : 5e7, OLD = Date.now() - 30 * 864e5, big = [], old = [], t0 = mono(), bySize = new Map(), DUPMIN = FAKE ? 1 : 65536; let seen = 0, partial = false;
     for (const top of FOLDERS) {
       const stack = [path.join(HOME, top)];
       while (stack.length) {
-        if (seen > 100000 || Date.now() - t0 > 12000) { partial = true; break; }
+        if (seen > 100000 || mono() - t0 > 12000) { partial = true; break; }
         const dir = stack.pop(); let ents; try { ents = await fs.promises.readdir(dir, { withFileTypes: true }); } catch (e) { continue; }
         for (const d of ents) {
           seen++; if (d.name.startsWith(".")) continue; const p = path.join(dir, d.name);
@@ -1762,15 +1763,15 @@ module.exports = function more({ api, run: start, FAKE, event, words }) {
   let rec = null, fakeRec = null;
   const recName = () => { const d = new Date(), pad = (n) => String(n).padStart(2, "0"); return `Screen recording ${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}.webm`; };
   const gstOK = () => FAKE || (fs.existsSync("/usr/bin/gst-launch-1.0") && !!process.env.DISPLAY);
-  api["GET /screenrec"] = async () => ({ available: gstOK(), recording: FAKE ? !!fakeRec : !!(rec && rec.p.exitCode == null), since: FAKE ? fakeRec && fakeRec.at : rec && rec.at, fps: FAKE ? fakeRec && fakeRec.fps : rec && rec.fps });
+  api["GET /screenrec"] = async () => ({ available: gstOK(), recording: FAKE ? !!fakeRec : !!(rec && rec.p.exitCode == null), since: FAKE ? fakeRec && fakeRec.at : rec && rec.at, ms: Math.round(FAKE ? fakeRec && mono() - fakeRec.m : rec && mono() - rec.m) || 0, fps: FAKE ? fakeRec && fakeRec.fps : rec && rec.fps });
   api["POST /screenrec/start"] = async (b) => {
     const fps = +(b && b.fps) === 30 ? 30 : 15; // 5.0.9: Settings > Gaming picks 15 or 30 frames a second
     if (!gstOK()) throw new Error("Screen recording needs the newest Nebulux OS USB.");
     const out = unique(path.join(real(HOME), "Videos"), recName());
-    if (FAKE) { fakeRec = { out, at: Date.now(), fps }; return { ok: true }; }
+    if (FAKE) { fakeRec = { out, at: Date.now(), m: mono(), fps }; return { ok: true }; }
     if (rec && rec.p.exitCode == null) return { ok: true };
     const p = spawn("gst-launch-1.0", ["-e", "ximagesrc", "use-damage=false", "!", "video/x-raw,framerate=" + fps + "/1", "!", "videoconvert", "!", "vp8enc", "deadline=1", "cpu-used=8", "threads=" + (fps === 30 ? 4 : 2), "!", "webmmux", "!", "filesink", "location=" + out], { stdio: "ignore" });
-    p.on("error", () => {}); rec = { p, out, at: Date.now(), fps };
+    p.on("error", () => {}); rec = { p, out, at: Date.now(), m: mono(), fps };
     return { ok: true };
   };
   api["POST /screenrec/stop"] = async () => {

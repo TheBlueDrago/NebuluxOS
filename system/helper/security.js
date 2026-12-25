@@ -2,6 +2,7 @@
 // Root jobs go through /usr/local/sbin/nebulux-secure (sudo allows only that script). Scans run as you, on your own
 // folders and USB drives only. Kept in ~/.config/nebulux/security.json: { history, quarantine, allowed, lastScan }.
 "use strict";
+const mono = require("./mono.js");
 const fs = require("fs"), path = require("path"), os = require("os"), { spawn, execFile } = require("child_process");
 
 module.exports = function security({ api, FAKE, HOME, ROOTS, safe, event }) {
@@ -74,11 +75,11 @@ module.exports = function security({ api, FAKE, HOME, ROOTS, safe, event }) {
     if (!d.at) throw new Error("Get the virus definitions first, so the scanner knows what to look for.");
     if (!FAKE && freeMB() < 1100) throw new Error("Scanning needs about 1.1 GB of free memory, and " + freeMB() + " MB is free. Close a few apps and try again.");
     const kind = ["quick", "full", "custom"].includes(b.kind) ? b.kind : "quick", dirs = targets(Object.assign({}, b, { kind }));
-    job = { id: "j" + Date.now(), kind, done: false, files: 0, total: 0, found: [], cur: "", t0: Date.now() }; const files = await walk(dirs, 400000), allowed = new Set(load().allowed.map((a) => a.path + "\n" + a.threat));
-    job = { id: "j" + Date.now(), kind, done: false, error: "", files: 0, total: files.length, found: [], cur: "", t0: Date.now(), stopped: false };
+    job = { id: "j" + Date.now(), kind, done: false, files: 0, total: 0, found: [], cur: "", t0: mono() }; const files = await walk(dirs, 400000), allowed = new Set(load().allowed.map((a) => a.path + "\n" + a.threat));
+    job = { id: "j" + Date.now(), kind, done: false, error: "", files: 0, total: files.length, found: [], cur: "", t0: mono(), stopped: false };
     const j = job, found = (p, threat) => { if (allowed.has(p + "\n" + threat)) return; let size = 0; try { size = fs.statSync(p).size; } catch (e) { /* gone */ } j.found.push({ path: p, name: path.basename(p), threat, size }); };
     const finish = () => {
-      j.done = true; j.secs = Math.round((Date.now() - j.t0) / 1000); const what = kind === "quick" ? "Quick scan" : kind === "full" ? "Full scan" : "Scan";
+      j.done = true; j.secs = Math.round((mono() - j.t0) / 1000); const what = kind === "quick" ? "Quick scan" : kind === "full" ? "Full scan" : "Scan";
       if (j.stopped) note("scan", what + " stopped after " + j.files + (j.files === 1 ? " file." : " files."), "info");
       else if (j.error) note("scan", what + " didn't finish: " + j.error, "warn");
       else { load().lastScan = { at: Date.now(), kind, files: j.files, threats: j.found.length }; save();
@@ -103,7 +104,7 @@ module.exports = function security({ api, FAKE, HOME, ROOTS, safe, event }) {
     p.on("error", (e) => { j.error = e.message; finish(); });
     return { id: j.id, total: j.total };
   };
-  api["GET /sec/job"] = async () => (job ? { id: job.id, kind: job.kind, done: job.done, error: job.error, files: job.files, total: job.total, cur: job.cur ? path.basename(job.cur) : "", found: job.found, stopped: !!job.stopped, secs: job.secs || Math.round((Date.now() - (job.t0 || Date.now())) / 1000) } : { none: true });
+  api["GET /sec/job"] = async () => (job ? { id: job.id, kind: job.kind, done: job.done, error: job.error, files: job.files, total: job.total, cur: job.cur ? path.basename(job.cur) : "", found: job.found, stopped: !!job.stopped, secs: job.secs || Math.round((mono() - (job.t0 || mono())) / 1000) } : { none: true });
   api["POST /sec/stop"] = async () => { if (job && !job.done) { job.stopped = true; if (job.kill) job.kill(); } return { ok: true }; };
 
   // ---- what to do with a threat ----

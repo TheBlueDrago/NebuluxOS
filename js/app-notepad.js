@@ -92,7 +92,7 @@
 
       // ---------- saving ----------
       const verKey = () => (file ? "f:" + file : "n:" + (tabs[ti] ? tabs[ti].id : 1));
-      const keepVersion = (force) => { const k = verKey(), all = Object.assign({}, NX.data("np-versions", {}) || {}), L = all[k] || [], s = ta.value; if (!s.trim() || (L[0] && L[0].t === s)) return; if (!force && L[0] && Date.now() - L[0].at < 120000) return;
+      const keepVersion = (force) => { const k = verKey(), all = Object.assign({}, NX.data("np-versions", {}) || {}), L = all[k] || [], s = ta.value; if (!s.trim() || (L[0] && L[0].t === s)) return; if (!force && L[0] && NX.fresh(L[0].at, 120000)) return;
         all[k] = [{ at: Date.now(), t: s.slice(0, 30000) }, ...L].slice(0, 12); const keys = Object.keys(all); if (keys.length > 40) keys.sort((a, b) => (all[a][0] || {}).at - (all[b][0] || {}).at).slice(0, keys.length - 40).forEach((x) => delete all[x]); NX.setData("np-versions", all); };
       const bytes = () => (kind.bom ? "\ufeff" : "") + (kind.crlf ? ta.value.replace(/\n/g, "\r\n") : ta.value);
       const saveNow = () => { keepVersion(false); if (!file) { NX.setData(keyOf(tabs[ti]), ta.value); sv.textContent = "Saved"; drawTabs(); return Promise.resolve(); }

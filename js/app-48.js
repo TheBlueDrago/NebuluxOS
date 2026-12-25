@@ -104,7 +104,7 @@
       });
       const up = (e) => { pts.delete(e.pointerId); if (pts.size < 2) pinch = 0; if (!pts.size) { drag = null; map.classList.remove("grab"); } };
       map.addEventListener("pointerup", up); map.addEventListener("pointercancel", up);
-      let wheelAt = 0; map.addEventListener("wheel", (e) => { e.preventDefault(); const now = Date.now(); if (now - wheelAt < 120) return; wheelAt = now; const r = map.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+      let wheelAt = 0; map.addEventListener("wheel", (e) => { e.preventDefault(); const now = NX.tick(); if (now - wheelAt < 120) return; wheelAt = now; const r = map.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
       map.addEventListener("dblclick", (e) => { const r = map.getBoundingClientRect(); zoomAt(e.shiftKey ? -1 : 1, e.clientX - r.left, e.clientY - r.top); });
       map.addEventListener("keydown", (e) => { const s = 120, cx = lon2x(V.lon, V.z), cy = lat2y(V.lat, V.z), mv = { ArrowLeft: [-s, 0], ArrowRight: [s, 0], ArrowUp: [0, -s], ArrowDown: [0, s] }[e.key];
         if (mv) { e.preventDefault(); go(y2lat(cy + mv[1], V.z), x2lon(cx + mv[0], V.z)); } else if (e.key === "+" || e.key === "=") zoomAt(1); else if (e.key === "-") zoomAt(-1); });
@@ -214,7 +214,7 @@
     return path;
   };
   // every day by itself (when it's on): a little after signing in, if the last one is a day old
-  const daily = () => { if (!NX.me || NX.prefs().autoBackup === false) return; const L = NX.data("backup-last", null); if (L && Date.now() - L.t < 864e5) return; NX.backupNow(true).catch(() => {}); };
+  const daily = () => { if (!NX.me || NX.prefs().autoBackup === false) return; const L = NX.data("backup-last", null); if (L && NX.fresh(L.t, 864e5)) return; NX.backupNow(true).catch(() => {}); };
   document.addEventListener("nx:signin", () => setTimeout(daily, NX.fast ? 3000 : 60000));
   setInterval(daily, 3600e3);
 

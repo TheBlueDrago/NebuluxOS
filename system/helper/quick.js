@@ -6,6 +6,7 @@
 // It takes the same words and gives the same answers as those programs, so everything else stays the way it was.
 // null: this can't be done here, so the program itself is started, as before.
 "use strict";
+const mono = require("./mono.js");
 const FIXED = { WM_CLIENT_MACHINE: 36, WM_NAME: 39, WM_CLASS: 67, WM_TRANSIENT_FOR: 68 };
 // what xprop calls the things that are asked for, and how it prints them
 const KIND = { _NET_CLIENT_LIST_STACKING: "WINDOW", _NET_ACTIVE_WINDOW: "WINDOW", WM_TRANSIENT_FOR: "WINDOW", _NET_CURRENT_DESKTOP: "CARDINAL", _NET_FRAME_EXTENTS: "CARDINAL", _GTK_FRAME_EXTENTS: "CARDINAL", _NET_WM_USER_TIME: "CARDINAL", _NET_WM_STATE: "ATOM", WM_CLASS: "STRING" };
@@ -67,7 +68,7 @@ module.exports = (link) => {
     if (a[0] === "search") return search(x, a.slice(1));
     if (a[0] === "windowactivate") { const sync = a[1] === "--sync", id = idOf(a[sync ? 2 : 1]); if (!id || a.length !== (sync ? 3 : 2)) return null;
       await toDesk(x, id); x.tell(id, A._NET_ACTIVE_WINDOW, [2, 0, 0, 0, 0]); const r = await done(x, id); if (!sync || !r.ok) return r;
-      for (const end = Date.now() + (ms || 4000); Date.now() < end; await wait(12)) { if ((await front(x)) === id) return r; if (!sure(await x.size(id))) return GONE; } return { ok: false, out: "", err: "", lost: true }; }
+      for (const end = mono() + (ms || 4000); mono() < end; await wait(12)) { if ((await front(x)) === id) return r; if (!sure(await x.size(id))) return GONE; } return { ok: false, out: "", err: "", lost: true }; }
     const id = idOf(a[1]); if (!id) return null;
     if (a[0] === "windowmove" && a.length === 4) { const n = [Number(a[2]), Number(a[3])]; if (!whole(n)) return null; x.move(id, n[0], n[1]); return done(x, id); }
     if (a.length !== 2) return null;

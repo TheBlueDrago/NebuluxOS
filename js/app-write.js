@@ -312,7 +312,7 @@
 
       // ---------- typing ----------
       page.addEventListener("beforeinput", (e) => {
-        const k = e.inputType; if (k === "historyUndo") { e.preventDefault(); return go(undo, redo); } if (k === "historyRedo") { e.preventDefault(); return go(redo, undo); } const now = Date.now(), kind = /^insert(Text|CompositionText)/.test(k) ? "t" : /^deleteContent/.test(k) ? "d" : k;
+        const k = e.inputType; if (k === "historyUndo") { e.preventDefault(); return go(undo, redo); } if (k === "historyRedo") { e.preventDefault(); return go(redo, undo); } const now = NX.tick(), kind = /^insert(Text|CompositionText)/.test(k) ? "t" : /^deleteContent/.test(k) ? "d" : k;
         if (kind !== typeKind || now - typing > 1500 || (kind !== "t" && kind !== "d") || (kind === "t" && e.data === " " && now - typing > 400)) push(); typing = now; typeKind = kind;
       });
       page.addEventListener("input", (e) => {

@@ -18,7 +18,7 @@ const readme = read("README.md"), notes = read("system/iso/release-notes.md");
 // ---- every online service the code calls ----
 // what the Privacy Policy has to say for each one (null: not a service that gets anything)
 const SERVICES = {
-  "ipapi.co": ["ipapi.co"], "worldtimeapi.org": ["worldtimeapi.org"],
+  "ipapi.co": ["ipapi.co"], "get.geojs.io": ["geojs.io"],
   "api.open-meteo.com": ["Open-Meteo"], "geocoding-api.open-meteo.com": ["Open-Meteo"], "air-quality-api.open-meteo.com": ["Open-Meteo", "air quality"],
   "all.api.radio-browser.info": ["Radio Browser"], "api.dictionaryapi.dev": ["dictionaryapi.dev"],
   "api.frankfurter.dev": ["Frankfurter"], "open.er-api.com": ["ExchangeRate-API"],
@@ -35,13 +35,14 @@ const files = [
   ...fs.readdirSync(path.join(ROOT, "system/helper")).filter((n) => n.endsWith(".js")).map((n) => "system/helper/" + n),
 ];
 // a web address that's fetched, kept in a constant, or built by a little function (not the links people open)
-const FETCHED = [/fetch\(\s*[`"']https?:\/\/([^/`"'$?]+)/g, /(?:const|let|var)\s+\w+\s*=\s*[`"']https?:\/\/([^/`"'$?]+)/g, /=>\s*[`"']https?:\/\/([^/`"'$?]+)/g];
+const FETCHED = [/fetch\(\s*[`"']https?:\/\/([^/`"'$?]+)/g, /(?:const|let|var)\s+\w+\s*=\s*[`"']https?:\/\/([^/`"'$?]+)/g, /=>\s*[`"']https?:\/\/([^/`"'$?]+)/g, /\bget\(\s*"https?:\/\/([^/"]+)/g];
 const used = new Map();
 for (const f of files) {
   const t = read(f);
   for (const re of FETCHED) { re.lastIndex = 0; let m; while ((m = re.exec(t))) { if (!used.has(m[1])) used.set(m[1], new Set()); used.get(m[1]).add(path.basename(f)); } }
 }
-if (/worldtimeapi\.org/.test(read("system/helper/more.js") + read("js/win11.js"))) used.set("worldtimeapi.org", new Set(["time zone"]));
+ok(used.has("get.geojs.io") && !/worldtimeapi/.test(privacy + files.map(read).join("")
+  .replace(/^\s*\/\/.*$/gm, "")), "the time zone services are the ones in the Privacy Policy");
 ok(used.size >= 15, `found the online services in the code (${used.size})`);
 for (const [d, where] of [...used].sort()) {
   if (!(d in SERVICES)) { ok(false, `${d} (${[...where].join(", ")}) is called by the code: name it in site/pages/privacy.html, then add it to SERVICES here`); continue; }

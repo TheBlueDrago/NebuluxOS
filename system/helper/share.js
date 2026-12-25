@@ -7,6 +7,7 @@
 //   POST /share/phone      { allow: true | false } lets a phone be the touchpad and keyboard (phone.js), { drop: true } ends that
 //   POST /share/slide      { slide: { n, of, notes, next } | null } what the phone shows while slides are on
 "use strict";
+const mono = require("./mono.js");
 const fs = require("fs"), path = require("path"), os = require("os"), http = require("http"), crypto = require("crypto");
 
 module.exports = function share({ api, FAKE, HOME, safe, act, event }) {
@@ -33,7 +34,7 @@ let last="";const look=async()=>{try{const L=await(await fetch(K+"/list")).json(
   function take(req, res) {
     let u, parts; try { u = new URL(req.url, "http://x"); parts = u.pathname.split("/").filter(Boolean).map(decodeURIComponent); } catch (e) { return say(res, 400, ""); }
     if (!right(req, parts)) return say(res, 404, "This link has ended. Open Phone Share on the computer and scan the new code.");
-    phone = Date.now(); const what = parts[1] || "";
+    phone = mono(); const what = parts[1] || "";
     if (req.method === "GET" && !what) return say(res, 200, page(), "text/html; charset=utf-8");
     if (req.method === "GET" && what === "pad") return say(res, 200, pad.page(), "text/html; charset=utf-8");
     if (req.method === "GET" && what === "list") return say(res, 200, JSON.stringify(give.map((g, i) => ({ i: g.id, name: g.name, size: size(g.size) }))), "application/json");
@@ -48,23 +49,23 @@ let last="";const look=async()=>{try{const L=await(await fetch(K+"/list")).json(
       const len = +req.headers["content-length"] || 0; if (len > MAX) return say(res, 413, "That file is too big."); try { fs.mkdirSync(DIR(), { recursive: true }); const s = fs.statfsSync(DIR()); if (len + 2e8 > s.bavail * s.bsize) return say(res, 507, "The computer's drive is full."); } catch (e) { /* can't tell */ }
       if (going >= 4) return say(res, 503, "Too many at once."); const to = free(clean(u.searchParams.get("name"))), w = fs.createWriteStream(to + ".part", { flags: "wx" }); let n = 0, over = false; going++; busy.add(to); w.on("close", () => busy.delete(to));
       const fail = (code, t) => { if (over) return; over = true; going--; w.destroy(); fs.unlink(to + ".part", () => {}); if (!res.headersSent) say(res, code, t); };
-      w.on("error", () => fail(500, "It couldn't be saved.")); req.on("aborted", () => fail(400, "")); req.on("error", () => fail(400, "")); req.on("data", (d) => { n += d.length; phone = Date.now(); if (n > MAX) { req.destroy(); fail(413, "That file is too big."); } });
+      w.on("error", () => fail(500, "It couldn't be saved.")); req.on("aborted", () => fail(400, "")); req.on("error", () => fail(400, "")); req.on("data", (d) => { n += d.length; phone = mono(); if (n > MAX) { req.destroy(); fail(413, "That file is too big."); } });
       w.on("finish", () => { if (over) return; if (len && n !== len) return fail(400, "It didn't all arrive."); over = true; going--; fs.rename(to + ".part", to, (er) => { if (er) return say(res, 500, "It couldn't be saved."); got.unshift({ name: path.basename(to), path: to, size: n, at: Date.now() }); got = got.slice(0, 200); say(res, 200, "ok"); }); });
       return req.pipe(w);
     }
     say(res, 404, "");
   }
   // the touchpad's connection
-  const join = (req, sock) => { sock.on("error", () => {}); let parts = []; try { parts = new URL(req.url, "http://x").pathname.split("/").filter(Boolean); } catch (e) { return sock.destroy(); } if (!right(req, parts) || parts[1] !== "ws") return sock.destroy(); phone = Date.now(); pad.upgrade(req, sock); };
+  const join = (req, sock) => { sock.on("error", () => {}); let parts = []; try { parts = new URL(req.url, "http://x").pathname.split("/").filter(Boolean); } catch (e) { return sock.destroy(); } if (!right(req, parts) || parts[1] !== "ws") return sock.destroy(); phone = mono(); pad.upgrade(req, sock); };
   const stop = () => { pad.stop(); if (timer) clearInterval(timer); timer = null; key = ""; give = []; if (srv) { const s = srv; srv = null; s.close(); if (s.closeAllConnections) setTimeout(() => s.closeAllConnections(), 300); } };
-  const state = () => ({ on: !!srv, url: srv && address() ? `http://${address()}:${port}/${key}` : "", name: os.hostname(), secret: srv ? pad.secret() : "", ...pad.state(), phone: (!!phone && Date.now() - phone < 9000) || pad.state().pads.length > 0, busy: going, files: give.map((g) => ({ id: g.id, name: g.name, size: g.size, path: g.path, taken: !!g.taken })), got, texts });
+  const state = () => ({ on: !!srv, url: srv && address() ? `http://${address()}:${port}/${key}` : "", name: os.hostname(), secret: srv ? pad.secret() : "", ...pad.state(), phone: (!!phone && mono() - phone < 9000) || pad.state().pads.length > 0, busy: going, files: give.map((g) => ({ id: g.id, name: g.name, size: g.size, path: g.path, taken: !!g.taken })), got, texts });
   api["POST /share/start"] = async () => {
-    seen = Date.now(); if (srv) return state(); if (!address()) throw new Error("This computer isn't on a network yet. Join your Wi-Fi first."); key = Array.from({ length: 8 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[crypto.randomInt(31)]).join(""); wrong.clear(); got = []; texts = []; phone = 0; want = key; pad.start();
+    seen = mono(); if (srv) return state(); if (!address()) throw new Error("This computer isn't on a network yet. Join your Wi-Fi first."); key = Array.from({ length: 8 }, () => "abcdefghjkmnpqrstuvwxyz23456789"[crypto.randomInt(31)]).join(""); wrong.clear(); got = []; texts = []; phone = 0; want = key; pad.start();
     const s = http.createServer(take); s.on("upgrade", join); s.headersTimeout = 15000; s.requestTimeout = 0; s.maxConnections = 40; s.on("clientError", (e, so) => so.destroy());
     await new Promise((ok, no) => { const go = (p) => { s.once("error", (e) => (p ? go(0) : no(e))); s.listen(p, FAKE ? "127.0.0.1" : "0.0.0.0", () => { port = s.address().port; ok(); }); }; go(8420); }); srv = s; if (want !== key) { stop(); throw new Error("Closed."); }
-    timer = setInterval(() => { if (Date.now() - seen > 60000 && !going) stop(); }, 5000); if (timer.unref) timer.unref(); return state();
+    timer = setInterval(() => { if (mono() - seen > 60000 && !going) stop(); }, 5000); if (timer.unref) timer.unref(); return state();
   };
-  api["GET /share"] = async () => { seen = Date.now(); return state(); };
+  api["GET /share"] = async () => { seen = mono(); return state(); };
   api["POST /share/files"] = async (b) => { const L = []; for (const p of (Array.isArray(b.paths) ? b.paths : []).slice(0, 100)) { const q = safe(p), st = fs.statSync(q); if (!st.isFile()) continue; const was = give.find((g) => g.path === q); L.push(was || { id: crypto.randomBytes(5).toString("hex"), name: path.basename(q), path: q, size: st.size }); } give = L; return state(); };
   api["POST /share/phone"] = async (b) => { if (b.drop) pad.drop(); else pad.allow(b.allow === true); return state(); };
   api["POST /share/slide"] = async (b) => { const s = b.slide, t = (v, n) => String(v || "").slice(0, n); pad.slide(s && +s.n > 0 ? { n: Math.round(+s.n), of: Math.round(+s.of) || 1, notes: t(s.notes, 4000), next: t(s.next, 120) } : null); return { ok: true }; };

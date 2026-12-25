@@ -1,4 +1,5 @@
 // The checks of focus-real.sh: after a window opens and closes, whatever the moment, what you type goes to the desktop again.
+require("./jump.cjs");
 const puppeteer = require(process.env.PUPPETEER), { execFileSync, spawn } = require("child_process"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0; const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x)); } else console.log("ok  ", m); };
 const sh = (c) => { try { return execFileSync("bash", ["-c", c], { timeout: 15000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };

@@ -215,7 +215,7 @@
     const p = NX.prefs(); if (!p.typeCaps && !p.typePeriod && !p.typeSmart) return;
     const t = e.target, kind = kindOf(t); if (!kind) return;
     const b = before(t, kind); if (b == null) return;
-    let quick = false; if (e.data === " ") { const now = Date.now(); quick = spaceIn === t && now - spaceAt < 700; spaceAt = now; spaceIn = t; }
+    let quick = false; if (e.data === " ") { const now = NX.tick(); quick = spaceIn === t && now - spaceAt < 700; spaceAt = now; spaceIn = t; }
     const fix = NX.typeFix(e.data, b, p, quick); if (!fix) return;
     e.preventDefault(); if (e.data === " ") spaceAt = 0; // (a third space is just a space)
     if (fix[1]) { if (kind === "ta") { const a = t.selectionStart; t.setSelectionRange(a - fix[1], a); } else { const s = getSelection(); for (let i = 0; i < fix[1]; i++) s.modify("extend", "backward", "character"); } }
@@ -230,9 +230,9 @@
   let down = null;
   const empty = (t) => !!t && (t.id === "desktop" || t.id === "icons" || t.id === "nx-living");
   const busy = () => !!document.querySelector("#desktop > .flyout:not([hidden]), #taskview:not([hidden]), #snapfly:not([hidden]), .ctx:not([hidden]), .nx-ask, #nx-stack");
-  addEventListener("pointerdown", (e) => { down = NX.me && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && empty(e.target) && NX.prefs().clickDesk && !busy() ? { x: e.clientX, y: e.clientY, t: Date.now() } : null; }, true);
+  addEventListener("pointerdown", (e) => { down = NX.me && e.button === 0 && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey && empty(e.target) && NX.prefs().clickDesk && !busy() ? { x: e.clientX, y: e.clientY, t: NX.tick() } : null; }, true);
   addEventListener("pointerup", (e) => {
-    const d = down; down = null; if (!d || !empty(e.target) || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5 || Date.now() - d.t > 600 || !NX.wins.size) return;
+    const d = down; down = null; if (!d || !empty(e.target) || Math.hypot(e.clientX - d.x, e.clientY - d.y) > 5 || NX.tick() - d.t > 600 || !NX.wins.size) return;
     NX.showDesktop();
   }, true);
 })();
@@ -255,8 +255,8 @@
 
 // ---------- Power > Screen and sleep: turn the screen off, or sleep, after a while with nobody using the computer ----------
 (function () {
-  let last = Date.now(), offAt = 0, slept = false, woke = 0; document.addEventListener("nx:resumed", () => { woke = last = Date.now(); offAt = 0; }); // (awake again: it counts from here)
-  ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((t) => addEventListener(t, () => { last = Date.now(); slept = false; const o = document.getElementById("nx-screenoff"); if (o) o.remove(); }, { capture: true, passive: true }));
+  let last = NX.tick(), offAt = 0, slept = false, woke = 0; document.addEventListener("nx:resumed", () => { woke = last = NX.tick(); offAt = 0; }); // (awake again: it counts from here)
+  ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((t) => addEventListener(t, () => { last = NX.tick(); slept = false; const o = document.getElementById("nx-screenoff"); if (o) o.remove(); }, { capture: true, passive: true }));
   const playing = () => [...document.querySelectorAll("video,audio")].some((m) => !m.paused && !m.ended);
   // Stay awake (Quick Settings and Settings > Power): the screen stays on and the computer doesn't sleep, for a while or until turned off.
   // pref awakeUntil: 0 = off, -1 = until turned off, else the time it ends.
@@ -270,14 +270,14 @@
     // 5.1: with the screen locked or nobody signed in, the screen turns off after a minute (unless you chose Never), and the
     // computer sleeps like you set it; not while an alarm rings
     if (NX.awake.on() || (NX.alarms && NX.alarms.loud.size)) return; const p = NX.me ? NX.prefs() : NX.here(() => NX.prefs()) || NX.prefs(), set = (p.screenOffMin == null ? (NX.native ? 10 : 0) : +p.screenOffMin) * 60000, scr = NX.me ? set : Math.min(set, 60000), slp = (+p.sleepMin || 0) * 60000; if (!scr && !slp) return;
-    let idle = Date.now() - last, sound = playing();
+    let idle = NX.tick() - last, sound = playing();
     // (on the USB the display's idle time counts every window, the OS screen too)
-    if (NX.native) { try { const r = await NX.api("GET", "/idle"); if (r && r.known !== false) idle = r.ms; if (woke) idle = Math.min(idle, Date.now() - woke); sound = sound || !!(r && r.sound); } catch (e) { return; } }
+    if (NX.native) { try { const r = await NX.api("GET", "/idle"); if (r && r.known !== false) idle = r.ms; if (woke) idle = Math.min(idle, NX.tick() - woke); sound = sound || !!(r && r.sound); } catch (e) { return; } }
     if (idle < slp) slept = false;
     if (sound) return;
     if (slp && idle >= slp && !slept) { slept = true; if (NX.shell && NX.shell.sleep) NX.shell.sleep(); return; }
-    if (scr && idle >= scr && Date.now() - offAt > scr) {
-      offAt = Date.now();
+    if (scr && idle >= scr && NX.tick() - offAt > scr) {
+      offAt = NX.tick();
       if (NX.native) NX.api("POST", "/screen/off").catch(() => {});
       else if (!document.getElementById("nx-screenoff")) { const o = document.createElement("div"); o.id = "nx-screenoff"; o.setAttribute("aria-hidden", "true"); document.body.appendChild(o); }
     }

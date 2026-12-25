@@ -49,7 +49,7 @@
   async function weather(force) {
     const place = NX.data("wx-place", null); if (!place) return null;
     const cached = NX.data("wx", null);
-    if (!force && cached && cached.key === place.name && Date.now() - cached.at < 30 * 60000) return cached;
+    if (!force && cached && cached.key === place.name && NX.fresh(cached.at, 30 * 60000)) return cached;
     if (wxBusy || !NX.netOK()) return cached; wxBusy = true;
     try {
       const u = `https://api.open-meteo.com/v1/forecast?latitude=${place.lat}&longitude=${place.lon}&current=temperature_2m,weather_code&daily=weather_code,temperature_2m_max,temperature_2m_min&timezone=auto&forecast_days=4${fahrenheit() ? "&temperature_unit=fahrenheit" : ""}`;

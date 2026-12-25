@@ -14,13 +14,13 @@
   const btn = (a, t, c, x) => `<button class="btn ${c || ""}" data-a="${a}" ${x || ""}>${t}</button>`;
 
   // the stopwatch keeps going while Clock is closed, until someone else signs in
-  const SW = { on: false, t: 0, at: 0, laps: [] }, swNow = () => SW.t + (SW.on ? Date.now() - SW.at : 0);
+  const SW = { on: false, t: 0, at: 0, laps: [] }, swNow = () => SW.t + (SW.on ? NX.tick() - SW.at : 0);
   // a focus plan: so many sessions, with breaks between them
   const P = { left: 0, n: 1, len: 25, brk: 5, end: 0, tm: 0 };
   const tell = () => document.dispatchEvent(new CustomEvent("nx:clock-plan")), endPlan = () => { clearInterval(P.tm); P.left = P.end = 0; tell(); };
   const next = () => { clearInterval(P.tm); P.end = 0; NX.focusSession.start(P.len); tell(); };
   NX.focusPlan = { start: (len, n, brk) => { Object.assign(P, { len, n, brk, left: n, end: 0 }); next(); }, stop: () => { endPlan(); if (NX.focusSession.on()) NX.focusSession.finish(false); }, state: () => ({ ...P }), skip: () => { if (P.end) next(); } };
-  document.addEventListener("nx:focus", (e) => { if (!P.left) return; if (!e.detail) return endPlan(); P.left--; if (!P.left) return endPlan(); P.end = Date.now() + P.brk * 60000; clearInterval(P.tm); P.tm = setInterval(() => { if (P.end && Date.now() >= P.end) { NX.beep && NX.beep(); NX.toast("Break's over. Back to it."); next(); } }, 500); tell(); });
+  document.addEventListener("nx:focus", (e) => { if (!P.left) return; if (!e.detail) return endPlan(); P.left--; if (!P.left) return endPlan(); P.end = NX.tick() + P.brk * 60000; clearInterval(P.tm); P.tm = setInterval(() => { if (P.end && NX.tick() >= P.end) { NX.beep && NX.beep(); NX.toast("Break's over. Back to it."); next(); } }, 500); tell(); });
   document.addEventListener("nx:signin", (e) => { if (e.detail && e.detail.back) return; SW.on = false; SW.t = 0; SW.laps = []; endPlan(); }); // (unlocking the screen goes on with them)
 
   A.clock = { name: "Clock", icon: "clock", builtIn: true, category: "Utilities", size: "1 MB", w: 860, h: 600, minW: 340, minH: 380, desc: "World clocks, a stopwatch with laps, timers, focus sessions with breaks, alarms, and countdowns to days you're waiting for.",
@@ -83,7 +83,7 @@
           main.querySelectorAll(".ck-city").forEach((c) => hands(c, +c.dataset.h, +c.dataset.m, 0));
         } else if (v === "sw") { const t = swNow(); put($(".clk-big"), fmtMs(t)); setRing(main, (t % 60000) / 60000); }
         else if (v === "tm") main.querySelectorAll(".tmr").forEach((el) => { const t = NX.timers.get(el.dataset.tid); if (!t) return; const l = NX.timers.left(t); put(el.querySelector(".tmr-left"), fmtS(l)); setRing(el, l / t.len); put(el.querySelector(".ck-ends"), t.on ? "ends " + NX.fmtTime(new Date(Date.now() + l)) : ""); });
-        else if (v === "fo") { const on = NX.focusSession.on(), l = on ? NX.focusSession.left() : P.end ? Math.max(0, P.end - Date.now()) : 0; if (on || P.end) { put($(".clk-big"), fmtS(l)); setRing(main, l / (on ? NX.focusSession.len() : P.brk * 60000)); } }
+        else if (v === "fo") { const on = NX.focusSession.on(), l = on ? NX.focusSession.left() : P.end ? Math.max(0, P.end - NX.tick()) : 0; if (on || P.end) { put($(".clk-big"), fmtS(l)); setRing(main, l / (on ? NX.focusSession.len() : P.brk * 60000)); } }
         else if (v === "al") { const n = new Date(); NX.alarms.list().forEach((a) => { const el = main.querySelector(`[data-al="${a.id}"] em`); if (!el) return; let t = ""; if (a.on) for (let i = 0; i < 8; i++) { const d = new Date(n.getFullYear(), n.getMonth(), n.getDate() + i, +a.time.slice(0, 2), +a.time.slice(3)); if (d > n && (!a.days.length || a.days.includes(d.getDay()))) { t = ", rings in " + words(d - n); break; } } put(el, t); }); }
       }
       const go = (x) => { if (!VIEW[x]) return; v = x; body.querySelectorAll(".ck-nav button").forEach((b) => { b.classList.toggle("on", b.dataset.v === x); b.toggleAttribute("aria-current", b.dataset.v === x); }); main.scrollTop = 0; draw(); };
@@ -92,7 +92,7 @@
         const w = e.target.closest("[data-wcdel]"); if (w) { NX.setData("world-clocks", NX.data("world-clocks", []).filter((x) => x !== w.dataset.wcdel)); tick(); return; }
         const b = e.target.closest("[data-a]"); if (!b) return; const a = b.dataset.a, id = b.dataset.tid, T = NX.timers;
         if (a === "now") { off = 0; $(".ck-cmp input").value = 0; return tick(); } if (a === "aledit") return; if (a === "alcancel") edit = null;
-        if (a === "sws") { if (SW.on) { SW.t = swNow(); SW.on = false; } else { SW.at = Date.now(); SW.on = true; } } else if (a === "swl") SW.laps.unshift(swNow()); else if (a === "swr") { SW.on = false; SW.t = 0; SW.laps = []; }
+        if (a === "sws") { if (SW.on) { SW.t = swNow(); SW.on = false; } else { SW.at = NX.tick(); SW.on = true; } } else if (a === "swl") SW.laps.unshift(swNow()); else if (a === "swr") { SW.on = false; SW.t = 0; SW.laps = []; }
         else if (a === "swc") { const L = [...SW.laps].reverse(); navigator.clipboard.writeText(L.map((l, i) => `Lap ${i + 1}\t${fmtMs(l - (L[i - 1] || 0))}\t${fmtMs(l)}`).join("\n")).then(() => NX.toast("Laps copied."), () => NX.toast("The laps couldn't be copied.")); return; }
         else if (a === "tgo") return T.toggle(id); else if (a === "treset") return T.reset(id); else if (a === "tdel") return T.remove(id); else if (a === "tplus") return T.more(id, 60000); else if (/^tq/.test(a)) return T.add(a === "tq60" ? "1 hour" : a.slice(2) + " min", +a.slice(2) * 60000, true);
         else if (/^fo\d+$/.test(a)) { endPlan(); NX.focusSession.start(+a.slice(2)); } else if (a === "fostop") NX.focusPlan.stop(); else if (a === "foskip") NX.focusPlan.skip(); draw();

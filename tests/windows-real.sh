@@ -34,10 +34,10 @@ xrandr --output DUMMY0 --mode 1366x768 --pos 0x0 --primary --output DUMMY1 --mod
 xrandr --output DUMMY1 --off; xrandr --output DUMMY0 --mode 1366x768 --pos 0x0 --primary
 ROOT=. HELPER=system/helper/nebulux-helper.js WM=system/iso/root
 if [ -n "$NX_OLD" ]; then # an older USB that got this version as an update (windows-update.sh)
-  git fetch -q --depth=1 origin "$NX_OLD"; WM=/tmp/old; mkdir -p $WM/usr/local/bin $WM/etc/nebulux; git show "$NX_OLD:system/iso/root/usr/local/bin/nebulux-key" > $WM/usr/local/bin/nebulux-key; git show "$NX_OLD:system/iso/root/etc/nebulux/openbox.xml" > $WM/etc/nebulux/openbox.xml
+  git fetch -q --depth=1 origin "$NX_OLD"; WM=/tmp/old; mkdir -p $WM/usr/local/bin $WM/etc/nebulux; git show "$NX_OLD:system/iso/root/usr/local/bin/nebulux-key" > $WM/usr/local/bin/nebulux-key; git show "$NX_OLD:system/iso/root/etc/nebulux/openbox.xml" > $WM/etc/nebulux/openbox.xml; mkdir -p $WM/usr/local/sbin; git show "$NX_OLD:system/iso/root/usr/local/sbin/nebulux-netfix" > $WM/usr/local/sbin/nebulux-netfix
   V=$(sed -n 's/.*NX.version = "\([0-9.]*\)".*/\1/p' js/whatsnew.js); bash system/iso/make-update.sh "$V" https://example.com/u.tar.gz /tmp/upd >/dev/null; U=/tmp/nebulux-update/$V; mkdir -p $U; tar -xzf /tmp/upd/nebulux-update.tar.gz -C $U; ROOT=$U/www HELPER=$U/helper/nebulux-helper.js; ls $U $U/helper | tr '\n' ' '; echo
 fi
-sudo cp $WM/usr/local/bin/nebulux-key /usr/local/bin/; sudo chmod 755 /usr/local/bin/nebulux-key; sudo mkdir -p /etc/nebulux /usr/share/themes; sudo cp $WM/etc/nebulux/openbox.xml /etc/nebulux/; sudo cp -r system/iso/root/usr/share/themes/Nebulux /usr/share/themes/
+sudo cp $WM/usr/local/bin/nebulux-key /usr/local/bin/; sudo chmod 755 /usr/local/bin/nebulux-key; sudo cp $WM/usr/local/sbin/nebulux-netfix /usr/local/sbin/; sudo chmod 755 /usr/local/sbin/nebulux-netfix; sudo mkdir -p /etc/nebulux /usr/share/themes; sudo cp $WM/etc/nebulux/openbox.xml /etc/nebulux/; sudo cp -r system/iso/root/usr/share/themes/Nebulux /usr/share/themes/
 openbox --config-file /etc/nebulux/openbox.xml >/tmp/ob.log 2>&1 & sleep 1
 PATH="${NX_HELPER_PATH:-$PATH}" NX_TRACE=${NX_TRACE:-1} "$(command -v node)" $HELPER $ROOT >"$OUT/helper.log" 2>&1 & sleep 2
 mkdir -p /tmp/p/Default; echo '{"browser":{"custom_chrome_frame":false}}' > /tmp/p/Default/Preferences

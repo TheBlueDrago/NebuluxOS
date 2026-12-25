@@ -99,9 +99,9 @@
       let usage = null, usageAt = 0, usageBusy = false;
       async function drawHist() {
         endB.disabled = true; if (!NX.native) return only("App history shows here on the real Nebulux OS.");
-        if (!usage || Date.now() - usageAt > 30000) {
+        if (!usage || NX.tick() - usageAt > 30000) {
           if (usageBusy) return; usageBusy = true; if (!usage) only("Looking...");
-          try { usage = await NX.appUse(7); usageAt = Date.now(); } catch (e) { usageBusy = false; if (tab === "hist") only(e.message); return; }
+          try { usage = await NX.appUse(7); usageAt = NX.tick(); } catch (e) { usageBusy = false; if (tab === "hist") only(e.message); return; }
           usageBusy = false; if (tab !== "hist") return;
         }
         const u = usage, L = u.rows.filter((g) => g.sec >= 0.5 && (!q || g.name.toLowerCase().includes(q))).map((g) => ({ ...g, cpu: g.sec })).sort(by);
@@ -191,15 +191,15 @@
       }
 
       // ---------- measuring ----------
-      const old = (s) => ({ at: Date.now(), threads: [s.cpu], model: s.model, uptime: s.uptime, cores: s.cores, mem: { total: s.memTotal, used: s.memUsed, cached: 0, free: 0, swapTotal: 0 }, disks: [], nets: [{ id: "net", up: true, wifi: true, rx: s.rx, tx: s.tx, mbps: 0 }] });
+      const old = (s) => ({ at: NX.tick(), threads: [s.cpu], model: s.model, uptime: s.uptime, cores: s.cores, mem: { total: s.memTotal, used: s.memUsed, cached: 0, free: 0, swapTotal: 0 }, disks: [], nets: [{ id: "net", up: true, wifi: true, rx: s.rx, tx: s.tx, mbps: 0 }] });
       async function tick() {
         if (busy || document.hidden || win.min) return; busy = true;
         try {
           if (NX.native) {
             try { perf = await NX.api("GET", "/perf"); } catch (e) { perf = old(await NX.api("GET", "/stats")); }
             if (tab === "procs" || tab === "details" || !total) { try { const r = await NX.api("GET", "/processes"); procs = r.processes || []; total = r.total || procs.length; err = ""; } catch (e) { err = e.message; } }
-            if (Date.now() - batAt > 10000) { batAt = Date.now(); try { bat = await NX.api("GET", "/battery"); } catch (e) { /* no battery */ } }
-            if (tab === "perf" && Date.now() - spaceAt > 20000) { spaceAt = Date.now(); try { space = (await NX.api("GET", "/stats")).disk; } catch (e) { /* not known */ } }
+            if (NX.tick() - batAt > 10000) { batAt = NX.tick(); try { bat = await NX.api("GET", "/battery"); } catch (e) { /* no battery */ } }
+            if (tab === "perf" && NX.tick() - spaceAt > 20000) { spaceAt = NX.tick(); try { space = (await NX.api("GET", "/stats")).disk; } catch (e) { /* not known */ } }
           } else { const m = performance.memory; perf = { at: Date.now(), threads: [null], cores: navigator.hardwareConcurrency, uptime: Math.round(performance.now() / 1000), mem: m ? { total: m.jsHeapSizeLimit, used: m.usedJSHeapSize, cached: 0, free: 0, swapTotal: 0 } : null }; }
           const p = perf; if (avg(p) != null) { push("cpu", avg(p)); p.threads.forEach((v, i) => push("c" + i, v)); } if (p.mem) push("mem", (p.mem.used / p.mem.total) * 100); if (p.gpu) push("gpu", p.gpu.busy != null ? p.gpu.busy : p.gpu.maxMhz ? (p.gpu.mhz / p.gpu.maxMhz) * 100 : 0); if (bat && bat.present) push("bat", bat.percent);
           if (before) {

@@ -69,14 +69,14 @@
         await countdown(timer);
         chunks = []; rec = new MediaRecorder(s, recType("video") ? { mimeType: recType("video") } : undefined);
         rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
-        rec.onstop = async () => { const secs = (recMs + (recT0 ? Date.now() - recT0 : 0)) / 1000;
+        rec.onstop = async () => { const secs = (recMs + (recT0 ? NX.tick() - recT0 : 0)) / 1000;
           NX.job("camera", "Saving your video"); s.getAudioTracks().forEach((t) => t.stop()); clearInterval(tick); clearInterval(draw); recBox.hidden = true; shoot.classList.remove("recording"); shoot.setAttribute("aria-label", "Start recording");
           try { const r = await save("Videos", "Video " + stamp() + ".webm", await NX.fixWebm(new Blob(chunks, { type: "video/webm" }), secs)); NX.toast("Saved in Videos as " + r.name + ".", () => NX.openFile({ name: r.name, path: r.path, kind: "video" })); } catch (e) { NX.toast(e.message || "The video couldn't be saved."); } finally { NX.job("camera"); }
         };
-        rec.start(1000); recT0 = Date.now(); recMs = 0; recBox.hidden = false; recBox.classList.remove("held"); $(".cam-pause", body).textContent = "Pause"; shoot.classList.add("recording"); shoot.setAttribute("aria-label", "Stop recording");
-        tick = setInterval(() => { const s2 = Math.floor((recMs + (rec.state === "recording" ? Date.now() - recT0 : 0)) / 1000); $("span", recBox).textContent = Math.floor(s2 / 60) + ":" + String(s2 % 60).padStart(2, "0"); }, 250);
+        rec.start(1000); recT0 = NX.tick(); recMs = 0; recBox.hidden = false; recBox.classList.remove("held"); $(".cam-pause", body).textContent = "Pause"; shoot.classList.add("recording"); shoot.setAttribute("aria-label", "Stop recording");
+        tick = setInterval(() => { const s2 = Math.floor((recMs + (rec.state === "recording" ? NX.tick() - recT0 : 0)) / 1000); $("span", recBox).textContent = Math.floor(s2 / 60) + ":" + String(s2 % 60).padStart(2, "0"); }, 250);
       };
-      $(".cam-pause", body).onclick = (e) => { if (!rec || rec.state === "inactive") return; if (rec.state === "recording") { rec.pause(); recMs += Date.now() - recT0; recT0 = 0; } else { rec.resume(); recT0 = Date.now(); } const held = rec.state === "paused"; recBox.classList.toggle("held", held); e.currentTarget.textContent = held ? "Go on" : "Pause"; e.currentTarget.setAttribute("aria-label", held ? "Go on" : "Pause"); e.currentTarget.blur(); };
+      $(".cam-pause", body).onclick = (e) => { if (!rec || rec.state === "inactive") return; if (rec.state === "recording") { rec.pause(); recMs += NX.tick() - recT0; recT0 = 0; } else { rec.resume(); recT0 = NX.tick(); } const held = rec.state === "paused"; recBox.classList.toggle("held", held); e.currentTarget.textContent = held ? "Go on" : "Pause"; e.currentTarget.setAttribute("aria-label", held ? "Go on" : "Pause"); e.currentTarget.blur(); };
       // QR codes: a smaller copy of the picture is read a few times a second (never with the effect or the mirror)
       const qrBox = $(".cam-qr", body), qrHint = $(".cam-qrhint", body), qrC = document.createElement("canvas"); let qrT = 0, qrLast = "", qrBusy = false;
       const qrIcons = { url: "globe", wifi: "wifi", email: "mail", phone: "phoneshare", text: "notepad", otp: "shield" };
@@ -180,9 +180,9 @@
       const slide = (i) => {
         if (done) return false; const g = cells.indexOf(0), r = (x) => Math.floor(x / 4), c = (x) => x % 4;
         if (!((r(i) === r(g) && Math.abs(c(i) - c(g)) === 1) || (c(i) === c(g) && Math.abs(r(i) - r(g)) === 1))) return false;
-        [cells[g], cells[i]] = [cells[i], cells[g]]; moves++; if (!t0) { t0 = Date.now(); tick = setInterval(() => (tEl.textContent = fmtT(Date.now() - t0)), 500); }
+        [cells[g], cells[i]] = [cells[i], cells[g]]; moves++; if (!t0) { t0 = NX.tick(); tick = setInterval(() => (tEl.textContent = fmtT(NX.tick() - t0)), 500); }
         draw();
-        if (solved()) { done = true; clearInterval(tick); const ms = Date.now() - t0, b = best(); const rec = !b || moves < b.moves; if (rec) NX.setData("tiles-best", { moves, ms }); showBest(); msg.textContent = (rec ? "New best! " : "Solved! ") + moves + (moves === 1 ? " move in " : " moves in ") + fmtT(ms) + "."; if (NX.beep) NX.beep(); }
+        if (solved()) { done = true; clearInterval(tick); const ms = NX.tick() - t0, b = best(); const rec = !b || moves < b.moves; if (rec) NX.setData("tiles-best", { moves, ms }); showBest(); msg.textContent = (rec ? "New best! " : "Solved! ") + moves + (moves === 1 ? " move in " : " moves in ") + fmtT(ms) + "."; if (NX.beep) NX.beep(); }
         return true;
       };
       const fresh = () => { // a random puzzle that can be solved: random moves away from the finished board

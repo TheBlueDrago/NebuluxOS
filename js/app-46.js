@@ -135,13 +135,13 @@
         if (opened === W * H - N) won();
       }
       function lose() { over = true; clearInterval(tick); cells.forEach((c, i) => { if (c.m && !c.o) { c.o = true; show(i); } }); msg.textContent = "A mine! Press New game to try again."; msg.className = "mns-msg bad"; }
-      function won() { over = true; clearInterval(tick); const s = Math.max(1, Math.round((Date.now() - t0) / 1000)), key = "mines-best-" + lv, best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s); msg.textContent = `You cleared it in ${s} seconds!` + (nb ? " A new best time." : ` Your best is ${best} seconds.`); msg.className = "mns-msg good"; cells.forEach((c, i) => { if (c.m && !c.f) { c.f = true; show(i); } }); flags = N; count(); }
+      function won() { over = true; clearInterval(tick); const s = Math.max(1, Math.round((NX.tick() - t0) / 1000)), key = "mines-best-" + lv, best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s); msg.textContent = `You cleared it in ${s} seconds!` + (nb ? " A new best time." : ` Your best is ${best} seconds.`); msg.className = "mns-msg good"; cells.forEach((c, i) => { if (c.m && !c.f) { c.f = true; show(i); } }); flags = N; count(); }
       function flag(i) { const c = cells[i]; if (c.o || over) return; c.f = !c.f; flags += c.f ? 1 : -1; show(i); count(); }
       // a number with all its flags set: a click on it opens the rest around it
       function chord(i) { const c = cells[i]; if (!c.o || !c.n) return; const A = around(i); if (A.filter((j) => cells[j].f).length !== c.n) return; A.forEach((j) => { if (!over) openAt(j); }); }
       function press(i) {
         if (over) return;
-        if (!started) { started = true; plant(i); t0 = Date.now(); tick = setInterval(() => (tm.textContent = String(Math.round((Date.now() - t0) / 1000))), 500); }
+        if (!started) { started = true; plant(i); t0 = NX.tick(); tick = setInterval(() => (tm.textContent = String(Math.round((NX.tick() - t0) / 1000))), 500); }
         if (cells[i].o) chord(i); else openAt(i);
       }
       let held = false;
@@ -415,8 +415,8 @@
         G.stock = deck; past = []; moves = 0; done = false; clearInterval(tick); t0 = 0; msg.textContent = "Build each suit from ace to king. Drag a card, or click it to send it where it fits."; msg.className = "sol-msg";
         body.querySelectorAll("[data-d]").forEach((b) => b.classList.toggle("on", (b.dataset.d === "3") === draw3)); layout();
       }
-      const time = () => { if (!t0) return "0:00"; const s = Math.round((Date.now() - t0) / 1000); return ((s / 60) | 0) + ":" + String(s % 60).padStart(2, "0"); };
-      function started() { if (!t0) { t0 = Date.now(); tick = setInterval(() => (body.querySelector(".sol-tm").textContent = time()), 1000); } }
+      const time = () => { if (!t0) return "0:00"; const s = Math.round((NX.tick() - t0) / 1000); return ((s / 60) | 0) + ":" + String(s % 60).padStart(2, "0"); };
+      function started() { if (!t0) { t0 = NX.tick(); tick = setInterval(() => (body.querySelector(".sol-tm").textContent = time()), 1000); } }
       function save() { past.push(clone()); if (past.length > 200) past.shift(); moves++; started(); }
       // where cards can go
       const fitsF = (card, f) => (!f.length ? card.r === 1 : f[f.length - 1].s === card.s && f[f.length - 1].r === card.r - 1);
@@ -445,7 +445,7 @@
       }
       function after() {
         layout();
-        if (G.f.every((f) => f.length === 13)) { done = true; clearInterval(tick); const s = Math.round((Date.now() - t0) / 1000), key = "sol-best" + (draw3 ? "3" : "1"), best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s); NX.setData("sol-wins", NX.data("sol-wins", 0) + 1);
+        if (G.f.every((f) => f.length === 13)) { done = true; clearInterval(tick); const s = Math.round((NX.tick() - t0) / 1000), key = "sol-best" + (draw3 ? "3" : "1"), best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s); NX.setData("sol-wins", NX.data("sol-wins", 0) + 1);
           msg.textContent = `You won in ${time()} with ${moves} moves!` + (nb ? " A new best time." : ""); msg.className = "sol-msg good"; table.classList.add("won"); return; }
         // every card is face up and the stock is empty: offer to finish it
         if (!G.stock.length && !G.waste.length && G.t.every((t) => t.every((c) => c.up))) { msg.innerHTML = `Every card is showing. <button class="btn sm primary" data-a="finish">Finish it</button>`; }
@@ -534,10 +534,10 @@
         <div class="sdk-wrap"><div class="sdk-grid" role="grid" aria-label="Sudoku"></div></div>
         <div class="sdk-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => `<button data-n="${n}">${n}<small></small></button>`).join("")}<button data-a="pencil" class="sdk-pen" aria-pressed="false">Notes</button><button data-a="erase">Erase</button><button data-a="undo">Undo</button><button data-a="hint">Hint</button></div><p class="sdk-msg" aria-live="polite"></p>`;
       const G = body.querySelector(".sdk-grid"), msg = body.querySelector(".sdk-msg");
-      const time = () => { if (!t0) return "0:00"; const s = Math.round((Date.now() - t0) / 1000); return ((s / 60) | 0) + ":" + String(s % 60).padStart(2, "0"); };
+      const time = () => { if (!t0) return "0:00"; const s = Math.round((NX.tick() - t0) / 1000); return ((s / 60) | 0) + ":" + String(s % 60).padStart(2, "0"); };
       function fresh() {
         msg.textContent = "Making a puzzle..."; msg.className = "sdk-msg";
-        setTimeout(() => { P = make(LV[lv][0]); grid = P.puzzle.slice(); notes = Array.from({ length: 81 }, () => new Set()); sel = grid.indexOf(0); done = false; mistakes = 0; past = []; clearInterval(tick); t0 = Date.now(); tick = setInterval(() => (body.querySelector(".sdk-tm").textContent = time()), 1000);
+        setTimeout(() => { P = make(LV[lv][0]); grid = P.puzzle.slice(); notes = Array.from({ length: 81 }, () => new Set()); sel = grid.indexOf(0); done = false; mistakes = 0; past = []; clearInterval(tick); t0 = NX.tick(); tick = setInterval(() => (body.querySelector(".sdk-tm").textContent = time()), 1000);
           msg.textContent = "Pick a square, then a number. Turn on Notes to pencil in ideas."; body.querySelectorAll("[data-lv]").forEach((b) => b.classList.toggle("on", b.dataset.lv === lv)); draw(); }, 20);
       }
       function draw() {
@@ -555,7 +555,7 @@
         if (n && grid[sel] === n) { if (n !== P.sol[sel]) { mistakes++; msg.textContent = "That number doesn't fit there."; msg.className = "sdk-msg bad"; } else { msg.textContent = ""; msg.className = "sdk-msg"; PEERS[sel].forEach((j) => notes[j].delete(n)); } }
         draw(); if (grid.every((x, i) => x === P.sol[i])) win_();
       }
-      function win_() { done = true; clearInterval(tick); const s = Math.round((Date.now() - t0) / 1000), key = "sudoku-best-" + lv, best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s);
+      function win_() { done = true; clearInterval(tick); const s = Math.round((NX.tick() - t0) / 1000), key = "sudoku-best-" + lv, best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s);
         msg.textContent = `Solved in ${time()}` + (mistakes ? ` with ${mistakes} mistake${mistakes > 1 ? "s" : ""}.` : " with no mistakes!") + (nb ? " A new best time." : ""); msg.className = "sdk-msg good"; sel = -1; draw(); }
       G.addEventListener("click", (e) => { const b = e.target.closest(".sq"); if (!b) return; sel = +b.dataset.i; draw(); G.querySelector(`[data-i="${sel}"]`).focus(); });
       body.querySelector(".sdk-pad").addEventListener("click", (e) => { const b = e.target.closest("button"); if (!b) return;
@@ -606,7 +606,7 @@
         past = []; moves = 0; done = false; clearInterval(tick); t0 = 0; msg.textContent = "Move a card onto one a rank higher. A run of one suit moves together. Click the stock to deal a new row."; msg.className = "sol-msg";
         body.querySelectorAll("[data-n]").forEach((b) => b.classList.toggle("on", +b.dataset.n === suits)); table.classList.remove("won"); layout();
       }
-      const save = () => { past.push(clone()); if (past.length > 300) past.shift(); moves++; if (!t0) t0 = Date.now(); };
+      const save = () => { past.push(clone()); if (past.length > 300) past.shift(); moves++; if (!t0) t0 = NX.tick(); };
       // the cards from idx down are one suit, each one lower than the last
       const runFrom = (t, idx) => { if (!t[idx] || !t[idx].up) return false; for (let k = idx; k < t.length - 1; k++) if (t[k + 1].s !== t[k].s || t[k + 1].r !== t[k].r - 1) return false; return true; };
       const fits = (card, t) => !t.length || (t[t.length - 1].up && t[t.length - 1].r === card.r + 1);
@@ -619,7 +619,7 @@
         const to = order.length ? order[0] : idx > 0 && empty.length ? empty[0] : -1; return to >= 0 ? tryMove(from, idx, to) : false; }
       function dealRow() { if (!G.stock.length || done) return; if (G.t.some((t) => !t.length)) { msg.textContent = "Every column needs a card before you deal a new row."; msg.className = "sol-msg bad"; return; }
         save(); for (const t of G.t) { const c = G.stock.pop(); c.up = true; t.push(c); } clearRuns(); after(); }
-      function after() { layout(); if (G.done.length === 8) { done = true; const s = Math.round((Date.now() - t0) / 1000), key = "spider-best" + suits, best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s);
+      function after() { layout(); if (G.done.length === 8) { done = true; const s = Math.round((NX.tick() - t0) / 1000), key = "spider-best" + suits, best = NX.data(key, 0), nb = !best || s < best; if (nb) NX.setData(key, s);
         msg.textContent = `You cleared every run in ${moves} moves!` + (nb ? " A new best time." : ""); msg.className = "sol-msg good"; table.classList.add("won"); } else if (!/bad/.test(msg.className)) { msg.textContent = ""; } msg.className = done ? "sol-msg good" : "sol-msg"; }
       function hint() { for (let f = 0; f < 10; f++) { const t = G.t[f]; for (let i = 0; i < t.length; i++) { if (!runFrom(t, i)) continue; for (let to = 0; to < 10; to++) if (to !== f && G.t[to].length && fits(t[i], G.t[to]) && (i === 0 || t[i - 1].r !== t[i].r + 1 || t[i - 1].s !== t[i].s || !t[i - 1].up)) { const el = table.querySelector(`.sc[data-p="${f}"][data-i="${i}"]`); if (el) { el.classList.add("hint"); setTimeout(() => el.classList.remove("hint"), 900); } msg.textContent = `Try the ${RNAME[t[i].r]} on the ${RNAME[G.t[to][G.t[to].length - 1].r]}.`; return; } break; } }
         msg.textContent = G.stock.length ? "No moves on the table. Deal a new row from the stock." : "No moves left. Undo, or start a new game."; }

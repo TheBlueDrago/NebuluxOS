@@ -89,13 +89,13 @@
   // 4.10.1: on a metered connection (Settings > Network & internet) updates don't download by themselves
   const metered = async () => { try { return !!(NX.native && (await NX.api("GET", "/netconn/metered")).metered); } catch (e) { return true; } }; // (no answer: not now, it's asked again)
   // left on overnight: installs between 2 and 4 in the morning, when nobody has touched the computer for 20 minutes
-  let lastUse = Date.now(); ["pointerdown", "keydown", "pointermove"].forEach((t) => addEventListener(t, () => (lastUse = Date.now()), { capture: true, passive: true }));
+  let lastUse = NX.tick(); ["pointerdown", "keydown", "pointermove"].forEach((t) => addEventListener(t, () => (lastUse = NX.tick()), { capture: true, passive: true }));
   // 5.0.1, like Windows: Pause updates for 1 to 5 weeks (nothing installs or asks by itself until then), and Active
   // hours (an update left on overnight installs only outside them; not set: between 2 and 4 in the morning)
   const paused = () => { const t = +NX.get("upd-pause", 0) || 0; return t > Date.now() ? t : 0; };
   const nightOK = (h) => { const a = NX.get("upd-active", null); if (!a || !Number.isInteger(a.from) || !Number.isInteger(a.to) || a.from === a.to) return h >= 2 && h < 4; return a.from < a.to ? h < a.from || h >= a.to : h >= a.to && h < a.from; };
   // (5.1: in every program, not only in Nebulux OS's own windows: at 2 in the morning an update could start while you were writing in one)
-  const away = async (ms) => { if (Date.now() - lastUse < ms) return false; if (!NX.native) return true; try { const r = await NX.api("GET", "/idle"); return !r.sound && (r.known === false ? !NX.xfront : r.ms >= ms); } catch (e) { return false; } };
+  const away = async (ms) => { if (NX.tick() - lastUse < ms) return false; if (!NX.native) return true; try { const r = await NX.api("GET", "/idle"); return !r.sound && (r.known === false ? !NX.xfront : r.ms >= ms); } catch (e) { return false; } };
   function night() {
     clearInterval(nightT);
     nightT = setInterval(async () => {

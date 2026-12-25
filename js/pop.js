@@ -2,7 +2,7 @@
 "use strict";
 (function () {
   const box = document.getElementById("pop"), ch = new BroadcastChannel("nx-pop"); let id = 0;
-  ch.onmessage = (e) => { const d = e.data || {}; if (typeof d.html !== "string") return; const root = document.documentElement, k = d.look || {}; root.dataset.theme = k.theme || "dark"; root.className = k.cls || ""; root.style.cssText = k.css || ""; id = d.id || 0; box.innerHTML = d.html; };
+  ch.onmessage = (e) => { const d = e.data || {}; if (typeof d.html !== "string") return; const root = document.documentElement, k = d.look || {}; root.dataset.theme = k.theme || "dark"; if (k.ct) root.dataset.ct = k.ct; else delete root.dataset.ct; root.className = k.cls || ""; root.style.cssText = k.css || ""; id = d.id || 0; box.innerHTML = d.html; };
   // a click, and on which button (b). Not from "click": a card that counts down is drawn again every second, and a click on a button
   // that was replaced between pressing and letting go never comes
   let down = null; const which = (e) => { const b = e.target.closest && e.target.closest("button"); return b ? [...box.querySelectorAll("button")].indexOf(b) : -1; };

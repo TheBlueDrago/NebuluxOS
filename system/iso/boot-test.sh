@@ -4,6 +4,7 @@
 # Fails if the virtual computer never reaches the Nebulux OS screens. What the desktop and its helper do goes into the log too
 # (NEBULUX-T: the virtual computer says it's "nx-trace", see nebulux-helper.js), so a check that fails once can be looked at.
 # NX_UNTIL=weburl stops after the web address typed in Start (start-test.sh).
+# The computer's own clock keeps local time, like every computer with Windows: here it's 6 hours behind (5.1).
 #   bash system/iso/boot-test.sh out/nebulux-os.iso out/screens
 set -uo pipefail
 ISO="${1:?the .iso}"; SHOTS="${2:-out/screens}"; mkdir -p "$SHOTS"
@@ -39,7 +40,9 @@ boot() { # BIOS or UEFI
   MODE="$1"; rm -f /tmp/qmon /tmp/qmp
   rm -f /tmp/nxfmt.img; truncate -s 64M /tmp/nxfmt.img; mkfs.vfat -n FORMATME /tmp/nxfmt.img >/dev/null # a second stick, for Format (made new for each start)
   local fw=""; [ "$MODE" = uefi ] && fw="-drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd"
-  qemu-system-x86_64 $ACCEL -m 4096 -smp 2 $fw -cdrom "$ISO" -boot d -vga std -display none \
+  # (with BIOS no time server can be reached, like in many schools and companies)
+  [ "$MODE" = bios ] && sudo iptables -I OUTPUT -p udp --dport 123 -j DROP
+  qemu-system-x86_64 $ACCEL -m 4096 -smp 2 $fw -cdrom "$ISO" -boot d -vga std -display none -rtc base="$(date -u -d '-6 hours' +%FT%T)" \
     -smbios type=1,family=nx-trace -device qemu-xhci -device usb-tablet -nic user,model=virtio-net-pci \
     -drive if=none,id=stick,format=raw,file=/tmp/nxusb.img -device usb-storage,drive=stick,removable=on \
     -drive if=none,id=stick2,format=raw,file=/tmp/nxfmt.img -device usb-storage,drive=stick2,removable=on \
@@ -62,6 +65,13 @@ boot() { # BIOS or UEFI
   keys ret; sleep 2; keys ret; sleep 12; shot 4-desktop
   if python3 "$(dirname "$0")/ppm2png.py" --full /tmp/nx.ppm; then echo "ok   ($MODE): Nebulux OS fills the whole screen"; else echo "FAIL ($MODE): Nebulux OS doesn't fill the screen"; FAILS=$((FAILS + 1)); fi
   if grep -q "NEBULUX-DIAG ext=1" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): the web-windows extension is running"; else echo "FAIL ($MODE): the web-windows extension isn't running ($(grep -a NEBULUX-DIAG "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
+  # 5.1: with the internet comes the right time together with the time zone, and the computer's own clock stays as it was (Windows reads it)
+  local ck="" tz="" now="" own="" want="" shows=""; for _ in $(seq 1 45); do ck=$(grep -ao "NEBULUX-DIAG clock=.*" "$SHOTS/$MODE-serial.log" | tail -1 | tr -d '\r'); [ -n "$ck" ] && break; sleep 1; done
+  if [ -z "$ck" ]; then echo "note ($MODE): the time zone wasn't found (the service that knows it didn't answer)"; else
+    read -r _ tz now own _ <<< "${ck/clock=/ }"; if [ $((now - own)) -ge 21596 ] && [ $((now - own)) -le 21604 ]; then echo "ok   ($MODE): the right time comes with the time zone ($tz)"; else echo "FAIL ($MODE): the time isn't right once the time zone is known ($ck: $((now - own - 21600)) seconds off)"; FAILS=$((FAILS + 1)); fi
+    for _ in $(seq 1 10); do shows=$(grep -ao "the taskbar shows .*" "$SHOTS/$MODE-serial.log" | tail -1 | tr -d '\r'); [ -n "$shows" ] && break; sleep 1; done; for i in 0 1 2; do want="$want|$(TZ="$tz" date -d "-$i minutes" '+%-I:%M %p')|$(TZ="$tz" date -d "@$((now + i * 60))" '+%-I:%M %p')"; done
+    if [ -n "$shows" ] && [[ "$want|" == *"|$(echo "${shows#the taskbar shows }" | tr '?' ' ')|"* ]]; then echo "ok   ($MODE): and the taskbar shows it ($shows)"; else echo "FAIL ($MODE): the taskbar doesn't show the right time (${shows:-nothing}; it's one of $want)"; FAILS=$((FAILS + 1)); fi; fi
+  local off=$(( $(date +%s) - $(python3 "$(dirname "$0")/rtc.py" /tmp/qmp || echo 0) - 21600 )); if [ "${off#-}" -le 4 ]; then echo "ok   ($MODE): the computer's own clock stays as it was"; else echo "FAIL ($MODE): the computer's own clock was changed by $((0 - off)) seconds (Windows would show that)"; FAILS=$((FAILS + 1)); fi
   # the network troubleshooter may run its fixes (Wi-Fi switch, driver restart) without a password
   for _ in $(seq 1 20); do grep -aq "NEBULUX-HW netfix" "$SHOTS/$MODE-serial.log" && break; sleep 1; done # written a moment after the hardware report starts
   if grep -aq "NEBULUX-HW netfix: allowed" "$SHOTS/$MODE-serial.log"; then echo "ok   ($MODE): the Wi-Fi fixes are allowed"; else echo "FAIL ($MODE): the Wi-Fi fixes aren't allowed ($(grep -a "NEBULUX-HW netfix" "$SHOTS/$MODE-serial.log" | tail -1))"; FAILS=$((FAILS + 1)); fi
@@ -134,6 +144,7 @@ boot() { # BIOS or UEFI
   FK=$(grep -ao "NEBULUX-DIAG filterkeys=[^ ]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2 | tr -d '\r')
   if [ "$FK" = ok ]; then echo "ok   ($MODE): Filter keys turn on and off"; else echo "note ($MODE): Filter keys didn't switch (${FK:-no answer})"; fi
   # Screen and sleep reads how long the keyboard and mouse were idle (xprintidle)
+  for _ in $(seq 1 30); do grep -aq "NEBULUX-DIAG idle=" "$SHOTS/$MODE-serial.log" && break; sleep 1; done
   IDL=$(grep -ao "NEBULUX-DIAG idle=[a-z]*" "$SHOTS/$MODE-serial.log" | tail -1 | cut -d= -f2)
   if [ "$IDL" = ok ]; then echo "ok   ($MODE): Screen and sleep can read the idle time"; else echo "FAIL ($MODE): Screen and sleep can't read the idle time (${IDL:-no answer})"; FAILS=$((FAILS + 1)); fi
   # Night light warms the whole display (a note: some virtual screens have no gamma)
@@ -160,7 +171,7 @@ boot() { # BIOS or UEFI
   # a web address typed in Start opens that website (in Google's full browser window, with its address bar)
   keys meta_l; sleep 2; typeword "nebuluxai.com"; sleep 2; keys ret; sleep 25; shot 5e-weburl
   if python3 "$(dirname "$0")/ppm2png.py" --browser /tmp/nx.ppm; then echo "ok   ($MODE): nebuluxai.com typed in Start opens the website"; else echo "FAIL ($MODE): nebuluxai.com typed in Start didn't open the website"; FAILS=$((FAILS + 1)); fi
-  if [ "${NX_UNTIL:-}" = weburl ]; then kill $QPID 2>/dev/null; wait $QPID 2>/dev/null; return; fi
+  if [ "${NX_UNTIL:-}" = weburl ]; then if grep -aq "NEBULUX-WM" "$SHOTS/$MODE-serial.log"; then echo "FAIL ($MODE): the window manager was started again although nothing was wrong ($(grep -a "NEBULUX-WM" "$SHOTS/$MODE-serial.log" | tr -d '\r' | tr '\n' '|'))"; FAILS=$((FAILS + 1)); else echo "ok   ($MODE): the window manager is left alone while it works"; fi; kill $QPID 2>/dev/null; wait $QPID 2>/dev/null; return; fi
   keys meta_l; sleep 2; typeword "settings"; sleep 1; keys ret; sleep 6; shot 6-settings
   keys meta_l; sleep 2; typeword "file explorer"; sleep 1; keys ret; sleep 5; shot 7-files
   # Ctrl + W closes the window in front (File Explorer, then Settings) and never the whole Nebulux OS screen:
@@ -229,7 +240,7 @@ boot() { # BIOS or UEFI
   if grep -aqi "lastcall page done" "$L" && ! grep -aqi "lastcall off \(late\|silent\|deaf\)" "$L"; then echo "ok   ($MODE): before the computer turns off, Nebulux OS keeps unsaved work first ($(grep -ai "lastcall page done" "$L" | tail -1 | tr -d '\r' | sed 's/.*done after \([0-9]*\).*/\1/') ms)"; else echo "FAIL ($MODE): the computer didn't wait for Nebulux OS before turning off ($(grep -a "NEBULUX-LASTCALL\|NEBULUX-POWERTEST" "$L" | tail -7 | tr -d '\r' | sed 's/NEBULUX-//' | tr '\n' '|'))"; FAILS=$((FAILS + 1)); fi
   for _ in $(seq 1 30); do kill -0 $QPID 2>/dev/null || break; sleep 2; done
   if kill -0 $QPID 2>/dev/null; then echo "FAIL ($MODE): the computer didn't turn off"; FAILS=$((FAILS + 1)); shot 13-still-on; else echo "ok   ($MODE): and then it turns off by itself"; fi
-  kill $QPID 2>/dev/null; wait $QPID 2>/dev/null
+  kill $QPID 2>/dev/null; wait $QPID 2>/dev/null; [ "$MODE" = bios ] && sudo iptables -D OUTPUT -p udp --dport 123 -j DROP
 }
 # UEFI by default (nearly every computer from the last 10 years); NX_BOOTS="bios uefi" tests the old BIOS start-up too
 for m in ${NX_BOOTS:-uefi}; do boot "$m"; done

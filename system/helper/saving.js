@@ -1,6 +1,7 @@
 // Nebulux OS 5.1: does the USB Nebulux OS started from keep changes, and turning that on. The work is done by
 // /usr/local/sbin/nebulux-persist (as root; it refuses every drive but the start-up USB). The page: js/saving.js.
 "use strict";
+const mono = require("./mono.js");
 const { spawn } = require("child_process"), fs = require("fs"), path = require("path"), os = require("os");
 const TOOL = "/usr/local/sbin/nebulux-persist", MADE = "/run/nebulux-persist.made", FOLDERS = ["Desktop", "Documents", "Downloads", "Pictures", "Music", "Videos"];
 module.exports = ({ api, run, FAKE }) => {
@@ -8,10 +9,10 @@ module.exports = ({ api, run, FAKE }) => {
   let job = null, known = null, at = 0;
   const check = async (now) => {
     if (FAKE) return { state: fake.state, how: fake.how, bytes: fake.bytes, why: fake.why };
-    if (known && !now && Date.now() - at < 60000) return known; let r = null;
+    if (known && !now && mono() - at < 60000) return known; let r = null;
     if (fs.existsSync(TOOL)) { const x = await run("sudo", ["-n", TOOL, "check"], 40000); try { r = JSON.parse(x.out.trim().split("\n").pop()); } catch (e) { r = null; } }
     else { let on = false; try { on = fs.readdirSync("/run/live/persistence").length > 0; } catch (e) { on = false; } r = on ? { state: "on" } : { state: "no", why: "old" }; }
-    known = r && r.state ? r : { state: "no", why: "unknown" }; at = Date.now(); return known;
+    known = r && r.state ? r : { state: "no", why: "unknown" }; at = mono(); return known;
   };
   api["GET /saving"] = async () => check();
   api["GET /saving/job"] = async () => job || { step: "", done: true };

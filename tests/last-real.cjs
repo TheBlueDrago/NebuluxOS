@@ -1,5 +1,6 @@
 // The checks of last-real.sh: when the system says that it's turning off, the page is still there, keeps what isn't saved, and
 // the computer goes on soon; before it sleeps, the screen is locked.
+require("./jump.cjs");
 const puppeteer = require(process.env.PUPPETEER), { execFileSync, spawn } = require("child_process"), fs = require("fs"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0; const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x)); } else console.log("ok  ", m); };
 const sh = (c) => { try { return execFileSync("bash", ["-c", c], { timeout: 15000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };

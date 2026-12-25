@@ -9,7 +9,7 @@
   const jobs = new Map(), esc = (s) => NX.esc(s), sleep = (ms) => new Promise((r) => setTimeout(r, ms));
   const SAY = { restart: ["Restart", "Then the computer restarts.", "The computer restarts"], off: ["Shut down", "Then the computer shuts down.", "The computer shuts down"], out: ["Sign out", "Then you're signed out.", "You're signed out"], update: ["Update", "Then Nebulux OS updates.", "Nebulux OS updates"] };
   NX.job = (id, text) => { if (text) jobs.set(id, String(text)); else jobs.delete(id); };
-  NX.jobsDone = async (ms) => { const end = Date.now() + ms; while (jobs.size && Date.now() < end) await sleep(60); return !jobs.size; };
+  NX.jobsDone = async (ms) => { const end = NX.tick() + ms; while (jobs.size && NX.tick() < end) await sleep(60); return !jobs.size; };
   // everything typed in the last moment goes into storage now (before locking, sleeping, turning off, or when the page goes away)
   NX.flushAll = () => { const P = []; for (const w of NX.wins.values()) try { if (w.flush) P.push(w.flush()); } catch (e) { console.error(e); } document.dispatchEvent(new CustomEvent("nx:flush")); return Promise.allSettled(P); };
   addEventListener("pagehide", () => { NX.flushAll(); }, true);
@@ -78,11 +78,11 @@
     const t = setInterval(async () => { if (!over && !(await running(kind)).length) { end("wait"); if (box) box.remove(); } }, 700); // it finished while the question was open
   });
   const waitJobs = (S, kind) => new Promise((done) => {
-    let over = false, left = 0; const t0 = Date.now(), end = (v) => { if (over) return; over = true; clearTimeout(t); done(v); }; let t = 0; stop = () => end(false);
+    let over = false, left = 0; const t0 = NX.tick(), end = (v) => { if (over) return; over = true; clearTimeout(t); done(v); }; let t = 0; stop = () => end(false);
     const look = async () => {
       if (over) return; const J = await running(kind); if (over) return;
       if (J.length) { left = 0; strip(`${J.length > 1 ? J.length + " things are still running" : J[0]}. ${S[2]} when it's done.`, [["Now", () => end("now")], ["Cancel", () => end(false)]]); t = setTimeout(look, 700); return; }
-      if (Date.now() - t0 < 15000) return end(true); // a long wait ends with a moment to stop it
+      if (NX.tick() - t0 < 15000) return end(true); // a long wait ends with a moment to stop it
       if (!left) left = 11; left--; if (!left) return end(true); strip(`It's done. ${S[2]} in ${left} second${left === 1 ? "" : "s"}.`, [["Now", () => end(true)], ["Cancel", () => end(false)]]); t = setTimeout(look, 1000);
     }; look();
   });

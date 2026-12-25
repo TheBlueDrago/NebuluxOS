@@ -2,6 +2,7 @@
 // The other computer's screen opens in its own window (or full screen); the clipboard, sound and the Downloads folder
 // can be shared. Passwords are never saved here: they go straight to FreeRDP.
 "use strict";
+const mono = require("./mono.js");
 const fs = require("fs"), path = require("path"), { spawn, execFile } = require("child_process");
 
 const HOST = /^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,62})(?:\.[A-Za-z0-9-]{1,63})*|\[[0-9a-fA-F:]+\])(?::(\d{1,5}))?$/;
@@ -48,10 +49,10 @@ module.exports = function rdp({ api, FAKE, HOME, event }) {
       else if (/^nobody/.test(host)) setTimeout(() => event({ rdp: { host, error: WHY[139] } }), 300);
       else { sessions.set(host, null); setTimeout(() => event({ rdp: { host, on: true } }), 300); }
       return { ok: true }; }
-    const p = spawn(BIN, args, { detached: true, stdio: ["ignore", "ignore", "pipe"] }); let err = "", t0 = Date.now();
+    const p = spawn(BIN, args, { detached: true, stdio: ["ignore", "ignore", "pipe"] }); let err = "", t0 = mono();
     sessions.set(host, p); p.stderr.on("data", (d) => { err = (err + d).slice(-2000); });
     p.on("error", () => {});
-    p.on("exit", (code) => { sessions.delete(host); const quick = Date.now() - t0 < 60000;
+    p.on("exit", (code) => { sessions.delete(host); const quick = mono() - t0 < 60000;
       const why = WHY[code] || (quick && code && !/^0$/.test(String(code)) ? (/certificate/i.test(err) ? WHY[143] : "Remote Desktop stopped (" + code + ").") : "");
       event({ rdp: { host, done: true, error: code === 0 || code === 1 || code === 2 || code === 11 || code === 12 ? "" : why } }); });
     p.unref(); setTimeout(() => { if (sessions.get(host) === p) event({ rdp: { host, on: true } }); }, 4000);

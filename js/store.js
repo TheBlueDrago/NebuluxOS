@@ -5,6 +5,10 @@
 // Test browsers (headless, or driven by a test tool) never speak, so Narrator and Read aloud stay silent while tests run.
 if (typeof navigator !== "undefined" && (navigator.webdriver || /Headless/.test(navigator.userAgent)) && window.speechSynthesis) try { const q = () => {}; window.speechSynthesis.speak = q; if (window.SpeechSynthesis) SpeechSynthesis.prototype.speak = q; } catch (e) { /* read-only */ }
 window.NX = window.NX || {};
+// 5.1: a time that never jumps, for everything that asks "how long ago?". The computer's clock is set right when the internet comes (by hours,
+// when Windows keeps it), and what measured with it was over at once then, or stopped working for as long: no menu came in front of a program
+// any more. Time asleep counts too (tickOn: native.js). And fresh: is a stored answer still new, also one from when the clock was wrong?
+{ let slept = 0; NX.tick = () => performance.timeOrigin + performance.now() + slept; NX.tickOn = (ms) => { slept += ms; }; NX.fresh = (at, ms) => Math.abs(Date.now() - at) < ms; }
 // 4.8.3: one shared sound system for the chime, beeps and key sounds. Starting it takes a moment, so it is started
 // while the computer is idle (on the sign-in screen) instead of freezing the desktop when the first sound plays.
 NX.audio = () => { if (!NX._ac) { try { NX._ac = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { return null; } } if (NX._ac.state === "suspended") NX._ac.resume().catch(() => {}); return NX._ac; };
@@ -35,7 +39,7 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   const dk = new Map(); let dkT = null, dkBusy = null, dkNow = null, dkFails = 0, savedAt = 0; const SLOW = /^(batt-log|family-used|d:(screen-time|app-use|mp-pos|pod-pos|backup-last))$/;
   const away = new Set(); // accounts whose files couldn't be read this time: nothing is written over them
   const toDisk = (u, k) => { if (!W || away.has(u)) return; dk.set(u + "\n" + k, [u, k]); const t = textOf(u, k), n = typeof t === "string" ? t.length : 0, wait = SLOW.test(k) ? 30000 : k === "d:open-now" ? 2500 : n > 2e6 ? 8000 : n > 25e4 ? 3000 : 350;
-    if (dkT && dkT.at <= Date.now() + wait) return; if (dkT) clearTimeout(dkT.t); dkT = { at: Date.now() + wait, t: setTimeout(sendDisk, wait) }; };
+    if (dkT && dkT.at <= NX.tick() + wait) return; if (dkT) clearTimeout(dkT.t); dkT = { at: NX.tick() + wait, t: setTimeout(sendDisk, wait) }; };
   const textOf = (u, k) => { if (k === "*") return null; if (!u) return T.has(k) ? T.get(k) : null; if (!k.startsWith("d:")) { const v = T.get(k + ":" + u); return v == null ? null : v; } const m = U.get(u), v = m && m.get(k.slice(2)); return v === undefined ? null : v; };
   const pack = (list) => JSON.stringify({ q: ver, c: list.map(([u, k]) => [u, k, textOf(u, k)]).filter((x) => x[2] === null || typeof x[2] === "string") }); // (a long value nobody has read yet hasn't changed)
   async function sendDisk() {
@@ -46,7 +50,7 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
     try { await dkBusy; savedAt = Date.now(); if (dkFails) { const n = dkFails; dkFails = 0; document.dispatchEvent(new CustomEvent("nx:saved", { detail: { tries: n } })); } }
     catch (e) { for (const x of list) if (!dk.has(x[0] + "\n" + x[1])) dk.set(x[0] + "\n" + x[1], x); dkFails++; document.dispatchEvent(new CustomEvent("nx:nosave", { detail: { why: e.message, tries: dkFails } })); }
     finally { dkBusy = dkNow = null; }
-    if (dk.size && !dkT) { const wait = dkFails ? Math.min(60000, 1500 * 2 ** Math.min(dkFails, 6)) : 350; dkT = { at: Date.now() + wait, t: setTimeout(sendDisk, wait) }; }
+    if (dk.size && !dkT) { const wait = dkFails ? Math.min(60000, 1500 * 2 ** Math.min(dkFails, 6)) : 350; dkT = { at: NX.tick() + wait, t: setTimeout(sendDisk, wait) }; }
   }
 
   // -- the browser's copy --
@@ -66,7 +70,7 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   const saveBlobs = () => { clearTimeout(blT); blT = 0; if (!W && L1.get("users") == null && T.get("users") != null) blobs.clear(); /* someone emptied the browser's storage: nothing is written back */ for (const id of blobs) saveBlob(id); blobs.clear(); };
   const blobSoon = (id) => { blobs.add(id); if (!blT) blT = setTimeout(saveBlobs, W ? 10000 : 150); };
   // everything that's still waiting, now (before the computer turns off, restarts, sleeps or updates)
-  NX.saveNow = async (ms = 5000) => { saveBlobs(); const end = Date.now() + ms; while (W && (dk.size || dkBusy) && Date.now() < end) { await Promise.race([sendDisk(), new Promise((r) => setTimeout(r, Math.max(1, end - Date.now())))]); if (dk.size && dkFails) await new Promise((r) => setTimeout(r, 300)); } return !dk.size && !dkBusy; };
+  NX.saveNow = async (ms = 5000) => { saveBlobs(); const end = NX.tick() + ms; while (W && (dk.size || dkBusy) && NX.tick() < end) { await Promise.race([sendDisk(), new Promise((r) => setTimeout(r, Math.max(1, end - NX.tick())))]); if (dk.size && dkFails) await new Promise((r) => setTimeout(r, 300)); } return !dk.size && !dkBusy; };
   addEventListener("pagehide", () => { saveBlobs(); if (W && (dk.size || dkNow)) try { const body = pack([...(dkNow || []), ...dk.values()]); // (what's on its way right now too: the page's own line closes with the page)
     if (body.length < 6e4) fetch("/api/store/save", { method: "POST", headers: HEAD(), body, keepalive: true }); } catch (e) { /* the browser's copy has it */ } });
   document.addEventListener("visibilitychange", () => { if (document.hidden) { saveBlobs(); if (dk.size) sendDisk(); } });
@@ -179,13 +183,15 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   NX.avatar = (u, cls, tag) => { tag = tag || "span"; const pic = u && u.pic && /^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(u.pic) ? u.pic : "";
     return pic ? `<${tag} class="${cls}" style="background:${u.color}"><img class="av-pic" src="${pic}" alt=""></${tag}>` : `<${tag} class="${cls}" style="background:${u ? u.color : "#7c5cff"}">${NX.esc(u && u.name ? u.name[0].toUpperCase() : "?")}</${tag}>`; };
   NX.setUserPic = (id, pic) => { const L = NX.users(), u = L.find((x) => x.id === id); if (!u) return; if (pic) u.pic = pic; else delete u.pic; saveUsers(L); if (NX.me && NX.me.id === id) NX.me = u; };
+  // (never longer than the 30 seconds, also when the clock was set back meanwhile)
+  const shutFor = (u) => { const ms = (u.lock || 0) - Date.now(); return ms > 0 && ms <= 30000 ? ms : 0; };
   NX.checkPassword = async (id, pw) => {
     const L = NX.users(), u = L.find((x) => x.id === id); if (!u) throw new Error("That account is gone.");
     if (u.guest) return u; // the guest account has no password
-    if (u.lock > Date.now()) throw new Error("Too many wrong tries. Wait " + Math.ceil((u.lock - Date.now()) / 1000) + " seconds and try again.");
+    if (shutFor(u)) throw new Error("Too many wrong tries. Wait " + Math.ceil(shutFor(u) / 1000) + " seconds and try again.");
     const ok = (await NX.hash(pw, u.salt)) === u.hash;
     u.fails = ok ? 0 : (u.fails || 0) + 1; if (u.fails >= 5) { u.fails = 0; u.lock = Date.now() + 30000; }
-    saveUsers(L); if (!ok) throw new Error(u.lock > Date.now() ? "Too many wrong tries. Wait 30 seconds and try again." : "The password is incorrect. Try again.");
+    saveUsers(L); if (!ok) throw new Error(shutFor(u) ? "Too many wrong tries. Wait 30 seconds and try again." : "The password is incorrect. Try again.");
     return u;
   };
   // a PIN (4.4, like Windows Hello): a quicker way to sign in on this PC; the password still works
@@ -198,10 +204,10 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
   NX.removePin = async (id, pw) => { await NX.checkPassword(id, pw); const L = NX.users(), u = L.find((x) => x.id === id); delete u.pinSalt; delete u.pinHash; saveUsers(L); };
   NX.checkPin = async (id, pin) => {
     const L = NX.users(), u = L.find((x) => x.id === id); if (!u || !u.pinHash) throw new Error("There's no PIN for this account.");
-    if (u.lock > Date.now()) throw new Error("Too many wrong tries. Wait " + Math.ceil((u.lock - Date.now()) / 1000) + " seconds and try again.");
+    if (shutFor(u)) throw new Error("Too many wrong tries. Wait " + Math.ceil(shutFor(u) / 1000) + " seconds and try again.");
     const ok = (await NX.hash("pin:" + String(pin || ""), u.pinSalt)) === u.pinHash;
     u.fails = ok ? 0 : (u.fails || 0) + 1; if (u.fails >= 5) { u.fails = 0; u.lock = Date.now() + 30000; }
-    saveUsers(L); if (!ok) throw new Error(u.lock > Date.now() ? "Too many wrong tries. Wait 30 seconds and try again." : "That PIN is incorrect. Try again.");
+    saveUsers(L); if (!ok) throw new Error(shutFor(u) ? "Too many wrong tries. Wait 30 seconds and try again." : "That PIN is incorrect. Try again.");
     return u;
   };
   NX.changePassword = async (id, oldPw, newPw) => {
@@ -252,7 +258,7 @@ setTimeout(() => (window.requestIdleCallback || ((f) => setTimeout(f, 50)))(() =
     NX.set("prefs:" + NX.me.id, now);
     new Set([...Object.keys(old), ...Object.keys(now)]).forEach((k) => { if (JSON.stringify(old[k]) !== JSON.stringify(now[k])) document.dispatchEvent(new CustomEvent("nx:prefs", { detail: k })); });
     return true; };
-  document.addEventListener("nx:signin", () => { const L = NX.restorePoints(); if (!L[0] || Date.now() - L[0].at > 20 * 3600e3) NX.makeRestorePoint("Made by itself"); });
+  document.addEventListener("nx:signin", () => { const L = NX.restorePoints(); if (!L[0] || !NX.fresh(L[0].at, 20 * 3600e3)) NX.makeRestorePoint("Made by itself"); });
   NX.data = (k, d) => (NX.me ? NX.dataOf(NX.me.id, k, d) : d);
   NX.setData = (k, v) => { if (NX.me) setPart(NX.me.id, k, v); };
   // 5.1: a locked computer still belongs to the one who locked it: their alarms, timers and reminders go on. fn runs as them

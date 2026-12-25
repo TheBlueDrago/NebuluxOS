@@ -86,7 +86,7 @@
       const mm = /^(\$)?\s*([\d.,]+)\s*([a-z$]+)?\s+(?:in|to)\s+([a-z]+)$/i.exec(q);
       const from = mm && (CUR[(mm[3] || mm[1] || "").toLowerCase()]), to = mm && CUR[mm[4].toLowerCase()], amt = mm && parseFloat(mm[2].replace(/,/g, ""));
       if (from && to && from !== to && isFinite(amt) && NX.netOK && NX.netOK()) {
-        const rates = NX.data("fx-rates", null), fresh = rates && rates.base === from && Date.now() - rates.at < 6 * 3600000;
+        const rates = NX.data("fx-rates", null), fresh = rates && rates.base === from && NX.fresh(rates.at, 6 * 3600000);
         (fresh ? Promise.resolve(rates) : fetch("https://open.er-api.com/v6/latest/" + from).then((r) => r.json()).then((j) => { if (j.result !== "success") throw 0; const v = { base: from, at: Date.now(), r: j.rates }; NX.setData("fx-rates", v); return v; })).then((v) => {
           const rate = v.r[to]; if (!rate || gen !== qsGen || !document.body.contains(o)) return;
           const out = amt * rate, txt = out.toLocaleString(undefined, { style: "currency", currency: to });
@@ -228,7 +228,7 @@
   NX.deskWidgetKinds = { clock: "Clock", weather: "Weather", events: "Up next", todos: "Reminders", photo: "Photos", battery: "Battery" };
   // the Photos widget: your newest picture in Pictures (looked up once a minute, so the widget doesn't blink)
   let dwPhoto = null, dwPhotoAt = 0;
-  const dwPhotoLoad = async () => { if (Date.now() - dwPhotoAt < 60000) return; dwPhotoAt = Date.now(); try { const e = ((await NX.fs.list(await NX.folder("Pictures"))).entries || []).filter((x) => x.kind === "image").sort((a, b) => (b.mtime || 0) - (a.mtime || 0))[0]; const was = dwPhoto && dwPhoto.path; dwPhoto = e ? { path: e.path, name: e.name, url: await NX.fs.url(e.path) } : null; if ((dwPhoto && dwPhoto.path) !== was && NX.deskWidgets) NX.deskWidgets(); } catch (er) { /* none */ } };
+  const dwPhotoLoad = async () => { if (NX.tick() - dwPhotoAt < 60000) return; dwPhotoAt = NX.tick(); try { const e = ((await NX.fs.list(await NX.folder("Pictures"))).entries || []).filter((x) => x.kind === "image").sort((a, b) => (b.mtime || 0) - (a.mtime || 0))[0]; const was = dwPhoto && dwPhoto.path; dwPhoto = e ? { path: e.path, name: e.name, url: await NX.fs.url(e.path) } : null; if ((dwPhoto && dwPhoto.path) !== was && NX.deskWidgets) NX.deskWidgets(); } catch (er) { /* none */ } };
   // one desktop widget's card (also used by the Widgets panel)
   NX.dwHTML = (k) => {
     const d = new Date();
@@ -379,8 +379,8 @@
 
   // ---------- Living wallpaper: a few stars slowly twinkle and drift over the background (Settings > Personalization).
   // Off when there's no graphics chip (lite glass), when motion is turned down, and while windows fill the screen.
-  let star = null, starT = 0, starW = 0, starIn = Date.now();
-  for (const ev of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(ev, () => { starIn = Date.now(); }, { passive: true, capture: true });
+  let star = null, starT = 0, starW = 0, starIn = NX.tick();
+  for (const ev of ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"]) addEventListener(ev, () => { starIn = NX.tick(); }, { passive: true, capture: true });
   function livingWall() {
     const d = document.getElementById("desktop"), want = !!(NX.me && (NX.prefs().living === true || (NX.prefs().living !== false && !NX.softGPU)) && !document.documentElement.classList.contains("nx-lite") && !document.documentElement.classList.contains("noanim") && !matchMedia("(prefers-reduced-motion: reduce)").matches);
     if (!want) { if (star) { cancelAnimationFrame(starT); clearTimeout(starW); star.cv.remove(); star = null; } return; }
@@ -396,7 +396,7 @@
       if (t - last < (star.sh ? 0 : 70)) return; last = t; // 4.8.6: about 12 frames a second is plenty for slow twinkling (a shooting star gets full speed)
       // a window that covers (almost) the whole screen hides it anyway, so it rests (4.8.6: not only maximized ones)
       // 5.0.0: it also rests while the screen is locked and after 3 minutes with no mouse or keys (saves battery)
-      star.rest = true; if (Date.now() - starIn > 180000 || !(document.getElementById("lock") || {}).hidden) return;
+      star.rest = true; if (NX.tick() - starIn > 180000 || !(document.getElementById("lock") || {}).hidden) return;
       const cover = NX.topWin && NX.topWin(); if (cover && (cover.max || (cover.el && !cover.min && cover.el.offsetWidth * cover.el.offsetHeight > innerWidth * innerHeight * 0.8))) return; star.rest = false;
       g.clearRect(0, 0, cv.width, cv.height);
       for (const p of star.pts) { p.y -= p.s; p.x += p.s * .35; if (p.y < -4) { p.y = cv.height + 4; p.x = rnd(0, cv.width); } if (p.x > cv.width + 4) p.x = -4;
@@ -557,7 +557,7 @@ NX.lookOn40 = (t) => { const p = NX.prefs(); return p.wallpaper === t.wall && p.
   document.addEventListener("nx:prefs", (e) => { if (e.detail !== "volume" || !NX.me || !NX.prefs().volFeedback) return; clearTimeout(volT); volT = setTimeout(() => NX.sounds.vol(), 180); });
   document.addEventListener("nx:signin", (e) => { if (NX.me && NX.prefs().signinSound !== false && !(e.detail && e.detail.back)) setTimeout(NX.sounds.signin, 250); });
   let lastNote = 0;
-  NX.onToast = () => { if (NX.me && NX.prefs().noteSound && Date.now() - lastNote > 2500) { lastNote = Date.now(); NX.sounds.note(); } };
+  NX.onToast = () => { if (NX.me && NX.prefs().noteSound && NX.tick() - lastNote > 2500) { lastNote = NX.tick(); NX.sounds.note(); } };
 })();
 
 // ---------- drag on an empty part of the desktop to draw a box and select the icons inside it ----------
@@ -593,14 +593,14 @@ NX.lookOn40 = (t) => { const p = NX.prefs(); return p.wallpaper === t.wall && p.
 
 // ---------- screen saver: after a few idle minutes, a starfield or a floating clock; any key or move ends it ----------
 (function () {
-  let last = Date.now(), el = null, raf = 0, grace = 0;
+  let last = NX.tick(), el = null, raf = 0, grace = 0, asking = false;
   const KINDS = { off: "None", stars: "Starfield", clock: "Floating clock" };
   NX.saverKinds = KINDS;
-  const poke = () => { last = Date.now(); if (el && Date.now() > grace) stop(); };
+  const poke = () => { last = NX.tick(); if (el && NX.tick() > grace) stop(); };
   ["pointermove", "pointerdown", "keydown", "wheel", "touchstart"].forEach((t) => addEventListener(t, poke, { capture: true, passive: true }));
   function playing() { return [...document.querySelectorAll("video,audio")].some((m) => !m.paused && !m.ended); }
   function start(kind) {
-    if (el) return; grace = Date.now() + 1200; kind = kind || NX.prefs().scrSaver;
+    if (el) return; grace = NX.tick() + 1200; kind = kind || NX.prefs().scrSaver;
     el = document.createElement("div"); el.id = "nx-saver"; el.setAttribute("aria-hidden", "true");
     el.innerHTML = kind === "clock" ? `<div class="sv-clock"><b></b><span></span></div>` : `<canvas></canvas>`;
     document.body.appendChild(el); requestAnimationFrame(() => el && el.classList.add("on"));
@@ -648,11 +648,14 @@ NX.lookOn40 = (t) => { const p = NX.prefs(); return p.wallpaper === t.wall && p.
     };
     raf = requestAnimationFrame(step);
   }
-  NX.saver = { start, stop, preview: (k) => { last = Date.now(); start(k); if (el) el.dataset.preview = "1"; }, get on() { return !!el; } };
-  setInterval(() => {
+  NX.saver = { start, stop, preview: (k) => { last = NX.tick(); start(k); if (el) el.dataset.preview = "1"; }, get on() { return !!el; } };
+  setInterval(async () => {
     const p = NX.me ? NX.prefs() : null; if (!p || !p.scrSaver || p.scrSaver === "off" || el) return;
     const lk = document.getElementById("lock"); if (lk && !lk.hidden) return;
-    if (Date.now() - last >= (p.saverWait || 5) * 60000 && !playing()) start();
+    const need = (p.saverWait || 5) * 60000; if (asking || NX.tick() - last < need || playing()) return;
+    // 5.1: what you type in a program isn't seen here: the screen saver came in front of it while you were writing (and asked for the password)
+    if (NX.native) { asking = true; try { const t0 = NX.tick(), r = await NX.api("GET", "/idle"); if (r && r.known !== false && r.ms < need) last = Math.max(last, t0 - r.ms); if (r && r.sound) last = Math.max(last, t0 - need + 60000); } catch (e) { return; /* no answer: not on a guess */ } finally { asking = false; } }
+    if (NX.me && !el && NX.tick() - last >= need && !(lk && !lk.hidden)) start();
   }, 5000);
 })();
 
@@ -870,9 +873,9 @@ NX.noteIcon = (text) => {
 // ---------- new windows grow out of the place you clicked (a taskbar button, a Start tile, a desktop icon) ----------
 (function () {
   let pt = null;
-  addEventListener("pointerdown", (e) => { pt = { x: e.clientX, y: e.clientY, t: Date.now() }; }, true);
+  addEventListener("pointerdown", (e) => { pt = { x: e.clientX, y: e.clientY, t: NX.tick() }; }, true);
   document.addEventListener("nx:winopen", (e) => {
-    const w = NX.wins.get(e.detail); if (!w || !pt || Date.now() - pt.t > 900) return;
+    const w = NX.wins.get(e.detail); if (!w || !pt || NX.tick() - pt.t > 900) return;
     const root = document.documentElement; if (root.classList.contains("noanim") || root.classList.contains("nx-lite")) return;
     const el = w.el;
     const par = (el.offsetParent || document.body).getBoundingClientRect(), ox = pt.x - par.left - el.offsetLeft, oy = pt.y - par.top - el.offsetTop; pt = null;
@@ -1047,7 +1050,7 @@ NX.holidayGreeting = () => {
     if (pill) return; pill = document.createElement("div"); pill.id = "nx-rec";
     pill.innerHTML = `<i></i><b>0:00</b><button class="btn sm" data-stop>Stop</button>`; document.body.appendChild(pill);
     pill.querySelector("[data-stop]").onclick = () => NX.screenRec.stop();
-    t = setInterval(() => { if (pill) pill.querySelector("b").textContent = fmt(Date.now() - t0); }, 500);
+    t = setInterval(() => { if (pill) pill.querySelector("b").textContent = fmt(NX.tick() - t0); }, 500);
   };
   const hide = () => { clearInterval(t); if (pill) pill.remove(); pill = null; };
   let soon = false; // Nebulux + Shift + R: start, and the same keys stop it
@@ -1059,7 +1062,7 @@ NX.holidayGreeting = () => {
     async start() {
       try { if (NX.shell) NX.shell.closeFlyouts(); NX.minimize && NX.wins.has("snip") && NX.minimize("snip"); const c = document.createElement("div"); c.id = "nx-count"; c.setAttribute("role", "status"); document.body.appendChild(c); for (let k = 3; k > 0; k--) { c.innerHTML = `<b>${k}</b><span>Recording starts</span><small>Nebulux + Shift + R stops it</small>`; if (NX.popEl) NX.popEl(c, 850); await new Promise((r) => setTimeout(r, 1000)); } c.remove(); await new Promise((r) => setTimeout(r, 120)); // (gone before the first picture)
 
-        await NX.api("POST", "/screenrec/start", { fps: +NX.prefs().recFps === 30 ? 30 : 15 }); t0 = Date.now(); show(); }
+        await NX.api("POST", "/screenrec/start", { fps: +NX.prefs().recFps === 30 ? 30 : 15 }); t0 = NX.tick(); show(); }
       catch (e) { NX.toast(e.message); }
     },
     async stop() {
@@ -1069,7 +1072,7 @@ NX.holidayGreeting = () => {
     },
   };
   // still recording after the page reloads: bring the pill back
-  document.addEventListener("nx:signin", () => { if (NX.native) NX.api("GET", "/screenrec").then((r) => { if (r.recording) { t0 = r.since || Date.now(); show(); } }).catch(() => {}); });
+  document.addEventListener("nx:signin", () => { if (NX.native) NX.api("GET", "/screenrec").then((r) => { if (r.recording) { t0 = NX.tick() - (r.ms != null ? r.ms : r.since ? Math.max(0, Date.now() - r.since) : 0); show(); } }).catch(() => {}); });
 })();
 
 // ---------- Storage Sense: empties Recycle Bin items older than 30 days by itself (Settings > System > Storage) ----------
@@ -1096,7 +1099,7 @@ NX.holidayGreeting = () => {
 
 // ---------- battery level over the last 24 hours (Settings > System > Power & battery), kept on this computer ----------
 (function () {
-  const log = () => { const b = NX.batt && NX.batt(); if (!b || !b.present && b.percent == null) return; const L = NX.get("batt-log", []).filter((x) => Date.now() - x.t < 86400000); const last = L[L.length - 1]; if (last && Date.now() - last.t < 9 * 60000) return; L.push({ t: Date.now(), p: b.percent, c: !!b.charging }); NX.set("batt-log", L.slice(-200)); };
+  const log = () => { const b = NX.batt && NX.batt(); if (!b || !b.present && b.percent == null) return; const L = NX.get("batt-log", []).filter((x) => Date.now() - x.t < 86400000); const last = L[L.length - 1]; if (last && NX.fresh(last.t, 9 * 60000)) return; L.push({ t: Date.now(), p: b.percent, c: !!b.charging }); NX.set("batt-log", L.slice(-200)); };
   setInterval(log, 60000); setTimeout(log, 5000);
   NX.battChart = () => {
     const L = NX.get("batt-log", []).filter((x) => Date.now() - x.t < 86400000); if (L.length < 2) return `<p class="s-note s-bnote">A chart of your battery over the last 24 hours shows here once Nebulux OS has been on for a while.</p>`;

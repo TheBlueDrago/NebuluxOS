@@ -17,7 +17,7 @@
   const put = (el) => { const win = winOf(el); if (!win || whole(el) || el.closest(".titlebar")) return null; const L = places.get(win) || [], i = L.findIndex((p) => p.el === el), p = i < 0 ? { el } : L.splice(i, 1)[0]; p.left = false; L.unshift(p); if (L.length > 5) L.length = 5; places.set(win, L); return p; };
   const range = (p) => { if (!p || !p.el.isContentEditable) return; const s = getSelection(); if (s.rangeCount && p.el.contains(s.anchorNode)) p.range = s.getRangeAt(0).cloneRange(); };
   addEventListener("focusin", (e) => { put(e.target); }, true);
-  addEventListener("focusout", (e) => { const win = winOf(e.target), L = win && places.get(win), p = L && L[0]; if (!p || p.el !== e.target) return; range(p); if (done && done.el === p.el && !e.relatedTarget && Date.now() - done.at < 200) p.left = true; }, true);
+  addEventListener("focusout", (e) => { const win = winOf(e.target), L = win && places.get(win), p = L && L[0]; if (!p || p.el !== e.target) return; range(p); if (done && done.el === p.el && !e.relatedTarget && NX.tick() - done.at < 200) p.left = true; }, true);
   const note = () => { const a = document.activeElement; if (!none(a)) range(put(a)); }; // (a page in a frame, like a game, doesn't tell when it gets the keyboard)
   NX.placeNote = note;
 
@@ -49,7 +49,7 @@
     ptr = true; note(); if (!e.target.closest) return; was = { el: e.target, open: open() };
     if (e.button === 0 && NX.me && !was.open && desk(e.target)) { const w = NX.topWin && NX.topWin(); if (w && w.el.classList.contains("active")) { w.el.classList.remove("active"); if (winOf(document.activeElement)) document.activeElement.blur(); if (NX.shell) NX.shell.taskbar(); } }
   }, true);
-  addEventListener("keydown", (e) => { ptr = false; if ((e.key === "Enter" || e.key === "Escape") && e.target.tagName === "INPUT") done = { el: e.target, at: Date.now() }; }, true);
+  addEventListener("keydown", (e) => { ptr = false; if ((e.key === "Enter" || e.key === "Escape") && e.target.tagName === "INPUT") done = { el: e.target, at: NX.tick() }; }, true);
   const after = () => {
     const d = was; was = null; if (!d) return;
     setTimeout(() => {

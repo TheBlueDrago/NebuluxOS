@@ -2,6 +2,7 @@
 // real apps from the Store. Wine is free and runs many Windows programs, not all of them. It isn't part of the USB: it
 // is set up the first time someone opens a Windows program.
 "use strict";
+const mono = require("./mono.js");
 const fs = require("fs"), path = require("path"), os = require("os");
 const { spawn } = require("child_process"), { lnkTarget, exeIcon } = require("./winfiles.js");
 const WINE = "org.winehq.Wine";
@@ -71,15 +72,15 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
     const L = roots().filter(outside), LOG = path.join(os.tmpdir(), "nebulux-windows-program.log"), log = fs.openSync(LOG, "w"); let gone = null;
     const p = spawn("flatpak", ["run", "--user", "--filesystem=/media", ...L.map((r) => "--filesystem=" + r.replace(/[\\:]/g, "\\$&")), "--command=bash", WINE, "-c", KEEP, "nebulux-windows-programs", BOX], { detached: true, stdio: ["ignore", "ignore", log], cwd: HOME });
     p.on("error", () => { gone = 127; }); p.on("exit", (c) => { gone = c === null ? 1 : c; }); p.unref(); fs.closeSync(log); sees = L;
-    for (const t0 = Date.now(); gone === null && !waiting() && Date.now() - t0 < 60000;) await sleep(40);
+    for (const t0 = mono(); gone === null && !waiting() && mono() - t0 < 60000;) await sleep(40);
     if (gone) throw new Error("Windows programs couldn't be started" + ((m) => (m ? ": " + m[1].slice(0, 160) : "."))(/^(?:error|bwrap): (.*)$/m.exec(read(LOG))));
   }
   let nr = 0;
   async function ask(dir, cmd) {
-    fs.mkdirSync(BOX, { recursive: true }); const n = Date.now() + String(nr++ % 1000).padStart(3, "0"), go = path.join(BOX, n + ".go"), taken = async (ms) => { for (const t = Date.now(); fs.existsSync(go);) { if (Date.now() - t > ms) return false; await sleep(30); } return true; };
+    fs.mkdirSync(BOX, { recursive: true }); const n = Math.round(mono()) + String(nr++ % 1000).padStart(3, "0"), go = path.join(BOX, n + ".go"), taken = async (ms) => { for (const t = mono(); fs.existsSync(go);) { if (mono() - t > ms) return false; await sleep(30); } return true; };
     fs.writeFileSync(go, [dir, ...cmd].join("\0") + "\0", { flag: "wx" });
     try {
-      for (const t0 = Date.now(); Date.now() - t0 < 90000;) {
+      for (const t0 = mono(); mono() - t0 < 90000;) {
         const fd = pipe(); if (fd < 0) await openBox(); // it takes what's waiting for it by itself
         else { try { fs.writeSync(fd, n + "\n"); } catch (e) { /* it was just ending */ } finally { fs.closeSync(fd); } }
         if (await taken(fd < 0 ? 8000 : 1500)) return n;
@@ -97,7 +98,7 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
   const prepare = () => preparing || (preparing = (async () => {
     if (made() || waiting()) return; const v = version(); tried = true; // (once: a set-up that can't finish doesn't keep anyone from trying to open a program)
     const n = await ask(HOME, ["bash", "-c", 'unset DISPLAY WAYLAND_DISPLAY; timeout 900 wine wineboot -u && timeout 300 wineserver -w && [ -s "$WINEPREFIX/system.reg" ] && echo "$1" > "$2"', "bash", v, READY]);
-    for (const t0 = Date.now(); !fs.existsSync(path.join(BOX, n + ".end")) && Date.now() - t0 < 1260000;) await sleep(150);
+    for (const t0 = mono(); !fs.existsSync(path.join(BOX, n + ".end")) && mono() - t0 < 1260000;) await sleep(150);
   })().catch(() => {}).then(() => { preparing = null; }));
 
   // Settings > Display > Scale, as Windows programs know it: dots per inch (96 is 100 percent). Wine reads it when it starts as a whole, so it's
@@ -197,7 +198,7 @@ function winapps({ api, run, FAKE, HOME, safe, installApp, nativeList, windows, 
   api["GET /native/updates"] = async () => ({ updating: !!updating, last: last(), result: lastResult });
   api["POST /native/update"] = async () => { await update(); return { updating: true }; };
   if (!FAKE) setInterval(async () => {
-    try { if (updating || Date.now() - last() < 20 * 3600000) return; const L = await nativeList(); if (!L.length) return; if (Object.values(jobs()).some((j) => j.state === "installing")) return;
+    try { if (updating || Math.abs(Date.now() - last()) < 20 * 3600000) return; const L = await nativeList(); if (!L.length) return; if (Object.values(jobs()).some((j) => j.state === "installing")) return;
       const n = await run("nmcli", ["-t", "-f", "GENERAL.METERED", "device", "show"], 8000); if (n.lost || /:yes/.test(n.out)) return; // not over a phone hotspot or another limited connection
       update(); } catch (e) { /* next time */ }
   }, 15 * 60000).unref();

@@ -34,8 +34,8 @@ let failed = 0; const ok = (c, m) => { if (!c) { failed++; console.log("FAIL", m
   ok(!badWeb.length, "every app from the web opens as its own app " + badWeb.join(", "));
   ok(!badErr.length, "no app shows an error " + badErr.join(" | "));
   // an app that takes too long to show its window: the card offers Try again
-  await p.evaluate(() => { const now = Date.now; NX.launchCard("twitch", "nebuluxapp-never-there"); window.__dn = now; Date.now = () => now() + 25000; });
-  ok(await p.evaluate(async () => { await new Promise((r) => setTimeout(r, 1600)); const c = document.querySelector("#nx-launch .nl-slow"); Date.now = window.__dn; return !!c && /Try again/.test(c.textContent); }), "an app that's slow to open offers Try again");
+  await p.evaluate(() => { const now = Date.now; NX.launchCard("twitch", "nebuluxapp-never-there"); window.__dn = now; const tk = NX.tick; window.__tk = tk; Date.now = () => now() + 25000; NX.tick = () => tk() + 25000; });
+  ok(await p.evaluate(async () => { await new Promise((r) => setTimeout(r, 1600)); const c = document.querySelector("#nx-launch .nl-slow"); Date.now = window.__dn; NX.tick = window.__tk; return !!c && /Try again/.test(c.textContent); }), "an app that's slow to open offers Try again");
   await p.evaluate(() => { const b = document.querySelector("#nx-launch [data-nl=wait]"); if (b) b.click(); });
   await p.evaluate(async (h) => fetch("/api/fake/webapps-on", { method: "POST", headers: h, body: JSON.stringify({ on: false }) }), H);
   await p.close(); b.disconnect();

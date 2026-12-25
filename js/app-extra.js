@@ -50,14 +50,19 @@
   };
   // ---------- Clock's timers (4.4): several at once, each with a name and any length; they keep going with Clock closed ----------
   NX.timers = (function () {
-    const L = () => NX.data("timers", null) || [{ id: "t1", name: "Timer", len: 300000, rest: 300000, on: false, at: 0 }];
+    // (at: when it was started, in the time that never jumps: NX.tick. That one begins anew with every page, so a timer from an earlier one,
+    // before a restart say, is taken over by the computer's clock. by: how far the two are apart.)
+    const LIFE = Math.round(performance.timeOrigin), apart = () => Math.round(Date.now() - NX.tick()), going = () => ({ on: true, at: NX.tick(), life: LIFE, by: apart() });
+    const L = () => { const T = NX.data("timers", null) || [{ id: "t1", name: "Timer", len: 300000, rest: 300000, on: false, at: 0 }], old = T.filter((t) => t.on && t.life !== LIFE);
+      if (old.length) { for (const t of old) Object.assign(t, going(), { at: NX.tick() - (Date.now() - (t.at + (t.by || 0))) }); NX.setData("timers", T); } return T; };
+    document.addEventListener("nx:clock", (e) => NX.here(() => { const T = L(); if (T.some((t) => t.on)) { for (const t of T) if (t.on) t.by = (t.by || 0) + (+e.detail || 0); NX.setData("timers", T); } }));
     const save = (T) => { NX.setData("timers", T); document.dispatchEvent(new CustomEvent("nx:timers")); };
-    const left = (t) => Math.max(0, t.on ? t.rest - (Date.now() - t.at) : t.rest);
+    const left = (t) => Math.max(0, t.on ? t.rest - (NX.tick() - t.at) : t.rest);
     const edit = (id, fn) => { const T = L(); const t = T.find((x) => x.id === id); if (t) { fn(t, T); save(T); } };
     const api = {
       list: L, get: (id) => L().find((x) => x.id === id), left,
-      add: (name, ms, start) => { const T = L(); if (T.length >= 12) { NX.toast("That's a lot of timers. Delete one first."); return; } T.push({ id: NX.uid(), name: String(name).slice(0, 30), len: ms, rest: ms, on: !!start, at: Date.now() }); save(T); },
-      toggle: (id) => edit(id, (t) => { if (t.on) { t.rest = left(t); t.on = false; } else { if (t.rest <= 0) t.rest = t.len; t.at = Date.now(); t.on = true; } }),
+      add: (name, ms, start) => { const T = L(); if (T.length >= 12) { NX.toast("That's a lot of timers. Delete one first."); return; } T.push({ id: NX.uid(), name: String(name).slice(0, 30), len: ms, rest: ms, on: false, at: 0, ...(start ? going() : {}) }); save(T); },
+      toggle: (id) => edit(id, (t) => { if (t.on) { t.rest = left(t); t.on = false; } else { if (t.rest <= 0) t.rest = t.len; Object.assign(t, going()); } }),
       reset: (id) => edit(id, (t) => { t.on = false; t.rest = t.len; }),
       more: (id, ms) => edit(id, (t) => { t.rest += ms; }),
       remove: (id) => { save(L().filter((x) => x.id !== id)); },
@@ -141,7 +146,7 @@
       // rates are kept on this computer, so it still works without internet, and it says how old they are.
       const fxFill = () => { const R = NX.get("fx-rates", null); U.Currency = {}; if (!R || !R.rates) return null; const N = R.names || {}; [["EUR", 1], ...Object.entries(R.rates)].forEach(([c, r]) => { if (r > 0) U.Currency[(N[c] || c) + " (" + c + ")"] = 1 / r; }); return R; };
       let fxBusy = null;
-      const fxGet = (force) => { const R = NX.get("fx-rates", null); if (!force && R && R.rates && Date.now() - R.at < 6 * 3600000) return Promise.resolve(R); if (NX.netOK && !NX.netOK()) return Promise.resolve(R); if (fxBusy) return fxBusy;
+      const fxGet = (force) => { const R = NX.get("fx-rates", null); if (!force && R && R.rates && NX.fresh(R.at, 6 * 3600000)) return Promise.resolve(R); if (NX.netOK && !NX.netOK()) return Promise.resolve(R); if (fxBusy) return fxBusy;
         fxBusy = (async () => { try { const base = "https://api.frankfurter.dev/v1/", [l, n] = await Promise.all([fetch(base + "latest").then((r) => r.json()), fetch(base + "currencies").then((r) => r.json()).catch(() => (R && R.names) || {})]);
           if (!l || !l.rates || !Object.keys(l.rates).length) throw new Error("no rates"); const v = { at: Date.now(), date: l.date, rates: l.rates, names: n || {} }; NX.set("fx-rates", v); return v; } catch (e) { return R; } finally { fxBusy = null; } })(); return fxBusy; };
       NX.calcFx = { fill: fxFill, get: fxGet };
@@ -256,13 +261,13 @@
   const FS = { end: 0, len: 0, prevDnd: false, t: 0, who: null };
   const dndOf = (id, on) => { if (NX.me && NX.me.id === id) return NX.setPref("dnd", on); const k = "prefs:" + id, p = NX.get(k, {}); p.dnd = on; NX.set(k, p); }; // (for whose session it is, also while the screen is locked)
   NX.focusSession = {
-    on: () => FS.end > Date.now(),
-    left: () => Math.max(0, FS.end - Date.now()),
+    on: () => FS.end > NX.tick(),
+    left: () => Math.max(0, FS.end - NX.tick()),
     len: () => FS.len,
     today: () => { const d = new Date().toDateString(); return NX.data("focus-log", []).filter((x) => new Date(x.at).toDateString() === d).length; },
     start(min) {
-      if (!NX.me) return NX.here(() => NX.focusSession.start(min)); FS.who = NX.me.id; FS.len = min * 60000; FS.end = Date.now() + FS.len; FS.prevDnd = !!NX.prefs().dnd; NX.setPref("dnd", true);
-      clearInterval(FS.t); FS.t = setInterval(() => { if (FS.end && Date.now() >= FS.end) NX.focusSession.finish(true); }, 1000);
+      if (!NX.me) return NX.here(() => NX.focusSession.start(min)); FS.who = NX.me.id; FS.len = min * 60000; FS.end = NX.tick() + FS.len; FS.prevDnd = !!NX.prefs().dnd; NX.setPref("dnd", true);
+      clearInterval(FS.t); FS.t = setInterval(() => { if (FS.end && NX.tick() >= FS.end) NX.focusSession.finish(true); }, 1000);
       NX.toast("Focus session started: " + min + " minutes. Do not disturb is on.");
     },
     finish(done) {
@@ -339,7 +344,7 @@
   document.addEventListener("nx:resumed", (e) => setTimeout(() => NX.alarms.missed(Date.now() - (+e.detail || 0) * 1000, Date.now()), 600)); // (after the lock screen came up)
   // the computer's own clock is told when to wake it up (Settings > System > Power turns it off)
   { let told = -1; const tell = () => { if (!NX.native) return; const at = NX.here(() => (NX.prefs().wakeAlarm === false ? 0 : NX.alarms.next())) || 0; if (at === told) return; told = at; NX.api("POST", "/alarm/next", { at }).catch(() => {}); };
-    NX.alarms.tellWake = tell; for (const k of ["nx:alarms", "nx:timers", "nx:signin", "nx:signout", "nx:resumed"]) document.addEventListener(k, () => setTimeout(tell, 200)); document.addEventListener("nx:prefs", (e) => { if (e.detail === "wakeAlarm") tell(); }); setInterval(tell, 60000); }
+    NX.alarms.tellWake = tell; for (const k of ["nx:alarms", "nx:timers", "nx:signin", "nx:signout", "nx:resumed"]) document.addEventListener(k, () => setTimeout(tell, 200)); document.addEventListener("nx:clock", (e) => { told = -1; tell(); const by = +e.detail || 0; if (by > 0 && by <= 600000) setTimeout(() => NX.alarms.missed(Date.now() - by, Date.now()), 600); }); /* (the clock was a few minutes late and jumped over an alarm: it rings now) */ document.addEventListener("nx:prefs", (e) => { if (e.detail === "wakeAlarm") tell(); }); setInterval(tell, 60000); }
 
   // ---------- Comet Snake: an original arcade game ----------
   A.snake = { name: "Comet Snake", icon: "snake", category: "Games", size: "1 MB", w: 560, h: 620, minW: 360, minH: 420, desc: "Steer a comet through space, collect stardust to grow, and don't hit your own tail. Arrow keys or WASD, or swipe.",

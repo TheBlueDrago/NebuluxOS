@@ -1,5 +1,6 @@
 // The checks of pop-real.sh: how long one plain window covers the whole screen, looked at about 200 times a second, while the
 // windows for messages and the keyboard open: normally, on a very slow computer, and when everything stops at that moment (like sleep).
+require("./jump.cjs");
 const puppeteer = require(process.env.PUPPETEER), { execFileSync, spawn, spawnSync } = require("child_process"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 let failed = 0; const ok = (c, m, x) => { if (!c) { failed++; console.log("FAIL", m, x === undefined ? "" : JSON.stringify(x)); } else console.log("ok  ", m); };
 const sh = (c) => { try { return execFileSync("bash", ["-c", c], { timeout: 15000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };

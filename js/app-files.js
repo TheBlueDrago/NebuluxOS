@@ -468,7 +468,7 @@
       body.querySelectorAll("[data-vb]").forEach((b) => (b.onclick = () => setLook(b.dataset.vb)));
       const viewItems = () => [...SIZES.map(([z, t]) => [t, () => setLook("grid", z), view === "grid" && isz === z ? "check" : "blank"]), ["", null], ["Details", () => setLook("list"), view === "list" ? "check" : "blank"], ["Columns", () => setLook("cols"), view === "cols" ? "check" : "blank"], ["", null], ["Compact view", () => { compact = !compact; NX.setData("fx-compact", compact); looks(); }, compact ? "check" : "blank"], ["Show", [["Item check boxes", () => { checks = !checks; NX.setData("fx-checks", checks); render(); }, checks ? "check" : "blank"], ["Preview pane", () => { NX.setData("fx-pv", !NX.data("fx-pv", false)); tools(); status(); }, NX.data("fx-pv", false) ? "check" : "blank"], ["File name extensions", () => { showExt = !showExt; NX.setData("fx-ext", showExt); render(); }, showExt ? "check" : "blank"], ...(NX.native ? [["Hidden items", () => { showHid = !showHid; NX.setData("fx-hidden", showHid); load(); }, showHid ? "check" : "blank"]] : [])], "eye"], ...(isHome() || isTrash() || isTag() || isRecent() || isGal() ? [] : [["", null], ["Group by", [["None", () => setGroup(""), groupBy() ? "blank" : "check"], ["Date changed", () => setGroup("date"), groupBy() === "date" ? "check" : "blank"], ["Type", () => setGroup("type"), groupBy() === "type" ? "check" : "blank"]], "sort"]])];
       let zoomT = 0;
-      listEl.addEventListener("wheel", (ev) => { if (!ev.ctrlKey) return; ev.preventDefault(); const t = Date.now(); if (t - zoomT < 140) return; zoomT = t;
+      listEl.addEventListener("wheel", (ev) => { if (!ev.ctrlKey) return; ev.preventDefault(); const t = NX.tick(); if (t - zoomT < 140) return; zoomT = t;
         const steps = ["list", "s", "m", "l", "xl"], at = view === "grid" ? steps.indexOf(isz) : 0, to = Math.max(0, Math.min(steps.length - 1, at + (ev.deltaY < 0 ? 1 : -1)));
         if (to !== at) { if (to === 0) setLook("list"); else setLook("grid", steps[to]); } }, { passive: false });
       // tabs: each one has its own folder and its own Back and Forward
@@ -650,7 +650,7 @@
       function homeDrives() {
         if (!NX.native || !isHome() || q || listEl.classList.contains("cols")) return;
         const old = listEl.querySelector(".fx-homedrv"); if (old) old.remove();
-        if (Date.now() - homeDiskAt > 15000) { homeDiskAt = Date.now(); NX.api("GET", "/stats").then((s) => { if (s && s.disk) { homeDisk = s.disk; if (isHome()) homeDrives(); } }).catch(() => {}); }
+        if (NX.tick() - homeDiskAt > 15000) { homeDiskAt = NX.tick(); NX.api("GET", "/stats").then((s) => { if (s && s.disk) { homeDisk = s.disk; if (isHome()) homeDrives(); } }).catch(() => {}); }
         const sz = (b) => (b >= 1e9 ? (b / 1e9).toFixed(1) + " GB" : Math.max(1, Math.round(b / 1e6)) + " MB"); // the same units as Settings > Storage
         const bar = (tot, free) => { const u = Math.max(0, Math.min(100, Math.round((1 - free / tot) * 100))); return `<i class="fx-dbar ${free / tot < 0.1 ? "low" : ""}" role="meter" aria-label="Space used" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${u}"><i style="width:${u}%"></i></i><small>${sz(free)} free of ${sz(tot)}</small>`; };
         const rows = [`<button class="fx-drv" data-dgo="${NX.esc(HOME)}">${NX.icon("display", 30)}<span><b>This computer</b>${homeDisk && homeDisk.total ? bar(homeDisk.total, homeDisk.free) : "<small>Your files and apps</small>"}</span></button>`,
@@ -905,7 +905,7 @@
         if (body.querySelector(".nx-ask")) return; const k = ev.key, c = NX.ctrl(ev);
         // typing a name jumps to the first file that starts with it (letters typed close together build the name)
         if (k.length === 1 && k.trim() && !c && !ev.altKey && k !== " ") {
-          const now = Date.now(); typed = now - typedAt < 700 ? typed + k.toLowerCase() : k.toLowerCase(); typedAt = now;
+          const now = NX.tick(); typed = now - typedAt < 700 ? typed + k.toLowerCase() : k.toLowerCase(); typedAt = now;
           const L = [...listEl.querySelectorAll(".fx-item")], hit = L.find((b) => (b.title || b.textContent).trim().toLowerCase().startsWith(typed));
           if (hit) { ev.preventDefault(); sel = new Set([hit.dataset.k]); lastClick = hit.dataset.k; marks(); hit.focus({ preventScroll: true }); hit.scrollIntoView({ block: "nearest" }); }
           return;

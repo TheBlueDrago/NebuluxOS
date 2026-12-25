@@ -2,6 +2,7 @@
 // Nebulux OS's own: they're in Alt + Tab and Task View, and they snap to the sides, to corners and to the top, with the
 // keyboard or by dragging them to the edge of the screen (4.8.9).
 "use strict";
+const mono = require("./mono.js");
 const fs = require("fs"), { keyOf } = require("./winapps.js");
 const ZONES = { left: [0, 0, 0.5, 1], right: [0.5, 0, 0.5, 1], tl: [0, 0, 0.5, 0.5], tr: [0.5, 0, 0.5, 0.5], bl: [0, 0.5, 0.5, 0.5], br: [0.5, 0.5, 0.5, 0.5] };
 // what the next press of Nebulux + an arrow key does, from where the window is now
@@ -26,10 +27,10 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   const T = process.env.NX_TRACE ? (...a) => console.log(Date.now() % 1e6, ...a) : () => {};
   // The Nebulux key alone opens Start, when it's let go (the window manager only says that it went down). With another key
   // it's a shortcut, so Start stays closed.
-  let chord = 0, chordAt = 0; const shortcut = () => { chord++; chordAt = Date.now(); };
+  let chord = 0, chordAt = 0; const shortcut = () => { chord++; chordAt = mono(); };
   const alone = async () => {
-    if (FAKE || !link || !link.ok()) return true; if (Date.now() - chordAt < 150) return false; const my = chord, from = Date.now(); let n0 = 0;
-    while (Date.now() - from < 3000) { const [p, n] = await Promise.all([link.pointer(), link.held()]); if (!p) return true; n0 = n0 || n || 1; if (my !== chord || n > n0) return false; /* (some keyboards report a key that's always down) */ if (!p.neb) { await sleep(40); return my === chord; } await sleep(14); }
+    if (FAKE || !link || !link.ok()) return true; if (mono() - chordAt < 150) return false; const my = chord, from = mono(); let n0 = 0;
+    while (mono() - from < 3000) { const [p, n] = await Promise.all([link.pointer(), link.held()]); if (!p) return true; n0 = n0 || n || 1; if (my !== chord || n > n0) return false; /* (some keyboards report a key that's always down) */ if (!p.neb) { await sleep(40); return my === chord; } await sleep(14); }
     return false;
   };
   const curDesk = (o) => +((/_NET_CURRENT_DESKTOP\(CARDINAL\) = (\d+)/.exec(o) || [])[1] || 0);
@@ -107,8 +108,14 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
   // window in front still names the closed one.)
   // (calm: not while the window manager starts again, which gives it back itself: wm.js)
   // (null and lost: no answer in time, on a very busy computer. That isn't "nobody": it put the desktop in front of a website that was
-  // just opening. So it's asked again.)
-  let lostT = 0, calmTo = 0; const nobody = () => { clearTimeout(lostT); lostT = setTimeout(async () => { if (Date.now() < calmTo || coming) return; /* (coming: a program gets it in a moment) */ try { const a = await activeId(), L = a === 0 ? [] : await windows(); if (a === null || L.lost) return nobody(); if (L.some((w) => parseInt(w.id, 16) === a)) return; if (Date.now() < calmTo || coming) return; T("nobody", a); await shellFocus(async () => (await activeId()) === a); } catch (e) { /* the next change asks again */ } }, 110); };
+  // just opening. So it's asked again. And a window that's still in view although it isn't in the list isn't closed either: a window
+  // manager that just started comes to it in a moment.)
+  // The keyboard goes to what's in front already: a program that's in view, or else the desktop. Nothing is put in front of anything.
+  const inFront = async () => { const s = !locked && link && link.ok() ? await link.stand(0) : null, L = s ? await windows() : []; if (!s || L.lost) return 0; const desk = (await shellIds(true)).map(Number), skip = quiet();
+    for (const id of [...s.order].reverse()) { if (desk.includes(id)) return 0; const w = L.find((x) => parseInt(x.id, 16) === id); if (w && mine(w) && !skip.includes(id) && (await link.state(id)) === 2) return id; } return 0; };
+  let lostT = 0, calmTo = 0; const nobody = (n = 0) => { clearTimeout(lostT); lostT = setTimeout(async () => { const wait = () => mono() < calmTo || coming; if (wait()) return; /* (coming: a program gets it in a moment) */ try { const a = await activeId(), L = a === 0 ? [] : await windows(); if (a === null || L.lost) return nobody(n); if (L.some((w) => parseInt(w.id, 16) === a)) return;
+    if (a && n < 40 && link && link.ok()) { const s = await link.state(a); if (s || s === false) return nobody(n + 1); }
+    const to = await inFront(); if (wait() || (await activeId()) !== a) return; T("nobody", a, "to", to); if (to) await run("wmctrl", ["-i", "-a", hex(to)], 3000); else await shellFocus(async () => (await activeId()) === a); } catch (e) { /* the next change asks again */ } }, n ? 300 : 110); };
   // 5.1: a program that makes itself bigger than the screen once it's open (it likes a size, or was on a bigger screen before) had its close
   // button outside, where nobody can click it. It fills the screen instead. That's only looked at in the first seconds of a new window.
   const met = new Set(), fit = async (id) => { if (locked || dragging || !met.has(id)) return; const f = await link.frameOf(id), g = f && (await link.where(f)), M = g && g.seen && (await link.monitors()); if (!M || !M.length) return;
@@ -147,11 +154,11 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     const s = await shellWin(); if (!s) return false;
     if (!cutOn) { const a = await above(), front = (await activeId()) === s.id; if (my !== cutGen) return false; holes = front ? [...new Set([...seen, ...a])] : a.length ? a : seen; } if (!holes.length) return false;
     const g = await link.where(s.frame), W = (await Promise.all(holes.map((f) => link.where(f)))).filter((w) => w && w.seen); if (!g || my !== cutGen || locked) return false;
-    const R = without([0, 0, g.w, g.h], W.map((w) => [w.x - g.x, w.y - g.y, w.w, w.h])).concat(...L.map(round)); link.shape(s.id, R); link.shape(s.frame, R); if (!cutOn) T("cut", W.length, L.length); if (ex !== lastEx) cutAt = Date.now(); lastEx = ex; cutOn = true; return true;
+    const R = without([0, 0, g.w, g.h], W.map((w) => [w.x - g.x, w.y - g.y, w.w, w.h])).concat(...L.map(round)); link.shape(s.id, R); link.shape(s.frame, R); if (!cutOn) T("cut", W.length, L.length); if (ex !== lastEx) cutAt = mono(); lastEx = ex; cutOn = true; return true;
   };
   // before the window is whole again behind an app: under every app window, so none of them disappears behind it
   const lower = async () => { if (cutOn && own) { link.lower(own.id); await sleep(25); } };
-  if (!FAKE) setInterval(() => { if (cutOn && Date.now() - cutAt > 4500) uncut(); }, 1000).unref();
+  if (!FAKE) setInterval(() => { if (cutOn && mono() - cutAt > 4500) uncut(); }, 1000).unref();
   api["POST /shell/shape"] = async (b) => { if (FAKE) { fakeLog.push(b.rects ? "cut" : "whole"); return { ok: true }; } if (!b.rects) { if (b.low && cutOn) { const g = asks; await next(lower); if (g !== asks) return { ok: true }; } uncut(); return { ok: true }; } asks++; return { ok: await cut(b.rects) }; };
   // type into an app: something picked from the clipboard history or the symbols, or a shortcut of its own
   const KEYS = { paste: "ctrl+v", "zoom-in": "ctrl+plus", "zoom-out": "ctrl+minus", "zoom-off": "ctrl+0" };
@@ -197,11 +204,11 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     const [o, u] = await Promise.all([run("xprop", ["-root", "_NET_ACTIVE_WINDOW", "_NET_CLIENT_LIST_STACKING"], 3000), id ? run("xprop", ["-id", hex(id), "_NET_WM_USER_TIME"], 3000) : {}]), q = o.out || "";
     return { act: hexes((/_NET_ACTIVE_WINDOW.*/.exec(q) || [])[0])[0] || 0, order: hexes((/_STACKING.*/.exec(q) || [])[0]), used: +((/= (\d+)/.exec(u.out || "") || [])[1] || 0), since: 0, slow: true }; };
   const comeFront = (find, o = {}) => new Promise((done) => { (async () => {
-    const my = ++wish, t0 = Date.now(), list = async () => (await find()).map((x) => parseInt(x.id, 16)); coming = 0; await shellWin().catch(() => null);
-    let ids = o.ids || (await list()); const from = ids.length ? t0 + (o.wait || 0) : 0; while (!ids.length) { if (Date.now() - t0 > (o.ms || 20000)) return done(false); await sleep(200); ids = await list(); }
-    let told = false, asked = 0, askAt = 0, since = 0, last = null, gone = 0, good = false; const tell = () => { if (told) return; told = true; if (o.first) o.first(); done(true); }, stop = Date.now() + 12000;
-    while (!locked && Date.now() < stop) {
-      const s = await stand(), now = Date.now(), desk = own ? own.id : 0, at = (id) => s.order.indexOf(id); if (at(s.act) < 0) s.act = 0; // (a window that was closed is still called the one in front for a while)
+    const my = ++wish, t0 = mono(), list = async () => (await find()).map((x) => parseInt(x.id, 16)); coming = 0; await shellWin().catch(() => null);
+    let ids = o.ids || (await list()); const from = ids.length ? t0 + (o.wait || 0) : 0; while (!ids.length) { if (mono() - t0 > (o.ms || 20000)) return done(false); await sleep(200); ids = await list(); }
+    let told = false, asked = 0, askAt = 0, since = 0, last = null, gone = 0, good = false; const tell = () => { if (told) return; told = true; if (o.first) o.first(); done(true); }, stop = mono() + 12000;
+    while (!locked && mono() < stop) {
+      const s = await stand(), now = mono(), desk = own ? own.id : 0, at = (id) => s.order.indexOf(id); if (at(s.act) < 0) s.act = 0; // (a window that was closed is still called the one in front for a while)
       const there = ids.includes(s.act), behind = there && desk && at(desk) > at(s.act); // (behind: it has the keyboard, but the desktop is drawn over it)
       if (there && !behind && (asked || !o.all)) { since = since || now; last = s; gone = 0; if (my === wish) coming = s.act; tell(); if (now - since >= 700) { good = true; break; } }
       else {
@@ -215,7 +222,7 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
         gone = gone || now;
         if (now >= from && now - askAt >= 250 && (!last || now - gone >= 40)) {
           if (asked >= 7) break; ids.sort((a, b) => at(a) - at(b)); const top = ids[ids.length - 1], all = !asked && o.all, again = asked++ || last; if (my === wish) coming = top; T("come", o.name || "", top, asked, "was", s.act, behind ? "behind" : "");
-          await next(async () => { if (again && my !== wish) return; await down(); for (const id of all ? ids : [top]) await run("wmctrl", ["-i", "-a", hex(id)], 4000); if (behind) await run("xdotool", ["windowraise", String(top)], 3000); }); askAt = Date.now(); tell();
+          await next(async () => { if (again && my !== wish) return; await down(); for (const id of all ? ids : [top]) await run("wmctrl", ["-i", "-a", hex(id)], 4000); if (behind) await run("xdotool", ["windowraise", String(top)], 3000); }); askAt = mono(); tell();
         }
       }
       await sleep(s.slow ? 220 : 45);
@@ -258,6 +265,6 @@ module.exports = function wins({ api, run, FAKE, event, windows, mineOf, shellId
     type: (t) => { if (!t) return; if (FAKE) return void phoneLog.push(["type", t]); queue.push({ k: "type", v: t }); send(); } };
   if (FAKE) api["POST /fake/phone"] = async () => ({ log: phoneLog.splice(0) });
   const quick = FAKE ? async () => null : require("./quick.js")(link);
-  return { quick, covered, monitors: async () => (link ? link.monitors() : null), clip: () => (link ? link.clip() : null), act, comeFront, chose, fullNow, frameOf: async (id) => (link ? link.frameOf(+id) : 0), belongs: (id, to) => link && link.belongs(+id, +to || 0), through: (id, on) => link && link.through(+id, on), show: (id) => link && link.show(+id), quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), page: (n) => (link ? link.page(n) : null), isPage: (id) => !!link && link.isPage(+id), title: async (id) => (link ? link.title(+id) : null), wm: async () => (link ? link.wm() : null), metaTaken: async () => (link ? link.metaTaken() : null), answers: async (ms) => (link ? link.answers(ms) : null), onWm: (f) => { wmGone = f; }, last: () => (locked ? 0 : lastAct), calm: (ms) => { calmTo = Date.now() + ms; }, bare: (id) => { if (link) link.bare(+id); }, goes: (n, r) => { if (link) link.goes(n, r); }, big: async (id, on) => !!link && link.big(+id, on), gone: async (id) => !!link && link.ok() && !(await link.frameOf(+id)), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
+  return { quick, covered, monitors: async () => (link ? link.monitors() : null), clip: () => (link ? link.clip() : null), act, comeFront, chose, fullNow, frameOf: async (id) => (link ? link.frameOf(+id) : 0), belongs: (id, to) => link && link.belongs(+id, +to || 0), through: (id, on) => link && link.through(+id, on), show: (id) => link && link.show(+id), quiet: (f) => { quiet = f; }, noKeys: (id) => link && link.noKeys(+id), page: (n) => (link ? link.page(n) : null), isPage: (id) => !!link && link.isPage(+id), title: async (id) => (link ? link.title(+id) : null), wm: async () => (link ? link.wm() : null), linked: () => !!link && link.ok(), framed: async () => { if (link && link.ok()) for (const x of await shellIds(true)) { const f = await link.frameOf(+x); if (f) return f !== +x; } return null; }, /* (does the window manager look after Nebulux OS's own window yet?) */ metaTaken: async () => (link ? link.metaTaken() : null), answers: async (ms) => (link ? link.answers(ms) : null), onWm: (f) => { wmGone = f; }, last: () => (locked ? 0 : lastAct), calm: (ms) => { calmTo = mono() + ms; }, bare: (id) => { if (link) link.bare(+id); }, goes: (n, r) => { if (link) link.goes(n, r); }, big: async (id, on) => !!link && link.big(+id, on), gone: async (id) => !!link && link.ok() && (await link.state(+id)) === null, nobody: () => nobody(), isLocked: () => locked, key, shortcut, alone, drag: async () => { const id = await front(); if (id) drag(id); }, setMargins: (m) => { margins = m; }, isPaired: () => paired };
 };
 Object.assign(module.exports, { nextZone, dropZone, ZONES });

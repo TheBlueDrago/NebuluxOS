@@ -61,7 +61,7 @@
     root.classList.toggle("bigfocus", !!(NX.me && p.bigfocus)); root.classList.toggle("readspace", !!(NX.me && p.readSpace));
     root.dataset.caps = NX.me && p.captionStyle ? p.captionStyle : "default";
     // Settings > Accessibility > Contrast themes
-    { const ct = NX.me && ["aquatic", "desert", "dusk", "night"].includes(p.contrastTheme) ? p.contrastTheme : null; if (ct) root.dataset.ct = ct; else delete root.dataset.ct; }
+    { const ct = NX.me && ["aquatic", "desert", "dusk", "night"].includes(p.contrastTheme) ? p.contrastTheme : null; if (ct) { root.dataset.ct = ct; root.dataset.theme = ct === "desert" ? "light" : "dark"; } else delete root.dataset.ct; } // 5.1: a contrast theme brings its own light or dark, so no dark words land on a dark background
     const cf = NX.me ? p.colorFilter || "none" : "none"; root.classList.toggle("cf-gray", cf === "gray"); root.classList.toggle("cf-invert", cf === "invert"); ["protan", "deutan", "tritan"].forEach((k) => root.classList.toggle("cf-" + k, cf === k)); root.classList.toggle("bigcursor", !!(NX.me && p.bigcursor)); root.classList.toggle("hc", !!(NX.me && p.contrast)); if (NX.pointerApply) NX.pointerApply(); root.dataset.wbtn = NX.me ? p.wbtn || "plain" : "plain"; root.dataset.corners = NX.me ? p.corners40 || "round" : "round"; root.dataset.glass = NX.me ? p.glass || "frosted" : "frosted"; root.classList.toggle("bigscroll", !!(NX.me && p.bigscroll));
     // the lock screen picture (Settings > Personalization): saved for this computer so it shows before anyone signs in
     if (NX.me) NX.set("lock-show", p.lockPic === "show" ? 1 : 0);
@@ -135,7 +135,7 @@
   // the lock screen's weather: the last forecast Widgets got (up to 3 hours old)
   function lkWeather() {
     let el = $("#lk-wx"); const d = $("#lk-date"); if (!el && d) { el = document.createElement("div"); el.id = "lk-wx"; d.after(el); } if (!el) return;
-    const w = NX.get("wx-lock", null), fresh = !!(w && Date.now() - w.at < 3 * 3600000 && NX.wxInfo);
+    const w = NX.get("wx-lock", null), fresh = !!(w && NX.fresh(w.at, 3 * 3600000) && NX.wxInfo);
     const html = fresh ? NX.wxInfo.icon(w.code, 30) + "<span>" + w.now + "°" + w.unit + "  " + NX.esc(NX.wxInfo.name(w.code)) + "</span>" : "";
     if (el.innerHTML !== html) el.innerHTML = html; el.hidden = !fresh;
   }
@@ -603,7 +603,7 @@
     smFootWire(S);
     S.querySelectorAll("[data-pg]").forEach((b) => (b.onclick = (e) => { e.stopPropagation(); smPage = +b.dataset.pg; startDraw(""); const d = S.querySelector(".sm-dot.on"); if (d) d.focus(); }));
     // the mouse wheel over Pinned turns the page
-    const pins = S.querySelector(".sm-pins"); if (pins && pins.querySelector(".sm-dots")) { let wt = 0; pins.onwheel = (e) => { e.preventDefault(); const now = Date.now(); if (now - wt < 350 || !e.deltaY) return; const n = pins.querySelectorAll(".sm-dot").length, to = smPage + (e.deltaY > 0 ? 1 : -1); if (to < 0 || to >= n) return; wt = now; smPage = to; startDraw(""); }; }
+    const pins = S.querySelector(".sm-pins"); if (pins && pins.querySelector(".sm-dots")) { let wt = 0; pins.onwheel = (e) => { e.preventDefault(); const now = NX.tick(); if (now - wt < 350 || !e.deltaY) return; const n = pins.querySelectorAll(".sm-dot").length, to = smPage + (e.deltaY > 0 ? 1 : -1); if (to < 0 || to >= n) return; wt = now; smPage = to; startDraw(""); }; }
     const keyOf = (t) => t.dataset.app || "fld:" + t.dataset.fold;
     S.querySelectorAll(".sm-grid .sm-tile[data-fold]").forEach((t) => (t.onclick = (e) => { e.stopPropagation(); foldOpen(S, t.dataset.fold); }));
     S.querySelectorAll(".sm-grid .sm-tile[data-app], .sm-grid .sm-tile[data-fold]").forEach((t) => { t.draggable = true;
@@ -1009,7 +1009,7 @@
         el.querySelectorAll("[data-i]").forEach((b) => (b.onclick = () => { sw.i = +b.dataset.i; swEnd(); }));
       }
       el.querySelectorAll(".sw-item").forEach((b, i) => b.classList.toggle("on", i === sw.i)); el.hidden = false; };
-    const swEnd = (cancel) => { const el = document.getElementById("switcher"); if (!sw) return; const w = sw.list[sw.i]; sw = null; if (w && cancel !== true) NX.goWin(w); if (cancel === true) swNo = Date.now(); el.hidden = true; };
+    const swEnd = (cancel) => { const el = document.getElementById("switcher"); if (!sw) return; const w = sw.list[sw.i]; sw = null; if (w && cancel !== true) NX.goWin(w); if (cancel === true) swNo = NX.tick(); el.hidden = true; };
     const swStep = (d, key) => {
       if (sw) { sw.i = (sw.i + d + sw.list.length) % sw.list.length; swDraw(); return; }
       const list = NX.allWins(!!NX.prefs().deskAltTabAll); if (!list.length) return; const cur = NX.frontKey(), at = list.findIndex((x) => x.key === cur && !x.min);
@@ -1017,7 +1017,7 @@
     };
     // caught by the window manager (so it works over every app): the keyboard may still be with the app, so ask whether Alt is down
     // (just called off with Esc: a Tab from before it that arrives late doesn't open the list again)
-    let swKeys = 0, swNo = 0; const swKey = async (d) => { if (sw) { swStep(d, true); return; } if (Date.now() - swNo < 350) return; if (swKeys) { swKeys += d; return; } swKeys = d; if (NX.realRefresh) await Promise.race([NX.realRefresh(), new Promise((ok) => setTimeout(ok, 250))]); let n = swKeys; swKeys = 0; if (!n || !NX.me) return; const s = Math.sign(n); for (; n; n -= s) swStep(s, true); };
+    let swKeys = 0, swNo = 0; const swKey = async (d) => { if (sw) { swStep(d, true); return; } if (NX.tick() - swNo < 350) return; if (swKeys) { swKeys += d; return; } swKeys = d; if (NX.realRefresh) await Promise.race([NX.realRefresh(), new Promise((ok) => setTimeout(ok, 250))]); let n = swKeys; swKeys = 0; if (!n || !NX.me) return; const s = Math.sign(n); for (; n; n -= s) swStep(s, true); };
     const swWatch = async (mine) => { while (sw === mine) { let r = null; try { r = await NX.api("GET", "/alt"); } catch (e) { r = null; } if (sw !== mine) return; if (!r || !r.down) { swEnd(); return; } await new Promise((ok) => setTimeout(ok, 45)); } };
     const winKeys = (key) => {
       if (key === "alttab") swKey(1); if (key === "altback") swKey(-1);
@@ -1100,7 +1100,7 @@
     document.addEventListener("pointerdown", (e) => { if (!e.target.closest(".dicon")) { document.querySelectorAll(".dicon.sel").forEach((x) => x.classList.remove("sel")); sel = null; } });
     $("#desktop").addEventListener("contextmenu", (e) => {
       if (e.target.closest(".win") || e.target.closest("#taskbar") || e.target.closest(".dicon") || e.target.closest("#start,#qs,#cal")) return;
-      e.preventDefault(); NX.deskAt = { x: e.clientX, y: e.clientY, at: Date.now() }; // (New and Paste put it where you clicked)
+      e.preventDefault(); NX.deskAt = { x: e.clientX, y: e.clientY, at: NX.tick() }; // (New and Paste put it where you clicked)
       // 4.8.6: laid out like Windows 11, with View, Sort by and New opening their own menus
       menu(e.clientX, e.clientY, [["View", [...[["large", "Large icons"], ["medium", "Medium icons"], ["small", "Small icons"]].map(([k, t]) => [t, () => { NX.setPref("iconSize", k); icons(); }, (NX.prefs().iconSize || "medium") === k ? "check" : "blank"]), ["", null], ...NX.deskView(), [NX.prefs().stacks ? "Stop using stacks" : "Use stacks", () => NX.setPref("stacks", !NX.prefs().stacks), "blank"], ["", null], ["Show desktop icons", () => { NX.setPref("deskIcons", NX.prefs().deskIcons === false); icons(); }, NX.prefs().deskIcons === false ? "blank" : "check"]], "grid"],
         ["Sort by", NX.deskSort(), "listv"],

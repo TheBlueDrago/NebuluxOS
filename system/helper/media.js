@@ -3,6 +3,7 @@
 // picture and whether it's playing, and passes on Play, Pause, Next and Previous (Quick Settings and the keyboard's
 // media keys). It speaks the bus with the small client in notify.js, so it needs no extra packages.
 "use strict";
+const mono = require("./mono.js");
 const fs = require("fs");
 const { connect } = require("./notify.js").wire;
 const MP = "org.mpris.MediaPlayer2", PATH = "/org/mpris/MediaPlayer2", PROPS = "org.freedesktop.DBus.Properties", DB = ["org.freedesktop.DBus", "/org/freedesktop/DBus", "org.freedesktop.DBus"];
@@ -54,9 +55,9 @@ module.exports = ({ api, FAKE, event }) => {
       const M = dict(P.Metadata), a = M["xesam:artist"];
       s.title = String(M["xesam:title"] || "").slice(0, 200); s.artist = (Array.isArray(a) ? a.join(", ") : String(a || "")).slice(0, 200); s.album = String(M["xesam:album"] || "").slice(0, 200); s.art = artOf(M["mpris:artUrl"]);
     }
-    if ("PlaybackStatus" in P) { const st = String(P.PlaybackStatus); if (st === "Playing" && s.status !== "Playing") s.at = Date.now(); s.status = st; }
+    if ("PlaybackStatus" in P) { const st = String(P.PlaybackStatus); if (st === "Playing" && s.status !== "Playing") s.at = mono(); s.status = st; }
     for (const [k, n] of [["CanGoNext", "canNext"], ["CanGoPrevious", "canPrev"]]) if (k in P) s[n] = !!P[k];
-    if (!s.at) s.at = Date.now();
+    if (!s.at) s.at = mono();
   }
   async function refresh(name, unique) {
     if (!bus) return;
@@ -100,7 +101,7 @@ module.exports = ({ api, FAKE, event }) => {
     const id = String(b.id || ""), s = players.get(id); if (!s || s.skip) throw new Error("That player isn't open any more.");
     if (FAKE) {
       fakeLog.push(act + " " + id);
-      if (/^(Play|Pause|PlayPause|Stop)$/.test(act)) { s.status = act === "Play" || (act === "PlayPause" && s.status !== "Playing") ? "Playing" : "Paused"; if (s.status === "Playing") s.at = Date.now(); }
+      if (/^(Play|Pause|PlayPause|Stop)$/.test(act)) { s.status = act === "Play" || (act === "PlayPause" && s.status !== "Playing") ? "Playing" : "Paused"; if (s.status === "Playing") s.at = mono(); }
       if (act === "Next" || act === "Previous") s.title = (act === "Next" ? "Next: " : "Before: ") + s.title;
       changed(); return { ok: true, status: s.status };
     }
@@ -131,7 +132,7 @@ module.exports = ({ api, FAKE, event }) => {
       if (b.reset) players.clear();
       for (const p of Array.isArray(b.players) ? b.players : []) {
         if (p.gone) { players.delete(p.id); continue; }
-        const s = players.get(p.id) || { id: p.id, at: Date.now() };
+        const s = players.get(p.id) || { id: p.id, at: mono() };
         Object.assign(s, { name: p.name || "Chromium", app: p.app || "", title: p.title || "", artist: p.artist || "", album: "", art: artOf(p.art) || "", status: p.status || "Playing", canNext: p.canNext !== false, canPrev: p.canPrev !== false });
         players.set(p.id, s);
       }

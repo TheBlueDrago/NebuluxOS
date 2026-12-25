@@ -9,6 +9,7 @@
 // connections before sleep (seen in the start-up test). nebulux-session keeps it away from the system's message bus, and says
 // so with NX_LASTCALL. On a USB made before 5.1 that isn't there: nothing waits, and everything is as before.
 "use strict";
+const mono = require("./mono.js");
 const { spawn } = require("child_process"), fs = require("fs");
 const WAIT = 15000, HEAR = 5000, NAP = 3000;
 module.exports = ({ api, pushEvent, FAKE, listening, before, woke }) => {
@@ -21,12 +22,12 @@ module.exports = ({ api, pushEvent, FAKE, listening, before, woke }) => {
     p.on("error", off); p.on("exit", off); p.stdin.on("error", () => {}); setTimeout(() => { if (lock === p) say("ready"); }, 1500);
   };
   const letGo = (why) => {
-    clearTimeout(timer); clearTimeout(ear); timer = ear = 0; if (t0) { last = { kind: going, why, ms: Date.now() - t0 }; say(going + " " + why + " " + last.ms); } t0 = 0;
+    clearTimeout(timer); clearTimeout(ear); timer = ear = 0; if (t0) { last = { kind: going, why, ms: Math.round(mono() - t0) }; say(going + " " + why + " " + last.ms); } t0 = 0;
     const p = lock; lock = null; if (p && p.stdin) try { p.stdin.end(); } catch (e) { /* it's gone already */ }
   };
   const begin = (kind) => {
-    if (going === kind) return; if (going) letGo("cut"); going = kind; t0 = Date.now(); const off = kind === "off"; if (off) before();
-    if ((off && Date.now() < own) || !listening()) return letGo("own"); // Start did it (everything is saved already), or no page is there to answer
+    if (going === kind) return; if (going) letGo("cut"); going = kind; t0 = mono(); const off = kind === "off"; if (off) before();
+    if ((off && mono() < own) || !listening()) return letGo("own"); // Start did it (everything is saved already), or no page is there to answer
     pushEvent({ lastcall: kind }); timer = setTimeout(() => letGo("late"), off ? WAIT : NAP); if (off) ear = setTimeout(() => letGo("silent"), HEAR);
   };
   // turning off was called off, or the computer woke up
@@ -41,11 +42,11 @@ module.exports = ({ api, pushEvent, FAKE, listening, before, woke }) => {
   process.on("exit", () => { try { if (mon) mon.kill(); } catch (e) { /* fine */ } });
   // the page is done: what it saved is on the drive first, then the computer goes on
   api["POST /lastcall"] = async (b) => {
-    if (!t0) return { ok: true }; const kind = going, at = t0, ms = () => Date.now() - at; clearTimeout(ear); if (b && b.here) { say("heard after " + ms()); return { ok: true }; }
+    if (!t0) return { ok: true }; const kind = going, at = t0, ms = () => Math.round(mono() - at); clearTimeout(ear); if (b && b.here) { say("heard after " + ms()); return { ok: true }; }
     say((kind === "off" ? "page done" : "page locked") + " after " + ms() + ": " + String((b && b.t) || "").replace(/[^a-z0-9 ,]/g, "").slice(0, 160)); if (kind === "off") { try { await before(true); } catch (e) { /* it goes on anyway */ } }
     if (going === kind && t0 === at) letGo("ok"); return { ok: true };
   };
   if (FAKE) { api["POST /fake/lastcall"] = async (b) => { const k = b.nap ? "nap" : "off"; (b.back ? back : begin)(k); return { ok: true }; }; api["GET /fake/lastcall"] = async () => ({ held: !!lock, going, last }); }
   listen();
-  return { mine: () => { own = Date.now() + 60000; } };
+  return { mine: () => { own = mono() + 60000; } };
 };

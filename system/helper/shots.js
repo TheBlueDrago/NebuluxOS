@@ -3,6 +3,7 @@
 // after it comes to the front, every 20 seconds while it stays there, and when the desktop asks. So a window that's
 // covered or minimized still has its last picture. They stay in memory and are never written to the drive.
 "use strict";
+const mono = require("./mono.js");
 const zlib = require("zlib");
 const T = Array.from({ length: 256 }, (_, n) => { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; return c >>> 0; });
 const crc = (b) => { let c = 0xffffffff; for (let i = 0; i < b.length; i++) c = T[(c ^ b[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; };
@@ -29,9 +30,9 @@ module.exports = function shots({ link, over, size }) {
       for (const b of await over(f)) if (b.x < g.x + g.w && b.x + b.w > g.x && b.y < g.y + g.h && b.y + b.h > g.y) return false;
       const s = shrinker(w, h, 480, 300), N = 24; for (let q = 0; q < h; q += N) { const n = Math.min(N, h - q), d = await link.image(f, x, y + q, w, n); if (!d) return false; s.rows(q, n, d); if (q % 240 === 216) await new Promise((r) => setImmediate(r)); }
       const rgb = s.end(); let lit = 0; for (let i = 0; i < rgb.length; i += 97) lit |= rgb[i]; if (!lit) return false; // all black: the app hasn't drawn yet
-      have.delete(id); have.set(id, { w: s.w, h: s.h, at: Date.now(), png: png(s.w, s.h, rgb) }); while (have.size > 24) have.delete(have.keys().next().value); last = Date.now(); return true;
+      have.delete(id); have.set(id, { w: s.w, h: s.h, at: Date.now(), png: png(s.w, s.h, rgb) }); while (have.size > 24) have.delete(have.keys().next().value); last = mono(); return true;
     } catch (e) { return false; } finally { busy = false; }
   }
-  return { take, age: () => Date.now() - last, get: (id) => have.get(id), keep: (ids) => { for (const k of have.keys()) if (!ids.has(k)) have.delete(k); }, clear: () => have.clear() };
+  return { take, age: () => mono() - last, get: (id) => have.get(id), keep: (ids) => { for (const k of have.keys()) if (!ids.has(k)) have.delete(k); }, clear: () => have.clear() };
 };
 module.exports.png = png; module.exports.shrinker = shrinker;

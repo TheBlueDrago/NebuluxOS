@@ -1,6 +1,7 @@
 // Nebulux OS system helper: the numbers behind Task Manager's Performance page (every processor thread, its speed and
 // heat, memory, each drive, each network card, the graphics chip) and the list of services. Only reading.
 "use strict";
+const mono = require("./mono.js");
 const fs = require("fs"), path = require("path"), os = require("os");
 const rd = (f) => { try { return fs.readFileSync(f, "utf8").trim(); } catch (e) { return ""; } };
 const ls = (d) => { try { return fs.readdirSync(d); } catch (e) { return []; } };
@@ -16,7 +17,7 @@ module.exports = function tasks({ api, run, FAKE }) {
   const N = "/sys/class/net", P = "/sys/class/hwmon", D = "/sys/class/drm";
   let names = null, namesAt = 0, hot = null, last = null;
   // drive names and kinds don't change every second, so they're looked up once a minute
-  async function driveNames() { if (names && Date.now() - namesAt < 60000) return names; namesAt = Date.now(); names = {}; try { for (const d of JSON.parse((await run("lsblk", ["-J", "-b", "-d", "-o", "NAME,MODEL,SIZE,TRAN,ROTA"], 5000)).out).blockdevices) names[d.name] = { name: (d.model || "Drive").replace(/_/g, " ").trim(), size: +d.size || 0, kind: d.tran === "usb" ? "USB" : /^nvme/.test(d.name) || d.rota === false || d.rota === "0" ? "SSD" : "HDD" }; } catch (e) { /* no names */ } return names; }
+  async function driveNames() { if (names && mono() - namesAt < 60000) return names; namesAt = mono(); names = {}; try { for (const d of JSON.parse((await run("lsblk", ["-J", "-b", "-d", "-o", "NAME,MODEL,SIZE,TRAN,ROTA"], 5000)).out).blockdevices) names[d.name] = { name: (d.model || "Drive").replace(/_/g, " ").trim(), size: +d.size || 0, kind: d.tran === "usb" ? "USB" : /^nvme/.test(d.name) || d.rota === false || d.rota === "0" ? "SSD" : "HDD" }; } catch (e) { /* no names */ } return names; }
   // where the processor's heat is read (found once)
   function heatFile() { if (hot !== null) return hot; hot = ""; for (const want of [/^(coretemp|k10temp|zenpower|cpu_thermal)$/, /^(acpitz|thinkpad|dell_smm|asus)/]) { for (const h of ls(P)) if (want.test(rd(path.join(P, h, "name"))) && rd(path.join(P, h, "temp1_input"))) { hot = path.join(P, h, "temp1_input"); return hot; } } for (const z of ls("/sys/class/thermal")) if (/x86_pkg|cpu|acpitz/i.test(rd("/sys/class/thermal/" + z + "/type"))) { hot = "/sys/class/thermal/" + z + "/temp"; break; } return hot; }
   // the graphics chip: how busy (AMD says so itself), or how fast it runs (Intel)
@@ -26,7 +27,7 @@ module.exports = function tasks({ api, run, FAKE }) {
   api["GET /perf"] = async () => {
     const now = os.cpus().map((c) => c.times), sum = (t) => t.user + t.nice + t.sys + t.irq + t.idle;
     const threads = now.map((t, i) => { if (!last || !last[i]) return null; const d = sum(t) - sum(last[i]); return d > 0 ? Math.round((1 - (t.idle - last[i].idle) / d) * 100) : 0; }); last = now;
-    const model = ((os.cpus()[0] || {}).model || "").replace(/\s+/g, " ").trim(), base = { at: Date.now(), threads, model, uptime: Math.round(os.uptime()) };
+    const model = ((os.cpus()[0] || {}).model || "").replace(/\s+/g, " ").trim(), base = { at: mono(), threads, model, uptime: Math.round(os.uptime()) };
     if (FAKE) { f++; const w = (a, b, k) => Math.round(a + b * Math.sin(f / k)); fr[0] += 3e6 + 2e6 * Math.sin(f / 3); fr[1] += 1e6; fr[2] += 90000 * (1 + Math.sin(f / 4)); fr[3] += 9000;
       return { ...base, threads: [w(30, 20, 3), w(22, 15, 4), w(40, 25, 5), w(12, 8, 2)], model: "Nebula 4400 Processor", cores: 4, ghz: 2.4 + 0.6 * Math.sin(f / 3), maxGhz: 4.2, temp: w(52, 6, 5), tasks: 173, run: 912, mem: { total: 8.2e9, used: 3.6e9 + 2e8 * Math.sin(f / 6), cached: 2.1e9, free: 2.5e9, swapTotal: 4.1e9, swapUsed: 3e8 }, disks: [{ id: "nvme0n1", name: "Star SSD", size: 512e9, kind: "SSD", read: fr[0], write: fr[1], busy: f * 120 }, { id: "sda", name: "MY USB", size: 30e9, kind: "USB", read: 5e6, write: 1e6, busy: 900 }], nets: [{ id: "wlan0", wifi: true, up: true, mbps: 866, rx: fr[2], tx: fr[3] }], gpu: { name: "Nebula Graphics 600", busy: w(18, 12, 3), mhz: 900, maxMhz: 1500, used: 4e8, total: 2e9 } }; }
     const m = parseMem(rd("/proc/meminfo")), dn = await driveNames(), load = /(\d+)\/(\d+)/.exec(rd("/proc/loadavg")) || [], nm = new Set(rd("/proc/cpuinfo").split(/\n\s*\n/).map((b) => (/physical id\s*:\s*(\d+)/.exec(b) || [])[1] + "/" + (/core id\s*:\s*(\d+)/.exec(b) || [])[1]).filter((x) => !/undefined/.test(x))).size, t = heatFile(), tv = t ? num(rd(t)) : null, mx = num(rd("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq"));

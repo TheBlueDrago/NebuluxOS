@@ -40,7 +40,7 @@
     const d = document.createElement("div"); d.className = "nx-pop wp-pop"; d.setAttribute("role", "dialog"); d.setAttribute("aria-label", "Setting up Windows programs");
     d.innerHTML = `<div class="nx-pcard"><div class="nx-ph">${NX.icon("fexe", 40)}<div><b>${w.ready ? "Getting Windows programs ready" : "Setting up Windows programs"}</b><small class="wp-msg">${w.ready ? "This takes about a minute, and happens only once." : "Getting ready..."}</small></div></div><span class="nl-bar wp-bar"><i></i></span><p class="nx-pfoot">You can keep using the computer. A message tells you when it's ready.</p><div class="nx-pbtns"><button class="btn" data-hide>Hide</button></div></div>`;
     const hide = () => { d.remove(); }, show = () => { if (!d.isConnected) document.body.appendChild(d); }; d.querySelector("[data-hide]").onclick = hide; d.onkeydown = (e) => { if (e.key === "Escape") hide(); };
-    show(); d.querySelector("[data-hide]").focus(); const t0 = Date.now();
+    show(); d.querySelector("[data-hide]").focus(); const t0 = NX.tick();
     const done = new Promise((res) => {
       const end = (good, msg) => { clearInterval(t); setting = null; hide(); if (msg) NX.toast(msg); res(good); };
       NX.api("POST", "/wine/setup").catch((e) => end(false, e.message));
@@ -48,7 +48,7 @@
         let r; try { r = await NX.wineRefresh(); } catch (e) { return; } const j = r.job || {};
         if (r.ready && r.prepared !== false) return end(true, after ? "" : "Windows programs are ready. Double-click an .exe file to open it.");
         if (j.state === "failed") return end(false, j.msg || "Windows programs couldn't be set up.");
-        const m = Math.floor((Date.now() - t0) / 60000), el = d.querySelector(".wp-msg"); if (el && !w.ready) el.textContent = (/Getting ready|Almost done/.test(j.msg || "") ? j.msg : "Downloading and installing...") + (m ? " " + m + (m === 1 ? " minute so far" : " minutes so far") : "");
+        const m = Math.floor((NX.tick() - t0) / 60000), el = d.querySelector(".wp-msg"); if (el && !w.ready) el.textContent = (/Getting ready|Almost done/.test(j.msg || "") ? j.msg : "Downloading and installing...") + (m ? " " + m + (m === 1 ? " minute so far" : " minutes so far") : "");
       }, 1500);
     });
     setting = { show, done }; return done;

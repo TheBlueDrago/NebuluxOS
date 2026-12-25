@@ -12,8 +12,8 @@
   NX.gestureEvent = (g) => {
     if (!g || locked() || NX.prefs().gestures === false) return;
     const tv = document.querySelector("#taskview"), tvOpen = tv && !tv.hidden;
-    if (g.dir === "up") { if (deskAt && Date.now() - deskAt < 120000) { deskAt = 0; key("desk"); } else if (!tvOpen) key("tview"); return; }
-    if (g.dir === "down") { if (tvOpen) { NX.taskView(); return; } if (!deskAt) { deskAt = Date.now(); key("desk"); } return; }
+    if (g.dir === "up") { if (deskAt && NX.tick() - deskAt < 120000) { deskAt = 0; key("desk"); } else if (!tvOpen) key("tview"); return; }
+    if (g.dir === "down") { if (tvOpen) { NX.taskView(); return; } if (!deskAt) { deskAt = NX.tick(); key("desk"); } return; }
     deskAt = 0;
     if (g.fingers >= 4) key(g.dir === "left" ? "desk-next" : "desk-prev");
     else key("alttab");

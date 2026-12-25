@@ -12,6 +12,7 @@
 //
 // Usage: node nebulux-helper.js [www folder]   (NX_FAKE=1 gives made-up devices, for tests on any computer)
 "use strict";
+const mono = require("./mono.js");
 // 5.1: files are read and written by helpers inside Node, and there are only four of them: four files that hang on a failing drive
 // stopped every other file too, saving included. (This has to come before the first file.)
 if (!process.env.UV_THREADPOOL_SIZE) process.env.UV_THREADPOOL_SIZE = "24";
@@ -296,25 +297,36 @@ const api = {
     if (lastcall && kind !== "suspend") lastcall.mine(); setTimeout(() => run("systemctl", [kind]), 300); return { ok: true };
   },
   // the time zone: read it, set it, or look it up once from this computer's internet address (when asked)
+  // (5.1: read where it's kept; the system's own tool remembers the last one for a while)
   async "GET /timezone"() {
     if (FAKE) return { zone: fake.tz || "UTC" };
-    const r = await run("timedatectl", ["show", "-p", "Timezone", "--value"], 4000);
-    return { zone: r.out.trim() || "UTC" };
+    return { zone: zoneNow() || (await run("timedatectl", ["show", "-p", "Timezone", "--value"], 4000)).out.trim() || "UTC" };
   },
   async "POST /timezone"(b) {
-    let zone = String(b.zone || "");
+    let zone = String(b.zone || ""), hit = null; const NO = "The time zone couldn't be looked up. Check the internet connection, or pick it yourself.";
     if (b.detect) {
-      if (FAKE) zone = "America/Chicago";
+      if (FAKE) { fake.tzAsked = (fake.tzAsked || 0) + 1; if (fake.tzFail) throw new Error(NO); zone = "America/Chicago"; }
       else {
-        const get = async (u, k) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 6000); try { const r = await fetch(u, { signal: c.signal }); return r.ok ? (await r.json())[k] : ""; } catch (e) { return ""; } finally { clearTimeout(t); } };
-        zone = (await get("https://ipapi.co/json/", "timezone")) || (await get("https://worldtimeapi.org/api/ip", "timezone"));
-        if (!zone) throw new Error("The time zone couldn't be looked up. Check the internet connection, or pick it yourself.");
+        // (5.1: the answer says what time it is, too, so the right time and the zone come together. Before, the clock was wrong by hours in between)
+        const get = async (u) => { const c = new AbortController(), t = setTimeout(() => c.abort(), 6000); try { const r = await fetch(u, { signal: c.signal }), at = Date.parse(r.headers.get("date") || ""), m = mono(), z = r.ok ? (await r.json()).timezone : ""; return z ? { z: String(z), at: at > 1.7e12 ? at : 0, m } : null; } catch (e) { return null; } finally { clearTimeout(t); } };
+        // (worldtimeapi.org, the second one before 5.1, doesn't answer any more)
+        // (what they said stays good for half an hour: when it couldn't be set yet, nobody is asked again)
+        hit = (zoneHit && mono() - zoneHit.m < 1800000 && zoneHit) || (await get("https://ipapi.co/json/")) || (await get("https://get.geojs.io/v1/ip/geo.json")); zoneHit = hit; zone = hit ? hit.z : "";
+        if (!zone) throw new Error(NO);
       }
     }
     if (!/^[A-Za-z_]+(\/[A-Za-z0-9_+-]+){0,2}$/.test(zone) || zone.includes("..")) throw new Error("That time zone doesn't look right.");
     if (FAKE) { fake.tz = zone; return { ok: true, zone }; }
-    const r = await run("sudo", ["-n", "/usr/local/sbin/nebulux-netfix", "timezone", zone], 10000);
+    // on a USB from before 5.1 the computer's own clock gets the time from here when the zone changes, and Windows reads that clock too. So the
+    // time has to be right first; until it is, the page asks again later.
+    const FIX = "/usr/local/sbin/nebulux-netfix", text = (() => { try { return fs.readFileSync(FIX, "utf8"); } catch (e) { return ""; } })(), news = text.includes("timezone ZONE [SECONDS]");
+    if (!news && b.detect && zone !== zoneNow()) {
+      const right = async () => /yes/.test((await run("timedatectl", ["show", "-p", "NTPSynchronized", "--value"], 4000)).out);
+      if (!(await right())) { if (/\btimesync\)/.test(text)) await run("sudo", ["-n", FIX, "timesync"], 10000); let ok = false; for (let i = 0; i < 10 && !ok; i++) { await new Promise((r) => setTimeout(r, 1000)); ok = await right(); } if (!ok) throw new Error("The time zone is set as soon as the clock is right."); }
+    }
+    const r = await run("sudo", ["-n", FIX, "timezone", zone, ...(news && hit && hit.at ? [String(Math.round((hit.at + mono() - hit.m) / 1000))] : [])], 10000);
     if (!r.ok) throw new Error("The time zone couldn't be changed on this computer.");
+    zoneHit = null; tick(); if (BOOTTEST) fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG clock=" + zone.replace(/[^\w/+-]/g, "") + " " + Math.round(Date.now() / 1000) + " " + (() => { try { return fs.readFileSync("/sys/class/rtc/rtc0/since_epoch", "utf8").trim(); } catch (e) { return 0; } })() + " " + new Date().getHours() + "\n", () => {}); // (the boot test compares it with the real time)
     return { ok: true, zone };
   },
   // what the computer's power button does: sleep (the usual), shut down, or nothing
@@ -366,8 +378,8 @@ const api = {
       (async () => { let r = "fail"; try { const on = await api["POST /sound/mono"]({ on: true }); const off = await api["POST /sound/mono"]({ on: false }); r = on.on && !off.on ? "ok" : "fail"; } catch (e) { r = "fail:" + String(e.message).replace(/\s+/g, "-").slice(0, 40); } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG mono=" + r + "\n", () => {}); })();
       // and Task Manager's Processes: how many programs it sees, and how many of them are Nebulux OS's own
       api["GET /processes"]().then((r) => { const L = r.processes || []; fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG procs=" + (r.total || L.length) + " core=" + L.filter((x) => x.core).length + " shell=" + (r.shell ? 1 : 0) + "\n", () => {}); }).catch(() => fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG procs=0\n", () => {}));
-      // and Screen and sleep's idle reading (xprintidle)
-      api["GET /idle"]().then((r) => fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG idle=" + (r.known ? "ok" : "none") + "\n", () => {})).catch(() => fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG idle=none\n", () => {}));
+      // and Screen and sleep's idle reading (xprintidle); a computer that's too busy to answer in time is asked again, as the page does it
+      (async () => { let r = "none"; for (let k = 0; k < 4 && r !== "ok"; k++) { if (k) await new Promise((ok) => setTimeout(ok, 4000)); try { r = (await api["GET /idle"]()).known ? "ok" : "none"; } catch (e) { r = "late"; } } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG idle=" + r + "\n", () => {}); })();
       // 4.10.1: Display resolution reads the screen's sizes and rates (only read: the boot test's pictures need the screen as it is)
       (async () => { let r = "none"; try { const d = await api["POST /display/modes"]({}), s = (d.screens || [])[0]; if (s) r = s.sizes.length + "," + s.w + "x" + s.h + "@" + s.rate + "," + s.rotate; } catch (e) { r = "fail:" + String(e.message).replace(/\s+/g, "-").slice(0, 60); } fs.appendFile("/dev/ttyS0", "NEBULUX-DIAG modes=" + r + "\n", () => {}); })();
       // and Mouse keys, Filter keys, then keyboard languages, one after another (5.0.9: setting a keyboard resets the other two,
@@ -549,8 +561,8 @@ function loadRest() {
 // ---------- the server ----------
 function send(res, code, body, type, extra) { res.writeHead(code, Object.assign({ "Content-Type": type || "application/json", "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }, extra || {})); res.end(body); }
 // the session's watchdog checks this file: the OS page loaded and is talking to the helper
-let lastAlive = 0; const ALIVE = path.join(os.homedir(), ".nebulux-alive");
-const alive = () => { if (FAKE || Date.now() - lastAlive < 5000) return; lastAlive = Date.now(); fs.writeFile(ALIVE, String(lastAlive), () => {}); };
+let lastAlive = -1e9; const ALIVE = path.join(os.homedir(), ".nebulux-alive");
+const alive = () => { if (FAKE || mono() - lastAlive < 5000) return; lastAlive = mono(); fs.writeFile(ALIVE, String(Date.now()), () => {}); };
 // Nebulux OS's own code gets an address with its fingerprint in it, so the browser may keep it (and its compiled copy) for good: the screen is ready sooner. A new version has new fingerprints.
 const prints = new Map(), print = (data) => crypto.createHash("sha1").update(data).digest("hex").slice(0, 12);
 const printOf = (rel) => { try { const f = path.join(WWW, rel), st = fs.statSync(f), k = st.size + ":" + st.mtimeMs, o = prints.get(rel); if (o && o.k === k) return o.v; const v = print(fs.readFileSync(f)); prints.set(rel, { k, v }); return v; } catch (e) { return ""; } };
@@ -636,12 +648,22 @@ if (!FAKE) setImmediate(() => { try { withPrints(String(fs.readFileSync(path.joi
 
 // waking up from sleep: the clock jumps ahead while the computer sleeps, so the OS is told and shows the lock screen
 // (5.1: counted by how long the computer has been on, sleep included, so the internet setting the clock right isn't taken for it)
-const upFor = () => { try { return parseFloat(fs.readFileSync("/proc/uptime", "utf8")) * 1000 || Date.now(); } catch (e) { return Date.now(); } };
-let lastTick = upFor();
+const UPTIME = fs.existsSync("/proc/uptime"), upFor = () => { try { return parseFloat(fs.readFileSync("/proc/uptime", "utf8")) * 1000 || Date.now(); } catch (e) { return Date.now(); } };
+let lastTick = upFor(), lastGap = lastTick - mono(), lastWall = Date.now() - lastTick;
+// 5.1: this program reads the computer's time zone only once, when it starts: screenshots and recordings kept getting the old zone's time in
+// their names (often another day), and so did everything else it writes down. Now it notices when the zone changes.
+const zoneNow = () => { try { return fs.readlinkSync("/etc/localtime").split("/zoneinfo/")[1] || ""; } catch (e) { return ""; } };
+let zoneHit = null, zoneWas = zoneNow(); const newZone = () => { const z = zoneNow(); if (z === zoneWas) return; zoneWas = z; const own = process.env.TZ; process.env.TZ = "UTC"; if (own) process.env.TZ = own; else delete process.env.TZ; };
 let woke = null, wokeAt = 0; // (5.1: on a USB made before 5.1 the browser engine cuts the page's line at every sleep, and the news that it slept got lost, so the screen wasn't locked: a line that comes back within a minute hears it too)
-function tick() { const now = upFor(); if (now - lastTick > 30000) { woke = { resumed: Math.round((now - lastTick) / 1000), id: Math.round(now) }; wokeAt = now; pushEvent(woke); } lastTick = now; } // (lastcall.js calls it as soon as the computer wakes up)
-setInterval(tick, 5000);
-if (FAKE) api["POST /fake/resume"] = async () => { pushEvent({ resumed: 600 }); return { ok: true }; };
+// (slept: exactly how long it slept, for the page's own time, see NX.tick in js/store.js; clock: the computer's clock was changed by this much)
+function tick() {
+  const now = upFor(), gap = now - mono(), slept = UPTIME ? Math.round(gap - lastGap) : 0, wall = Date.now() - now, by = Math.round(wall - lastWall), id = Math.round(now), nap = slept > 250 ? { slept } : {};
+  if (slept > 250) zoneHit = null; if (now - lastTick > 30000) { woke = { resumed: Math.round((now - lastTick) / 1000), id, ...nap }; wokeAt = now; pushEvent(woke); } else if (slept > 250) pushEvent({ ...nap, id });
+  if (UPTIME && Math.abs(by) > 1500) { lastWall = wall; pushEvent({ clock: by }); } newZone(); lastGap = gap; lastTick = now;
+} // (lastcall.js calls it as soon as the computer wakes up)
+setInterval(tick, 2000);
+if (FAKE) api["POST /fake/resume"] = async (b) => { pushEvent({ resumed: 600, ...(b && b.slept ? { slept: +b.slept, id: Math.round(upFor()) } : {}) }); return { ok: true }; };
+if (FAKE) api["POST /fake/clock"] = async (b) => { if (b.by) pushEvent({ clock: Math.round(+b.by) }); if ("tzFail" in b) fake.tzFail = !!b.tzFail; const n = fake.tzAsked || 0; if (b.reset) fake.tzAsked = 0; return { asked: n, zone: fake.tz || "UTC" }; };
 if (FAKE) api["POST /fake/slow"] = async (b) => { // for tests: ms: this answer takes long; path + late: that one does; cut: every line breaks; line: false: a helper from before 5.1; echo: the same text comes back
   if (b.ms) await new Promise((r) => setTimeout(r, Math.min(20000, +b.ms))); if (b.path) { if (b.late) late.set(b.path, +b.late); else late.delete(b.path); } if (b.line !== undefined) noLine = b.line === false; if (b.cut) setTimeout(() => { for (const s of wires) s.destroy(); }, 20); return { ok: true, echo: b.echo, lines: wires.size, hear: listeners.size };
 };

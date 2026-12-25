@@ -107,7 +107,7 @@
       function bar(k) {
         const pl = !!m && !m.paused && !m.ended; if (k !== "timeupdate") { $("[data-b=play]").innerHTML = pl ? I.pause : I.play; $("[data-b=play]").title = pl ? "Pause" : "Play"; $("[data-b=play]").setAttribute("aria-label", pl ? "Pause" : "Play"); const t = $(".md-me"); if (cur) { t.querySelector("b").textContent = nm(cur); t.querySelector("small").textContent = by(cur) || al(cur) || (cur.kind === "video" ? "Video" : "Song"); $(".md-cov").innerHTML = cur.kind === "video" && !cov(cur) ? NX.icon("fvideo", 30) : art(cur); } $("[data-b=mute]").innerHTML = (m ? m.muted : NX.data("mp-mute", false)) ? I.mute : I.vol; $(".md-v").value = NX.data("mp-vol", 100); fill($(".md-v")); }
         const d = m && isFinite(m.duration) ? m.duration : 0, c = m ? m.currentTime : 0; if (!skDrag) { $(".md-seek").value = d ? c / d * 1000 : 0; $(".md-t0").textContent = mmss(c); } fill($(".md-seek")); $(".md-t1").textContent = mmss(d); if (body.classList.contains("md-onwords")) follow(c);
-        if (k === "pause" || (k === "timeupdate" && Date.now() - lastKeep > 8000)) { lastKeep = Date.now(); keepPos(); }
+        if (k === "pause" || (k === "timeupdate" && NX.tick() - lastKeep > 8000)) { lastKeep = NX.tick(); keepPos(); }
       }
       const fill = (r) => r.style.setProperty("--p", (r.value / r.max * 100) + "%");
       // the equalizer: five bands between the file and the speakers

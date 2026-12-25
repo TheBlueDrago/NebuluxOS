@@ -19,7 +19,7 @@
   };
   // ---------- do ----------
   const opened = new Map(); // apps a routine opened itself (they don't set off another routine)
-  const openApp = (id, o) => { opened.set(id, Date.now()); return NX.open(id, o); };
+  const openApp = (id, o) => { opened.set(id, NX.tick()); return NX.open(id, o); };
   const link = (u) => { u = String(u || "").trim(); if (!u) return ""; if (!/^[a-z][a-z0-9+.-]*:/i.test(u)) u = "https://" + u; try { const x = new URL(u); return /^https?:$/.test(x.protocol) && x.hostname.includes(".") ? x.href : ""; } catch (e) { return ""; } };
   const DO = {
     app: { name: "Open an app", say: (d) => "open " + nameOf(d.app), run: (d) => { if (NX.apps[d.app]) openApp(d.app); } },
@@ -66,7 +66,7 @@
   document.addEventListener("nx:signin", (e) => { if (e.detail && e.detail.back) return; drives = null; power = null; low.clear(); setTimeout(() => fire("signin"), 2500); });
   document.addEventListener("nx:drives", () => setTimeout(async () => { if (!NX.me || !NX.fs || !NX.fs.drives) return; try { const D = await NX.fs.drives(), L = (Array.isArray(D) ? D : D.drives || []).filter((x) => x.usb !== false && !x.system), n = L.length; if (n > (drives == null ? 0 : drives)) fire("usb"); drives = n; } catch (er) { /* the next one */ } }, 900));
   document.addEventListener("nx:prefs", (e) => { if (e.detail !== "battery") return; const b = NX.battery; if (!b || !b.present) return; if (power !== null && power !== !!b.charging) fire(b.charging ? "charge" : "uncharge"); power = !!b.charging; if (b.charging) low.clear(); else fire("low", (w) => { const p = num(w.pct, 5, 95, 20); if (b.percent >= p || low.has(p)) return false; low.add(p); return true; }); });
-  const open0 = NX.open; NX.open = (id, o) => { const had = NX.wins.has(id), r = open0(id, o); if (!had && NX.me && Date.now() - (opened.get(id) || 0) > 1500) setTimeout(() => fire("app", (w) => w.app === id), 400); return r; };
+  const open0 = NX.open; NX.open = (id, o) => { const had = NX.wins.has(id), r = open0(id, o); if (!had && NX.me && NX.tick() - (opened.get(id) || 0) > 1500) setTimeout(() => fire("app", (w) => w.app === id), 400); return r; };
   // ---------- the app ----------
   const IDEAS = [
     { name: "Morning", when: { k: "time", at: "07:30", days: [1, 2, 3, 4, 5] }, do: [{ k: "theme", v: "light" }, { k: "app", app: "weather" }, { k: "app", app: "calendar" }, { k: "say", text: "Good morning. Here's your day." }] },

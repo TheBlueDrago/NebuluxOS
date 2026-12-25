@@ -434,12 +434,12 @@
         paint();
       };
       const key = (ch) => {
-        if (!t0) { t0 = Date.now(); timer = setInterval(tick, 250); }
+        if (!t0) { t0 = NX.tick(); timer = setInterval(tick, 250); }
         if (ch !== target[typed.length]) { errors++; const k = body.querySelector(`.ty-k[data-k="${CSS.escape(ch.toLowerCase())}"]`); if (k) { k.classList.remove("miss"); void k.offsetWidth; k.classList.add("miss"); } }
         typed += ch; paint(); if (typed.length >= target.length) end();
       };
-      const tick = () => { if (!L || over) return; const ms = Date.now() - t0; if (L.test && ms >= 60000) return end(); const s = L.test ? Math.max(0, 60 - Math.floor(ms / 1000)) : Math.floor(ms / 1000); $(".ty-time").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); stats(); };
-      const stats = () => { const sc = NX.typingScore(typed, target, t0 ? Date.now() - t0 : 0), acc = typed.length ? Math.round(((typed.length - Math.min(errors, typed.length)) / typed.length) * 100) : 100; $(".ty-wpm").textContent = t0 ? sc.wpm : 0; $(".ty-acc").textContent = acc + "%"; return { wpm: sc.wpm, acc }; };
+      const tick = () => { if (!L || over) return; const ms = NX.tick() - t0; if (L.test && ms >= 60000) return end(); const s = L.test ? Math.max(0, 60 - Math.floor(ms / 1000)) : Math.floor(ms / 1000); $(".ty-time").textContent = Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); stats(); };
+      const stats = () => { const sc = NX.typingScore(typed, target, t0 ? NX.tick() - t0 : 0), acc = typed.length ? Math.round(((typed.length - Math.min(errors, typed.length)) / typed.length) * 100) : 100; $(".ty-wpm").textContent = t0 ? sc.wpm : 0; $(".ty-acc").textContent = acc + "%"; return { wpm: sc.wpm, acc }; };
       const paint = () => {
         const S = body.querySelectorAll(".ty-text span");
         S.forEach((s, i) => { s.className = i < typed.length ? (typed[i] === target[i] ? "ok" : "no") : i === typed.length ? "cur" : ""; });
@@ -449,7 +449,7 @@
         if (t0) stats();
       };
       const end = () => {
-        if (over) return; over = true; clearInterval(timer); const ms = Date.now() - t0, sc = stats(), B = best(), was = B[L.id];
+        if (over) return; over = true; clearInterval(timer); const ms = NX.tick() - t0, sc = stats(), B = best(), was = B[L.id];
         const better = !was || sc.wpm > was.wpm || (sc.wpm === was.wpm && sc.acc > was.acc); if (better) { B[L.id] = { wpm: sc.wpm, acc: sc.acc, at: Date.now() }; NX.setData("typing-best", B); }
         const msg = sc.acc < 90 ? "Slow down a little: accuracy first, speed comes by itself." : sc.wpm >= 40 ? "That's fast. Try the next lesson." : "Good. Practice a few minutes every day.";
         $(".ty-hint").outerHTML = `<div class="ty-end"><b>${sc.wpm} words per minute, ${sc.acc}% accuracy${better && was ? " - a new best!" : ""}</b><span>${NX.esc(msg)} (${Math.round(ms / 1000)} seconds)</span><div class="sd-acts"><button class="btn primary" data-a="again2">Try again</button><button class="btn" data-a="menu2">All lessons</button></div></div>`;
@@ -1005,7 +1005,7 @@
         $(".pc-play").innerHTML = NX.icon(audio && !audio.paused ? "pause" : "play", 22); $(".pc-play").setAttribute("aria-label", audio && !audio.paused ? "Pause" : "Play");
         box.querySelectorAll("[data-e]").forEach((r) => { const on = r.dataset.e === now.id; r.classList.toggle("on", on); r.querySelector(".pc-epp").innerHTML = NX.icon(on && audio && !audio.paused ? "pause" : "play", 18); });
       };
-      const tick = () => { if (!audio || !now) return; const d = audio.duration || now.ms / 1000 || 0; $(".pc-t0").textContent = fmt(audio.currentTime); $(".pc-t1").textContent = d ? "-" + fmt(d - audio.currentTime) : ""; if (d && !seek.matches(":active")) seek.value = Math.round((audio.currentTime / d) * 1000); if (Date.now() - saveT > 5000) { saveT = Date.now(); keepPos(); } };
+      const tick = () => { if (!audio || !now) return; const d = audio.duration || now.ms / 1000 || 0; $(".pc-t0").textContent = fmt(audio.currentTime); $(".pc-t1").textContent = d ? "-" + fmt(d - audio.currentTime) : ""; if (d && !seek.matches(":active")) seek.value = Math.round((audio.currentTime / d) * 1000); if (NX.tick() - saveT > 5000) { saveT = NX.tick(); keepPos(); } };
       const play = (e, sh) => {
         sh = sh || show; $("[data-p=play]").onclick = toggle;
         keepPos();
@@ -1068,7 +1068,7 @@
   const LL = "https://ll.thespacedevs.com/2.2.0/launch/upcoming/?limit=20&mode=list";
   // the launch list is free but only a few times an hour, so it's kept for 30 minutes
   NX.spaceLaunches = async (force) => {
-    const C = NX.get("space-launches", null); if (!force && C && Date.now() - C.t < 30 * 60e3 && C.list.length) return C.list;
+    const C = NX.get("space-launches", null); if (!force && C && NX.fresh(C.t, 30 * 60e3) && C.list.length) return C.list;
     try { const r = await fetch(LL); if (!r.ok) throw 0; const j = await r.json(); const list = (j.results || []).map((x) => ({ id: x.id, name: x.name, mission: x.mission || "", who: x.lsp_name || "", where: x.location || "", pad: x.pad || "", net: x.net, status: (x.status && x.status.abbrev) || "", statusName: (x.status && x.status.name) || "", img: x.image || "", exact: !!(x.net_precision && /MIN|SEC/.test(x.net_precision.abbrev || "")) })); NX.set("space-launches", { t: Date.now(), list }); return list; }
     catch (e) { if (C && C.list) return C.list; throw e; }
   };
@@ -1297,8 +1297,8 @@
           <div class="tv-opts${q.opts.length === 2 ? " two" : ""}">${q.opts.map((o, k) => `<button class="tv-o" data-o="${k}"><span>${k + 1}</span>${NX.esc(o)}</button>`).join("")}</div><div class="tv-after"></div></div>`;
         body.querySelectorAll("[data-o]").forEach((b) => (b.onclick = () => pick(+b.dataset.o)));
         const bar = $(".tv-time i"); bar.style.width = "100%";
-        clearInterval(timer); const t0 = Date.now();
-        timer = setInterval(() => { if (!body.isConnected) return clearInterval(timer); left = TIME - (Date.now() - t0) / 1000; bar.style.width = Math.max(0, (left / TIME) * 100) + "%"; bar.classList.toggle("low", left < 5); if (left <= 0) pick(-1); }, 100);
+        clearInterval(timer); const t0 = NX.tick();
+        timer = setInterval(() => { if (!body.isConnected) return clearInterval(timer); left = TIME - (NX.tick() - t0) / 1000; bar.style.width = Math.max(0, (left / TIME) * 100) + "%"; bar.classList.toggle("low", left < 5); if (left <= 0) pick(-1); }, 100);
         body.focus({ preventScroll: true });
       };
       const pick = (k) => {
@@ -1617,12 +1617,12 @@
       const play = () => {
         let words = theme === "own" ? NX.huntClean(NX.data("hunt-own", "")) : THEMES[theme].split(" ");
         if (theme === "own" && words.length < 3) { NX.toast("Type at least 3 words, each 3 letters or more."); return; }
-        P = NX.huntMake(words, size); found = new Set(); over = false; start = null; secs = 0; t0 = Date.now();
+        P = NX.huntMake(words, size); found = new Set(); over = false; start = null; secs = 0; t0 = NX.tick();
         body.innerHTML = `<div class="wh-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b>${theme === "own" ? "Your own words" : theme}</b><span class="wh-count"></span><span class="wh-time">0:00</span></div>
           <div class="wh-main"><div class="wh-grid" style="--n:${P.n}" role="grid" aria-label="Letters">${P.grid.map((row, i) => row.map((ch, j) => `<span class="wh-c" data-r="${i}" data-c="${j}">${ch}</span>`).join("")).join("")}</div>
           <div class="wh-words">${P.words.map((x) => `<span data-w="${x.w}">${x.w}</span>`).join("")}</div></div><p class="wh-tip">Drag across a word, or press its first and last letter.</p></div>`;
         count(); clearInterval(timer);
-        timer = setInterval(() => { if (!body.isConnected) return clearInterval(timer); if (over) return; secs = Math.floor((Date.now() - t0) / 1000); const t = $(".wh-time"); if (t) t.textContent = fmt(secs); }, 500);
+        timer = setInterval(() => { if (!body.isConnected) return clearInterval(timer); if (over) return; secs = Math.floor((NX.tick() - t0) / 1000); const t = $(".wh-time"); if (t) t.textContent = fmt(secs); }, 500);
         $("[data-a=home]").onclick = home;
         const grid = $(".wh-grid"); let drag = null, moved = false;
         const cellAt = (e) => { const el = document.elementFromPoint(e.clientX, e.clientY); const c = el && el.closest && el.closest(".wh-c"); return c && grid.contains(c) ? [+c.dataset.r, +c.dataset.c] : null; };
@@ -1650,7 +1650,7 @@
         if (found.size === P.words.length) win_();
       };
       const win_ = () => {
-        over = true; clearInterval(timer); secs = Math.max(1, Math.round((Date.now() - t0) / 1000)); const B = NX.data("hunt-best", {}), k = theme + ":" + size, old = B[k], isBest = !old || secs < old; if (isBest) { B[k] = secs; NX.setData("hunt-best", B); }
+        over = true; clearInterval(timer); secs = Math.max(1, Math.round((NX.tick() - t0) / 1000)); const B = NX.data("hunt-best", {}), k = theme + ":" + size, old = B[k], isBest = !old || secs < old; if (isBest) { B[k] = secs; NX.setData("hunt-best", B); }
         const box = document.createElement("div"); box.className = "wh-done";
         box.innerHTML = `<div class="ptb-qc ptb-qend"><h2>You found them all!</h2><div class="tv-big">${fmt(secs)}<small>your time</small></div>${isBest ? `<p class="tv-good">${old ? "A new best time!" : "Your first time here."}</p>` : `<p class="tv-best">Your best: ${fmt(old)}</p>`}<div class="tv-endb"><button class="btn primary" data-a="again">New puzzle</button><button class="btn" data-a="home2">Change theme</button></div></div>`;
         body.appendChild(box); box.querySelector("[data-a=again]").onclick = play; box.querySelector("[data-a=home2]").onclick = home;
@@ -1783,11 +1783,11 @@
         $("[data-a=go]").onclick = play;
       };
       const play = () => {
-        D = NX.pairsDeal(size); up = []; got = new Set(); seen = new Map(); gid++; moves = 0; turn = 0; score = [0, 0]; busy = false; over = false; t0 = Date.now();
+        D = NX.pairsDeal(size); up = []; got = new Set(); seen = new Map(); gid++; moves = 0; turn = 0; score = [0, 0]; busy = false; over = false; t0 = NX.tick();
         body.innerHTML = `<div class="prs-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b class="prs-who"></b><span class="wh-count prs-info"></span><span class="wh-time">0:00</span></div>
           <div class="prs-grid" style="--c:${D.cols};--r:${D.rows}">${D.cards.map((p, i) => `<button class="prs-card" data-i="${i}" aria-label="Card ${i + 1}"><span class="prs-back">${NX.icon("pairs", 28)}</span><span class="prs-face">${NX.icon(p, 56)}</span></button>`).join("")}</div></div>`;
         $("[data-a=home]").onclick = home; bar();
-        clearInterval(timer); timer = setInterval(() => { if (!body.isConnected) return clearInterval(timer); if (!over) { const t = $(".wh-time"); if (t) t.textContent = fmt(Math.floor((Date.now() - t0) / 1000)); } }, 500);
+        clearInterval(timer); timer = setInterval(() => { if (!body.isConnected) return clearInterval(timer); if (!over) { const t = $(".wh-time"); if (t) t.textContent = fmt(Math.floor((NX.tick() - t0) / 1000)); } }, 500);
         $(".prs-grid").onclick = (e) => { const b = e.target.closest("[data-i]"); if (b) flip(+b.dataset.i); };
       };
       const bar = () => {
@@ -1824,7 +1824,7 @@
           const rest = open.filter((i) => i !== a && !seen.has(i)); flip(rnd(rest.length ? rest : open.filter((i) => i !== a)), true); });
       };
       const end = () => {
-        over = true; clearInterval(timer); const secs = Math.max(1, Math.round((Date.now() - t0) / 1000));
+        over = true; clearInterval(timer); const secs = Math.max(1, Math.round((NX.tick() - t0) / 1000));
         let title, big, note = "";
         if (two) { title = score[0] === score[1] ? "It's a tie!" : ai ? (score[0] > score[1] ? "You win!" : "Nebulux wins this time.") : "Player " + (score[0] > score[1] ? 1 : 2) + " wins!"; big = score[0] + " to " + score[1] + "<small>pairs</small>"; }
         else { const B = NX.data("pairs-best", {}), old = B[size], isBest = !old || moves < old.moves || (moves === old.moves && secs < old.secs); if (isBest) { B[size] = { moves, secs }; NX.setData("pairs-best", B); }
@@ -1981,7 +1981,7 @@
       // start a round; with a list, it is a practice round of just those questions, and a miss comes back at the end until it is right
       const start = (list) => {
         drill = Array.isArray(list) && list.length ? list.slice() : null;
-        n = 0; right = 0; streak = 0; best = 0; over = false; missed = []; t0 = Date.now();
+        n = 0; right = 0; streak = 0; best = 0; over = false; missed = []; t0 = NX.tick();
         body.innerHTML = `<div class="mth-play"><div class="wh-bar"><button class="wv-b" data-a="home" aria-label="Back">${NX.icon("back", 16)}</button><b class="mth-count"></b><span class="wh-count mth-streak"></span><span class="wh-time mth-time"></span></div>
           <div class="mth-card"><div class="mth-q"></div><form class="mth-f" autocomplete="off"><input class="mth-in" inputmode="numeric" aria-label="Your answer" maxlength="6"><button class="btn primary" type="submit">Check</button></form><p class="mth-fb"></p></div>
           <div class="mth-pad">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "del", 0, "ok"].map((k) => `<button data-k="${k}">${k === "del" ? NX.icon("back", 18) : k === "ok" ? "Check" : k}</button>`).join("")}</div></div>`;
@@ -1990,7 +1990,7 @@
         body.querySelectorAll("[data-k]").forEach((b) => (b.onclick = () => { const k = b.dataset.k, i = $(".mth-in"); if (k === "del") i.value = i.value.slice(0, -1); else if (k === "ok") check(); else if (i.value.length < 6) i.value += k; i.focus({ preventScroll: true }); }));
         clearInterval(timer); timer = setInterval(tick, 200); next(); tick();
       };
-      const tick = () => { if (!body.isConnected) return clearInterval(timer); if (over) return; const s = (Date.now() - t0) / 1000, el = $(".mth-time"); if (!el) return;
+      const tick = () => { if (!body.isConnected) return clearInterval(timer); if (over) return; const s = (NX.tick() - t0) / 1000, el = $(".mth-time"); if (!el) return;
         if (mode === "minute" && !drill) { const left = Math.max(0, 60 - s); el.textContent = Math.ceil(left) + "s"; el.classList.toggle("low", left < 10); if (left <= 0) end(); } else el.textContent = Math.floor(s) + "s"; };
       const next = () => { Q = drill ? drill.shift() : NX.mathQ(op, level, table); $(".mth-q").textContent = Q.text + " = ?"; const i = $(".mth-in"); i.value = ""; i.focus({ preventScroll: true });
         $(".mth-count").textContent = drill ? "Practice: " + (drill.length + 1) + " to go" : mode === "minute" ? right + " right" : "Question " + (n + 1) + " of 20"; $(".mth-streak").textContent = streak >= 3 ? streak + " in a row" : ""; };
@@ -2003,7 +2003,7 @@
         next();
       };
       const end = () => {
-        over = true; clearInterval(timer); const secs = Math.round((Date.now() - t0) / 1000), B = NX.data("math-best", {}), k = key(), old = B[k];
+        over = true; clearInterval(timer); const secs = Math.round((NX.tick() - t0) / 1000), B = NX.data("math-best", {}), k = key(), old = B[k];
         let isBest; if (mode === "minute") { isBest = !old || right > old; if (isBest && right) B[k] = right; } else { isBest = !old || right > old.right || (right === old.right && secs < old.secs); if (isBest) B[k] = { right, secs }; }
         if (isBest) NX.setData("math-best", B);
         const box = document.createElement("div"); box.className = "wh-done";
@@ -2143,14 +2143,14 @@
     if (!host || host.querySelector("[data-sleep]")) return;
     const b = document.createElement("button"); b.className = "wv-b nx-sleep"; b.dataset.sleep = "0"; b.title = "Sleep timer"; b.setAttribute("aria-label", "Sleep timer: off"); b.textContent = "Sleep";
     let t = 0, end = 0, tick = 0;
-    const show = () => { const m = end ? Math.max(0, Math.ceil((end - Date.now()) / 60000)) : 0; b.textContent = end ? m + " min" : "Sleep"; b.classList.toggle("on", !!end); b.setAttribute("aria-label", end ? "Sleep timer: stops in " + m + " minutes" : "Sleep timer: off"); };
+    const show = () => { const m = end ? Math.max(0, Math.ceil((end - NX.tick()) / 60000)) : 0; b.textContent = end ? m + " min" : "Sleep"; b.classList.toggle("on", !!end); b.setAttribute("aria-label", end ? "Sleep timer: stops in " + m + " minutes" : "Sleep timer: off"); };
     const set = (mins) => { clearTimeout(t); clearInterval(tick); end = 0; b.dataset.sleep = String(mins);
-      if (mins) { end = Date.now() + mins * 60000; t = setTimeout(() => { end = 0; b.dataset.sleep = "0"; clearInterval(tick); show(); stop(); NX.toast("The sleep timer stopped the sound."); }, mins * 60000); tick = setInterval(show, 15000); NX.toast("It will stop in " + mins + " minutes."); }
+      if (mins) { end = NX.tick() + mins * 60000; t = setTimeout(() => { end = 0; b.dataset.sleep = "0"; clearInterval(tick); show(); stop(); NX.toast("The sleep timer stopped the sound."); }, mins * 60000); tick = setInterval(show, 15000); NX.toast("It will stop in " + mins + " minutes."); }
       show(); };
     b.onclick = () => set(STEPS[(STEPS.indexOf(+b.dataset.sleep) + 1) % STEPS.length]);
     host.appendChild(b);
     const c0 = win.onclose; win.onclose = () => { clearTimeout(t); clearInterval(tick); if (c0) c0(); };
-    win.sleepTimer = { set, left: () => (end ? end - Date.now() : 0) };
+    win.sleepTimer = { set, left: () => (end ? end - NX.tick() : 0) };
   };
   document.addEventListener("nx:winopen", (e) => setTimeout(() => {
     const w = NX.wins.get(e.detail); if (!w) return;

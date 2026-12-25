@@ -43,16 +43,16 @@ document.addEventListener("dragenter", (e) => {
   NX.deskPut = (names, x, y) => { if (NX.prefs().deskAuto || phone()) return; const g = grid(), pos = frozen(), taken = new Set(all().map((b) => { const [c, r] = cell(b); return c * 1000 + r; })); names.forEach((n) => { const q = near(x - g.iw / 2, y - g.ih / 2, taken, g); if (!q) return; taken.add(q[0] * 1000 + q[1]); pos["f:" + n] = q; }); save(pos); };
 
   // something new made or pasted from the desktop's menu goes where you right-clicked
-  NX.deskHere = (paths) => { const a = NX.deskAt; NX.deskAt = null; if (a && Date.now() - a.at < 180000 && document.elementFromPoint(a.x, a.y)) NX.deskPut(paths.map((p) => NX.fs.base(p)), a.x, a.y); };
+  NX.deskHere = (paths) => { const a = NX.deskAt; NX.deskAt = null; if (a && NX.tick() - a.at < 180000 && document.elementFromPoint(a.x, a.y)) NX.deskPut(paths.map((p) => NX.fs.base(p)), a.x, a.y); };
 
   // ---------- drawn again: what was picked stays picked, and a renamed file keeps its place ----------
   let kept = null;
-  NX.deskKeep = () => { const a = document.activeElement, f = a && a.closest && a.closest("#icons .dicon"), s = picked().map(key); if (s.length || f || !kept || Date.now() - kept.at > 1500) kept = { at: Date.now(), sel: new Set(s), foc: f ? key(f) : null, files: new Set(all().filter((b) => b.dataset.path).map(key)) }; };
+  NX.deskKeep = () => { const a = document.activeElement, f = a && a.closest && a.closest("#icons .dicon"), s = picked().map(key); if (s.length || f || !kept || NX.tick() - kept.at > 1500) kept = { at: NX.tick(), sel: new Set(s), foc: f ? key(f) : null, files: new Set(all().filter((b) => b.dataset.path).map(key)) }; };
   NX.deskBack = (files) => {
     if (files && kept) { const now = all().filter((b) => b.dataset.path).map(key), gone = [...kept.files].filter((k) => !now.includes(k)), came = now.filter((k) => !kept.files.has(k)), pos = NX.prefs().deskPos;
       if (gone.length === 1 && came.length === 1) { if (pos && pos[gone[0]] && !pos[came[0]]) { const p = { ...pos, [came[0]]: pos[gone[0]] }; delete p[gone[0]]; save(p); } if (kept.sel.delete(gone[0])) kept.sel.add(came[0]); if (kept.foc === gone[0]) kept.foc = came[0]; }
       kept.files = new Set(now); }
-    NX.deskPlace(); if (!kept || Date.now() - kept.at > 1500) return;
+    NX.deskPlace(); if (!kept || NX.tick() - kept.at > 1500) return;
     for (const b of all()) { const k = key(b); if (kept.sel.has(k)) b.classList.add("sel"); if (kept.foc === k && document.activeElement === document.body) b.focus({ preventScroll: true }); }
     if (files) kept = null;
   };
@@ -87,7 +87,7 @@ document.addEventListener("dragenter", (e) => {
       return go(best || cur, e.shiftKey);
     }
     if (k === "Home" || k === "End") return go(k === "Home" ? L[0] : L[L.length - 1], e.shiftKey);
-    if (k.length === 1 && k.trim() && !e.ctrlKey) { const now = Date.now(); typed = now - typedAt < 700 ? typed + k.toLowerCase() : k.toLowerCase(); typedAt = now; const same = /^(.)\1*$/.test(typed), i = cur ? L.indexOf(cur) : -1, M = [...L.slice(i + 1), ...L.slice(0, i + 1)]; const b = (typed.length > 1 && L.find((x) => name(x).toLowerCase().startsWith(typed))) || (same && M.find((x) => name(x).toLowerCase().startsWith(typed[0]))); if (b) go(b); return; } // the same letter again goes to the next one with it
+    if (k.length === 1 && k.trim() && !e.ctrlKey) { const now = NX.tick(); typed = now - typedAt < 700 ? typed + k.toLowerCase() : k.toLowerCase(); typedAt = now; const same = /^(.)\1*$/.test(typed), i = cur ? L.indexOf(cur) : -1, M = [...L.slice(i + 1), ...L.slice(0, i + 1)]; const b = (typed.length > 1 && L.find((x) => name(x).toLowerCase().startsWith(typed))) || (same && M.find((x) => name(x).toLowerCase().startsWith(typed[0]))); if (b) go(b); return; } // the same letter again goes to the next one with it
     const P = picked();
     if (k === "Enter" && P.length && (P.length > 1 || !on.classList)) { e.preventDefault(); e.stopPropagation(); openAll(P); }
     else if (k === " " && e.ctrlKey && cur) { e.preventDefault(); cur.classList.toggle("sel"); }

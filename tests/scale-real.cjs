@@ -1,4 +1,5 @@
 // The checks of scale-real.sh: the same things measured at 100, 150 and 200 percent.
+require("./jump.cjs");
 const puppeteer = require(process.env.PUPPETEER), { execFileSync, spawn } = require("child_process"), fs = require("fs"), wait = (ms) => new Promise((r) => setTimeout(r, ms));
 const sh = (c) => { try { return execFileSync("bash", ["-c", c], { timeout: 20000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch (e) { return (e.stdout || "").trim(); } };
 const until = async (f, ms) => { const t = Date.now(); while (Date.now() - t < (ms || 8000)) { try { const v = await f(); if (v) return v; } catch (e) { /* not yet */ } await wait(80); } return null; };
