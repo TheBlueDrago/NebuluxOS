@@ -44,15 +44,16 @@
   // about what isn't in a file, and then it's forgotten. What nobody was asked about (you signed out, the power went) comes back with the app.
   const nth = (win) => +((/-(\d+)$/.exec(win.id) || [0, 1])[1]);
   NX.docWin = (win, key, pics) => { const n = nth(win), end = n > 1 ? "-" + n : ""; return { n, key: key + end, pics: pics + end, forget: () => forget(key, pics, n) }; };
-  const forget = (key, pics, n) => { NX.setData(key + "-" + n, null); if (NX.bigData) { NX.bigData.del(key + "-" + n); if (pics) NX.bigData.del(pics + "-" + n); } };
+  const forget = (key, pics, n) => { const end = n > 1 ? "-" + n : ""; NX.setData(key + end, null); if (NX.bigData) { NX.bigData.del(key + end); if (pics) NX.bigData.del(pics + end); } };
+  NX.docAlone = (win) => !NX.winsOf(win.base).some((w) => w.doc && w !== win); // (the app's only window: what's in it is kept without asking, and comes back with the app)
   // where a file opens: in the window that has it already, else in a blank one, else in a new one
   NX.docWhere = (app, o) => { if (!o.file && !o.html && !o.fresh) return null; const L = NX.winsOf(app).filter((w) => w.doc), have = o.file && L.find((w) => w.doc.path() === o.file); if (have) return { w: have, have: true }; const free = L.find((w) => w.doc.blank()); return free ? { w: free } : "new"; };
   document.addEventListener("nx:winopen", (e) => {
     const id = e.detail, app = NX.apps[id]; if (!app || !app.docs || app.base || NX.bringing) return;
     setTimeout(() => {
-      if (!NX.me || NX.bringing) return; let more = false;
+      if (!NX.me || NX.bringing) return; const top = NX.winsOf(id)[0]; let more = false;
       for (let n = 2; n <= 12; n++) { const d = NX.data(app.docs + "-" + n, null), k = id + "-" + n; if (d == null || NX.wins.has(k)) continue; if (NX.docKept(d)) forget(app.docs, app.docPics, n); else if (NX.openNew(id, null, k)) more = true; }
-      if (more && NX.wins.has(id)) NX.focus(id);
+      if (more && top && NX.wins.has(top.id)) NX.focus(top.id);
     }, 0);
   });
 
@@ -65,7 +66,7 @@
     const can = (p) => o.types.some((t) => p && p.toLowerCase().endsWith("." + t[0])), main = o.types[0][0], n = nth(o.win), What = o.what[0].toUpperCase() + o.what.slice(1); let opens = 0, typed = false;
     const F = { path: null, from: null, coming: null, dirty: false, dropped: false, lost: [], // (dropped: closed with "Don't save", so nobody has to be asked again)
       named() { const nm = F.path ? NX.fs.base(F.path) : "", t = nm || (n > 1 ? What + " " + n : ""); o.body.querySelector(".sh-name").textContent = nm + (nm && F.dirty ? " *" : ""); o.win.el.querySelector(".wt-name").textContent = (t ? t + " - " : "") + o.app; },
-      blank: () => !F.path && !F.from && !F.coming && (!o.ready || o.ready()) && o.empty(), over: () => n > 1 && (F.dropped || !F.dirty || o.empty()), // (over: this window's document needn't come back)
+      blank: () => !F.path && !F.from && !F.coming && (!o.ready || o.ready()) && o.empty(), over: () => (n > 1 ? F.dropped || !F.dirty || o.empty() : F.dropped && !F.path), // (over: this window's document needn't come back)
       here: (p) => NX.open(o.win.base, { file: p }),
       touch() { typed = true; F.dropped = false; if (!F.dirty) { F.dirty = true; F.named(); } },
       async write(p) {
@@ -76,11 +77,11 @@
       async saveAs(ext) { const base = (F.path ? NX.fs.base(F.path).replace(/\.[^.]+$/, "") : o.name()).replace(/[\\/:*?"<>|]/g, "").trim().slice(0, 80) || o.what[0].toUpperCase() + o.what.slice(1), p = await NX.pick(o.body, { save: true, title: "Save as", name: base + "." + (ext || (can(F.path) ? (/\.([^.]+)$/.exec(F.path) || [])[1].toLowerCase() : main)), types: ext ? [...o.types].sort((a, b) => (b[0] === ext) - (a[0] === ext)) : o.types, rx: o.rx, dir: can(F.path) ? NX.fs.parent(F.path) : null, was: F.path }); if (!p) return false; if (p !== F.path) F.lost = []; return F.go(p, "Saved as " + NX.fs.base(p) + "."); },
       async safe(closing) { if (!F.dirty || o.empty()) return true; const a = await NX.ask(o.body, { title: F.path ? "Save changes to " + NX.fs.base(F.path) + "?" : closing ? `Save this ${o.what}?` : `Save this ${o.what} first?`, text: closing && !F.path ? "It isn't in a file yet, so it's gone when this window closes." : "", ok: "Save", alt: "Don't save" }); return a === true ? !!(await F.save()) : a === "alt"; },
       // (5.1: a file can take a while, on a USB drive that has to wake up. What you typed meanwhile isn't gone without a question, and a file you opened after this one stays)
-      async open(p) { const me = ++opens, go = async () => me === opens && (!typed || (await F.safe())) && me === opens; F.coming = p; try { if (!(await F.safe())) return; typed = false; o.saved("Opening..."); const r = await o.load(p, go); if (!r) { if (me === opens) o.saved(F.path && F.dirty ? "Not saved to the file yet" : ""); return; } F.path = can(p) ? p : null; F.from = F.path ? null : p; F.lost = r.lost || []; F.dirty = F.dropped = false; F.named(); if (!F.path) { o.body.querySelector(".sh-name").textContent = NX.fs.base(p); } o.changed(); o.saved(""); if (F.lost.length) NX.toast(`Opened ${NX.fs.base(p)}. ${o.app} can't keep these exactly as they are: ${and(F.lost).replace(/^[A-Z][a-z]/, (c) => c.toLowerCase()).replace(/, [A-Z]| and [A-Z]/g, (c) => c.toLowerCase())}.`, { ms: 9000 }); } catch (er) { o.saved(""); NX.toast(er.message || "That file couldn't be opened."); } finally { if (me === opens) F.coming = null; } },
+      async open(p) { const me = ++opens, go = async () => me === opens && (!typed || (await F.safe())) && me === opens; F.coming = p; try { if (!(await F.safe())) return; typed = false; const tp = o.body.querySelector(".tp-pop"); if (tp) tp.remove(); o.saved("Opening..."); const r = await o.load(p, go); if (!r) { if (me === opens) o.saved(F.path && F.dirty ? "Not saved to the file yet" : ""); return; } F.path = can(p) ? p : null; F.from = F.path ? null : p; F.lost = r.lost || []; F.dirty = F.dropped = false; F.named(); if (!F.path) { o.body.querySelector(".sh-name").textContent = NX.fs.base(p); } o.changed(); o.saved(""); if (F.lost.length) NX.toast(`Opened ${NX.fs.base(p)}. ${o.app} can't keep these exactly as they are: ${and(F.lost).replace(/^[A-Z][a-z]/, (c) => c.toLowerCase()).replace(/, [A-Z]| and [A-Z]/g, (c) => c.toLowerCase())}.`, { ms: 9000 }); } catch (er) { o.saved(""); NX.toast(er.message || "That file couldn't be opened."); } finally { if (me === opens) F.coming = null; } },
       async ask() { const p = await NX.pick(o.body, { rx: o.rx, title: "Open" }); if (p) return F.here(p); },
       fresh() { F.path = F.from = null; F.lost = []; F.dirty = F.dropped = false; F.named(); } };
     o.win.doc = { path: () => F.coming || F.path || F.from, blank: () => F.blank() };
-    o.win.mayClose = async () => { if (!F.dirty || (!F.path && n === 1)) return true; const yes = await F.safe(true); if (yes && F.dirty) F.dropped = true; return yes; }; o.win.unsaved = () => (F.path && F.dirty && !o.empty() ? NX.fs.base(F.path) : ""); return F;
+    o.win.mayClose = async () => { if (!F.dirty || (!F.path && n === 1 && NX.docAlone(o.win))) return true; const yes = await F.safe(true); if (yes && F.dirty) F.dropped = true; return yes; }; o.win.unsaved = () => (F.path && F.dirty && !o.empty() ? NX.fs.base(F.path) : ""); return F;
   };
   NX.bytesOf = async (p) => new Uint8Array(await (await fetch(await NX.fs.url(p))).arrayBuffer());
 })();

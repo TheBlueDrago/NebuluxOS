@@ -25,9 +25,9 @@
     { k: "auth-codes", t: "Authenticator", i: "authenticator", app: "authenticator", w: ["code", "codes"], n: (e) => e.issuer || e.account, ev: ["nx:auth"] },
     { k: "vault-box", t: "Nebulux Vault", i: "vault", app: "vault", whole: true, many: true, say: "Your saved passwords" },
     { k: "mail-drafts", t: "Mail drafts", i: "mail", app: "mail", w: ["draft", "drafts"], n: (e) => e.subject || e.to },
-    { k: "write-doc", t: "Nebulux Write", i: "write", app: "write", whole: true, say: "The document you had open" },
-    { k: "sheet-doc", t: "Nebulux Sheets", i: "sheets", app: "sheets", whole: true, say: "The sheet you had open" },
-    { k: "slides-doc", t: "Nebulux Slides", i: "slides", app: "slides", whole: true, many: true, say: "The slides you had open" },
+    { k: "write-doc", t: "Nebulux Write", i: "write", app: "write", whole: true, doc: "html", say: "The document you had open", say2: "Another document you had open" },
+    { k: "sheet-doc", t: "Nebulux Sheets", i: "sheets", app: "sheets", whole: true, doc: "sheets", say: "The sheet you had open", say2: "Another sheet you had open" },
+    { k: "slides-doc", t: "Nebulux Slides", i: "slides", app: "slides", whole: true, doc: "slides", many: true, say: "The slides you had open", say2: "Other slides you had open" },
     { k: "wb-board", t: "Whiteboard", i: "whiteboard", app: "whiteboard", whole: true, say: "What was on your board" },
     { k: "text-repl", t: "Text shortcuts", i: "settings", w: ["shortcut", "shortcuts"], n: (e) => e[0] },
     { k: "maps-fav", t: "Saved places", i: "maps", app: "maps", w: ["place", "places"], n: (e) => e.name },
@@ -35,12 +35,23 @@
     { k: "photo-albums", t: "Photo albums", i: "photos", app: "photos", w: ["album", "albums"], n: (e) => e.name },
     { k: "mp-playlists", t: "Playlists", i: "media", app: "media", w: ["playlist", "playlists"], n: (e) => e.name },
   ];
+  // documents (5.2): there can be twelve of each, "write-doc" to "write-doc-12". One of that day is compared with all that are here now, and it comes
+  // back in a window of its own: nothing you have now goes away for it
+  const NTH = Array.from({ length: 12 }, (x, i) => (i ? "-" + (i + 1) : "")), docs = (c) => NTH.map((e) => NX.data(c.k0 + e, null)), inDoc = (c, v) => (v && v[c.doc] ? JSON.stringify(v[c.doc]) : "");
+  const noDoc = (c, v) => v == null || !!v.none || (!v.file && !v.big && (c.doc === "html" ? !words(v.html) && !/<img/i.test(v.html || "") : c.doc === "sheets" ? !(v.sheets || []).some((s) => Object.keys(s.cells || {}).length) : false)); // (nothing in it)
+  const kinds = (was) => K.flatMap((c) => (c.doc ? NTH.filter((e) => !e || was["d:" + c.k + e] != null).map((e) => ({ ...c, k0: c.k, k: c.k + e, say: e ? c.say2 : c.say })) : [c]));
+  async function docBack(c, v) {
+    const n = NTH.findIndex((e, i) => { const id = c.app + e, d = NX.data(c.k0 + e, null); return !NX.wins.has(id) && (i ? d == null : NX.docKept(d) || noDoc(c, d)); }); if (n < 0) throw new Error("Close one of the " + c.t + " windows first."); const end = NTH[n], pics = NX.apps[c.app].docPics;
+    if (pics && n && NX.bigData) try { const P = await NX.bigData.get(pics); if (P) await NX.bigData.set(pics + end, P); } catch (e) { /* without its pictures */ }
+    NX.setData(c.k0 + end, { ...v, file: null, dirty: true, dropped: undefined, none: undefined }); return [c.app, c.app + end];
+  }
   const idOf = (x) => (x && typeof x === "object" && !Array.isArray(x) && x.id != null ? "i:" + x.id : "j:" + JSON.stringify(x));
   const listOf = (c, v) => (v == null ? [] : c.map ? Object.entries(v).map(([k, x]) => ({ id: k, x, n: c.n(x, k) })) : ((c.at ? v[c.at] : v) || []).filter((x) => x != null).map((x) => ({ id: idOf(x), x, n: c.n(x) })));
   const empty = (c, v) => v == null || (c.k === "write-doc" ? !words(v.html) && !v.file : JSON.stringify(v).length < 24);
   // what happened to one kind of thing since that day
   function compare(c, was, now) {
     if (JSON.stringify(was) === JSON.stringify(now)) return null;
+    if (c.doc) { if (noDoc(c, was) || was.big) return null; const L = docs(c), t = inDoc(c, was); if (!t || L.some((x) => inDoc(c, x) === t)) return null; const some = L.some((x) => !noDoc(c, x)); return { gone: some ? 0 : 1, changed: some ? 1 : 0, added: 0, names: [] }; }
     if (c.whole) { if (empty(c, was) || was.big) return null; return { gone: empty(c, now) ? 1 : 0, changed: empty(c, now) ? 0 : 1, added: 0, names: [] }; }
     const A = new Map(listOf(c, was).map((x) => [x.id, x])), B = new Map(listOf(c, now).map((x) => [x.id, x])), gone = [...A.values()].filter((x) => !B.has(x.id));
     const changed = [...A.values()].filter((x) => B.has(x.id) && JSON.stringify(B.get(x.id).x) !== JSON.stringify(x.x)).length, added = [...B.keys()].filter((k) => !A.has(k)).length;
@@ -66,13 +77,13 @@
   NX.timeBack = async () => {
     if (!NX.me || !NX.canTimeBack() || document.getElementById("nx-tb")) return; const me = NX.me.id, o = document.createElement("div"); o.id = "nx-tb"; o.className = "nx-pop";
     o.innerHTML = `<div class="nx-pcard nx-pwide tb-card" role="dialog" aria-label="Bring back lost things"><div class="nx-ph">${NX.icon("backup", 40)}<div><b>Bring back lost things</b><small>A copy of what your apps have is kept from the start of each day.</small></div></div><div class="tb-days" role="listbox" aria-label="Day"></div><div class="tb-list" aria-live="polite"><p class="s-note">Looking...</p></div><div class="nx-pbtns"><button class="btn tb-keep" data-tb="keep">Make a copy now</button><button class="btn" data-tb="no">Close</button><button class="btn primary" data-tb="go" disabled>Bring back</button></div></div>`;
-    document.body.appendChild(o); const $ = (s) => o.querySelector(s), esc1 = (e) => { if (e.key === "Escape" && !busy) { e.stopPropagation(); e.preventDefault(); close(); } }, close = () => { o.remove(); document.removeEventListener("keydown", esc1, true); }, days = $(".tb-days"), list = $(".tb-list"), go = $("[data-tb=go]"); let cur = "", was = null, busy = false;
+    document.body.appendChild(o); const $ = (s) => o.querySelector(s), esc1 = (e) => { if (e.key === "Escape" && !busy) { e.stopPropagation(); e.preventDefault(); close(); } }, close = () => { o.remove(); document.removeEventListener("keydown", esc1, true); }, days = $(".tb-days"), list = $(".tb-list"), go = $("[data-tb=go]"); let cur = "", was = null, busy = false, C = K;
     document.addEventListener("keydown", esc1, true); o.addEventListener("pointerdown", (e) => { if (e.target === o && !busy) close(); });
     const ready = () => { go.disabled = busy || ![...list.querySelectorAll("select")].some((s) => s.value); };
     async function show(id) {
       cur = id; days.querySelectorAll("button").forEach((b) => { const on = b.dataset.day === id; b.classList.toggle("on", on); b.setAttribute("aria-selected", on); }); list.innerHTML = `<p class="s-note">Looking...</p>`; go.disabled = true; let j;
-      try { await NX.saveNow(); j = await NX.api("POST", "/store/copy", { u: me, id }); } catch (e) { if (cur === id) list.innerHTML = `<p class="s-note">${esc(e.message || "That copy can't be read.")}</p>`; return; } if (cur !== id || !o.isConnected) return; was = j.keys;
-      const rows = K.map((c) => { const a = parse(was["d:" + c.k]); if (a == null) return ""; const d = compare(c, a, NX.data(c.k, null)); if (!d) return "";
+      try { await NX.saveNow(); j = await NX.api("POST", "/store/copy", { u: me, id }); } catch (e) { if (cur === id) list.innerHTML = `<p class="s-note">${esc(e.message || "That copy can't be read.")}</p>`; return; } if (cur !== id || !o.isConnected) return; was = j.keys; C = kinds(was);
+      const rows = C.map((c) => { const a = parse(was["d:" + c.k]); if (a == null) return ""; const d = compare(c, a, NX.data(c.k, null)); if (!d) return "";
         return `<div class="tb-row" data-k="${c.k}"><span class="tb-ic">${NX.icon((c.app && NX.apps[c.app] && NX.apps[c.app].icon) || c.i, 28)}</span><span class="tb-t"><b>${esc(c.t)}</b><small>${esc(say(c, d))}</small></span><select class="s-sel" aria-label="${esc(c.t)}"><option value="">Leave as it is</option>${d.gone && !c.whole ? `<option value="missing" selected>Bring back what's missing</option>` : ""}<option value="exact"${c.whole && d.gone ? " selected" : ""}>${c.whole ? "Bring it back" : "Put back exactly as it was"}</option></select></div>`; }).filter(Boolean);
       list.innerHTML = rows.length ? rows.join("") : `<p class="tb-same">${NX.icon("check", 20)}Everything is the same as it was then.</p>`; list.scrollTop = 0; ready();
     }
@@ -85,19 +96,20 @@
     $("[data-tb=no]").onclick = close;
     $("[data-tb=keep]").onclick = async (e) => { const b = e.currentTarget; b.disabled = true; try { await NX.saveNow(); await NX.api("POST", "/store/keep", { u: me }); NX.toast("A copy of how things are now is kept."); await fill(cur); } catch (er) { NX.toast(er.message); } b.disabled = false; };
     go.onclick = async () => {
-      const todo = [...list.querySelectorAll(".tb-row")].map((r) => [K.find((c) => c.k === r.dataset.k), r.querySelector("select").value]).filter((x) => x[1]); if (!todo.length || !was) return; busy = true; ready(); go.textContent = "Bringing back...";
+      const todo = [...list.querySelectorAll(".tb-row")].map((r) => [C.find((c) => c.k === r.dataset.k), r.querySelector("select").value]).filter((x) => x[1]); if (!todo.length || !was) return; busy = true; ready(); go.textContent = "Bringing back...";
       try {
         // their windows close first: open apps keep their things in memory and would save over what came back
-        const open = [...NX.wins.values()].filter((w) => todo.some(([c]) => c.app && c.app === (w.base || w.id))).map((w) => w.id); for (const id of open) NX.close(id, true);
+        const open = [...NX.wins.values()].filter((w) => todo.some(([c]) => c.app && !c.doc && c.app === (w.base || w.id))).map((w) => w.id); for (const id of open) NX.close(id, true);
         await new Promise((r) => setTimeout(r, 420)); await NX.saveNow(); await NX.api("POST", "/store/keep", { u: me }); if (!NX.me || NX.me.id !== me) return;
-        const said = [], evs = new Set();
+        const said = [], evs = new Set(), shown = [];
         for (const [c, mode] of todo) {
-          const a = parse(was["d:" + c.k]), now = NX.data(c.k, null), d = compare(c, a, now); if (!d) continue; let v = mix(c, mode, a, now); if (c.whole && v && v.file) v = { ...v, dirty: true, dropped: undefined }; NX.setData(c.k, v); // (an older version of a file's document isn't what's in the file: closing it asks)
+          const a = parse(was["d:" + c.k]), now = NX.data(c.k, null), d = compare(c, a, now); if (!d) continue; if (c.doc) { shown.push(await docBack(c, a)); said.push(c.t); continue; } const v = mix(c, mode, a, now); NX.setData(c.k, v);
           if (c.bin) { const ids = new Set(listOf(c, v).map((x) => x.x && x.x.id)), G = NX.data(c.bin, null); if (Array.isArray(G)) NX.setData(c.bin, G.filter((x) => !ids.has(x.id))); } // (what came back leaves Recently deleted)
           for (const n of c.also || []) { const x = parse(was["d:" + n]), y = NX.data(n, null) || []; if (Array.isArray(x)) NX.setData(n, mode === "exact" ? x : [...y, ...x.filter((g) => !y.some((h) => h.id === g.id))]); }
           (c.ev || []).forEach((e) => evs.add(e)); said.push(mode === "missing" ? d.gone + " " + c.w[d.gone === 1 ? 0 : 1] : c.t);
         }
         evs.forEach((e) => document.dispatchEvent(new CustomEvent(e))); if (NX.deskNotes) NX.deskNotes(); if (NX.deskWidgets) NX.deskWidgets(); await NX.saveNow(); close(); open.forEach((id) => NX.open(id));
+        for (const [app, id] of shown) { if (!NX.winsOf(app).length) NX.open(app); if (!NX.wins.has(id)) NX.openNew(app, null, id); NX.focus(id); }
         NX.toast("Back again: " + (said.length > 3 ? said.slice(0, 3).join(", ") + " and " + (said.length - 3) + " more" : said.join(", ")) + ". How things were just before is kept too.");
       } catch (e) { busy = false; go.textContent = "Bring back"; ready(); NX.toast(e.message || "That didn't work. Nothing was changed."); }
     };

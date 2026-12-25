@@ -155,7 +155,8 @@ NX.focusSoon = (get, ms = 30, o = {}) => {
   let fresh = false;
   NX.openNew = (id, opts, want) => { // (want: exactly that window, "write-2", when it isn't open)
     const base = NX.baseApp(id), app = NX.apps[base], exact = !!want && want.replace(/-\d+$/, "") === base && !wins.has(want); if (!app || !NX.multi(base) || (!exact && !NX.winsOf(base).length)) return NX.open(base, opts);
-    let key = exact ? want : base, n = exact ? +((/-(\d+)$/.exec(want) || [0, 1])[1]) : 1; const keeps = () => !!app.docs && n > 1 && NX.data(app.docs + "-" + n, null) != null; // (5.2: a document that comes back in that window)
+    let key = exact ? want : base, n = exact ? +((/-(\d+)$/.exec(want) || [0, 1])[1]) : 1; const keeps = () => !!app.docs && (n > 1 ? NX.data(app.docs + "-" + n, null) != null : !NX.docKept(NX.data(app.docs, null))); // (5.2: a document that comes back in that window)
+    if (!opts && !exact && app.docs) opts = { fresh: true }; // (New window: something new, with the templates)
     while (!exact && (wins.has(key) || keeps())) key = base + "-" + ++n;
     if (n > 12) { NX.toast("That's as many " + app.name + " windows as fit. Close one first."); return null; }
     if (key !== base && !NX.apps[key]) Object.defineProperty(NX.apps, key, { value: Object.assign(Object.create(app), { base, icon: app.icon || base }), enumerable: false, configurable: true });
@@ -176,6 +177,7 @@ NX.focusSoon = (get, ms = 30, o = {}) => {
     if (NX.browserOK && (app.url || app.browser)) { NX.browserOpen((opts && opts.url) || (opts && opts.q && "https://www.google.com/search?q=" + encodeURIComponent(opts.q)) || app.url || app.browser, !!app.webapp && !(opts && (opts.url || opts.q))); NX.shell && NX.shell.recent(id); return null; }
     if (NX.browserHide) NX.browserHide();
     if (app.url && !NX.webFrames) { if (NX.netOK && !NX.netOK()) { NX.toast(app.name + " needs the internet. " + NX.netWhy()); return null; } window.open(app.url, "_blank", "noopener"); NX.shell && NX.shell.recent(id); return null; }
+    if (!fresh && opts && !app.base && app.docs && !NX.winsOf(id).length && (opts.file || opts.html || opts.fresh) && !NX.docKept(NX.data(app.docs, null))) NX.open(id); // (5.2: what isn't in a file yet comes back first, and the file opens beside it)
     if (!fresh && opts && !app.base && app.docs && NX.winsOf(id).length) { const d = NX.docWhere(id, opts); if (d === "new") return NX.openNew(id, opts); if (d) { NX.focus(d.w.id); if (!d.have && d.w.onopts) d.w.onopts(opts); return d.w; } } // 5.2: each document in a window of its own
     if (!fresh && !app.base) { const f = NX.winsOf(id)[0]; if (f) id = f.id; } fresh = false; // (with several windows: the one used last)
     if (wins.has(id)) { NX.focus(id); const w = wins.get(id); if (opts && w.onopts) w.onopts(opts); return w; }
