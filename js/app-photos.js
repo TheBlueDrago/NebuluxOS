@@ -239,8 +239,8 @@
       async function show() {
         const e = list[i]; if (!e) return gallery(); mode(false); stamp++;
         nm.textContent = e.name + (list.length > 1 ? `  (${i + 1} of ${list.length})` : ""); title(e.name + " - Photos"); zoom = 1; turn = 0; pan = [0, 0]; editClose(); v.classList.remove("ph-zoomed"); v.innerHTML = `<img alt="${E(e.name)}" draggable="false">`; const img = v.querySelector("img"); favMark(); filmDraw();
-        img.addEventListener("load", () => infoDraw()); infoDraw(); img.onerror = () => { v.innerHTML = `<p class="ph-msg">This picture couldn't be shown.</p>`; };
-        try { img.src = await NX.fs.url(e.path); } catch (er) { v.innerHTML = `<p class="ph-msg">${E(er.message)}</p>`; }
+        img.addEventListener("load", () => infoDraw()); infoDraw(); img.onerror = () => { if (img.isConnected) v.innerHTML = `<p class="ph-msg">This picture couldn't be shown.</p>`; };
+        try { const u = await NX.fs.url(e.path); if (!img.isConnected) return; img.src = u; } catch (er) { if (!img.isConnected) return; v.innerHTML = `<p class="ph-msg">${E(er.message)}</p>`; } // (you may be at another picture by now)
         win.print = () => NX.printDoc(e.name, `<img src="${img.src}" alt="">`); // Ctrl + P
         if (list.length > 1) for (const d of [1, -1]) { const n = list[(i + d + list.length) % list.length]; NX.fs.url(n.path).then((u) => { new Image().src = u; }).catch(() => {}); } // the next one is ready before it's asked for
       }

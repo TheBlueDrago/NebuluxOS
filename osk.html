@@ -4,6 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Nebulux OS keyboard</title>
+<script>
+// 5.1: when a network comes or goes in the very second this page loads, the browser engine drops everything that still waits to be
+// loaded, also from this computer itself. Without one of its parts nothing works right, so the page is loaded again.
+(function () {
+  var K = "nx-again", n = 9, over = false; try { n = +sessionStorage.getItem(K) || 0; } catch (e) { /* blocked */ }
+  addEventListener("error", function (e) {
+    var t = e.target; if (over || n > 7 || !t || !(t.tagName === "SCRIPT" || t.rel === "stylesheet")) return;
+    over = true; try { sessionStorage.setItem(K, n + 1); } catch (er) { return; }
+    window.stop(); setTimeout(function () { location.reload(); }, 150 + 150 * n);
+  }, true);
+  addEventListener("load", function () { if (over) return; over = true; try { sessionStorage.removeItem(K); } catch (e) { /* blocked */ } });
+})();
+</script>
 <link rel="icon" href="img/nebulux-64.png">
 <link rel="stylesheet" href="css/os.css">
 <link rel="stylesheet" href="css/look40.css">

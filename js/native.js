@@ -10,11 +10,20 @@
   // Lite glass: when the screen is drawn without the graphics chip (the USB's safe default), blurring what's behind every
   // window, menu and the taskbar is done by the processor and makes everything feel slow. Then the glass is solid instead.
   if (N) { const soft = (() => { try { const g = document.createElement("canvas").getContext("webgl"); if (!g) return true; const d = g.getExtension("WEBGL_debug_renderer_info"); return /swiftshader|llvmpipe|softpipe|software/i.test(d ? String(g.getParameter(d.UNMASKED_RENDERER_WEBGL)) : ""); } catch (e) { return true; } })(); NX.liteGlass = soft; if (soft) document.documentElement.classList.add("nx-lite"); }
+  // 5.1: a network that comes or goes (Wi-Fi connects, a cable goes in) makes the browser engine drop what still waits for a connection,
+  // also to this computer itself. What only reads is asked again, and pictures are loaded again. (The page's own parts: index.html.)
+  if (N) {
+    const get = window.fetch.bind(window), pause = [100, 400, 1000, 2500], own = (u) => { try { return new URL(u, location.href).origin === location.origin; } catch (e) { return false; } };
+    window.fetch = async (u, o) => { const again = !(o && o.method && !/^get$/i.test(o.method)) && own(u && u.url || u); for (let i = 0; ; i++) try { return await get(u, o); } catch (e) { if (!again || i >= pause.length || (o && o.signal && o.signal.aborted)) throw e; await new Promise((r) => setTimeout(r, pause[i])); } };
+    // (a picture the helper did answer about is really broken: it isn't tried again)
+    const tries = new WeakMap(); performance.addEventListener("resourcetimingbufferfull", () => performance.clearResourceTimings());
+    addEventListener("error", (e) => { const i = e.target, u = i && i.tagName === "IMG" ? i.src : "", n = tries.get(i) || 0; if (!u || n > 2 || /^(data|blob):/.test(u) || !own(u)) return; const r = performance.getEntriesByName(u).pop(); if (r && r.responseStatus) return; tries.set(i, n + 1); e.stopPropagation(); setTimeout(() => { if (i.src === u) i.src = u; }, 250 * 2 ** n); }, true);
+  }
   // What the page asks the system goes over one line (5.1, system/helper/line.js), so a slow answer holds up nothing else. While
   // there's no line (the page is still loading, or the helper is starting again) a question is a connection of its own, like before.
   let ws = null, nth = 0; const asked = new Map();
-  NX.tellHelper = (method, path, text) => { // [code, text]
-    if (ws && ws.readyState === 1 && (!text || text.length < 2e7)) return new Promise((ok, no) => { const n = String(++nth); asked.set(n, [ok, no]); ws.send(n + " " + method + " " + path + (text ? " " + text : "")); });
+  NX.tellHelper = async (method, path, text) => { // [code, text]
+    if (ws && ws.readyState === 1 && (!text || text.length < 2e7)) try { return await new Promise((ok, no) => { const n = String(++nth); asked.set(n, [ok, no]); ws.send(n + " " + method + " " + path + (text ? " " + text : "")); }); } catch (e) { if (method !== "GET") throw e; } // (the line was cut before the answer came: a question is asked again)
     return fetch("/api" + path, { method, headers: { "x-nx": N.token, "Content-Type": "application/json" }, body: text || undefined, cache: "no-store" }).then(async (r) => [r.status, await r.text()]);
   };
   NX.api = async (method, path, body) => {
@@ -181,8 +190,9 @@
   NX.browserOpen = (url, app) => { NX.browserShown = true; NX.browserRunning = true; NX.shell && NX.shell.taskbar(); return NX.api("POST", "/browser/open", { url, app: !!app }).catch((e) => NX.toast(e.message)); };
   NX.browserHide = () => { if (!NX.browserRunning || NX.browserShown === false) return; NX.browserShown = false; NX.api("POST", "/browser/hide").catch(() => {}); };
   NX.browserToggle = () => NX.api("POST", "/browser/toggle", { was: NX.realWas ? NX.realWas() : 0 }).then((r) => { NX.browserShown = !!r.shown; NX.browserRunning = !!r.running; NX.shell && NX.shell.taskbar(); }).catch(() => {});
-  const browserState = () => NX.api("GET", "/browser").then((b) => { const was = NX.browserRunning; NX.browserOK = !!b.available; NX.browserRunning = !!b.running; if (!b.running) NX.browserShown = false; if (was !== NX.browserRunning && NX.shell) NX.shell.taskbar(); }).catch(() => {});
-  browserState(); setInterval(() => { if (NX.me && NX.browserOK) browserState(); }, 3000);
+  let webSaid = false; // (asked until there's an answer: without one every website opened in the simple window until the next start)
+  const browserState = () => NX.api("GET", "/browser").then((b) => { webSaid = true; const was = NX.browserRunning; NX.browserOK = !!b.available; NX.browserRunning = !!b.running; if (!b.running) NX.browserShown = false; if (was !== NX.browserRunning && NX.shell) NX.shell.taskbar(); }).catch(() => {});
+  browserState(); setInterval(() => { if (NX.me && (NX.browserOK || !webSaid)) browserState(); }, 3000);
   // a file's own address, for pictures, music and videos (the key rides along, as they can't send headers)
   NX.rawURL = (p, dl) => "/api/files/raw?k=" + encodeURIComponent(N.token) + "&path=" + encodeURIComponent(p) + (dl ? "&dl=1" : "");
   NX.apiUpload = async (dir, name, blob, replace) => {
