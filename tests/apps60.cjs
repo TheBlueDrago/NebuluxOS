@@ -647,7 +647,7 @@ async function part(b, name, fn) {
     await p.evaluate(() => [...document.querySelectorAll("#ctx button[data-i]")].find((x) => /\(ENG US\)/.test(x.textContent)).click());
     ok(await until(() => /ENG/.test(document.querySelector("#tb-kb").textContent)), "and choosing one changes it");
     k = await kb(); ok(k.group === 0, "on the computer too", k);
-    await p.evaluate(() => NX.open("settings", { page: "time" }));
+    await until(() => !document.querySelector(".win")); await p.evaluate(() => NX.open("settings", { page: "time" })); // (the old window has to be gone, or the button in it is pressed)
     ok(await until(() => !!document.querySelector("[data-kbmain=de]")), "German can be made the main keyboard");
     await p.evaluate(() => document.querySelector("[data-kbmain=de]").click());
     ok(await until(() => NX.prefs().keyboard === "de" && document.querySelector("#s-kb").value === "de" && !!document.querySelector("[data-kbmain=us]")), "which puts it first");

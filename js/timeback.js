@@ -92,7 +92,7 @@
         await new Promise((r) => setTimeout(r, 420)); await NX.saveNow(); await NX.api("POST", "/store/keep", { u: me }); if (!NX.me || NX.me.id !== me) return;
         const said = [], evs = new Set();
         for (const [c, mode] of todo) {
-          const a = parse(was["d:" + c.k]), now = NX.data(c.k, null), d = compare(c, a, now); if (!d) continue; const v = mix(c, mode, a, now); NX.setData(c.k, v);
+          const a = parse(was["d:" + c.k]), now = NX.data(c.k, null), d = compare(c, a, now); if (!d) continue; let v = mix(c, mode, a, now); if (c.whole && v && v.file) v = { ...v, dirty: true, dropped: undefined }; NX.setData(c.k, v); // (an older version of a file's document isn't what's in the file: closing it asks)
           if (c.bin) { const ids = new Set(listOf(c, v).map((x) => x.x && x.x.id)), G = NX.data(c.bin, null); if (Array.isArray(G)) NX.setData(c.bin, G.filter((x) => !ids.has(x.id))); } // (what came back leaves Recently deleted)
           for (const n of c.also || []) { const x = parse(was["d:" + n]), y = NX.data(n, null) || []; if (Array.isArray(x)) NX.setData(n, mode === "exact" ? x : [...y, ...x.filter((g) => !y.some((h) => h.id === g.id))]); }
           (c.ev || []).forEach((e) => evs.add(e)); said.push(mode === "missing" ? d.gone + " " + c.w[d.gone === 1 ? 0 : 1] : c.t);

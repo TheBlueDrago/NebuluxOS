@@ -704,18 +704,21 @@
       // selecting only moves the highlight (redrawing the list would break double-clicks)
       function marks() { listEl.querySelectorAll(".fx-item").forEach((b) => { const on = sel.has(b.dataset.k); b.classList.toggle("sel", on); const c = b.querySelector(".fx-chk"); if (c) c.setAttribute("aria-checked", on); }); tools(); status(); }
       let want = null; // open a folder with one of its files picked ("Open file location")
+      // 5.1: only the folder you're in now is shown. An answer that comes late (a USB drive that had to wake up) doesn't take you back to a folder you
+      // left, an error from there doesn't throw you out of this one, and Gallery doesn't add its pictures to it
+      let loadN = 0, shownN = 0, missed = false; // (missed: files changed while the list was being read, so it's read once more)
       async function load() {
-        loading++; status(); let rest = 0;
+        const me = ++loadN, at = cur; loading++; status(); let rest = 0, L = [], up = null, to = null, gone = false; const late = () => (gone = (cur !== at && cur !== to) || me < shownN);
         try {
-          if (isHome()) { places = places || await NX.fs.places(); items = places.folders.map((f) => ({ name: f.name, path: f.path, dir: true, kind: "folder" })); parentPath = null; }
-          else if (isTrash()) { items = (await NX.fs.trash()).entries; parentPath = null; }
-          else if (isGal()) { items = []; for (const n of ["Pictures", "Desktop", "Downloads"]) { try { items.push(...(await NX.fs.list(await NX.folder(n))).entries.filter((e) => e.kind === "image")); } catch (e2) { /* skip */ } } parentPath = null; }
-          else if (isRecent()) { items = NX.prefs().showrecent === false ? [] : NX.data("recent-files", []).map((f) => ({ name: f.name, path: f.path, dir: false, kind: f.kind || "file", mtime: f.at })); parentPath = null; }
-          else if (isTag()) { const c = cur.slice(6); items = Object.entries(tags()).filter(([, t]) => t.c === c).map(([p, t]) => ({ name: t.name, path: p, dir: t.dir, kind: t.kind || (t.dir ? "folder" : "file") })); parentPath = null; }
-          else { const r = await NX.fs.list(cur, showHid ? { hidden: true } : undefined); cur = r.path; items = r.entries; parentPath = r.parent; rest = r.more || 0; }
-          more = rest; if (sel.size) { const now = new Set(items.map((e) => e.path || e.id)); sel = new Set([...sel].filter((k) => now.has(k))); }
+          if (isHome()) { places = places || await NX.fs.places(); L = places.folders.map((f) => ({ name: f.name, path: f.path, dir: true, kind: "folder" })); }
+          else if (isTrash()) L = (await NX.fs.trash()).entries;
+          else if (isGal()) { for (const n of ["Pictures", "Desktop", "Downloads"]) { try { L.push(...(await NX.fs.list(await NX.folder(n))).entries.filter((e) => e.kind === "image")); } catch (e2) { /* skip */ } } }
+          else if (isRecent()) L = NX.prefs().showrecent === false ? [] : NX.data("recent-files", []).map((f) => ({ name: f.name, path: f.path, dir: false, kind: f.kind || "file", mtime: f.at }));
+          else if (isTag()) { const c = cur.slice(6); L = Object.entries(tags()).filter(([, t]) => t.c === c).map(([p, t]) => ({ name: t.name, path: p, dir: t.dir, kind: t.kind || (t.dir ? "folder" : "file") })); }
+          else { const r = await NX.fs.list(cur, showHid ? { hidden: true } : undefined); to = r.path; L = r.entries; up = r.parent; rest = r.more || 0; }
+          if (late()) return; shownN = me; if (to) cur = to; items = L; parentPath = up; more = rest; if (sel.size) { const now = new Set(items.map((e) => e.path || e.id)); sel = new Set([...sel].filter((k) => now.has(k))); }
           if (want) { const w = want; want = null; if (items.some((e) => e.path === w)) { sel = new Set([w]); lastClick = w; setTimeout(() => { const b = [...listEl.querySelectorAll(".fx-item")].find((x) => x.dataset.k === w); if (b) b.scrollIntoView({ block: "center" }); }, 60); } }
-        } catch (e) { err(e); if (!isHome()) { cur = HOME; return load(); } } finally { loading--; }
+        } catch (e) { if (late()) return; err(e); if (!isHome()) { cur = HOME; return load(); } } finally { loading--; if (gone) status(); if (!loading && missed) { missed = false; setTimeout(() => { if (win.el.isConnected) load(); }, 0); } }
         win.el.querySelector(".wt-name").textContent = (isHome() ? "Home" : isTrash() ? "Recycle Bin" : isRecent() ? "Recent" : isGal() ? "Gallery" : isTag() ? (TAGS[cur.slice(6)] || ["Tag"])[0] + " tag" : NX.fs.base(cur) || cur) + " - File Explorer";
         tabs[ti] = { cur, back, fwd }; tabsDraw(); places = places || await NX.fs.places().catch(() => null); sort = sortFor();
         crumbs(); render(); side(); $(".fx-top [data-n=back]").disabled = !back.length; $(".fx-top [data-n=fwd]").disabled = !fwd.length; $(".fx-top [data-n=up]").disabled = !parentPath && isHome();
@@ -952,7 +955,7 @@
         findT = setTimeout(async () => { let r; try { r = await NX.fs.find(at, q0); } catch (er) { return; } if (q !== q0 || here() !== at) return; deep = r.filter((x) => NX.fs.parent(x.path) !== at).map((x) => ({ ...x, inDir: NX.fs.base(NX.fs.parent(x.path)) })); if (deep.length) render(); }, 280);
       };
       const onDr = () => side(); document.addEventListener("nx:drives", onDr);
-      const onFs = () => { if (!loading && !selfFs) load(); }; document.addEventListener("nx:files", onFs);
+      const onFs = () => { if (selfFs) return; if (loading) missed = true; else load(); }; document.addEventListener("nx:files", onFs);
       // a window made narrower keeps the current folder in view in the address bar (not while a place is being typed)
       const crumbRO = new ResizeObserver(() => { const c = $(".fx-crumbs"); if (c && !c.querySelector(".fx-pathin")) c.scrollLeft = c.scrollWidth; }); crumbRO.observe($(".fx-crumbs"));
       win.onclose = () => { document.removeEventListener("nx:drives", onDr); document.removeEventListener("nx:files", onFs); document.removeEventListener("nx:download", onDl); crumbRO.disconnect(); };
